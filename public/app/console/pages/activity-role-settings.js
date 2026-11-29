@@ -7,16 +7,8 @@ import {reportError,notify} from '../../core/toast.js';
 import {ACTIVITY_CATEGORY_OPTIONS} from '../../shared/activity-taxonomy.js';
 
 const labels={R01:'南京综事活动发起与负责',R02:'南京博爱活动发起与负责',R03:'南京生命活动发起与负责',R04:'苏州活动发起与负责',R05:'南京终审',R06:'苏州终审',R11:'平台总权限'};
-const descriptions={
- R01:'范围：南京综事中心，以及下方选定的专项。可发起该范围活动；本人被指定为负责人时可管理报名和请假。此角色本身不授予终审或发布权限。',
- R02:'范围：南京博爱中心，以及下方选定的专项。可发起该范围活动；本人被指定为负责人时可管理报名和请假。此角色本身不授予终审或发布权限。',
- R03:'范围：南京生命中心，以及下方选定的专项。可发起该范围活动；本人被指定为负责人时可管理报名和请假。此角色本身不授予终审或发布权限。',
- R04:'范围：苏州现有活动类别。可在苏州发起活动；本人被指定为负责人时可管理报名和请假。当前覆盖苏州全部现有类别，不是按类别分别授权；不授予南京权限或终审权限。',
- R05:'范围：下方勾选的南京终审类别，必须至少选一项。可在该范围发起、管理活动，审批或退回申请，立即发布、定时发布、调整或取消定时发布，并承担时长终审。未选类别和苏州不在此角色范围内。',
- R06:'范围：苏州现有活动类别。可在该范围发起、管理活动，审批或退回申请，立即发布、定时发布、调整或取消定时发布，并承担时长终审；不授予南京权限。',
- R11:'范围：南京与苏州全部活动类别。可跨范围处理活动、审批、发布及报名等事务。仅允许配置给已核验的超级管理员；勾选本项不会把普通账号升级为超级管理员。',
-};
 const shortLabels={R01:'综事发起',R02:'博爱发起',R03:'生命发起',R04:'苏州发起',R05:'南京终审',R06:'苏州终审',R11:'平台总权限'};
+const roleDescriptions={R01:'本人被指定为负责人',R02:'本人被指定为负责人',R03:'本人被指定为负责人',R04:'本人被指定为负责人',R05:'时长终审',R06:'时长终审',R11:'仅平台总权限账号'};
 const directCentres={R01:['综事中心'],R02:['博爱中心'],R03:['生命中心'],R05:['综事中心','博爱中心','生命中心'],R11:['主席团专项','博爱中心','生命中心','综事中心','排班专项','一加助残专项','献血车专项']};
 const centreOrder=['主席团专项','博爱中心','生命中心','综事中心','排班专项','一加助残专项','献血车专项'];
 const externalCategories=['主席团专项','排班专项','一加助残专项','献血车专项'];
@@ -31,13 +23,21 @@ export async function configureWorkspaceRoles(onSaved){
   const overview=h('div',{class:'role-overview'});
   const editor=h('div',{class:'role-editor'});
   const feedback=h('div',{class:'role-inline-feedback','aria-live':'polite'});
-  const search=h('input',{class:'input role-search',type:'search',placeholder:'搜索姓名或账号 ID',value:filterText,'aria-label':'搜索姓名或账号 ID',on:{input:event=>{filterText=event.target.value.trim();renderRoster();}}});
+  const search=h('input',{class:'input role-search',type:'search',placeholder:'搜索姓名',value:filterText,'aria-label':'搜索负责人',on:{input:event=>{filterText=event.target.value.trim();renderRoster();}}});
   const centreFilter=h('div',{class:'role-filter-chips',role:'group','aria-label':'按中心筛选'});
   const personFor=item=>data.accounts.find(row=>row.id===item.accountId);
-  const nameFor=item=>personFor(item)?.name||item.accountId||'未命名人员';
+  const nameCounts=new Map();
+  for(const account of data.accounts){const name=account.name||'未命名负责人';nameCounts.set(name,(nameCounts.get(name)||0)+1);}
+  const nameOrdinals=new Map();
+  for(const account of [...data.accounts].sort((a,b)=>a.id.localeCompare(b.id))){
+   const name=account.name||'未命名负责人',next=(nameOrdinals.get(name)||0)+1;
+   nameOrdinals.set(name,next);
+  }
+  const displayName=row=>row?.name||'未命名负责人';
+  const nameFor=item=>displayName(personFor(item));
   const regionFor=item=>item.roles?.includes('R11')?'平台总权限':item.roles?.some(role=>['R04','R06'].includes(role))?'苏州':'南京';
   function availableAccounts(item){const used=new Set(assignments.filter(row=>row!==item).map(row=>row.accountId).filter(Boolean));return data.accounts.filter(row=>!used.has(row.id)||row.id===item.accountId);}
-  function accountLabel(row){return `${row.name}（${row.id}）${row.hasEventsScope===false?' · 缺少活动模块权限':''}`;}
+  function accountLabel(row){return displayName(row);}
   function centresFor(item){
    const centres=new Set();
    for(const role of item.roles||[])for(const centre of directCentres[role]||[])centres.add(centre);
@@ -55,21 +55,17 @@ export async function configureWorkspaceRoles(onSaved){
   const scopeWarning=()=>{
    const affected=assignments.filter(item=>item.accountId&&data.accounts.some(row=>row.id===item.accountId&&row.hasEventsScope===false));
    if(!affected.length)return null;
-   const scopes=(data.scopes||[]).join('、');
-   return notice(`有 ${affected.length} 条已配置账号缺少「活动管理」模块权限，保存会被服务端拒绝。请在平台账号表的「权限范围」中补上 events（可用范围：${scopes||'events 等'}），刷新后再核对；不要移除原有活动角色。`,{tone:'warning'});
+   return notice(`有 ${affected.length} 位负责人缺少「活动管理」模块权限，保存会被拒绝。请先在账号管理中补上该权限。`,{tone:'warning'});
   };
   const choice=(item,key,value,label,ariaLabel=label)=>{
    const checked=(item[key]||[]).includes(value);
-   const input=h('input',{type:'checkbox',checked,'aria-label':ariaLabel,on:{change:()=>{
+   const input=h('input',{type:'checkbox',checked,'aria-label':ariaLabel,'aria-description':roleDescriptions[value]||'',on:{change:()=>{
     const next=new Set(item[key]||[]);if(input.checked)next.add(value);else next.delete(value);
     item[key]=[...next];input.closest('.role-choice')?.classList.toggle('is-selected',input.checked);
     renderOverview();renderRoster();
    }}});
-   const help=descriptions[value];
-   const description=help?h('span',{class:'role-choice__help',text:help}):null;
-   if(description){description.id=`role-help-${value}`;input.setAttribute('aria-describedby',description.id);}
    return h('label',{class:['role-choice',checked?'is-selected':null].filter(Boolean)},input,
-    h('span',{class:'role-choice__text'},h('span',{class:'role-choice__label',text:label}),description));
+    h('span',{class:'role-choice__text'},h('span',{class:'role-choice__label',text:label})));
   };
   const choices=(item,key,entries,prefix='')=>h('div',{class:'role-choice-grid'},...entries.map(([value,label])=>choice(item,key,value,label,prefix?`${prefix} ${label}`:label)));
   function renderOverview(){
@@ -102,10 +98,10 @@ export async function configureWorkspaceRoles(onSaved){
    roster.replaceChildren(...[...groups].map(([centre,items])=>{
     const rows=items.map(item=>{
      const active=item===selected&&!addMode;
-     const select=()=>{selected=item;addMode=false;selectedRegion='';renderAll();flash(`已选中 ${nameFor(item)}，可在右侧编辑权限。`,'info');};
+     const select=()=>{selected=item;addMode=false;selectedRegion='';renderAll();};
      return h('div',{class:['role-person',active?'is-active':null].filter(Boolean),role:'option','aria-selected':String(active),tabindex:0,on:{click:select,keydown:event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();select();}}}},
       h('span',{class:'role-person__avatar',text:nameFor(item).slice(0,1),attrs:{'aria-hidden':'true'}}),
-      h('span',{class:'role-person__body'},h('b',{text:nameFor(item)}),h('small',{class:'t-caption',text:item.accountId||'待选择账号'}),h('span',{class:'role-person__scope',text:scopeSummary(item),attrs:{'aria-hidden':'true'}})),
+      h('span',{class:'role-person__body'},h('b',{text:nameFor(item)}),h('span',{class:'role-person__scope',text:scopeSummary(item),attrs:{'aria-hidden':'true'}})),
       personFor(item)?.hasEventsScope===false?h('span',{class:'role-person__alert',text:'缺少模块权限'}):null,
       h('span',{class:'role-person__edit',text:active?'编辑中':'配置'}));
     });
@@ -120,34 +116,34 @@ export async function configureWorkspaceRoles(onSaved){
     editor.replaceChildren(h('div',{class:'role-editor__empty'},h('h3',{text:'选择一位负责人'}),h('p',{class:'t-caption',text:'从左侧名单选择人员编辑权限，或点击「添加负责人」配置新账号。'})));return;
    }
    const item=selected;
-   const account=field({label:'平台账号',options:[{value:'',label:'请选择已验证管理账号'},...availableAccounts(item).map(row=>({value:row.id,label:accountLabel(row)}))],value:item.accountId,onInput:event=>{
+   const account=field({label:'人员',options:[{value:'',label:'请选择人员'},...availableAccounts(item).map(row=>({value:row.id,label:accountLabel(row)}))],value:item.accountId,onInput:event=>{
     const id=event.target.value;
     if(id&&assignments.some(row=>row!==item&&row.accountId===id)){event.target.value=item.accountId;notify.warning('该账号已配置活动权限','请从名单中选择对应人员修改。');return;}
     item.accountId=id;renderAll();flash(id?'账号已关联，请继续配置权限。':'已清空账号，请重新选择。',id?'success':'warning');
    }});
-   const region=field({label:'配置地区',options:[{value:'',label:'待选择'},...regions.map(row=>({value:row.value,label:row.label}))],value:selectedRegion,onInput:event=>{selectedRegion=event.target.value;renderEditor();flash(selectedRegion?'已切换编辑视图，原有授权保持不变。':'已收起地区权限。','info');}});
+   const region=field({label:'配置地区',options:[{value:'',label:'待选择'},...regions.map(row=>({value:row.value,label:row.label}))],value:selectedRegion,onInput:event=>{selectedRegion=event.target.value;renderEditor();}});
    const section=(title,description,content)=>h('div',{class:'role-editor__section'},h('div',{class:'role-editor__head'},h('h4',{text:title}),description?h('p',{class:'t-caption',text:description}):null),content);
    const scope=h('div',{class:'role-editor__sections'},
-    section('平台账号','姓名仅用于展示，请按账号 ID 核对。',account),
-    section('配置地区','南京与苏州可分别配置；切换地区不会删除另一地区的权限。',region));
+    section('人员',null,account),
+    section('配置地区','切换地区不会删除已有权限。',region));
    if(selectedRegion==='nanjing'){
     scope.append(
-     section('活动发起与负责','对应中心自动纳入可发起范围；南京终审角色同时赋予对应范围的发起与审批权限。',choices(item,'roles',[['R01',labels.R01],['R02',labels.R02],['R03',labels.R03],['R05',labels.R05]],'角色')),
-     section('审批与发布范围（南京终审）','终审至少选择一个类别；主任团提交活动后直接进入对应终审。',choices(item,'finalCategories',ACTIVITY_CATEGORY_OPTIONS.map(value=>[value,value]),'终审类别')),
-     section('专项活动发起与负责范围','下列专项须同时具有上方南京活动发起角色。',choices(item,'initialCategories',externalCategories.map(value=>[value,value]),'专项类别')));
+     section('活动发起与负责',null,choices(item,'roles',[['R01',labels.R01],['R02',labels.R02],['R03',labels.R03],['R05',labels.R05]],'角色')),
+     section('审批与发布范围',null,choices(item,'finalCategories',ACTIVITY_CATEGORY_OPTIONS.map(value=>[value,value]),'终审类别')),
+     section('专项活动范围',null,choices(item,'initialCategories',externalCategories.map(value=>[value,value]),'专项类别')));
    }else if(selectedRegion==='suzhou'){
-    scope.append(section('苏州权限','苏州发起角色覆盖现有苏州类别；终审角色用于审批和发布。',choices(item,'roles',[['R04',labels.R04],['R06',labels.R06]],'角色')));
-   }else scope.append(h('p',{class:'t-caption',text:'请先选择地区，再查看或编辑对应权限。已有授权保持不变。'}));
-   scope.append(section('跨地区管理权限','仅可授予已核验的超级管理员；勾选不会改变账号身份。',choices(item,'roles',[['R11',labels.R11]])));
+    scope.append(section('苏州权限',null,choices(item,'roles',[['R04',labels.R04],['R06',labels.R06]],'角色')));
+   }else scope.append(h('p',{class:'role-editor__placeholder',text:'选择地区后配置权限。'}));
+   scope.append(section('平台总权限',null,choices(item,'roles',[['R11',labels.R11]],'角色')));
    const original=assignments.find(row=>row.accountId===item.accountId&&row!==item);
    const remove=button({label:'移除该负责人',variant:'danger',onClick:async()=>{
     if(busy)return;
-    const name=nameFor(item),confirmed=await confirmAction({title:'移除该负责人的活动权限？',description:`${name}（${item.accountId||'未选择账号'}）的全部活动权限将从本次保存中移除，其他负责人不受影响。`,confirmLabel:'移除权限',tone:'danger'});
+    const name=nameFor(item),confirmed=await confirmAction({title:'移除该负责人的活动权限？',description:`${name} 的全部活动权限将从本次保存中移除。`,confirmLabel:'移除权限',tone:'danger'});
     if(!confirmed)return;
     assignments=assignments.filter(row=>row!==item);selected=assignments[0]||null;selectedRegion='';renderAll();flash(`已从待保存配置中移除 ${name}，保存后生效。`,'warning');
    }});
    editor.replaceChildren(
-    h('div',{class:'role-editor__header'},h('div',{class:'stack-1'},h('h3',{text:nameFor(item)}),h('p',{class:'t-caption',text:item.accountId||'尚未选择账号'})),remove),
+    h('div',{class:'role-editor__header'},h('div',{class:'stack-1'},h('h3',{text:nameFor(item)})),remove),
     scope,
     ...(original?[notice('该账号已有配置条目，请勿重复添加。',{tone:'warning'})]:[]));
   }
@@ -167,13 +163,11 @@ export async function configureWorkspaceRoles(onSaved){
   }});
   add.classList.add('role-add-button');
   renderAll();
-  modal=openModal({title:'活动权限与负责人配置',width:1120,body:h('div',{class:'role-workspace'},
-   h('header',{class:'role-workspace__head'},h('p',{class:'t-caption',text:'按中心或组织分组查看现有负责人；选中人员后再配置地区、发起与终审范围。角色可叠加，一名负责人可以同时出现在多个分组中。'})),
+   modal=openModal({title:'活动权限与负责人配置',width:1360,body:h('div',{class:'role-workspace'},
    h('div',{class:'role-workspace__summary'},overview,h('div',{class:'role-workspace__add'})),
-   scopeWarning(),data.legacyRows?notice(`保留 ${data.legacyRows} 条旧地区配置；同账号的新角色将替代该账号的旧活动范围。`,{tone:'warning'}):null,
+   scopeWarning(),data.legacyRows?notice(`已保留 ${data.legacyRows} 条旧地区配置；同账号的新角色将替代旧范围。`,{tone:'warning'}):null,
    h('div',{class:'role-workspace__body'},h('section',{class:'role-sidebar','aria-label':'人员分组'},h('div',{class:'role-sidebar__head'},h('h3',{text:'按中心／组织查看'}),search),centreFilter,roster),editor),
-   feedback,
-   notice('角色可叠加，权限取已授予范围的并集。活动是否可操作还取决于账号启用、邮箱验证、活动管理模块权限及当前阶段；此处不修改账号身份或其他模块权限。',{tone:'neutral'})),
+   feedback),
   footer:[button({label:'取消',onClick:()=>modal.close()}),add,save]});modal.setCloseGuard(()=>committed||!busy);
   const summaryAdd=button({label:'添加负责人',iconName:'plus',onClick:()=>add.click()});
   summaryAdd.classList.add('role-add-button');

@@ -11,7 +11,7 @@ test('super-admin role editor binds stable accounts and sends exact centre scope
  await page.getByRole('button',{name:'活动权限与负责人配置',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'活动权限与负责人配置',exact:true});
  await dialog.locator('.role-workspace__summary').getByRole('button',{name:'添加负责人',exact:true}).click();
- const trigger=dialog.locator('.role-editor').getByRole('combobox',{name:'平台账号',exact:true});await trigger.click();await page.getByRole('option',{name:'合成分管主席（synthetic-chair）',exact:true}).click();
+ const trigger=dialog.locator('.role-editor').getByRole('combobox',{name:'人员',exact:true});await trigger.click();await page.getByRole('option',{name:'合成分管主席',exact:true}).click();
  const initialRegion=dialog.locator('.role-editor').getByRole('combobox',{name:'配置地区',exact:true});await expect(initialRegion).toContainText('待选择');await initialRegion.click();await page.getByRole('option',{name:'南京主任团／主席团',exact:true}).click();
  await dialog.locator('.role-editor').getByRole('checkbox',{name:'角色 南京终审',exact:true}).check();
  await dialog.locator('.role-editor').getByRole('checkbox',{name:'终审类别 生命中心',exact:true}).check();
