@@ -981,6 +981,60 @@
 .service-roster-search .field { flex:1; }
 .roster-more summary { padding:8px; cursor:pointer; font-size:13px; }
 .field-inspector .hours-fields > :not([data-hour-field]) { grid-column:1/-1; }
+
+/* 服务明细：把连续大表单拆为按任务分组的记录卡，字段仍沿用共享 field vocabulary。 */
+.service-detail-dialog.form-workspace{width:min(960px,100vw)}
+.service-detail-editor{display:grid;gap:var(--s5);min-width:0;padding:var(--s5) var(--s6) var(--s6);background:var(--bg-sunken)}
+.service-detail-editor>.notice{margin:0}
+.service-detail-identity{display:flex;align-items:center;justify-content:space-between;gap:var(--s5);min-width:0;padding:var(--s4) var(--s5);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
+.service-detail-identity__main{display:grid;gap:var(--s1);min-width:0}
+.service-detail-identity__name{margin:0;font-family:var(--font-sans);font-size:var(--fs-h3);font-weight:var(--fw-semibold);line-height:var(--lh-snug);color:var(--text-primary);overflow-wrap:anywhere}
+.service-detail-identity__meta{margin:0;font-size:var(--fs-secondary);line-height:var(--lh-normal);color:var(--text-secondary);overflow-wrap:anywhere}
+.service-detail-identity__stats{display:flex;flex-wrap:wrap;gap:var(--s4);margin:0;flex:0 1 auto}
+.service-detail-identity__stats>div{display:grid;gap:2px;min-width:88px}
+.service-detail-identity__stats dt{font-size:var(--fs-label);line-height:var(--lh-normal);color:var(--text-secondary)}
+.service-detail-identity__stats dd{margin:0;font-size:var(--fs-body);font-weight:var(--fw-semibold);line-height:var(--lh-snug);color:var(--text-primary);font-variant-numeric:tabular-nums}
+.service-detail-record{display:grid;gap:var(--s4);min-width:0;padding:var(--s5);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
+.service-detail-record+.service-detail-record{margin-top:var(--s1)}
+.service-detail-record__head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--border)}
+.service-detail-record__title{display:grid;gap:var(--s1);min-width:0}
+.service-detail-record__index{font-size:var(--fs-label);font-weight:var(--fw-semibold);line-height:var(--lh-normal);color:var(--accent)}
+.service-detail-record__date{margin:0;font-family:var(--font-sans);font-size:var(--fs-title);font-weight:var(--fw-semibold);line-height:var(--lh-snug);color:var(--text-primary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.service-detail-record__event{margin:0;font-size:var(--fs-secondary);line-height:var(--lh-normal);color:var(--text-secondary)}
+.service-detail-record__head>.badge{flex:none}
+.service-detail-record__revision{margin:0;padding-top:var(--s3);border-top:1px solid var(--border);font-size:var(--fs-caption);line-height:var(--lh-normal);color:var(--text-muted);overflow-wrap:anywhere}
+.service-detail-record .hours-fields,.service-detail-dialog .hours-fields{display:grid;gap:var(--s4);min-width:0}
+.service-detail-dialog .hours-fields>.hours-fields__section{padding:0;border:0;background:transparent}
+.service-detail-dialog .hours-fields>.hours-fields__section+.hours-fields__section{padding-top:var(--s4);border-top:1px solid var(--border)}
+.service-detail-dialog .hours-fields>.hours-fields__section:first-child{padding-top:0}
+.hours-fields__section{display:grid;gap:var(--s3);min-width:0}
+.hours-fields__heading{margin:0;padding-bottom:var(--s2);border-bottom:1px solid var(--border);font-family:var(--font-sans);font-size:var(--fs-title);font-weight:var(--fw-semibold);line-height:var(--lh-snug);color:var(--text-primary)}
+.hours-fields__hours{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3);align-items:start}
+.hours-fields__hours>.field{min-width:0}
+.hours-fields__hours input{font-variant-numeric:tabular-nums;text-align:center}
+.hours-fields__section>.field,.hours-fields__section>.service-date-field{min-width:0}
+.hours-fields .field__label,.hours-fields .service-date-field>.field__label{font-size:var(--fs-secondary);font-weight:var(--fw-semibold);color:var(--text-primary)}
+.hours-fields .field__req{font-size:var(--fs-label);font-weight:var(--fw-medium)}
+.hours-fields .field__hint{font-family:var(--font-sans);font-size:var(--fs-caption);line-height:var(--lh-normal);color:var(--text-secondary)}
+.hours-fields textarea{min-height:92px;resize:vertical;line-height:var(--lh-normal)}
+.hours-fields .service-date-field{gap:var(--s2)}
+.hours-fields .service-date-line{gap:var(--s2)}
+.hours-fields .service-date-line>span{flex:0 0 64px;font-size:var(--fs-secondary);color:var(--text-secondary)}
+.hours-fields .service-date-field>.btn{min-height:var(--control-h,40px)}
+.service-detail-readonly{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);margin:0}
+.service-detail-readonly>div{display:grid;gap:var(--s1);min-width:0;padding:var(--s3);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-muted)}
+.service-detail-readonly dt{font-size:var(--fs-label);color:var(--text-secondary)}
+.service-detail-readonly dd{margin:0;font-size:var(--fs-body);line-height:var(--lh-normal);color:var(--text-primary);overflow-wrap:anywhere}
+.service-detail-dialog .drawer__foot>.btn{flex:0 0 220px;min-height:44px}
+@media(max-width:720px){
+ .service-detail-editor{padding:var(--s3) var(--s3) var(--s5);gap:var(--s4)}
+ .service-detail-identity{flex-direction:column;align-items:stretch;gap:var(--s3)}
+ .service-detail-identity__stats{gap:var(--s3)}
+ .service-detail-identity__stats>div{flex:1 1 90px}
+ .service-detail-record{padding:var(--s4);gap:var(--s3)}
+ .hours-fields__hours,.service-detail-readonly{grid-template-columns:minmax(0,1fr)}
+ .service-detail-dialog .drawer__foot>.btn{flex:1 1 100%}
+}
 @media(max-width:600px) {
   .activity-center:has(.is-service-stage) > .pagehead .pagehead__text, .activity-center:has(.is-service-stage) .activity-summary { display:none; }
   .activity-center:has(.is-service-stage) > .pagehead { margin:0; padding:0; min-height:0; }
