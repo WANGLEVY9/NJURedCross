@@ -3045,9 +3045,7 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
 .console .modal:has(.role-workspace)>.modal__body{padding:0;display:flex;flex-direction:column;gap:0;min-height:0;overflow:hidden}
 .console .modal:has(.role-workspace)>.modal__foot{justify-content:flex-end;flex-wrap:wrap}
 .console .modal:has(.role-workspace)>.modal__foot>.btn{min-height:40px}
-.role-workspace{display:flex;flex-direction:column;gap:0;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain}
-.role-workspace__body{min-height:min-content;flex:1 0 auto}
-.role-workspace__body>* {min-width:0}
+.role-workspace{display:flex;flex-direction:column;gap:0;min-height:0;min-width:0;flex:1;overflow:hidden}
 .role-workspace__head{padding:var(--s4) var(--s5) 0}
 .role-workspace__head p{margin:0;font-size:var(--fs-secondary);line-height:var(--lh-normal);color:var(--text-secondary)}
 .role-workspace__summary{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:var(--s4) var(--s5)}
@@ -3061,7 +3059,7 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
 .role-overview__item>span{font-size:var(--fs-caption);color:var(--text-secondary)}
 .role-overview__item>strong{font-family:var(--font-sans);font-size:var(--fs-title);font-weight:var(--fw-semibold);color:var(--text-primary);font-variant-numeric:tabular-nums}
 .role-overview__item.is-alert>strong{color:var(--warning)}
-.role-workspace__body{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:0;min-height:420px;overflow:hidden;border-block:1px solid var(--border)}
+.role-workspace__body{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:0;min-height:0;flex:1;overflow:hidden;border-block:1px solid var(--border)}
 .role-sidebar{display:flex;flex-direction:column;gap:var(--s3);min-width:0;min-height:0;padding:var(--s4);border-right:1px solid var(--border);background:var(--surface-muted)}
 .role-sidebar__head{display:grid;gap:var(--s2)}
 .role-sidebar__head h3{margin:0;font-family:var(--font-sans);font-size:var(--fs-secondary);font-weight:var(--fw-semibold);color:var(--text-primary)}
@@ -3125,8 +3123,9 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
 @media(max-width:900px){
  .console .modal:has(.role-workspace){width:calc(100vw - var(--s4))}
  .role-workspace__summary{flex-wrap:wrap}
+ .role-workspace{overflow-y:auto;overscroll-behavior:contain}
  .role-workspace__body{grid-template-columns:minmax(0,1fr)}
- .role-workspace__body{overflow:visible;flex:none;min-height:0}
+ .role-workspace__body{overflow:visible;flex:0 0 auto;min-height:min-content}
  .role-sidebar{border-right:0;border-bottom:1px solid var(--border)}
  .role-roster{height:240px;min-height:240px}
  .role-editor__sections{padding:var(--s4)}
