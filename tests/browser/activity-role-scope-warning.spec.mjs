@@ -7,7 +7,7 @@ test('role settings explain a configured account with a missing events scope',as
  await page.getByRole('button',{name:'活动权限与负责人配置',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'活动权限与负责人配置',exact:true});
  await expect(dialog.getByText('缺少「活动管理」模块权限')).toBeVisible();
- await expect(dialog.locator('details.activity-role-entry')).toContainText('合成主任');
- await expect(dialog.locator('details.activity-role-entry')).toContainText('缺少活动模块权限');
+ await expect(dialog.locator('.role-person')).toContainText('合成主任');
+ await expect(dialog.locator('.role-person')).toContainText('缺少模块权限');
  await expect(dialog.getByText('请选择平台账号')).toHaveCount(0);
 });

@@ -340,11 +340,14 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
     renderTable(); search.input.focus();
   } });
   if(bloodBoard)resetFilters.classList.add('blood-clear-filters');
+  resetFilters.classList.add('service-reset-filters');
   const sort = field({ label: '排列方式', value: state.sort, options: [{ value: 'time', label: '报名时间' }, { value: 'name', label: '姓名' }, { value: 'id', label: '学号' }], onInput: e => { state.sort = e.target.value; renderTable(); } });
-  const sortDirection = button({ label: state.sortDirection === 'asc' ? '升序 ↑' : '降序 ↓', variant: 'secondary', onClick: () => {
+  if(!bloodBoard)sort.classList.add('service-sort-field');
+  const sortDirection = button({ label: state.sortDirection === 'asc' ? '升序 ↑' : '降序 ↓', variant: 'secondary', iconName: 'sortArrow', onClick: () => {
     state.sortDirection = state.sortDirection === 'asc' ? 'desc' : 'asc';
     sortDirection.querySelector('span').textContent = state.sortDirection === 'asc' ? '升序 ↑' : '降序 ↓'; renderTable();
   } });
+  sortDirection.classList.add('service-sort-toggle');
   primary = button({ label: '确认签到并录入', variant: 'primary', onClick: save });
   selectedText = h('span', { text: '已选 0 人', 'aria-live': 'polite' });
   const pending = ledger.filter(row => row['状态'] === '待批准').length;
@@ -353,13 +356,19 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
     null),
     h('div', { class: 'service-primary-actions' }, bloodBoard?.switcher, onNavigate&&!bloodBoard ? button({ label: '去审核时长 →', onClick: () => onNavigate('hours') }) : null)));
   const pendingCount = hoursReadiness(registrations, ledger, event.hoursSubmission||{absences:event.bloodAbsences}).pending.length;
-  node.append(h('p', { class: 'service-counts', text: `待处理 ${pendingCount} 人 · 已录入 ${pending + approved.length} 人。` }));
+  node.append(h('div', { class: 'service-workflow-summary', 'aria-label': '签到处理概览' },
+    h('div', { class: 'service-workflow-summary__item' }, h('span', { class: 'service-workflow-summary__label', text: '待处理' }), h('strong', { class: 'service-workflow-summary__value', text: `${pendingCount} 人` })),
+    h('div', { class: 'service-workflow-summary__item' }, h('span', { class: 'service-workflow-summary__label', text: '已录入' }), h('strong', { class: 'service-workflow-summary__value', text: `${pending + approved.length} 人` })),
+    h('div', { class: 'service-workflow-summary__item' }, h('span', { class: 'service-workflow-summary__label', text: '当前环节' }), h('strong', { class: 'service-workflow-summary__value', text: '签到与初审' }))));
   selectVisible = button({ label: '全选当前名单', variant: 'secondary', onClick: () => { if (busy) return; for (const item of visible.filter(row => row.enabled)) state.selected.add(item.id); renderTable(); } });
   clearSelection = button({ label: '取消选择', variant: 'ghost', onClick: () => { state.selected.clear(); renderTable(); } });
   bulkEdit = button({ label: '批量修改', variant: 'secondary', onClick: editSelected });
   bulkEdit.classList.add('service-edit-button');
-  node.append(h('div', { class: 'service-table-operations' },
-    h('div', { class: 'service-tools service-tools--attendance service-context-filters' }, search, dateFilter, bloodBoard?null:positionFilter, bloodBoard?null:sessionFilter, registrationFilter, filter, resetFilters, bloodBoard?boardTools:h('details', { class: 'service-sort-options' }, h('summary', { text: '调整排列' }), sort, sortDirection)),
+  const filterFields = h('div', { class: 'service-filter-fields' }, search, dateFilter, bloodBoard?null:positionFilter, bloodBoard?null:sessionFilter, registrationFilter, filter);
+  const filterActions = h('div', { class: 'service-filter-actions' }, resetFilters, bloodBoard?boardTools:h('details', { class: 'service-sort-options' }, h('summary', { text: '调整排列' }), sort, sortDirection));
+  node.append(h('section', { class: 'service-table-operations service-filter-panel', 'aria-label': '签到记录筛选' },
+    h('div', { class: 'service-filter-panel__head' }, h('h4', { text: '筛选记录' }), h('p', { text: '按人员、日期、场次和状态缩小核对范围' })),
+    h('div', { class: 'service-tools service-tools--attendance service-context-filters' }, filterFields, filterActions),
     ), memberFeedback, feedback, h('div', { class: 'service-selection-tools service-attendance-actions', 'aria-label':'初审批量操作' }, selectedText, selectVisible, clearSelection, bulkEdit, primary), content);
   failurePanel(state.result);
   renderTable();

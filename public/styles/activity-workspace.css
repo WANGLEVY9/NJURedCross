@@ -831,6 +831,50 @@ details.service-tools:not([open])>:not(summary){display:none}
 .activity-registration-content>.row-2>.search-field{flex:0 1 320px;max-width:100%}
 .registry-table table{width:100%;border-collapse:collapse;white-space:nowrap}
 .registry-table .registry-empty{text-align:center;padding:28px;color:var(--text-secondary)}
+
+/* 长期登记项目：阶段导航、项目概览、记录筛选与终审表格共用一套操作层级。 */
+.special-registry-workspace{display:flex;flex-direction:column;min-height:0}
+.registry-workspace-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s5);padding:var(--s4) var(--s5);border-bottom:1px solid var(--border);background:var(--surface)}
+.registry-workspace-head__identity{display:grid;gap:var(--s1);min-width:0}
+.registry-workspace-head__kind{font-size:var(--fs-label);font-weight:var(--fw-semibold);line-height:var(--lh-normal);color:var(--text-secondary)}
+.registry-workspace-head h2{margin:0;font-family:var(--font-sans);font-size:var(--fs-h2);font-weight:var(--fw-semibold);line-height:var(--lh-snug);color:var(--text-primary);overflow-wrap:anywhere}
+.registry-workspace-head p{margin:0;font-size:var(--fs-secondary);line-height:var(--lh-normal);color:var(--text-secondary)}
+.registry-workspace-head__state{flex:none;padding-top:var(--s1)}
+.registry-stage-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);padding:var(--s3) var(--s5);border-bottom:1px solid var(--border);background:var(--surface-muted)}
+.registry-stage-nav__spacer{flex:1 1 auto}
+.registry-stage-nav>.btn{min-height:40px;font-size:var(--fs-secondary);white-space:nowrap}
+.registry-stage-nav>.btn[aria-pressed=false]{border-color:transparent;background:transparent;color:var(--text-secondary);font-weight:var(--fw-medium)}
+.registry-stage-nav>.btn[aria-pressed=true]{border-color:var(--border-strong);background:var(--surface);color:var(--text-primary);font-weight:var(--fw-semibold);box-shadow:var(--e1)}
+.registry-stage-nav>.btn:not([role=tab]){color:var(--text-secondary)}
+.registry-stage-content{padding:var(--s5)}
+.registry-workspace-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;background:var(--border)}
+.registry-workspace-summary__item{display:grid;gap:var(--s1);padding:var(--s4);background:var(--surface)}
+.registry-workspace-summary__item span{font-size:var(--fs-secondary);font-weight:var(--fw-medium);color:var(--text-secondary)}
+.registry-workspace-summary__item strong{font-family:var(--font-sans);font-size:var(--fs-h3);font-weight:var(--fw-semibold);color:var(--text-primary);font-variant-numeric:tabular-nums}
+.registry-records-tools{display:grid;gap:var(--s3)}
+.registry-records-tools__primary{display:grid;grid-template-columns:minmax(220px,1fr) auto auto;align-items:end;gap:var(--s3)}
+.registry-records-tools__decisions{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.registry-records-tools__decisions:empty{display:none}
+.registry-records-tools .btn{min-height:40px;font-size:var(--fs-secondary)}
+.special-registry-workspace .registry-table{border:1px solid var(--border);border-radius:var(--r-lg);overflow:auto}
+.special-registry-workspace .registry-table table{font-size:var(--fs-body);color:var(--text-primary);white-space:normal}
+.special-registry-workspace .registry-table th{padding:var(--s3) var(--s4);font-size:var(--fs-secondary);font-weight:var(--fw-semibold);color:var(--text-primary);background:var(--surface-muted);white-space:nowrap}
+.special-registry-workspace .registry-table td{padding:var(--s3) var(--s4);font-size:var(--fs-body);line-height:var(--lh-normal);color:var(--text-primary);white-space:normal;overflow-wrap:anywhere}
+.special-registry-workspace .registry-table .btn{min-height:36px;font-size:var(--fs-secondary)}
+.special-registry-workspace .service-workflow-summary,.special-registry-workspace .service-filter-panel{margin-top:0}
+.special-registry-workspace .service-filter-panel{border-radius:var(--r-lg)}
+.special-registry-workspace .service-filter-panel__head{margin-bottom:0}
+.special-registry-workspace .service-filter-fields{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.special-registry-workspace .service-table-scroll--review{border-radius:var(--r-lg)}
+@media(max-width:960px){
+ .registry-workspace-head{flex-direction:column;gap:var(--s3);padding:var(--s4)}
+ .registry-stage-nav{padding:var(--s3) var(--s4)}
+ .registry-stage-nav__spacer{flex-basis:100%;height:0}
+ .registry-stage-content{padding:var(--s4)}
+ .registry-workspace-summary{grid-template-columns:minmax(0,1fr)}
+ .registry-records-tools__primary{grid-template-columns:minmax(0,1fr)}
+ .registry-records-tools__primary>.btn{width:100%}
+}
 @media(max-width:640px){.activity-registration-content>.row-2>.search-field{flex-basis:100%}}
 .blood-card-grid.special-schedule-grid.recurring-duty-grid{width:100%;min-width:640px;grid-template-columns:repeat(var(--schedule-columns),minmax(0,1fr))}
 .blood-card-grid.special-schedule-grid.recurring-duty-grid.is-selecting{grid-template-columns:44px repeat(var(--schedule-columns),minmax(0,1fr))}

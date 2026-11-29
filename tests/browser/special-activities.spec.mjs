@@ -28,7 +28,7 @@ test('completed-service registration uploads proof and preserves time and positi
  await page.screenshot({path:test.info().outputPath('registry-form.png'),fullPage:true});
  await page.goto('/console/events?event='+manifest.provinceId);
  await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
- await expect(page.locator('.registry-summary')).toContainText('登记记录');
+ await expect(page.locator('.registry-workspace-summary')).toContainText('登记记录');
  await expect(page.getByRole('searchbox',{name:'搜索登记记录'})).toBeVisible();
  await expect(page.getByRole('cell',{name:'09:30–13:30',exact:true}).first()).toBeVisible();
  await page.getByRole('searchbox',{name:'搜索登记记录'}).fill('大行宫');
