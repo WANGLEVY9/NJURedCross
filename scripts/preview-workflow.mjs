@@ -32,6 +32,7 @@ import {createApprovalRouting} from '../lib/events/approval-routing.js';
 import {createMutationQueue} from '../lib/events/safety.js';
 import {ACTIVITY_CATEGORY_OPTIONS} from '../public/app/shared/activity-taxonomy.js';
 import {compileWorkspaceRoleAssignments,withWorkspaceSuperAdmins} from '../lib/events/workspace-role-policy.js';
+import {roleSettingsAccounts} from '../lib/events/workspace-role-store.js';
 import {ORDINARY_GROUP_TABLE} from '../lib/events/ordinary-groups.js';
 import {openWorkspaceDraftStore} from '../lib/events/workspace-draft-store.js';
 import {createWorkspaceDrafts} from '../lib/events/workspace-drafts.js';
@@ -89,7 +90,7 @@ const approvalAccounts=[...Object.values(demoApprovers).map(a=>({accountId:a.id,
 let previewRoleSettings={version:0,assignments:[]};
 const previewRoleAccounts=()=>approvalAccounts.map(row=>({...row,emailVerified:true,email:`${row.accountId}@example.test`}));
 function assertPreviewRoleAdmin(actor){if(actor!=='synthetic-super')throw Object.assign(new Error('仅平台总权限管理员可以分配活动权限'),{statusCode:403});}
-const previewRoleStore={settings:async actor=>{assertPreviewRoleAdmin(actor);return {...structuredClone(previewRoleSettings),accounts:previewRoleAccounts().map(row=>({id:row.accountId,name:row.realName})),legacyRows:0};},save:async(actor,body)=>{
+const previewRoleStore={settings:async actor=>{assertPreviewRoleAdmin(actor);return {...structuredClone(previewRoleSettings),accounts:roleSettingsAccounts(previewRoleAccounts(),previewRoleSettings.assignments),legacyRows:0};},save:async(actor,body)=>{
  assertPreviewRoleAdmin(actor);if(body.version!==previewRoleSettings.version)throw Object.assign(new Error('活动权限配置已变化'),{statusCode:409});
  const rows=compileWorkspaceRoleAssignments(body.assignments,previewRoleAccounts(),{validateAccounts:true});
  previewRoleSettings={version:body.version+1,assignments:structuredClone(body.assignments)};
