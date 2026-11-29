@@ -51,16 +51,16 @@ export async function configureWorkspaceRoles(onSaved){
    return [...roles,...categories].join(' · ')||'尚未配置权限';
   }
   function flash(text,tone='success'){feedback.replaceChildren(notice(text,{tone}));}
-  function syncAccountChoices(){add.disabled=busy||uncertain||!data.accounts.some(account=>!assignments.some(item=>item.accountId===account.id));}
+  function syncAccountChoices(){add.disabled=busy||uncertain||!data.accounts.some(account=>!assignments.some(item=>item.accountId===account.id));syncAddButtons();}
   const scopeWarning=()=>{
    const affected=assignments.filter(item=>item.accountId&&data.accounts.some(row=>row.id===item.accountId&&row.hasEventsScope===false));
    if(!affected.length)return null;
    const scopes=(data.scopes||[]).join('、');
    return notice(`有 ${affected.length} 条已配置账号缺少「活动管理」模块权限，保存会被服务端拒绝。请在平台账号表的「权限范围」中补上 events（可用范围：${scopes||'events 等'}），刷新后再核对；不要移除原有活动角色。`,{tone:'warning'});
   };
-  const choice=(item,key,value,label)=>{
+  const choice=(item,key,value,label,ariaLabel=label)=>{
    const checked=(item[key]||[]).includes(value);
-   const input=h('input',{type:'checkbox',checked,'aria-label':label,on:{change:()=>{
+   const input=h('input',{type:'checkbox',checked,'aria-label':ariaLabel,on:{change:()=>{
     const next=new Set(item[key]||[]);if(input.checked)next.add(value);else next.delete(value);
     item[key]=[...next];input.closest('.role-choice')?.classList.toggle('is-selected',input.checked);
     renderOverview();renderRoster();
@@ -69,10 +69,9 @@ export async function configureWorkspaceRoles(onSaved){
    const description=help?h('span',{class:'role-choice__help',text:help}):null;
    if(description){description.id=`role-help-${value}`;input.setAttribute('aria-describedby',description.id);}
    return h('label',{class:['role-choice',checked?'is-selected':null].filter(Boolean)},input,
-    h('span',{class:'role-choice__box',attrs:{'aria-hidden':'true'}}),
     h('span',{class:'role-choice__text'},h('span',{class:'role-choice__label',text:label}),description));
   };
-  const choices=(item,key,entries)=>h('div',{class:'role-choice-grid'},...entries.map(([value,label])=>choice(item,key,value,label)));
+  const choices=(item,key,entries,prefix='')=>h('div',{class:'role-choice-grid'},...entries.map(([value,label])=>choice(item,key,value,label,prefix?`${prefix} ${label}`:label)));
   function renderOverview(){
    const people=assignments.filter(item=>item.accountId).length;
    const centres=new Set(assignments.flatMap(item=>item.accountId?centresFor(item):[])).size;
@@ -105,8 +104,8 @@ export async function configureWorkspaceRoles(onSaved){
      const active=item===selected&&!addMode;
      const select=()=>{selected=item;addMode=false;selectedRegion='';renderAll();flash(`已选中 ${nameFor(item)}，可在右侧编辑权限。`,'info');};
      return h('div',{class:['role-person',active?'is-active':null].filter(Boolean),role:'option','aria-selected':String(active),tabindex:0,on:{click:select,keydown:event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();select();}}}},
-      h('span',{class:'role-person__avatar',text:nameFor(item).slice(0,1)}),
-      h('span',{class:'role-person__body'},h('b',{text:nameFor(item)}),h('small',{class:'t-caption',text:item.accountId||'待选择账号'}),h('span',{class:'role-person__scope',text:scopeSummary(item)})),
+      h('span',{class:'role-person__avatar',text:nameFor(item).slice(0,1),attrs:{'aria-hidden':'true'}}),
+      h('span',{class:'role-person__body'},h('b',{text:nameFor(item)}),h('small',{class:'t-caption',text:item.accountId||'待选择账号'}),h('span',{class:'role-person__scope',text:scopeSummary(item),attrs:{'aria-hidden':'true'}})),
       personFor(item)?.hasEventsScope===false?h('span',{class:'role-person__alert',text:'缺少模块权限'}):null,
       h('span',{class:'role-person__edit',text:active?'编辑中':'配置'}));
     });
@@ -133,11 +132,11 @@ export async function configureWorkspaceRoles(onSaved){
     section('配置地区','南京与苏州可分别配置；切换地区不会删除另一地区的权限。',region));
    if(selectedRegion==='nanjing'){
     scope.append(
-     section('活动发起与负责','对应中心自动纳入可发起范围；专项须同时勾选对应中心角色。',choices(item,'roles',[['R01',labels.R01],['R02',labels.R02],['R03',labels.R03]])),
-     section('审批与发布范围（南京终审）','终审至少选择一个类别；主任团提交活动后直接进入对应终审。',choices(item,'finalCategories',ACTIVITY_CATEGORY_OPTIONS.map(value=>[value,value]))),
-     section('专项活动发起与负责范围','下列专项须同时具有上方南京活动发起角色。',choices(item,'initialCategories',externalCategories.map(value=>[value,value]))));
+     section('活动发起与负责','对应中心自动纳入可发起范围；南京终审角色同时赋予对应范围的发起与审批权限。',choices(item,'roles',[['R01',labels.R01],['R02',labels.R02],['R03',labels.R03],['R05',labels.R05]],'角色')),
+     section('审批与发布范围（南京终审）','终审至少选择一个类别；主任团提交活动后直接进入对应终审。',choices(item,'finalCategories',ACTIVITY_CATEGORY_OPTIONS.map(value=>[value,value]),'终审类别')),
+     section('专项活动发起与负责范围','下列专项须同时具有上方南京活动发起角色。',choices(item,'initialCategories',externalCategories.map(value=>[value,value]),'专项类别')));
    }else if(selectedRegion==='suzhou'){
-    scope.append(section('苏州权限','苏州发起角色覆盖现有苏州类别；终审角色用于审批和发布。',choices(item,'roles',[['R04',labels.R04],['R06',labels.R06]])));
+    scope.append(section('苏州权限','苏州发起角色覆盖现有苏州类别；终审角色用于审批和发布。',choices(item,'roles',[['R04',labels.R04],['R06',labels.R06]],'角色')));
    }else scope.append(h('p',{class:'t-caption',text:'请先选择地区，再查看或编辑对应权限。已有授权保持不变。'}));
    scope.append(section('跨地区管理权限','仅可授予已核验的超级管理员；勾选不会改变账号身份。',choices(item,'roles',[['R11',labels.R11]])));
    const original=assignments.find(row=>row.accountId===item.accountId&&row!==item);
@@ -150,7 +149,7 @@ export async function configureWorkspaceRoles(onSaved){
    editor.replaceChildren(
     h('div',{class:'role-editor__header'},h('div',{class:'stack-1'},h('h3',{text:nameFor(item)}),h('p',{class:'t-caption',text:item.accountId||'尚未选择账号'})),remove),
     scope,
-    original?notice('该账号已有配置条目，请勿重复添加。',{tone:'warning'}):null);
+    ...(original?[notice('该账号已有配置条目，请勿重复添加。',{tone:'warning'})]:[]));
   }
   function renderAll(){renderOverview();renderRoster();renderEditor();syncAccountChoices();}
   const save=button({label:'保存活动权限',variant:'primary',onClick:async()=>{
@@ -159,12 +158,14 @@ export async function configureWorkspaceRoles(onSaved){
    catch(error){uncertain=!error.status||error.status>=500;reportError(error,'权限配置未保存');flash(uncertain?'保存结果待核对，请关闭后重新打开配置核对，勿重复保存。':'请核对配置后重试。','warning');}
    finally{busy=false;save.disabled=uncertain;setFormControlsLocked(roster,uncertain);setFormControlsLocked(editor,uncertain);syncAccountChoices();}
   }});
+  function syncAddButtons(){for(const node of document.querySelectorAll('.role-workspace .role-add-button'))node.disabled=add.disabled;}
   const add=button({label:'添加负责人',iconName:'plus',onClick:()=>{
    if(busy)return;
    if(!data.accounts.some(account=>!assignments.some(item=>item.accountId===account.id))){notify.warning('没有可添加的账号','所有已验证管理账号都已配置活动权限。');return;}
    if(assignments.some(item=>!item.accountId)){selected=assignments.find(item=>!item.accountId);addMode=false;selectedRegion='';renderAll();flash('请先为新建条目选择账号。','info');return;}
    addMode=true;selected=null;selectedRegion='';renderAll();flash('已新建待配置条目，请选择账号。','info');
   }});
+  add.classList.add('role-add-button');
   renderAll();
   modal=openModal({title:'活动权限与负责人配置',width:1120,body:h('div',{class:'role-workspace'},
    h('header',{class:'role-workspace__head'},h('p',{class:'t-caption',text:'按中心或组织分组查看现有负责人；选中人员后再配置地区、发起与终审范围。角色可叠加，一名负责人可以同时出现在多个分组中。'})),
@@ -174,6 +175,9 @@ export async function configureWorkspaceRoles(onSaved){
    feedback,
    notice('角色可叠加，权限取已授予范围的并集。活动是否可操作还取决于账号启用、邮箱验证、活动管理模块权限及当前阶段；此处不修改账号身份或其他模块权限。',{tone:'neutral'})),
   footer:[button({label:'取消',onClick:()=>modal.close()}),add,save]});modal.setCloseGuard(()=>committed||!busy);
-  document.querySelector('.modal:has(.role-workspace) .role-workspace__add')?.replaceWith(button({label:'添加负责人',iconName:'plus',onClick:()=>add.click()}));
+  const summaryAdd=button({label:'添加负责人',iconName:'plus',onClick:()=>add.click()});
+  summaryAdd.classList.add('role-add-button');
+  document.querySelector('.modal:has(.role-workspace) .role-workspace__add')?.replaceWith(summaryAdd);
+  syncAccountChoices();
  }catch(error){reportError(error,'活动权限配置暂不可用');}
 }
