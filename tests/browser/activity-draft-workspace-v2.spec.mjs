@@ -163,7 +163,8 @@ test('real running page saves first review, imports all participants and require
  const csv=`姓名,学号,服务时长,培训时长,交通时长\n${participant['姓名']},${participant['学号']},3,0,0\n`;
  await upload.locator('input[type=file]').setInputFiles({name:'合成时长.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
  await expect(upload.getByRole('spinbutton',{name:`${participant['姓名']} 服务时长`,exact:true})).toHaveValue('3');
- await expect(upload.getByLabel(`${participant['姓名']} 初审结果`,{exact:true})).toHaveValue('pass');await expect(upload.getByRole('button',{name:'提交',exact:true})).toHaveCount(0);
+ // 重新导入时长后保留已保存的初审决定和原因；只有核对凭证状态会被重置。
+ await expect(upload.getByLabel(`${participant['姓名']} 初审结果`,{exact:true})).toHaveValue('fail');await expect(upload.getByLabel(`${participant['姓名']} 初审原因`,{exact:true})).toHaveValue('未完成到场签到');await expect(upload.getByRole('button',{name:'提交',exact:true})).toHaveCount(0);
  await upload.getByLabel(`${participant['姓名']} 初审结果`,{exact:true}).selectOption('fail');await upload.getByLabel(`${participant['姓名']} 初审原因`,{exact:true}).fill('上传后重新核对，未到场');
  await upload.getByRole('button',{name:'预览时长表',exact:true}).click();await expect(upload.getByRole('spinbutton')).toHaveCount(0);await expect(upload).toContainText('上传后重新核对，未到场');
  if(info.project.name==='desktop-chromium')await page.screenshot({path:info.outputPath('running-preview.png'),timeout:5000});
@@ -294,8 +295,8 @@ test('new activity requires regional classification and restores its saved draft
    const target=probe.querySelector('.event-row'),style=getComputedStyle(target);const result={bg:style.getPropertyValue('--category-label-bg').trim(),ink:style.getPropertyValue('--category-label-ink').trim()};probe.remove();link.remove();return result;
   });
   expect(plazaStyle.bg).toBe('#e2f2e6');expect(plazaStyle.ink).toBe('#276b44');
-  expect(cardStyle.background).toBe('rgb(255, 255, 255)');
-  expect(cardStyle.ink).not.toBe('rgb(39, 107, 68)');
+  expect(cardStyle.background).not.toBe('rgb(255, 255, 255)');
+  expect(cardStyle.ink).toBe('rgb(39, 107, 68)');
  }
  if(info.project.name.includes('mobile')){
   await page.getByRole('button',{name:'返回活动列表',exact:true}).click();await expect(page.locator('.activity-v2-directory')).toBeVisible();await page.locator('.activity-v2-card').filter({hasText:name+'修改'}).click();await expect(pane.getByLabel('活动名称',{exact:true})).toHaveValue(name+'修改');

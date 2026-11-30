@@ -16,7 +16,7 @@ import {request,getSessionState} from '../../core/api.js';
 import {setLeaveGuard,patchQuery,navigate,buildPath} from '../../core/router.js';
 import {configureWorkspaceRoles} from './activity-role-settings.js';
 import {activityStatisticsPage} from './activity-statistics.js';
-import {pageHead,button,field,notice,emptyState,skeletonLine} from '../../ui/primitives.js';
+import {pageHead,button,field,notice,emptyState,skeletonLine,segmented} from '../../ui/primitives.js';
 import {openModal,confirmAction} from '../../ui/overlay.js';
 import {notify,reportError} from '../../core/toast.js';
 import {workspaceCategories,WORKSPACE_STAGES,workspaceStage} from '../../shared/activity-workspace.js';
@@ -93,14 +93,22 @@ export default async function activityWorkspacePage(context){
   const currentActor=getSessionState().user?.accountId||getSessionState().user?.username;
   let searchDebounce=0;
   const search=field({label:'搜索活动',type:'search',placeholder:'搜索活动名称',onInput:()=>{clearTimeout(searchDebounce);searchDebounce=setTimeout(renderList,150);}});
-  const stageOptions=[{value:'all',label:'全部'},...WORKSPACE_STAGES.map(value=>({value,label:value}))];
-  const defaultStage=context.query.get('history')==='1'?'已结束':'all';
+  const activeStageFilters=[
+    {value:'active',label:'未结束',compactLabel:'未结束'},
+    {value:'ongoing',label:'进行中',compactLabel:'进行中'},
+    ...WORKSPACE_STAGES.filter(value=>!['已结束','进行中'].includes(value)).map(value=>({value,label:value,compactLabel:value})),
+    {value:'已结束',label:'已结束',compactLabel:'已结束'},
+    {value:'all',label:'全部',compactLabel:'全部'},
+  ];
+  const defaultStage=context.query.get('history')==='1'?'已结束':'active';
   let stageValue=defaultStage;
-  const stage=field({label:'阶段',options:stageOptions,value:stageValue,onInput:()=>{stageValue=stage.control.value;renderList();}});
+  const stage=segmented({role:'radiogroup',ariaLabel:'活动阶段筛选',
+    items:activeStageFilters,value:stageValue,
+    onChange:value=>{setStage(value);renderList();}});
   const setStage=value=>{
     const requested=String(value||'');
-    stageValue=stageOptions.some(item=>item.value===requested)?requested:defaultStage;
-    stage.control.value=stageValue;
+    stageValue=requested===''?'all':activeStageFilters.some(item=>item.value===requested)?requested:defaultStage;
+    stage.setValue(stageValue);
   };
   const matchesStage=(row,value)=>{
     if(!value||value==='all')return true;
@@ -595,7 +603,7 @@ export default async function activityWorkspacePage(context){
     modal=openModal({title:'新建活动',body:h('div',{class:'stack-3'},name,names,area,kind),dismissible:false,footer:[sourceButton,button({label:'取消',onClick:()=>{if(!busy)void modal.close();}}),createButton]});
     modal.setCloseGuard(()=>!busy);
   }
-  const directory=h('aside',{class:'activity-v2-directory','aria-label':'活动筛选与目录'},h('div',{class:'row-between'},h('h2',{text:recycling?'活动回收站':'活动列表'}),count),search,recycling?null:h('div',{class:'activity-v2-filters'},stage,region,category),list);
+  const directory=h('aside',{class:'activity-v2-directory','aria-label':'活动筛选与目录'},h('div',{class:'row-between'},h('h2',{text:recycling?'活动回收站':'活动列表'}),count),search,recycling?null:h('div',{class:'activity-status-scroll'},stage),h('div',{class:'activity-v2-filters'},region,category),list);
   const directoryResizer=h('button',{class:'activity-v2-directory-resizer',type:'button',role:'separator',attrs:{'aria-label':'调整活动列表宽度','aria-orientation':'vertical','aria-valuemin':String(ACTIVITY_DIRECTORY_MIN_WIDTH),'aria-valuemax':String(ACTIVITY_DIRECTORY_MAX_WIDTH),'aria-valuenow':String(ACTIVITY_DIRECTORY_MIN_WIDTH),'aria-controls':'activity-directory'}});
   directory.id='activity-directory';
   const workspace=h('div',{class:'activity-v2-workspace'},directory,directoryResizer,pane);

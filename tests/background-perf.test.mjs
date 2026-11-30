@@ -14,6 +14,12 @@ test('the 180s operations tick reads two tables instead of the full workflow sna
   assert.doesNotMatch(source, /const data=await workflow\.read\(\);\s*\n\s*if\(mailerStatus\(\)\.configured\)\{const messages=participationReminderMessages/);
 });
 
+test('tomorrow activity reminders have their own observed one-minute background tick', () => {
+  assert.match(source, /const tomorrowReminderTimer=setInterval\(\(\)=>\{if\(backgroundGate\.allow\(\)\)void tomorrowReminder\(\);\},60_000\)/);
+  assert.match(source, /await withRequestBudget\(\(\)=>observer\.dependency\('background','deliver',async\(\)=>\{/);
+  assert.match(source, /clearInterval\(tomorrowReminderTimer\)/);
+});
+
 test('friend birthday delivery honours the background idle gate', () => {
   assert.match(source, /const friendTick = async \(\) => \{\s*\n\s*if \(!backgroundGate\.allow\(\)\) return;/);
 });

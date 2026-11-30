@@ -329,6 +329,7 @@
    Fields
    ========================================================================== */
 .field { display: grid; gap: var(--s2); min-width: 0; }
+.field.is-emphasized { border-left: 2px solid var(--accent); padding-left: var(--s3); }
 .field__label {
   display: flex;
   align-items: center;
