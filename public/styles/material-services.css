@@ -4,7 +4,7 @@
 a.material-services__item:hover { background:var(--bg-sunken); color:var(--text-primary); }
 .material-services__item.is-active,a.material-services__item.is-active:hover { background:var(--accent-soft); color:var(--accent); font-weight:var(--fw-semibold); }
 .material-services__item.is-disabled { color:var(--text-muted); }
-.material-services__hint { padding:2px 6px; background:var(--bg-sunken); border-radius:var(--r-sm); font-size:11px; }
+.material-services__hint { padding:2px 6px; background:var(--bg-sunken); border-radius:var(--r-sm); font-size:var(--fs-caption); }
 .material-services__item:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .material-section-head { display:flex; align-items:flex-start; gap:var(--s3); }
 .material-section-head p { margin-top:var(--s1); line-height:1.6; color:var(--text-secondary); }
@@ -123,7 +123,7 @@ a.material-services__item:hover { background:var(--bg-sunken); color:var(--text-
 .material-review-list { margin-top:var(--s5); }
 .material-finance-row { display:flex; align-items:center; justify-content:space-between; gap:var(--s4); flex-wrap:wrap; padding:var(--s4); background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md); }
 .material-finance-row__body { display:grid; flex:1; min-width:180px; gap:var(--s2); overflow-wrap:anywhere; }
-.material-finance-row__amount { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.material-finance-row__amount { font-size:var(--fs-body); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .material-my-requests__scroll { max-width:100%; overflow-x:auto; border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); }
 .material-my-requests__table { width:100%; min-width:690px; border-collapse:collapse; text-align:left; font-size:var(--fs-secondary); }
 .material-my-requests__table th,.material-my-requests__table td { padding:10px 12px; border-bottom:1px solid var(--border); vertical-align:middle; }
@@ -172,7 +172,7 @@ a.material-services__item:hover { background:var(--bg-sunken); color:var(--text-
 @media (max-width:600px) {
   .material-services { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s1); }
   .material-services__item { padding:var(--s2); font-size:var(--fs-secondary); min-height:44px; gap:6px; }
-  .material-services__hint { font-size:10px; padding:2px 4px; }
+  .material-services__hint { font-size:var(--fs-caption); padding:2px var(--s1); }
   .material-scan-form .panel__body,.material-registration .panel__body,.material-application .panel__body { padding:var(--s5) var(--s4); }
   .material-empty { padding:var(--s6) var(--s4); }
   .material-file-list__actions { margin-left:auto; }
@@ -287,7 +287,8 @@ a.material-services__item:hover { background:var(--bg-sunken); color:var(--text-
 .material-ledger-panel .panel__body { grid-template-columns:minmax(0,1fr); }
 .material-ledger-rows { min-width:0; }
 .material-ledger-table { border-collapse:collapse; width:100%; min-width:760px; }
-.material-ledger-table th,.material-ledger-table td { padding:12px; border-bottom:1px solid var(--border); text-align:left; }
+.material-ledger-table th,.material-ledger-table td { padding:var(--s3) var(--s4); border-bottom:1px solid var(--border); text-align:left; font-size:var(--fs-body); line-height:var(--lh-normal); }
+.material-ledger-table th { color:var(--text-primary); font-weight:var(--fw-semibold); background:var(--surface-muted,var(--bg-sunken)); }
 .material-services__tool { margin-inline-start:auto; }
 @media (max-width:640px) { .material-services__tool { grid-column:1 / -1; margin-inline-start:0; } }
 /* Terminal finance workspaces share compact tables and a stable navigation bar. */
@@ -352,4 +353,181 @@ a.material-services__item:hover { background:var(--bg-sunken); color:var(--text-
   .finance-workspace>.finance-tabs .finance-tabs__tab{display:flex;align-items:center;min-height:44px;padding:4px 10px}
   .finance-workspace>.panel>.panel__body{padding:12px;gap:8px}
   .finance-workspace .finance-filters{--field-h:44px}
+}
+
+/* 终审财务工作台沿用运营控制台的可读字号与控件尺度：逐笔核对金额、
+   状态和操作时，正文、表头、状态签与按钮采用同一套角色，不再由 13px
+   表格或 10px 标签承担主要信息。 */
+.finance-workspace.finance-operations-surface {
+  --ops-control-h: 44px;
+  --ops-radius: var(--r-md);
+  --ops-line: var(--border);
+  --ops-soft: var(--surface-muted, var(--bg-sunken));
+  --row-h: 56px;
+  --field-h: 44px;
+  --control-h: 44px;
+}
+
+.finance-workspace.finance-operations-surface .finance-table {
+  min-width: 1080px;
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+}
+
+.finance-workspace.finance-operations-surface .finance-table :is(th, td) {
+  padding: var(--s3) var(--s4);
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+}
+
+.finance-workspace.finance-operations-surface .finance-table thead th {
+  color: var(--text-primary);
+  background: var(--ops-soft);
+  font-weight: var(--fw-semibold);
+}
+
+.finance-workspace.finance-operations-surface .finance-table .finance-table__group th {
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+.finance-workspace.finance-operations-surface .finance-table__group .t-caption,
+.finance-workspace.finance-operations-surface .finance-batch-list .t-caption,
+.finance-workspace.finance-operations-surface .finance-checks,
+.finance-workspace.finance-operations-surface .finance-status,
+.finance-workspace.finance-operations-surface .finance-table .btn--sm,
+.finance-workspace.finance-operations-surface .finance-table .input,
+.finance-workspace.finance-operations-surface .finance-tabs__tab,
+.finance-workspace.finance-operations-surface .finance-totals,
+.finance-workspace.finance-operations-surface .finance-actions,
+.finance-workspace.finance-operations-surface .finance-filters .field__label,
+.finance-workspace.finance-operations-surface .finance-filters .field__hint,
+.finance-workspace.finance-operations-surface .finance-filters .t-caption {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+}
+
+.finance-workspace.finance-operations-surface .finance-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px var(--s3);
+  font-weight: var(--fw-semibold);
+  border-radius: var(--r-sm);
+}
+
+.finance-workspace.finance-operations-surface .finance-tabs {
+  gap: var(--s2);
+  margin-bottom: var(--s4);
+  padding-bottom: 0;
+}
+
+.finance-workspace.finance-operations-surface .finance-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--s2) var(--s4);
+  font-weight: var(--fw-semibold);
+  border: 1px solid transparent;
+}
+
+.finance-workspace.finance-operations-surface .finance-tabs__tab:hover,
+.finance-workspace.finance-operations-surface .finance-tabs__tab.is-active {
+  border-color: var(--border-accent, var(--border));
+}
+
+.finance-workspace.finance-operations-surface .finance-tabs__tab.is-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.finance-workspace.finance-operations-surface .finance-filters {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--s3) var(--s4);
+}
+
+.finance-workspace.finance-operations-surface > .panel > .panel__body {
+  gap: var(--s3);
+}
+
+.finance-workspace.finance-operations-surface .finance-totals {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-workspace.finance-operations-surface .finance-actions {
+  min-height: 44px;
+  gap: var(--s3);
+}
+
+.finance-workspace.finance-operations-surface .finance-table-scroll {
+  border-color: var(--ops-line);
+  border-radius: var(--ops-radius);
+  scrollbar-gutter: stable;
+}
+
+.finance-workspace.finance-operations-surface .finance-table .btn--sm {
+  min-height: 40px;
+  padding-inline: var(--s4);
+  font-weight: var(--fw-medium);
+}
+
+.finance-workspace.finance-operations-surface .finance-table .input {
+  min-height: 40px;
+  padding: var(--s2) var(--s3);
+}
+
+.finance-workspace.finance-operations-surface .finance-table input[type=checkbox] {
+  width: 18px;
+  height: 18px;
+}
+
+.finance-workspace.finance-operations-surface .finance-checks {
+  gap: var(--s1);
+}
+
+.finance-workspace.finance-operations-surface > .pagehead .t-h1 {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-snug);
+}
+
+.finance-workspace.finance-operations-surface > .pagehead .t-label {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+}
+
+.finance-workspace.finance-operations-surface > .pagehead p,
+.finance-workspace.finance-operations-surface > .panel > .panel__body > p,
+.finance-workspace.finance-operations-surface > .panel > .panel__body .t-secondary,
+.finance-workspace.finance-operations-surface > .panel > .panel__body .t-caption,
+.finance-workspace.finance-operations-surface .material-services__hint,
+.finance-workspace.finance-operations-surface .notice {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+}
+
+.finance-workspace.finance-operations-surface .material-services__hint {
+  padding: var(--s1) var(--s2);
+}
+
+@media(min-width:701px) {
+  .finance-workspace.finance-operations-surface > .material-services .material-services__item {
+    min-height: 44px;
+    padding-block: var(--s2);
+  }
+
+  .finance-workspace.finance-operations-surface > .pagehead .pagehead__actions,
+  .finance-workspace.finance-operations-surface > .panel > .panel__body {
+    --control-h: 44px;
+  }
+
+  .finance-workspace.finance-operations-surface .finance-filters {
+    --field-h: 44px;
+  }
+
+  .finance-workspace.finance-operations-surface .finance-filters .input {
+    height: 44px;
+    min-height: 44px;
+  }
 }

@@ -10,7 +10,7 @@ export async function loadReimbursementConsolePage(loader) {
   if (user?.localPreview === true || user?.financePermissions?.length) return loader();
   const config = await reimbursementsApi.config();
   if (config.workflow?.permissions?.length) return loader();
-  return { default: async () => ({ title: '财务报销', crumb: '财务报销', node: h('div', { class: 'view wspad' },
+  return { default: async () => ({ title: '财务报销', crumb: '财务报销', node: h('div', { class: 'view wspad console-operations-redesign' },
     materialServices('finance', { console: true }),
     pageHead({ label: '财务报销', title: '财务报销', description: '查看财务服务状态与当前账号的访问权限。' }),
     config.available === false ? notice(config.message, { tone: 'neutral', title: '财务服务尚未开放' }) : null,

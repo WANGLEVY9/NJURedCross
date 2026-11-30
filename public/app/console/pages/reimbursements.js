@@ -149,7 +149,7 @@ export default async function reimbursementsPage() {
       finally { busy = false; approve.disabled = false; back.disabled = false; controls.forEach(control => { control.disabled = false; }); editor?.setDisabled(false); }
     }
   }
-  return { title: '财务报销', crumb: '报销审核', node: h('div', { class: 'view wspad wspad--wide' },
+  return { title: '财务报销', crumb: '报销审核', node: h('div', { class: 'view wspad wspad--wide finance-review-workspace console-operations-redesign' },
     materialServices('finance', { console: true }), pageHead({ label: '物资服务', title: '报销材料审核', description: '查看原件与合并材料，记录人工核对结果和审核意见。',
       actions: [initialConfig.workflow?.permissions?.some(p => ['final', 'view', 'payment'].includes(p)) ? button({ label: '终审财务工作台', variant: 'secondary', href: '/console/reimbursements' }) : null, summaryLink, ledgerLink] }), data),
     dispose: () => { disposed = true; stopWatching(); unsubscribe(); checks.dispose(); details.forEach(detail => detail.dispose()); } };

@@ -282,7 +282,7 @@ export default async function summaryPage() {
     }
   }
 
-  return { title: '活动报销汇总', crumb: '活动报销汇总', node: h('div', { class: 'view wspad wspad--wide material-summary' },
+  return { title: '活动报销汇总', crumb: '活动报销汇总', node: h('div', { class: 'view wspad wspad--wide material-summary console-operations-redesign' },
     materialServices('finance', { console: true }), pageHead({ label: '财务报销', title: '活动终审', description: '按支出条目核定金额与材料顺序，预览完整 PDF 后确认终审。',
       actions: [button({ label: '返回活动列表', variant: 'secondary', href: '/console/reimbursements?view=activities' })] }), useWorkspace ? financeNavigation('activities') : null, data), dispose: () => { disposed = true; } };
 }
