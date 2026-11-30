@@ -168,6 +168,8 @@ import { createMaterialsService, applicationProgress as materialApplicationProgr
 import { openMaterialWorkflowStore } from './lib/materials/workflow-store.js';
 import { createProductionMaterialWorkflow } from './lib/materials/production-workflow.js';
 import { materialManagementRoutes } from './lib/materials/management-api.js';
+import { createVenueService } from './lib/materials/venue-service.js';
+import { venueManagementRoutes, venuePublicRoutes } from './lib/materials/venue-api.js';
 import { reimbursementConfiguration, reimbursementConnection, reimbursementReviewerBindings } from './lib/reimbursements/config.js';
 import { createReimbursementNotifier } from './lib/reimbursements/notifications.js';
 import { FINANCE_REVIEWERS, resolveFinanceReviewerBindings } from './lib/reimbursements/review-routing.js';
@@ -455,6 +457,13 @@ const publicMaterialsPortal = createPublicMaterialsPortal({
     return { ...bundle, summaries: await materialWorkflow.filterAvailable(bundle.summaries) }; },
   store: publicMaterialRequests,
 });
+
+// Activity-room borrowing (D3): shared locks coordinate across per-actor service instances.
+const venueServiceLocks = new Map();
+const venueCore = actor => createVenueService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
+  actor: actor.realName || actor.id, locks: venueServiceLocks });
+const publicVenueService = createVenueService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
+  actor: '公众端', locks: venueServiceLocks });
 async function performMaterialApplication({ req, session, client }, applicationId, action, body, photo) {
       const assetCode = String(body.assetCode || '').trim();
       const operation = action === 'checkout' ? '出库' : '归还';
@@ -4403,6 +4412,9 @@ async function publicRoutes(req, res, url) {
   if (url.pathname.startsWith('/api/public/materials/') && await publicMaterialRoutes(req, res, url, { portal: publicMaterialsPortal, client, json,
     actorFor: materialPortalActor, requirePortalSession, requirePortalWrite,
     enforceLimit: enforcePublicLimit, readJson, readAction: readMaterialAction, returns: materialWorkflow, recordAudit }) !== false) return;
+  if (url.pathname.startsWith('/api/public/venues') && await venuePublicRoutes(req, res, url, { venue: publicVenueService, json,
+    actorFor: materialPortalActor, requirePortalSession, requirePortalWrite,
+    enforceLimit: enforcePublicLimit, readJson, recordAudit }) !== false) return;
 
   if (birthdayRollout.enabled && url.pathname.startsWith('/api/public/warmth/')) await assertBirthdayReady(client);
 
@@ -5967,6 +5979,9 @@ if (url.pathname.startsWith('/api/public/')) {
     if (await materialManagementRoutes(req, res, url, { workflow: materialWorkflow, core: materialCore, client, json,
       actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readAction: readMaterialAction, readJson, performApplication: performMaterialApplication,
       audit: (req, session, action, outcome) => recordAudit(req, session, action, 'materials', outcome, {}) }) !== false) return;
+    if (await venueManagementRoutes(req, res, url, { venue: venueCore, client, json,
+      actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readJson,
+      audit: (req, session, action, outcome) => recordAudit(req, session, action, 'venue', outcome, {}) }) !== false) return;
 
 
         const recoveryAction = url.pathname.match(

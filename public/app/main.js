@@ -187,6 +187,7 @@ defineRoutes([
   { path: '/console/materials', handler: consolePage(materialsConsole), guard: requireConsoleScope('materials') },
   { path: '/console/materials/returns', handler: consolePage(materialsRoute(() => import('./console/pages/materials-return-review.js'))), guard: requireConsoleScope('materials') },
   { path: '/console/materials/rooms', handler: consolePage(materialsRoute(() => import('./console/pages/materials-rooms.js'))), guard: requireConsoleScope('materials') },
+  { path: '/console/materials/capacity', handler: consolePage(materialsRoute(() => import('./console/pages/materials-capacity.js'))), guard: requireConsoleScope('materials') },
   { path: '/console/reimbursements', handler: financeConsolePage(materialsRoute(() => import('./console/pages/reimbursements.js'))), guard: requireFinanceConsole },
   { path: '/console/reimbursements/summary', handler: financeConsolePage(materialsRoute(() => import('./console/pages/reimbursement-summary.js'))), guard: requireFinanceConsole },
   { path: '/console/reimbursements/ledger', handler: financeConsolePage(materialsRoute(() => import('./console/pages/reimbursement-ledger.js'))), guard: requireFinanceConsole },
