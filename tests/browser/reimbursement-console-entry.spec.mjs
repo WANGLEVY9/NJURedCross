@@ -62,3 +62,23 @@ test('a super-administrator can switch between initial review and the final fina
     expect(f.fixture.calls).toEqual([]);
   } finally { await f.close(); }
 });
+
+test('finance reviewers get a dedicated navigation entry without inventory scope', async ({ page }) => {
+  const f = await reimbursementTableServer(); f.state.username = 'initial-suzhou';
+  try {
+    await page.goto(f.origin + '/console/reimbursements');
+    const nav = page.locator('#console-navigation');
+    await expect(nav.getByRole('link', { name: '财务管理' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: '物资管理' })).toHaveCount(0);
+  } finally { await f.close(); }
+});
+
+test('inventory administrators do not get finance navigation without a finance assignment', async ({ page }) => {
+  const f = await reimbursementTableServer(); f.state.username = 'material-admin';
+  try {
+    await page.goto(f.origin + '/console/reimbursements');
+    const nav = page.locator('#console-navigation');
+    await expect(nav.getByRole('link', { name: '物资管理' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: '财务管理' })).toHaveCount(0);
+  } finally { await f.close(); }
+});

@@ -8,13 +8,14 @@ export const CONSOLE_SECTIONS = Object.freeze([
   { path:'/console/outreach', label:'宣传管理', iconName:'megaphone', scope:'outreach', description:'投稿审核、排期与发布登记' },
   { path:'/console/community', label:'内建管理', iconName:'handshake', scope:'community', description:'生日祝福、早安晚安、审核与举报处理' },
   { path:'/console/materials', label:'物资管理', iconName:'box', scope:'materials', description:'借用审批、库存、出库归还与流水' },
+  { path:'/console/reimbursements', label:'财务管理', iconName:'file', scope:'finance', description:'报销审核、活动终审与打款登记' },
   { path:'/console/messages', label:'红会留言墙', iconName:'quote', scope:'community', description:'留言整理、发布与下架' },
   { path:'/console/gallery', label:'红会照片墙', iconName:'image', description:'管理层与服务现场的授权影像' },
   { path:'/console/agent', label:'工作助手', iconName:'clipboard', description:'活动筹备、推文创作与美编建议' },
   { path:'/console/audit', label:'操作日志', iconName:'activity', scope:'settings', description:'按角色、板块与类型检索全平台操作记录' },
 ]);
 export function consoleSection(pathname) {
-  if (pathname === '/console/reimbursements' || pathname.startsWith('/console/reimbursements/')) return CONSOLE_SECTIONS.find(s => s.scope === 'materials');
+  if (pathname === '/console/reimbursements' || pathname.startsWith('/console/reimbursements/')) return CONSOLE_SECTIONS.find(s => s.path === '/console/reimbursements');
   if (['/console/settings','/console/data'].some(path => pathname === path || pathname.startsWith(path+'/'))) return CONSOLE_SECTIONS.find(s => s.path === '/console/admin');
   if (['/console/volunteers','/console/workflow'].some(path => pathname === path || pathname.startsWith(path+'/'))) return CONSOLE_SECTIONS.find(s=>s.path==='/console/events');
   // v3 S7：宣传展示维护页是「宣传管理」下的子页，导航栏高亮归到宣传管理。

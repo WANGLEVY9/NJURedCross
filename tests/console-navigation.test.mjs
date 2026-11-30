@@ -6,7 +6,7 @@ import {
   visibleConsoleSections,
 } from '../public/app/console/navigation.js';
 
-test('twelve ordered management sections share stable routes', () => {
+test('ordered management sections share stable routes', () => {
   assert.deepEqual(CONSOLE_SECTIONS.map(section => section.label), [
     '总览',
     '问题反馈',
@@ -16,6 +16,7 @@ test('twelve ordered management sections share stable routes', () => {
     '宣传管理',
     '内建管理',
     '物资管理',
+    '财务管理',
     '红会留言墙',
     '红会照片墙',
     '工作助手',
@@ -24,7 +25,7 @@ test('twelve ordered management sections share stable routes', () => {
 
   assert.equal(
     new Set(CONSOLE_SECTIONS.map(section => section.path)).size,
-    12,
+    13,
   );
 
   assert.equal(consoleSection('/console/agent').path, '/console/agent');
@@ -40,8 +41,11 @@ test('legacy tools highlight their owning section and do not match unrelated pre
   assert.equal(consoleSection('/console/volunteers').path, '/console/events');
   assert.equal(consoleSection('/console/workflow').path, '/console/events');
   assert.equal(consoleSection('/console/events-invalid'), null);
-  for (const path of ['/console/materials/intake', '/console/materials/returns', '/console/reimbursements', '/console/reimbursements/summary']) {
+  for (const path of ['/console/materials/intake', '/console/materials/returns']) {
     assert.equal(consoleSection(path).path, '/console/materials');
+  }
+  for (const path of ['/console/reimbursements', '/console/reimbursements/summary']) {
+    assert.equal(consoleSection(path).path, '/console/reimbursements');
   }
   assert.equal(consoleSection('/console/reimbursements-invalid'), null);
 });
@@ -63,4 +67,12 @@ test('limited administrators see assigned sections and the shared assistant entr
     visibleConsoleSections(() => false).map(section => section.label),
     ['总览', '问题反馈', '管理员中心', '活动日历', '活动管理', '红会照片墙', '工作助手'],
   );
+});
+
+test('finance navigation follows the independent finance assignment', () => {
+  const financeOnly = scope => scope === 'finance';
+  const sections = visibleConsoleSections(financeOnly).map(section => section.path);
+  assert.ok(sections.includes('/console/reimbursements'));
+  assert.equal(sections.includes('/console/materials'), false);
+  assert.deepEqual(visibleConsoleSections(scope => scope === 'materials').map(section => section.path).includes('/console/reimbursements'), false);
 });
