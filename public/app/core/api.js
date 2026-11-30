@@ -80,6 +80,11 @@ export function hasConsoleAccess() {
 
 export function hasPermission(scope) {
   if (!scope) return true;
+  // 财务审核权由服务器按固定职责分配，独立于物资管理模块范围。
+  // 这里只用于决定管理端导航是否可见，真正的读写仍由 /api/reimbursements 单独校验。
+  if (scope === 'finance') {
+    return hasConsoleAccess() && Array.isArray(state.user?.financePermissions) && state.user.financePermissions.length > 0;
+  }
   return hasConsoleAccess() && Array.isArray(state.user?.permissions) && state.user.permissions.includes(scope);
 }
 

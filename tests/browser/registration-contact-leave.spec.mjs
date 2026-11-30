@@ -15,7 +15,7 @@ async function createPublished(page,name){
 }
 test('draft contact reaches every published position and the real registration roster reviews leave',async({page},info)=>{
  const f=await createPublished(page,'合成联系与请假-'+info.project.name);
- await page.request.post('/api/auth/login',{data:{username:'synthetic-organizer'}});await page.goto(f.url);await page.getByRole('button',{name:'通知信息编辑',exact:true}).click();
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-organizer'}});await page.goto(f.url);await page.locator('details.activity-v2-more > summary').click();await page.getByRole('button',{name:'通知信息编辑',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'通知信息编辑',exact:true});await expect(modal.getByRole('textbox',{name:/QQ群号/})).toHaveValue('123456789');await modal.getByRole('textbox',{name:/QQ群号/}).fill('987654321');await modal.getByRole('textbox',{name:'注意事项',exact:true}).fill('请提前完成培训并核对服务点位。');await page.screenshot({path:info.outputPath('activity-contact.png'),animations:'disabled'});await modal.getByRole('button',{name:'保存通知信息',exact:true}).click();await expect(modal).toHaveCount(0);
  const contact=(await(await page.request.get(`/api/volunteer/workflow/events/${f.job._id}/registration-contact`)).json()).result;expect(contact.contact.qqGroup).toBe('987654321');
  const signup=await page.request.post(`/api/portal/workflow/events/${f.job._id}/register`,{headers,data:{consent:true}});expect(signup.ok()).toBe(true);

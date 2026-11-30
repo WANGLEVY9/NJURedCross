@@ -600,7 +600,7 @@ export function createShell() {
   ]);
 
   let chromeLoaded = false, chromeVersion = 0;
-  const sessionKey = session => JSON.stringify([session.user?.username,session.user?.role,session.user?.consoleAccess,[...(session.user?.permissions||[])].sort()]);
+  const sessionKey = session => JSON.stringify([session.user?.username,session.user?.role,session.user?.consoleAccess,[...(session.user?.permissions||[])].sort(),[...(session.user?.financePermissions||[])].sort()]);
   let chromeKey = sessionKey(getSessionState());
   onSessionChange((session) => {
     const key = sessionKey(session);

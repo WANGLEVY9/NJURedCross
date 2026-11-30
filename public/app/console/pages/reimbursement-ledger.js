@@ -88,7 +88,7 @@ export default async function ledgerPage() {
     } catch (error) { if (!disposed && id === sequence) status.replaceChildren(notice(error.message, { tone: 'error' })); }
   }
   for (const entry of [activity, state, from, to, search]) entry.control.addEventListener('change', load);
-  const node = h('div', { class: 'view wspad wspad--wide' }, materialServices('finance', { console: true }),
+  const node = h('div', { class: 'view wspad wspad--wide finance-ledger-workspace console-operations-redesign' }, materialServices('finance', { console: true }),
     pageHead({ label: '财务报销', title: '报销台账与明细导出', description: '按活动、状态及活动日期查看申请与打款登记。',
       actions: [button({ label: '返回工作台', variant: 'secondary', href: '/console/reimbursements' })] }), financeNavigation('records'),
     h('section', { class: 'panel material-ledger-panel' }, h('div', { class: 'panel__body stack-4' }, h('div', { class: 'formgrid' }, activity, state, from, to, search),

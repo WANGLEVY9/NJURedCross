@@ -995,6 +995,8 @@
 .service-review-table tr.is-aggregated td:first-child { box-shadow:inset 3px 0 0 var(--accent); }
 .service-aggregate-mark { align-self:center; padding:2px 5px; border:0; border-radius:6px; background:var(--accent-soft); color:var(--accent); font-size:11px; font-weight:600; white-space:nowrap; }
 .service-evidence-summary { align-items:center; }
+.service-evidence-missing { color:var(--text-secondary); font-weight:var(--fw-semibold); }
+.service-evidence-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
 .service-evidence-note { white-space:pre-line; overflow-wrap:anywhere; }
 .service-edit-button.btn { background:var(--accent-soft); color:var(--accent); border-color:transparent; border-radius:999px; }
 .service-edit-button.btn:hover { background:color-mix(in srgb,var(--accent-soft) 80%,var(--accent)); }
@@ -1588,6 +1590,11 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
 .review-decisions { min-width:0; border-left:1px solid var(--border); padding-left:24px; }
 .table-pagination { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:12px; padding:16px; border-top:1px solid var(--border); font-size:13px; }
 .datatable--records .table { font-size:13px; }
+/* 记录列表是 display:grid 的单列容器，列宽默认按内容 max-content 撑开；表格又是
+   width:100%，在不定宽网格里会退回 max-content，于是内容一多（审核名单字号调大后
+   尤其明显）整列就比容器宽几个像素，移动端叠加卡片直接横向溢出。
+   把列定成 minmax(0,1fr)，表格宽度才有确定的百分比基准，超长内容在卡片内换行。 */
+.datatable--records { grid-template-columns:minmax(0,1fr); }
 @media(max-width:800px) {
  .review-workspace { grid-template-columns:minmax(0,1fr); gap:24px; }
  .review-preview { position:static; max-height:none; }
@@ -3131,6 +3138,7 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
 .role-choice.is-selected::before{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6 6.3 12 13 4.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
 .role-choice__text{display:grid;grid-column:2;gap:3px;min-width:0}
 .role-choice__label{font-size:var(--fs-secondary);font-weight:var(--fw-medium);line-height:var(--lh-snug);color:var(--text-primary);overflow-wrap:anywhere}
+.role-choice__help{font-size:var(--fs-caption);line-height:var(--lh-normal);color:var(--text-secondary);overflow-wrap:anywhere}
 .role-inline-feedback>.notice{margin:0}
 @media(max-width:900px){
  .console .modal:has(.role-workspace){width:calc(100vw - var(--s4))}

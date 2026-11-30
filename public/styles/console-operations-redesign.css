@@ -89,7 +89,7 @@
 }
 
 .console-operations-redesign .metric :is(.t-label, .metric__label) {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   font-weight: var(--fw-medium);
   letter-spacing: 0;
   color: var(--text-secondary);
@@ -105,7 +105,7 @@
 
 .console-operations-redesign .metric__unit {
   margin-left: var(--s1);
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   font-weight: var(--fw-regular);
   color: var(--text-secondary);
   white-space: nowrap;
@@ -113,7 +113,7 @@
 
 .console-operations-redesign .metric__foot,
 .console-operations-redesign .metric__foot .t-caption {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   line-height: var(--lh-normal);
   color: var(--text-secondary);
 }
@@ -142,7 +142,7 @@
 }
 
 .console-operations-redesign .section-head__text>.t-caption {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   color: var(--text-secondary);
 }
 
@@ -220,7 +220,7 @@
 
 .console-operations-redesign .overview-task__head .t-caption,
 .console-operations-redesign .overview-task__body>.t-caption {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   line-height: var(--lh-normal);
   color: var(--text-secondary);
 }
@@ -232,7 +232,7 @@
 }
 
 .console-operations-redesign .overview-task__go {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   font-weight: var(--fw-medium);
   color: var(--accent);
 }
@@ -260,7 +260,7 @@
 
 .console-operations-redesign .overview-bar__label,
 .console-operations-redesign .overview-bar__value {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -287,7 +287,7 @@
 }
 
 .console-operations-redesign .overview-facts dt {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   color: var(--text-secondary);
 }
 
@@ -299,7 +299,7 @@
 .console-operations-redesign .overview-list li {
   padding: var(--s2) 0;
   border-bottom: 1px solid var(--ops-line);
-  font-size: var(--fs-secondary);
+  font-size: var(--fs-body);
 }
 
 .console-operations-redesign .overview-list li:last-child {
@@ -308,28 +308,23 @@
 
 .console-operations-redesign :is(.input, .select, .textarea, .select-menu__trigger) {
   min-height: var(--ops-control-h);
-  font-size: var(--fs-secondary);
+  font-size: var(--fs-body);
 }
 
 .console-operations-redesign .btn {
   min-height: var(--ops-control-h);
-  font-size: var(--fs-secondary);
-}
-
-.console-operations-redesign .btn--sm {
-  min-height: 32px;
-  font-size: var(--fs-caption);
+  font-size: var(--fs-body);
 }
 
 .console-operations-redesign .t-caption {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-secondary);
   line-height: var(--lh-normal);
 }
 
 .console-operations-redesign :is(.toolbar, .queue__filters, .audit-log__toolbar) {
   align-items: center;
   gap: var(--s2);
-  min-height: 48px;
+  min-height: 56px;
 }
 
 .console-operations-redesign .operations-dashboard {
@@ -344,6 +339,113 @@
 .console-operations-redesign .datatable--records {
   overflow-x: auto;
   overscroll-behavior-x: contain;
+}
+
+/* Phone cards replace the table columns; a minimum table width would create a hidden horizontal scroll. */
+@media (max-width: 800px) {
+  .console-operations-redesign .datatable--records table { min-width: 0; width: 100%; }
+}
+
+/* Operate 模式的可读数据基线：审核名单是管理员反复核对和点击的工作区，
+   不使用门户表格的 13px 紧凑字号，也不靠缩小按钮换取行数。 */
+.console-operations-redesign .notice,
+.console-operations-redesign .t-caption,
+.console-operations-redesign .t-secondary,
+.console-operations-redesign .t-label,
+.console-operations-redesign .field__label,
+.console-operations-redesign .field__hint,
+.console-operations-redesign .toolbar__count,
+.console-operations-redesign .table-pagination,
+.console-operations-redesign .segmented button,
+.console-operations-redesign .btn--sm,
+.console-operations-redesign .badge {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+}
+
+.console-operations-redesign .table,
+.console-operations-redesign .datatable--records .table,
+.console-operations-redesign .table tbody td,
+.console-operations-redesign .table thead th,
+.console-operations-redesign .board__card,
+.console-operations-redesign .board__head h2 {
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+}
+
+.console-operations-redesign .table thead th {
+  height: 48px;
+  padding-inline: var(--s4);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.console-operations-redesign .table tbody td {
+  height: 56px;
+  padding-block: var(--s2);
+  color: var(--text-primary);
+}
+
+.console-operations-redesign .table tbody tr:last-child td {
+  height: auto;
+  padding-block: var(--s3);
+}
+
+.console-operations-redesign .badge {
+  height: 28px;
+  padding-inline: var(--s3);
+  font-weight: var(--fw-semibold);
+}
+
+.console-operations-redesign .segmented {
+  padding: var(--s1);
+}
+
+.console-operations-redesign .segmented button {
+  height: 40px;
+  padding-inline: var(--s4);
+  color: var(--text-secondary);
+}
+
+.console-operations-redesign .segmented button[aria-selected="true"] {
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+.console-operations-redesign .btn--sm {
+  min-height: 40px;
+  padding-inline: var(--s4);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+}
+
+.console-operations-redesign .toolbar .search-field {
+  width: min(100%, 400px);
+}
+
+.console-operations-redesign .toolbar .search-field > .input {
+  height: 44px;
+  min-height: 44px;
+  font-size: var(--fs-body);
+}
+
+.console-operations-redesign .toolbar {
+  padding: var(--s3) var(--s4);
+}
+
+.console-operations-redesign .notice {
+  padding: var(--s3) var(--s4);
+}
+
+.console-operations-redesign .board__card {
+  padding: var(--s4);
+}
+
+.console-operations-redesign .operations-content > .segmented {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 @media (max-width: 960px) {
@@ -421,6 +523,16 @@
 
   .console-operations-redesign .btn--sm {
     min-height: 44px;
+    font-size: var(--fs-body);
+  }
+
+  .console-operations-redesign .datatable--records .table tbody td,
+  .console-operations-redesign .table tbody tr:last-child td {
+    height: auto;
+    padding-block: 0;
+  }
+
+  .console-operations-redesign .datatable--records td::before {
     font-size: var(--fs-secondary);
   }
 }
