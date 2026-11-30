@@ -1590,6 +1590,11 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
 .review-decisions { min-width:0; border-left:1px solid var(--border); padding-left:24px; }
 .table-pagination { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:12px; padding:16px; border-top:1px solid var(--border); font-size:13px; }
 .datatable--records .table { font-size:13px; }
+/* 记录列表是 display:grid 的单列容器，列宽默认按内容 max-content 撑开；表格又是
+   width:100%，在不定宽网格里会退回 max-content，于是内容一多（审核名单字号调大后
+   尤其明显）整列就比容器宽几个像素，移动端叠加卡片直接横向溢出。
+   把列定成 minmax(0,1fr)，表格宽度才有确定的百分比基准，超长内容在卡片内换行。 */
+.datatable--records { grid-template-columns:minmax(0,1fr); }
 @media(max-width:800px) {
  .review-workspace { grid-template-columns:minmax(0,1fr); gap:24px; }
  .review-preview { position:static; max-height:none; }
