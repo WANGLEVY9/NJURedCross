@@ -995,6 +995,8 @@
 .service-review-table tr.is-aggregated td:first-child { box-shadow:inset 3px 0 0 var(--accent); }
 .service-aggregate-mark { align-self:center; padding:2px 5px; border:0; border-radius:6px; background:var(--accent-soft); color:var(--accent); font-size:11px; font-weight:600; white-space:nowrap; }
 .service-evidence-summary { align-items:center; }
+.service-evidence-missing { color:var(--text-secondary); font-weight:var(--fw-semibold); }
+.service-evidence-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
 .service-evidence-note { white-space:pre-line; overflow-wrap:anywhere; }
 .service-edit-button.btn { background:var(--accent-soft); color:var(--accent); border-color:transparent; border-radius:999px; }
 .service-edit-button.btn:hover { background:color-mix(in srgb,var(--accent-soft) 80%,var(--accent)); }
