@@ -1,5 +1,6 @@
 import { CONSOLE_SECTIONS, consoleSection } from './navigation.js';
 import { themeButton } from '../ui/theme-picker.js';
+import { brandLockup } from '../ui/brand-lockup.js';
 /* ==========================================================================
    console/shell.js — the internal operations workspace.
    Layout: navigation rail · centre workspace · right context inspector.
@@ -9,7 +10,7 @@ import { themeButton } from '../ui/theme-picker.js';
 
 import { h, icon, clear, trapFocus } from '../core/dom.js';
 import { swapView } from '../core/motion.js';
-import { navigate, refreshCurrent } from '../core/router.js';
+import { navigate, refreshCurrent, prefetchRoute } from '../core/router.js';
 import { createScrollState } from './scroll-state.js';
 import {
   registerCommands,
@@ -37,6 +38,7 @@ const NAV_PREFETCH = {
   '/console/materials': '/api/materials/overview',
   '/console/outreach': '/api/outreach/overview',
   '/console/community': ['/api/community/overview', '/api/community/submissions'],
+  '/console/feedback': '/api/console/feedback',
   '/console/audit': '/api/audit/logs?limit=50',
   '/console/volunteers': '/api/volunteer/overview',
 };
@@ -49,6 +51,7 @@ const NAV_MODULES = {
   '/console/materials': () => import('./pages/materials.js'),
   '/console/outreach': () => import('./pages/outreach.js'),
   '/console/community': () => import('./pages/community.js'),
+  '/console/feedback': () => import('./pages/feedback.js'),
   '/console/audit': () => import('./pages/audit.js'),
   '/console/agent': () => import('./pages/agent.js'),
   '/console/admin': () => import('./pages/admin.js'),
@@ -81,10 +84,10 @@ export function createShell() {
       if (!visibleItems.length) continue;
       if (section.group) navScroll.append(h('p', { class: 'nav__group t-label', text: section.group }));
       for (const item of visibleItems) {
-        const count = h('span', { class: 'nav__item-count' });
+        const count = h('span', { class: 'nav__item-count', attrs: { 'aria-hidden': 'true' } });
         const link = h(
           'a',
-          { class: 'nav__item', href: item.path },
+        { class: 'nav__item', href: item.path, aria: { label: item.label } },
           icon(item.iconName, 'ico ico--sm'),
           h('span', { class: 'nav__item-label', text: item.label }),
           count,
@@ -94,7 +97,7 @@ export function createShell() {
         const module = NAV_MODULES[item.path];
         if (prefetch || module) {
           const warm = () => {
-            module?.().catch(() => {});
+            if (module) prefetchRoute(item.path, module);
             if (prefetch) (Array.isArray(prefetch) ? prefetch : [prefetch]).forEach((path) => prefetchRead(path));
           };
           let timer;
@@ -113,6 +116,7 @@ export function createShell() {
             timer = undefined;
           };
           link.addEventListener('pointerenter', start);
+          link.addEventListener('pointerdown', start);
           link.addEventListener('focus', start);
           link.addEventListener('pointerleave', stop);
           link.addEventListener('blur', stop);
@@ -130,6 +134,18 @@ export function createShell() {
     markActive(activePath);
   }
   renderNavigation();
+
+  // Warm the most likely next destinations during idle time so their page
+  // chunks are local by the time a button or nav item is clicked. Data reads
+  // stay on hover/focus to avoid background pressure on every console visit.
+  const warmNavigationModules = () => {
+    for (const path of ['/console/events', '/console/overview', '/console/admin']) {
+      const module = NAV_MODULES[path];
+      if (module) prefetchRoute(path, module);
+    }
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(warmNavigationModules, { timeout: 4000 });
+  else setTimeout(warmNavigationModules, 2500);
 
   const healthStatus = h('div', { class: 'nav__health' }, statusIndicator('连接中', { tone: 'warning', live: true }));
 
@@ -156,7 +172,7 @@ export function createShell() {
     h(
       'div',
       { class: 'nav__brand' },
-      h('a', { class: 'row-3', href: '/console/overview' }, h('img', { class: 'brand-emblem', src: '/assets/nju-red-cross-emblem-128.webp', alt: '', width: 44, height: 44 }), h('span', { class: 'nav__brand-text' }, h('b', { text: '南大红会管理端' }), h('span', { class: 'brand-wordmark', text: 'NJURedCross' }))),
+      brandLockup({className:'nav__brand-text',href:'/console/overview'}),
       iconButton({ iconName: 'close', label: '关闭导航', variant: 'icon-btn--mobile nav__close', onClick: () => setMobileNav(false) }),
     ),
     h(

@@ -2,6 +2,7 @@ import {missingProfileFields} from '../shared/profile-completeness.js';
 import { attachPageArt } from './page-art.js';
 import { PORTAL_NAV, portalSection } from './navigation.js';
 import { themeButton } from '../ui/theme-picker.js';
+import { brandLockup } from '../ui/brand-lockup.js';
 /* ==========================================================================
    portal/shell.js — the public service shell.
    Kept intentionally light: one primary action per screen, navigation that
@@ -14,6 +15,7 @@ import { navigate } from '../core/router.js';
 import { registerCommands } from '../ui/palette.js';
 import { button, notice } from '../ui/primitives.js';
 import { getSessionState, onSessionChange, getAccountProfile, prefetchRead } from '../core/api.js';
+import { openFeedbackDrawer } from './feedback-drawer.js';
 
 const NAV = PORTAL_NAV;
 
@@ -61,6 +63,16 @@ export function createShell() {
     }, icon(item.iconName, 'ico'), h('span', { text: item.shortLabel }))));
 
   const mobileUtility = h('a', { class: 'pnav__link pnav__utility' });
+  const mobileFeedback = h('button', {
+    class: 'pnav__link pnav__utility',
+    type: 'button',
+    on: {
+      click: () => {
+        setMenu(false);
+        openFeedbackDrawer();
+      },
+    },
+  }, icon('quote', 'ico ico--sm pnav__icon'), h('span', { text: '问题反馈' }));
   const nav = h(
     'nav',
     { class: 'pnav', id: 'portal-navigation', attrs: { 'aria-label': '主导航' } },
@@ -69,6 +81,7 @@ export function createShell() {
       on: { pointerenter: () => warmPortal(item.path), focus: () => warmPortal(item.path) },
     },
       icon(item.iconName, 'ico ico--sm pnav__icon'), h('span', { text: item.label }))),
+    mobileFeedback,
     mobileUtility,
   );
 
@@ -100,15 +113,20 @@ export function createShell() {
       h('span', { text: session.user?.consoleAccess ? '管理平台' : '管理端登录' }));
     if (!session.authenticated) {
       authSlot.append(
+        button({ label: '问题反馈', variant: 'ghost', size: 'sm', iconName: 'quote', onClick: () => openFeedbackDrawer(), data: { hideSm: 'true', feedbackEntry: 'true' } }),
         button({ label: '管理端', variant: 'ghost', size: 'sm', iconName: 'lock', href: '/console/login', data: { hideSm: 'true' } }),
         button({ label: '登录', variant: 'ghost', size: 'sm', iconName: 'user', href: '/login', data: { account: 'true' } }),
       );
       return;
     }
     if (session.user?.consoleAccess) {
-      authSlot.append(button({ label: '管理平台', variant: 'ghost', size: 'sm', iconName: 'lock', href: '/console/overview', data: { hideSm: 'true' } }));
+      authSlot.append(
+        button({ label: '问题反馈', variant: 'ghost', size: 'sm', iconName: 'quote', onClick: () => openFeedbackDrawer(), data: { hideSm: 'true', feedbackEntry: 'true' } }),
+        button({ label: '管理平台', variant: 'ghost', size: 'sm', iconName: 'lock', href: '/console/overview', data: { hideSm: 'true' } }),
+      );
+      return;
     }
-
+    authSlot.append(button({ label: '问题反馈', variant: 'ghost', size: 'sm', iconName: 'quote', onClick: () => openFeedbackDrawer(), data: { hideSm: 'true', feedbackEntry: 'true' } }));
   }
 
   const header = h(
@@ -118,10 +136,9 @@ export function createShell() {
       'div',
       { class: 'phead__inner' },
       h(
-        'a',
-        { class: 'plogo', href: '/', attrs: { 'aria-label': '南京大学红十字会首页' } },
-        h('img', { class: 'brand-emblem', src: '/assets/nju-red-cross-emblem-128.webp', alt: '', width: 44, height: 44 }),
-        h('span', { class: 'plogo__text' }, h('b', { text: '南京大学红十字会' }), h('span', { class: 'brand-wordmark', text: 'NJURedCross' })),
+        'div',
+        { class: 'phead__brand' },
+        brandLockup({className:'plogo',href:'/'}),
       ),
       h('span', { class: 'spacer' }),
       menuButton,
@@ -144,9 +161,7 @@ export function createShell() {
     { class: 'pfoot' },
     h('div', { class: 'pfoot__inner' },
       h('div', { class: 'pfoot__brand' },
-        h('a', { class: 'plogo', href: '/', attrs: { 'aria-label': '南京大学红十字会首页' } },
-          h('img', { class: 'brand-emblem', src: '/assets/nju-red-cross-emblem-128.webp', alt: '', width: 44, height: 44 }),
-          h('span', { class: 'plogo__text' }, h('b', { text: '南京大学红十字会' }), h('span', { class: 'brand-wordmark', text: 'NJURedCross' }))),
+        brandLockup({className:'plogo',href:'/'}),
         h('p', { class: 'pfoot__motto', text: '让每一次参与，都有回应。' }),
         h('p', { class: 'pfoot__description', text: '从急救培训、无偿献血宣传到校园志愿服务，与我们一起，让关怀成为日常。' })),
       ...footerGroups.map((group) => h('nav', { class: 'pfoot__col', attrs: { 'aria-label': `页脚 · ${group.title}` } },
@@ -156,6 +171,7 @@ export function createShell() {
     ),
     h('div', { class: 'pfoot__bar' },
       h('p', { class: 't-caption', text: '南京大学红十字会 · 校园公益服务平台' }),
+      h('a', { class: 'pfoot__link t-caption', href: 'https://beian.miit.gov.cn/', text: '粤ICP备2026182932号', attrs: { target: '_blank', rel: 'noopener noreferrer' } }),
       h('span', { class: 'spacer' }),
       h('p', { class: 't-caption pfoot__values', text: '人道 · 博爱 · 奉献' })),
   );

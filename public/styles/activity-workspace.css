@@ -1,17 +1,16 @@
-:root{--console-workspace-rail-width:240px;--activity-directory-width:250px;--activity-workspace-radius:16px}
+:root{--console-workspace-rail-width:240px;--activity-directory-width:300px;--activity-workspace-radius:16px}
 .activity-draft-workspace{min-width:0;display:flex;flex-direction:column;height:100%;min-height:0}
 .activity-draft-toolbar{flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 18px;border-bottom:1px solid var(--border,#e4e1eb);background:var(--surface,#fff)}
-.activity-draft-toolbar>.t-caption{margin-left:auto}.activity-draft-workspace__form{flex:1;min-height:0;overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:18px;overscroll-behavior:contain}
+.activity-draft-toolbar>.t-caption{margin-left:auto}.activity-draft-workspace__form{flex:1;min-height:0;overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:18px;overscroll-behavior:auto;scrollbar-gutter:stable}
 .activity-draft-workspace .panel{border-radius:var(--activity-workspace-radius)}
 .activity-draft-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px}
 .activity-project-people{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;min-width:0}
-.activity-project-people>fieldset:last-of-type,.activity-project-people>p{grid-column:1/-1}
-.activity-project-people>p{margin:0;overflow-wrap:anywhere}
+.activity-project-people>p{margin:0;overflow-wrap:anywhere;grid-column:1/-1}
 @media(max-width:800px){.activity-project-people{grid-template-columns:minmax(0,1fr)}}
-.activity-draft-table{width:100%;overflow:auto;overscroll-behavior:contain}.activity-draft-table table{border-collapse:collapse;min-width:0;width:100%;table-layout:fixed}.activity-draft-table td,.activity-draft-table th{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border,#e4e1eb)}.activity-draft-table .field{min-width:0}.activity-draft-table input[type=date]{min-width:0;max-width:100%;width:100%}.activity-draft-table input[type=time]{min-width:0;max-width:100%;width:100%}
+.activity-draft-table{width:100%;overflow:auto;overscroll-behavior:contain}
 @media(max-width:800px){.activity-draft-grid{grid-template-columns:minmax(0,1fr)}.activity-draft-toolbar{flex-wrap:wrap;padding:10px}.activity-draft-workspace__form{padding:14px}}
 
-.activity-v2{height:100%;min-height:0;display:flex;flex-direction:column;gap:12px;font-family:var(--font-ui,var(--font-sans,sans-serif))}.activity-v2>.pagehead{flex-shrink:0}.activity-v2-workspace{flex:1;min-height:0;display:grid;grid-template-columns:var(--activity-directory-width) minmax(0,1fr);border:1px solid var(--border);border-radius:var(--activity-workspace-radius);overflow:hidden;background:var(--surface)}.activity-v2-directory{display:flex;min-height:0;flex-direction:column;gap:12px;padding:14px 12px 0;border-right:1px solid var(--border)}.activity-v2-directory h2{font-size:15px;margin:0}.activity-v2-filters{display:grid;grid-template-columns:1fr .8fr 1.3fr;gap:6px;min-width:0}.activity-v2-filters>.field{min-width:0}.activity-v2-filters .select-menu__trigger{padding-inline:6px;font-size:11px;min-width:0}.activity-v2-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:12px;overscroll-behavior:contain}.activity-v2-card{border:1px solid transparent;border-radius:14px;background:transparent;text-align:left;padding:12px;color:var(--text-primary);display:grid;gap:10px;cursor:pointer}.activity-v2-card[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent)}.activity-v2-card strong{font-size:13px;line-height:1.6}.activity-v2-card small{font-size:10px;color:var(--text-muted)}.activity-v2-badge{font-size:11px;border-radius:5px;background:var(--accent-soft);color:var(--accent);padding:2px 6px}.activity-v2-detail{display:flex;flex-direction:column;min-height:0;min-width:0}.activity-v2-heading{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:13px 18px;border-bottom:1px solid var(--border)}.activity-v2-heading h2{font-size:20px;margin:0}.activity-v2-heading ol{display:flex;gap:10px;list-style:none;padding:0;margin:0;font-size:11px;color:var(--text-muted)}.activity-v2-heading li{border-top:3px solid var(--border);padding-top:7px;white-space:nowrap}.activity-v2-heading li.is-current{color:var(--accent);border-color:var(--accent);font-weight:600}.activity-v2-detail>.activity-draft-workspace{flex:1;min-height:0}.activity-v2-existing{padding:20px;overflow:auto}.activity-v2 .pagehead__title{font-size:24px}.activity-v2 .panel{border-radius:16px}
+.activity-v2{height:100%;min-height:0;display:flex;flex-direction:column;gap:12px;font-family:var(--font-ui,var(--font-sans,sans-serif))}.activity-v2>.pagehead{flex-shrink:0}.activity-v2-workspace{flex:1;min-height:0;display:grid;grid-template-columns:clamp(260px,var(--activity-directory-width,300px),460px) minmax(0,1fr);border:1px solid var(--border);border-radius:var(--activity-workspace-radius);overflow:hidden;background:var(--surface)}.activity-v2-directory{display:flex;min-height:0;flex-direction:column;gap:12px;padding:14px 12px 0;border-right:1px solid var(--border)}.activity-v2-directory h2{font-size:15px;margin:0}.activity-v2-filters{display:grid;grid-template-columns:1fr .8fr 1.3fr;gap:6px;min-width:0}.activity-v2-filters>.field{min-width:0}.activity-v2-filters .select-menu__trigger{padding-inline:6px;font-size:11px;min-width:0}.activity-v2-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:12px;overscroll-behavior:contain}.activity-v2-card{border:1px solid transparent;border-radius:14px;background:transparent;text-align:left;padding:12px;color:var(--text-primary);display:grid;gap:10px;cursor:pointer}.activity-v2-card[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent)}.activity-v2-card strong{font-size:13px;line-height:1.6}.activity-v2-card small{font-size:10px;color:var(--text-muted)}.activity-v2-badge{font-size:11px;border-radius:5px;background:var(--accent-soft);color:var(--accent);padding:2px 6px}.activity-v2-detail{display:flex;flex-direction:column;min-height:0;min-width:0}.activity-v2-heading{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:13px 18px;border-bottom:1px solid var(--border)}.activity-v2-heading h2{font-size:20px;margin:0}.activity-v2-heading ol{display:flex;gap:10px;list-style:none;padding:0;margin:0;font-size:11px;color:var(--text-muted)}.activity-v2-heading li{border-top:1px solid var(--border);padding-top:7px;white-space:nowrap}.activity-v2-heading li.is-current{color:var(--accent);border-color:var(--accent);font-weight:600}.activity-v2-detail>.activity-draft-workspace{flex:1;min-height:0}.activity-v2-existing{padding:20px;overflow:auto}.activity-v2 .pagehead__title{font-size:24px}.activity-v2 .panel{border-radius:16px}
 .activity-v2-status{display:flex;align-items:center;gap:8px;min-width:0}.activity-v2-status>.activity-region-tag{top:0;margin-inline-start:0}
 @media(max-width:1200px){.activity-v2-heading{flex-direction:column;align-items:flex-start;gap:10px}}
 @media(max-width:800px){.activity-v2-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:220px minmax(0,1fr)}.activity-v2-directory{border-right:0;border-bottom:1px solid var(--border);gap:7px}.activity-v2-heading{padding:10px 12px}.activity-v2-heading h2{font-size:17px}.activity-v2-heading ol{gap:7px;font-size:10px}}
@@ -24,7 +23,7 @@
 
 .activity-v2-more{position:relative;flex-shrink:0}.activity-v2-more>summary{cursor:pointer;list-style:none;font-weight:650;padding:8px 12px;border:1px solid var(--border);border-radius:10px}.activity-v2-more__menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:170px;padding:6px;background:var(--surface,#fff);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px #0002}.activity-v2-more__menu>.btn{width:100%}
 
-.activity-registration-workspace{display:flex;flex-direction:column;min-height:0;flex:1}.activity-registration-content{padding:16px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0;overscroll-behavior:contain}.activity-registration-filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.activity-registration-filters>.field{width:180px;max-width:100%}.activity-registration-filters>[role=status]{margin-left:auto;padding-bottom:10px}.activity-registration-table{overflow:auto;border:1px solid var(--border);border-radius:14px;min-height:120px}.activity-registration-table table{border-collapse:collapse;width:100%;min-width:760px}.activity-registration-table th,.activity-registration-table td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}.activity-registration-table th{background:var(--surface-muted,#f7f6fa)}.activity-registration-workspace .activity-v2-more{margin-left:auto}.activity-registration-table td:last-child{min-width:260px}
+.activity-registration-workspace{display:flex;flex-direction:column;min-height:0;flex:1}.activity-registration-content{padding:16px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0;overscroll-behavior:contain}.activity-registration-filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.activity-registration-filters>.field{width:180px;max-width:100%}.activity-registration-filters>[role=status]{margin-left:auto;padding-bottom:10px}.activity-registration-table{overflow:auto;border:1px solid var(--border);border-radius:14px;min-height:120px}.activity-registration-table table{border-collapse:collapse;width:100%;min-width:760px}.activity-registration-table th,.activity-registration-table td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}.activity-registration-table th{background:var(--surface-muted,#f7f6fa)}.activity-registration-workspace .activity-v2-more{margin-left:auto}.activity-registration-table:not(.activity-final-hours-table) td:last-child{min-width:260px}
 
 .activity-registration-positions{display:flex;gap:8px;overflow-x:auto;flex-shrink:0;padding-bottom:6px;border-bottom:1px solid var(--border)}.activity-registration-positions[hidden]{display:none}.activity-registration-positions>[role=tab]{flex-shrink:0;white-space:nowrap;border-radius:10px;font-weight:600}.activity-registration-positions>[aria-selected=true]{color:var(--accent);background:var(--accent-soft);border-color:var(--accent)}
 
@@ -33,15 +32,71 @@
 .activity-registration-table td:last-child>.row-2{flex-wrap:wrap}.activity-registration-table td:last-child small{max-width:320px;overflow-wrap:anywhere}
 .activity-running-review-table table{min-width:1250px}.activity-running-review-table td:last-child{min-width:100px}.activity-running-review-table input[type=number]{min-width:84px}.activity-running-review-table input:not([type=checkbox]):not([type=number]){min-width:160px}.activity-running-review-table select{min-width:130px}.activity-running-workspace td:last-child small{display:block;margin:4px 0}.activity-running-workspace .service-evidence{max-width:100%;max-height:60vh;object-fit:contain}
 .activity-running-modal .modal__foot{justify-content:flex-end}.activity-running-review-table th{white-space:nowrap}.activity-running-review-table td:nth-child(3){min-width:220px;max-width:300px;overflow-wrap:anywhere}.activity-running-workspace .activity-registration-table table{min-width:650px}.activity-running-workspace .activity-registration-table td:first-child{min-width:75px}.activity-running-workspace .activity-registration-table td:last-child{min-width:180px}.activity-running-evidence{max-width:100%;max-height:60vh;object-fit:contain}
-.activity-final-hours-table table{table-layout:fixed;width:100%;min-width:680px}
-.activity-final-hours-table caption{text-align:center;padding:10px;font-size:18px;font-weight:700}
-.activity-final-hours-table th,.activity-final-hours-table td{min-width:0!important;max-width:none;padding:7px 6px;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
-.activity-final-hours-table td:nth-child(1),.activity-final-hours-table td:nth-child(7),.activity-final-hours-table td:nth-child(8),.activity-final-hours-table td:nth-child(9){text-align:center;font-variant-numeric:tabular-nums}
-.activity-final-hours-table td .btn{white-space:normal;padding:6px;min-height:30px}
-.activity-final-hours-instructions{color:var(--text-muted)}
-.activity-final-hours-table .activity-final-hours-instructions td{font-size:11px}
-.activity-final-hours-full-preview table{min-width:680px}
+/* Final-hours tables share one layout in the workspace and in the preview dialog.
+   The dialog is mounted outside .activity-v2, so these rules must stay global. */
+.activity-final-hours-table{width:100%;max-width:100%;min-height:0;max-height:min(58vh,620px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface)}
+.activity-final-hours-table>table thead th{position:sticky;top:0;z-index:2;background:var(--surface-muted,#f7f6fa);border-bottom:1px solid var(--border)}
+.activity-final-hours-table>table{width:var(--final-hours-table-width,1786px);min-width:var(--final-hours-table-width,1786px);table-layout:fixed;border-collapse:separate;border-spacing:0}
+.activity-final-hours-table caption{padding:10px 12px;background:var(--surface);font-size:var(--fs-title);font-weight:var(--fw-semibold);line-height:1.4;text-align:left}
+.activity-final-hours-table th,.activity-final-hours-table td{box-sizing:border-box;min-width:0;max-width:none;padding:10px 12px;font-size:var(--fs-body);line-height:1.5;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid var(--border)}
+.activity-final-hours-table th{background:var(--surface-muted,#f7f6fa);color:var(--text-primary);font-size:var(--fs-secondary);font-weight:var(--fw-semibold);text-align:left}
+.activity-final-hours-table tbody tr:last-child>td{border-bottom:0}
+.activity-final-hours-table th:is(.activity-final-hours-col-index,.activity-final-hours-col-name,.activity-final-hours-col-department,.activity-final-hours-col-studentId,.activity-final-hours-col-review){white-space:nowrap}
+.activity-final-hours-table:has(.activity-final-hours-instructions) th:is(.activity-final-hours-col-trainingHours,.activity-final-hours-col-travelHours,.activity-final-hours-col-serviceHours){white-space:normal;overflow-wrap:anywhere}
+.activity-final-hours-table :is(.activity-final-hours-col-index,.activity-final-hours-col-studentId,.activity-final-hours-col-trainingHours,.activity-final-hours-col-travelHours,.activity-final-hours-col-serviceHours){text-align:center;font-variant-numeric:tabular-nums}
+.activity-final-hours-table td:is(.activity-final-hours-col-name,.activity-final-hours-col-department,.activity-final-hours-col-studentId){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.activity-final-hours-table tbody td.activity-final-hours-col-index{white-space:nowrap}
+.activity-final-hours-table .activity-final-hours-instructions td{color:var(--text-muted);font-size:var(--fs-caption);line-height:1.5;background:var(--surface)}
+.activity-final-hours-full-preview .activity-final-hours-table{max-width:100%}
 .activity-final-hours-modal .modal__foot{justify-content:flex-end}
+
+.activity-hours-person{display:flex;align-items:center;gap:8px;min-width:0}
+.activity-hours-person input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;accent-color:var(--success,#27845c)}
+.activity-hours-person__identity{display:flex;flex-direction:column;gap:2px;min-width:0}
+.activity-hours-person__name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.activity-hours-person__count{white-space:nowrap;line-height:1.3}
+
+.activity-final-hours-review{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:6px;min-width:0}
+.activity-final-hours-review__status{display:flex;align-items:center;gap:6px;min-width:0}
+.activity-final-hours-review__status .status{min-height:28px;padding:4px 8px;border-radius:var(--r-xs);background:var(--surface-muted,#f7f6fa);color:var(--text-primary);font-size:var(--fs-caption);font-weight:var(--fw-medium);white-space:nowrap}
+.activity-final-hours-review__flag{color:var(--text-muted);font-size:var(--fs-caption);line-height:1.3;white-space:nowrap}
+.activity-final-hours-review__actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;min-width:0}
+.activity-final-hours-review__actions .btn{min-height:32px;padding:0 var(--s3);font-size:var(--fs-caption);line-height:1.4;white-space:nowrap}
+
+/* Ended-activity posting progress stays bounded so the final table remains scrollable. */
+.activity-hours-progress{display:grid;gap:var(--s2);padding:var(--s3) var(--s4);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);min-width:0}
+.activity-hours-progress__head{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-width:0}
+.activity-hours-progress__title{display:grid;gap:2px;min-width:0}
+.activity-hours-progress__title strong{font-size:var(--fs-secondary);font-weight:var(--fw-semibold);line-height:1.35}
+.activity-hours-progress__title .t-caption{color:var(--text-secondary);font-size:var(--fs-caption);line-height:1.4}
+.activity-hours-progress__count{flex:none;padding:3px var(--s2);border-radius:var(--r-xs);background:var(--surface-muted,#f7f6fa);color:var(--text-primary);font-size:var(--fs-caption);font-weight:var(--fw-semibold);font-variant-numeric:tabular-nums}
+.activity-hours-progress__bar{height:6px;overflow:hidden;border-radius:var(--r-full);background:var(--surface-muted,#f7f6fa)}
+.activity-hours-progress__bar>span{display:block;width:var(--activity-hours-progress,0%);height:100%;border-radius:inherit;background:var(--success)}
+.activity-hours-progress__details{min-width:0}
+.activity-hours-progress__toggle{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:32px;padding:0;list-style:none;color:var(--text-secondary);font-size:var(--fs-secondary);font-weight:var(--fw-medium);cursor:pointer}
+.activity-hours-progress__toggle::-webkit-details-marker{display:none}
+.activity-hours-progress__toggle:hover{color:var(--accent)}
+.activity-hours-progress__toggle:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.activity-hours-progress__chevron{width:7px;height:7px;flex:none;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform var(--dur-1) var(--ease-out)}
+.activity-hours-progress__details[open] .activity-hours-progress__chevron{transform:rotate(-135deg)}
+.activity-hours-progress__body{max-height:min(44vh,320px);margin-top:var(--s2);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border-top:1px solid var(--border)}
+.activity-hours-progress__list{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.activity-hours-progress__row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,auto);align-items:center;column-gap:var(--s3);row-gap:2px;padding:var(--s2) var(--s1);border-bottom:1px solid var(--border)}
+.activity-hours-progress__row:last-child{border-bottom:0}
+.activity-hours-progress__row[data-tone=warning]{background:var(--warning-soft)}
+.activity-hours-progress__row[data-tone=success] .activity-hours-progress__state{color:var(--success)}
+.activity-hours-progress__row[data-tone=warning] .activity-hours-progress__state{color:var(--warning)}
+.activity-hours-progress__person{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s2);min-width:0}
+.activity-hours-progress__person strong{font-size:var(--fs-secondary);font-weight:var(--fw-medium);line-height:1.4}
+.activity-hours-progress__student{color:var(--text-muted);font-family:var(--font-mono);font-size:var(--fs-caption);font-variant-numeric:tabular-nums}
+.activity-hours-progress__state{justify-self:end;color:var(--text-primary);font-size:var(--fs-secondary);font-weight:var(--fw-medium);line-height:1.4;text-align:right}
+.activity-hours-progress__reason{grid-column:1/-1;color:var(--text-muted);font-size:var(--fs-caption);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:720px){
+ .activity-hours-progress{padding:var(--s3)}
+ .activity-hours-progress__row{grid-template-columns:minmax(0,1fr);row-gap:var(--s1)}
+ .activity-hours-progress__state{justify-self:start;text-align:left}
+}
+@media(prefers-reduced-motion:reduce){.activity-hours-progress__chevron{transition:none}}
 
 /* Shared density and alignment for all six activity phases. */
 .activity-v2,.activity-v2 button,.activity-v2 input,.activity-v2 textarea{letter-spacing:normal}
@@ -70,10 +125,10 @@
 .activity-registration-batch>[hidden]{display:none}
 .activity-registration-table input[type=checkbox]{margin:0;vertical-align:middle}
 .activity-running-evidence-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-/* Category colours match the public activity plaza; progress stays a separate text badge. */
-.activity-v2-card{--activity-card-bg:color-mix(in srgb,var(--category-label-bg,var(--surface)) 40%,var(--surface));border:1px solid color-mix(in srgb,var(--category-label-ink,var(--border)) 30%,var(--border));background:var(--activity-card-bg);box-shadow:inset 3px 0 0 var(--category-label-ink,var(--border));gap:8px}
-.activity-v2-card:hover{border-color:var(--category-label-ink,var(--text-secondary))}
-.activity-v2-card[aria-pressed=true]{border-color:var(--category-label-ink,var(--accent));background:var(--activity-card-bg);box-shadow:inset 0 0 0 1px var(--category-label-ink,var(--accent)),inset 4px 0 0 var(--category-label-ink,var(--accent))}
+/* Category colours match the public plaza; selection stays a separate outline. */
+.activity-v2-card{--activity-card-bg:color-mix(in srgb,var(--category-label-bg,var(--surface-muted)) 42%,var(--surface));border:1px solid color-mix(in srgb,var(--category-label-ink,var(--border)) 28%,var(--border));background:var(--activity-card-bg);box-shadow:none;gap:8px}
+.activity-v2-card:hover{border-color:var(--category-label-ink,var(--accent))}
+.activity-v2-card[aria-pressed=true]{border-color:var(--accent);background:var(--activity-card-bg);box-shadow:inset 0 0 0 1px var(--accent)}
 .activity-v2-card:focus-visible{outline:2px solid var(--text-primary);outline-offset:2px}
 .activity-v2-card .activity-v2-badge{color:var(--text-primary);background:var(--surface);border:1px solid color-mix(in srgb,var(--text-primary) 35%,transparent);border-radius:6px;font-size:12px;font-weight:700;line-height:1.4;padding:3px 7px}
 
@@ -86,7 +141,7 @@
 .activity-v2 .panel__body{padding:14px 16px}
 .activity-v2 .activity-draft-workspace__form{padding:14px 16px;gap:12px}
 .activity-v2 .activity-draft-grid{gap:14px 18px}
-.activity-v2-workspace,.activity-v2 .panel,.activity-v2 .activity-registration-table{border-width:1px}
+.activity-v2-workspace,.activity-v2 .panel,.activity-v2 .activity-registration-table:not(.activity-final-hours-table){border-width:1px}
 .activity-v2 :is(.activity-v2-directory,.activity-v2-heading,.activity-draft-toolbar,.panel__head){border-width:1px}
 .activity-v2 :is(input,textarea,.select-menu__trigger,.btn,.activity-v2-more>summary){border-width:1px}
 .activity-v2 :is(th,td){border-bottom-width:1px}
@@ -207,6 +262,8 @@
  .activity-v2[data-mobile-view=detail] .activity-v2-directory{display:none}
  .activity-v2[data-mobile-view=detail] .activity-v2-detail{display:flex;flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
  .activity-v2-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .activity-status-scroll{margin:0 -2px 4px}
+ .activity-status-scroll .segmented button{min-height:44px;font-size:12px}
  .activity-v2-filters .select-menu__trigger{min-height:44px;font-size:12px;padding-inline:8px}
  .activity-v2-directory>.field input{min-height:44px}
  .activity-v2-list{gap:10px;padding:0 0 14px}
@@ -382,7 +439,7 @@
 .blood-schedule-status{border:1px solid transparent;line-height:1.35;letter-spacing:.01em}
 .blood-schedule-status--open{background:#fceef1;color:#a32d48;border-color:#f1d7df}
 .blood-schedule-status--success{background:#edf6f0;color:#2b6d48;border-color:#d7e9dc}
-.blood-schedule-status--review{background:#fff5e3;color:#886025;border-color:#f0e1c2}
+.blood-schedule-status--review{background:#e9f0ee;color:#376559;border-color:#d8e6e1}
 .blood-schedule-status--running{background:#edf3fb;color:#3d6590;border-color:#d6e2f0}
 .blood-schedule-status--leave{background:#f3eef8;color:#72558b;border-color:#e4dbef}
 .blood-schedule-status--failed{background:#fbeeed;color:#a34a45;border-color:#efd7d5}
@@ -412,8 +469,19 @@
 button.blood-week-calendar__row{cursor:pointer;border-color:var(--border)}
 button.blood-week-calendar__row:disabled{color:var(--text-muted);opacity:.4;cursor:default}
 button.blood-week-calendar__row:not(:disabled):hover,button.blood-week-calendar__row.is-selected{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.activity-v2-card.activity-blood-directory{--category-label-ink:#a64650;--category-label-bg:#f9eef0;flex-shrink:0;outline:none}
-.activity-v2-card.activity-blood-directory[aria-pressed=true]{border-width:1px;box-shadow:inset 0 0 0 1px var(--category-label-ink),inset 4px 0 0 var(--category-label-ink)}
+.blood-week-calendar__legend{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary)}
+.blood-week-calendar__legend-dot{width:9px;height:9px;border-radius:50%;background:#72558b;border:1px solid #ded1ed}
+button.blood-week-calendar__row.is-archived{background:#f3eef8;color:#5e4377;border-color:#e4dbef}
+button.blood-week-calendar__row.is-archived:not(:disabled):hover,button.blood-week-calendar__row.is-archived.is-selected{background:#eaddf4;border-color:#72558b;color:#53396b}
+.activity-v2-card.activity-blood-directory{flex-shrink:0;outline:none}
+.activity-v2-card.activity-blood-directory{padding:12px;gap:8px}
+.activity-v2-card.activity-blood-directory::before{top:calc(var(--s3) + .5em)}
+.activity-blood-directory__main{display:flex;width:100%;flex-direction:column;align-items:flex-start;gap:6px;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.activity-blood-directory__main:focus-visible,.activity-blood-directory__shortcut:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.activity-blood-directory__shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.activity-blood-directory__shortcut{display:flex;min-width:0;align-items:center;justify-content:center;gap:4px;padding:7px 8px;border:1px solid var(--border);border-radius:9px;background:color-mix(in srgb,var(--accent) 4%,var(--surface));color:var(--text-primary);text-align:center;cursor:pointer}
+.activity-blood-directory__shortcut strong{font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.activity-blood-directory__shortcut:hover{border-color:var(--accent);background:var(--accent-soft)}
 .blood-registration-board__grid{overflow-y:hidden}
 
 details.service-tools>summary{grid-column:1/-1;cursor:pointer;font-weight:600;padding:4px 0}
@@ -504,7 +572,7 @@ details.service-tools:not([open])>:not(summary){display:none}
 .blood-card-grid>.blood-card-grid__heading{background:color-mix(in srgb,var(--accent) 22%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 20%,var(--border));color:var(--text-primary);box-shadow:inset 0 3px 0 color-mix(in srgb,var(--accent) 28%,var(--surface))}
 .blood-card-grid>.blood-card-grid__heading small{color:var(--text-secondary)}
 .blood-schedule-card:has(.blood-schedule-status--open){background:#f8dce5;border-color:#ecd3da;}
-.blood-schedule-card:has(.blood-schedule-status--review){background:#faedca;border-color:#eadcba;}
+.blood-schedule-card:has(.blood-schedule-status--review){background:#eef2f1;border-color:#dfe8e5;}
 .blood-schedule-card:has(.blood-schedule-status--success){background:#dceee2;border-color:#cfe3d6;}
 .blood-schedule-card:has(.blood-schedule-status--running){background:#dce9f8;border-color:#ccdded;}
 .blood-schedule-card:has(.blood-schedule-status--leave){background:#eaddf4;border-color:#dfd3eb;}
@@ -571,6 +639,7 @@ details.service-tools:not([open])>:not(summary){display:none}
 .blood-schedule-card__people{position:relative;margin-top:0}
 .blood-schedule-card__people>div{position:relative;min-height:20px;display:flex;align-items:center;gap:6px;padding-right:4px}
 .blood-checkin-pending{display:inline-block;flex:none;background:#e8eaed;color:#626975;border-radius:4px;padding:1px 4px;font-size:10px;line-height:1.4;white-space:nowrap}
+.blood-checkin-photo{display:inline-block;flex:none;background:#ede4f4;color:#624877;border-radius:4px;padding:1px 4px;font-size:10px;line-height:1.4;white-space:nowrap}
 .blood-checkin-stamp{width:42px;height:42px;object-fit:contain;transform:rotate(18deg);opacity:1;flex:none;pointer-events:none}
 .blood-schedule-card__people:has(.blood-checkin-stamp){padding-right:0}
 .blood-schedule-card__people .blood-checkin-stamp{position:absolute;right:0;bottom:-6px}
@@ -624,8 +693,7 @@ details.service-tools:not([open])>:not(summary){display:none}
 .console .activity-schedule-workspace .blood-hours-list .service-table input[type=checkbox]{width:15px;height:15px;min-width:15px;min-height:15px;margin:0;vertical-align:middle}
 
 /* Compact review controls share the existing button system. */
-.activity-hours-batch{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.activity-hours-batch[hidden]{display:none}.activity-hours-person{display:flex;align-items:flex-start;gap:7px}.activity-hours-person input[type=checkbox]{width:15px;height:15px;flex:none;margin:3px 0 0;accent-color:var(--success,#27845c)}
-.activity-final-hours-table th{white-space:normal}
+.activity-hours-batch{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.activity-hours-batch[hidden]{display:none}
 
 /* Dedicated sync workspace: readable desktop width and touch-safe scrolling. */
 .modal.hours-sync-modal{width:min(1000px,calc(100vw - 32px));max-height:calc(100dvh - 48px);grid-template-rows:auto minmax(0,1fr) auto}
@@ -641,14 +709,14 @@ details.service-tools:not([open])>:not(summary){display:none}
 /* Column headers already label the evidence inputs; keep their labels accessible. */
 .activity-running-review-table td .field__label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* Final-review, archived and preview tables must reserve identity widths. */
-.activity-final-hours-table table{table-layout:auto}
-.activity-final-hours-table tbody td:nth-child(2),.activity-final-hours-table tbody td:nth-child(4),.activity-final-hours-table th:nth-child(2),.activity-final-hours-table th:nth-child(4){white-space:nowrap;overflow-wrap:normal;word-break:normal;width:1%}
-.activity-final-hours-table .activity-hours-person{align-items:center;white-space:nowrap}
-.activity-final-hours-table .activity-hours-person>span{flex-shrink:0}
-.activity-final-hours-table .activity-hours-person input[type=checkbox]{flex-shrink:0}
-
 .activity-draft-workspace__fields{border:0;margin:0;padding:0;min-width:0;display:flex;flex:0 0 auto;flex-direction:column;gap:18px}
+
+/* Save errors stay with the form so a failed deadline edit explains itself. */
+.activity-draft-feedback{flex:0 0 auto;padding:0 20px}
+.activity-draft-feedback:empty{display:none}
+.activity-draft-feedback>.notice{animation:none}
+.activity-draft-feedback .notice b{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.activity-draft-feedback .notice p{font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 
 
 /* Keep modal editing actions visible while the activity form scrolls. */
@@ -763,8 +831,159 @@ details.service-tools:not([open])>:not(summary){display:none}
 .activity-registration-content>.row-2>.search-field{flex:0 1 320px;max-width:100%}
 .registry-table table{width:100%;border-collapse:collapse;white-space:nowrap}
 .registry-table .registry-empty{text-align:center;padding:28px;color:var(--text-secondary)}
+
+/* 长期登记项目：阶段导航、项目概览、记录筛选与终审表格共用一套操作层级。 */
+.special-registry-workspace{display:flex;flex-direction:column;min-height:0}
+.registry-workspace-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s5);padding:var(--s4) var(--s5);border-bottom:1px solid var(--border);background:var(--surface)}
+.registry-workspace-head__identity{display:grid;gap:var(--s1);min-width:0}
+.registry-workspace-head__kind{font-size:var(--fs-label);font-weight:var(--fw-semibold);line-height:var(--lh-normal);color:var(--text-secondary)}
+.registry-workspace-head h2{margin:0;font-family:var(--font-sans);font-size:var(--fs-h2);font-weight:var(--fw-semibold);line-height:var(--lh-snug);color:var(--text-primary);overflow-wrap:anywhere}
+.registry-workspace-head p{margin:0;font-size:var(--fs-secondary);line-height:var(--lh-normal);color:var(--text-secondary)}
+.registry-workspace-head__state{flex:none;padding-top:var(--s1)}
+.registry-stage-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);padding:var(--s3) var(--s5);border-bottom:1px solid var(--border);background:var(--surface-muted)}
+.registry-stage-nav__spacer{flex:1 1 auto}
+.registry-stage-nav>.btn{min-height:40px;font-size:var(--fs-secondary);white-space:nowrap}
+.registry-stage-nav>.btn[aria-pressed=false]{border-color:transparent;background:transparent;color:var(--text-secondary);font-weight:var(--fw-medium)}
+.registry-stage-nav>.btn[aria-pressed=true]{border-color:var(--border-strong);background:var(--surface);color:var(--text-primary);font-weight:var(--fw-semibold);box-shadow:var(--e1)}
+.registry-stage-nav>.btn:not([role=tab]){color:var(--text-secondary)}
+.registry-stage-content{padding:var(--s5)}
+.registry-workspace-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;background:var(--border)}
+.registry-workspace-summary__item{display:grid;gap:var(--s1);padding:var(--s4);background:var(--surface)}
+.registry-workspace-summary__item span{font-size:var(--fs-secondary);font-weight:var(--fw-medium);color:var(--text-secondary)}
+.registry-workspace-summary__item strong{font-family:var(--font-sans);font-size:var(--fs-h3);font-weight:var(--fw-semibold);color:var(--text-primary);font-variant-numeric:tabular-nums}
+.registry-records-tools{display:grid;gap:var(--s3)}
+.registry-records-tools__primary{display:grid;grid-template-columns:minmax(220px,1fr) auto auto;align-items:end;gap:var(--s3)}
+.registry-records-tools__decisions{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.registry-records-tools__decisions:empty{display:none}
+.registry-records-tools .btn{min-height:40px;font-size:var(--fs-secondary)}
+.special-registry-workspace .registry-table{border:1px solid var(--border);border-radius:var(--r-lg);overflow:auto}
+.special-registry-workspace .registry-table table{font-size:var(--fs-body);color:var(--text-primary);white-space:normal}
+.special-registry-workspace .registry-table th{padding:var(--s3) var(--s4);font-size:var(--fs-secondary);font-weight:var(--fw-semibold);color:var(--text-primary);background:var(--surface-muted);white-space:nowrap}
+.special-registry-workspace .registry-table td{padding:var(--s3) var(--s4);font-size:var(--fs-body);line-height:var(--lh-normal);color:var(--text-primary);white-space:normal;overflow-wrap:anywhere}
+.special-registry-workspace .registry-table .btn{min-height:36px;font-size:var(--fs-secondary)}
+.special-registry-workspace .service-workflow-summary,.special-registry-workspace .service-filter-panel{margin-top:0}
+.special-registry-workspace .service-filter-panel{border-radius:var(--r-lg)}
+.special-registry-workspace .service-filter-panel__head{margin-bottom:0}
+.special-registry-workspace .service-filter-fields{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.special-registry-workspace .service-table-scroll--review{border-radius:var(--r-lg)}
+@media(max-width:960px){
+ .registry-workspace-head{flex-direction:column;gap:var(--s3);padding:var(--s4)}
+ .registry-stage-nav{padding:var(--s3) var(--s4)}
+ .registry-stage-nav__spacer{flex-basis:100%;height:0}
+ .registry-stage-content{padding:var(--s4)}
+ .registry-workspace-summary{grid-template-columns:minmax(0,1fr)}
+ .registry-records-tools__primary{grid-template-columns:minmax(0,1fr)}
+ .registry-records-tools__primary>.btn{width:100%}
+}
 @media(max-width:640px){.activity-registration-content>.row-2>.search-field{flex-basis:100%}}
 .blood-card-grid.special-schedule-grid.recurring-duty-grid{width:100%;min-width:640px;grid-template-columns:repeat(var(--schedule-columns),minmax(0,1fr))}
 .blood-card-grid.special-schedule-grid.recurring-duty-grid.is-selecting{grid-template-columns:44px repeat(var(--schedule-columns),minmax(0,1fr))}
 .recurring-duty-grid .blood-schedule-card{padding:10px 8px}
 .recurring-duty-grid .blood-schedule-card__title strong{font-size:.83rem}
+
+/* Operate surfaces need readable records. Compact legacy styles above are
+  历史收敛值；这里为献血车管理页统一角色尺度与列节奏。 */
+.console .activity-schedule-workspace .activity-legacy-content{gap:var(--s4);padding:var(--s4)}
+.console .activity-schedule-workspace .activity-pending-tasks{padding:var(--s4);border-radius:var(--r-lg);background:var(--surface-muted);font-size:var(--fs-body);line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .activity-pending-tasks>strong{display:block;margin-bottom:var(--s3);font-size:var(--fs-body);font-weight:var(--fw-semibold)}
+.console .activity-schedule-workspace .activity-pending-tasks .activity-registration-table{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)}
+.console .activity-schedule-workspace .activity-pending-tasks table{width:100%;min-width:720px;border-collapse:collapse;font-size:var(--fs-body);font-variant-numeric:tabular-nums}
+.console .activity-schedule-workspace .activity-pending-tasks :is(th,td){padding:var(--s3) var(--s4);border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .activity-pending-tasks th{color:var(--text-secondary);font-size:var(--fs-secondary);font-weight:var(--fw-medium)}
+.console .activity-schedule-workspace .activity-pending-tasks td>.btn{min-height:40px;padding-inline:var(--s4);font-size:var(--fs-secondary)}
+.console .activity-schedule-workspace .activity-pending-tasks td>.btn+.btn{margin-left:var(--s2)}
+.console .activity-schedule-workspace .activity-schedule-tasks{gap:var(--s2)}
+.console .activity-schedule-workspace .activity-schedule-tasks>.btn{min-height:40px;padding-inline:var(--s4);font-size:var(--fs-secondary);white-space:nowrap}
+.console .activity-schedule-workspace .blood-more-actions>summary{min-height:40px;padding:var(--s2) var(--s4);font-size:var(--fs-secondary)}
+.console .activity-schedule-workspace .service-heading h3{font-size:var(--fs-h3)}
+.console .activity-schedule-workspace .service-heading p,.console .activity-schedule-workspace .service-counts,.console .activity-schedule-workspace .activity-schedule-hint{font-size:var(--fs-secondary);line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .service-workspace{padding:var(--s4);gap:var(--s3)}
+.console .activity-schedule-workspace .activity-legacy-roster{gap:var(--s3)}
+.console .activity-schedule-workspace .activity-legacy-roster__filters{gap:var(--s3)}
+.console .activity-schedule-workspace .activity-legacy-roster__filters :is(.field__label,.input,.select-menu__trigger){font-size:var(--fs-secondary)}
+.console .activity-schedule-workspace .activity-legacy-roster__filters :is(.input,.select-menu__trigger){min-height:40px}
+.console .activity-schedule-workspace .activity-legacy-roster__batch{gap:var(--s2);padding-block:var(--s2)}
+.console .activity-schedule-workspace .activity-legacy-roster__batch [role=status]{font-size:var(--fs-secondary);line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .activity-legacy-roster__batch>.btn{min-height:40px;font-size:var(--fs-secondary)}
+.console .activity-schedule-workspace .activity-legacy-roster__table{min-width:1040px;font-size:var(--fs-body);line-height:var(--lh-normal);font-variant-numeric:tabular-nums}
+.console .activity-schedule-workspace .activity-legacy-roster__table :is(th,td){padding:var(--s3) var(--s4);vertical-align:middle}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th{font-size:var(--fs-secondary);font-weight:var(--fw-semibold)}
+.console .activity-schedule-workspace .activity-legacy-roster__table{table-layout:fixed;min-width:1280px}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th[data-roster-column="序号"]{width:5%}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th[data-roster-column="选择"]{width:5%}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th[data-roster-column="姓名"]{width:11%}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th[data-roster-column="学号"]{width:11%}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th[data-roster-column="部门"]{width:9%}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th[data-roster-column="日期 / 班次"]{width:21%}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th[data-roster-column="报名 / 请假"]{width:24%}
+.console .activity-schedule-workspace .activity-legacy-roster__table thead th[data-roster-column="操作"]{width:14%;text-align:right}
+.console .activity-schedule-workspace .activity-legacy-roster__table :is(td,th){overflow-wrap:anywhere}
+.console .activity-schedule-workspace .activity-legacy-roster__person strong{font-size:var(--fs-body);font-weight:var(--fw-semibold);white-space:normal}
+.console .activity-schedule-workspace .activity-legacy-roster__context>span:first-child{white-space:normal}
+.console .activity-schedule-workspace .activity-legacy-roster__status{max-width:24%}
+.console .activity-schedule-workspace .activity-legacy-roster__status .t-caption{white-space:normal}
+.console .activity-schedule-workspace .activity-legacy-roster__actions{width:14%;text-align:right}
+.console .activity-schedule-workspace .activity-legacy-roster__actions .btn{font-size:var(--fs-secondary)}
+.console .activity-schedule-workspace .activity-legacy-roster__table .t-caption,.console .activity-schedule-workspace .activity-pending-tasks .t-caption{font-size:var(--fs-secondary);line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .activity-legacy-roster__group th{font-size:var(--fs-body);font-weight:var(--fw-semibold);padding:var(--s3) var(--s4)}
+.console .activity-schedule-workspace .activity-legacy-roster__session th{font-size:var(--fs-secondary);line-height:var(--lh-normal);padding:var(--s2) var(--s4)}
+.console .activity-schedule-workspace .activity-legacy-roster__actions{white-space:nowrap}
+.console .activity-schedule-workspace .activity-legacy-roster__actions .btn{min-height:40px;font-size:var(--fs-secondary);white-space:normal}
+.console .activity-schedule-workspace .activity-legacy-roster__secondary{gap:var(--s2)}
+.console .activity-schedule-workspace .source-registration-filters{gap:var(--s3)}
+.console .activity-schedule-workspace .source-registration-list{gap:var(--s3)}
+.console .activity-schedule-workspace .source-registration-card{padding:var(--s4);border-radius:var(--r-lg)}
+.console .activity-schedule-workspace .source-registration-card h4{font-size:var(--fs-title);line-height:var(--lh-snug)}
+.console .activity-schedule-workspace .source-registration-card p{font-size:var(--fs-secondary);line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .source-registration-card__action .btn{min-height:40px;font-size:var(--fs-secondary)}
+.console .activity-schedule-workspace .blood-schedule-card{padding:var(--s4);border-radius:var(--r-lg)}
+.console .activity-schedule-workspace .blood-schedule-card__title{font-size:var(--fs-body);line-height:var(--lh-snug)}
+.console .activity-schedule-workspace .blood-schedule-card__people,.console .activity-schedule-workspace .blood-schedule-card__people>div>span{font-size:var(--fs-secondary);line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .blood-schedule-status{font-size:var(--fs-label);line-height:var(--lh-snug);padding:var(--s1) var(--s2)}
+.console .activity-schedule-workspace .blood-checkin-pending,.console .activity-schedule-workspace .blood-checkin-photo,.console .activity-schedule-workspace .blood-hours-count{font-size:var(--fs-label);line-height:var(--lh-snug)}
+.console .activity-schedule-workspace .blood-hours-list .service-table td,.console .activity-schedule-workspace .blood-hours-list .service-table th{padding:var(--s3) var(--s4);font-size:var(--fs-body);line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .blood-hours-list .service-table td{height:auto;max-width:320px;white-space:normal;overflow-wrap:anywhere}
+.console .activity-schedule-workspace .blood-hours-list .service-table .blood-hours-edit{min-height:40px;height:auto;font-size:var(--fs-secondary)}
+.console .activity-schedule-workspace .blood-hours-filters .field__label,.console .activity-schedule-workspace .blood-hours-filters>.field>.field__label,.console .activity-schedule-workspace .service-tools .field__label{font-size:var(--fs-secondary);line-height:var(--lh-normal)}
+.console .activity-schedule-workspace .blood-hours-filters :is(.input,.select-menu__trigger){font-size:var(--fs-secondary)}
+.console .activity-schedule-workspace .roster-column-picker__options label{font-size:var(--fs-secondary)}
+@media(max-width:960px){
+ .console .activity-schedule-workspace .activity-legacy-content{padding:var(--s3);gap:var(--s3)}
+ .console .activity-schedule-workspace .activity-schedule-tasks>.btn{white-space:normal}
+ .console .activity-schedule-workspace .activity-legacy-roster__table{min-width:1040px}
+ .console .activity-schedule-workspace .activity-pending-tasks table{min-width:640px}
+}
+
+/* 志愿者资料抽屉按信息用途分组，避免窄长列表把长资质文本挤成单字换行。 */
+.drawer.registration-profile-drawer{--drawer-w:780px}
+.registration-profile{display:grid;gap:var(--s5);min-width:0}
+.registration-profile__identity{display:flex;align-items:center;gap:var(--s4);padding:var(--s4);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface-muted)}
+.registration-profile__identity-text{display:grid;gap:3px;min-width:0;flex:1 1 auto}
+.registration-profile__avatar{flex:0 0 auto;width:48px;height:48px;border-radius:var(--r-md);font-size:var(--fs-title)}
+.registration-profile__name{font-family:var(--font-sans);font-size:var(--fs-h3);font-weight:var(--fw-semibold);line-height:var(--lh-snug);color:var(--text-primary);overflow-wrap:anywhere}
+.registration-profile__meta{font-size:var(--fs-secondary);line-height:var(--lh-normal);color:var(--text-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.registration-profile__badges{display:flex;flex:0 0 auto;flex-wrap:wrap;gap:var(--s2);align-items:center;justify-content:flex-end}
+.registration-profile__section{display:grid;gap:var(--s3);min-width:0}
+.registration-profile__heading{margin:0;padding-bottom:var(--s2);border-bottom:1px solid var(--border);font-family:var(--font-sans);font-size:var(--fs-title);font-weight:var(--fw-semibold);line-height:var(--lh-snug);color:var(--text-primary)}
+.registration-profile__section .dl{gap:var(--s2);grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--s6)}
+.registration-profile__section .dl__row{grid-template-columns:92px minmax(0,1fr);gap:var(--s3);align-items:start;padding:var(--s2) var(--s3);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface)}
+.registration-profile__section .dl__row dt{font-size:var(--fs-label);font-weight:var(--fw-medium);line-height:var(--lh-normal);color:var(--text-secondary);letter-spacing:0}
+.registration-profile__section .dl__row dd,.registration-profile__section .dl__row dd .t-secondary{font-size:var(--fs-body);line-height:var(--lh-normal);color:var(--text-primary)}
+.registration-profile__section .dl__row dd{min-width:0;overflow-wrap:anywhere;word-break:normal}
+.registration-profile__certificate{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2)}
+.registration-profile__certificate .badge{flex:0 0 auto}
+.registration-profile__empty{color:var(--text-muted)}
+@media(max-width:720px){
+ .registration-profile__identity{flex-wrap:wrap;align-items:flex-start}
+ .registration-profile__badges{justify-content:flex-start}
+ .registration-profile__section .dl{grid-template-columns:minmax(0,1fr)}
+ .registration-profile__section .dl__row{grid-template-columns:80px minmax(0,1fr)}
+}
+
+/* 补录选人：候选列表限高滚动，避免十几个人把对话框顶得过长；空态直接收起。 */
+.hours-supplement-results{max-height:220px;overflow:auto;border:1px solid var(--border,#d7dbe0);border-radius:10px;padding:6px}
+.hours-supplement-results:empty{display:none}
+.hours-supplement-results>button{width:100%;justify-content:flex-start;text-align:left}
+
+/* Keep the final table's own viewport: long rosters must scroll inside the table. */
+.activity-registration-table.activity-final-hours-table{max-height:min(58vh,620px);overflow:auto}

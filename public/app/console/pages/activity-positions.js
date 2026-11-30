@@ -13,11 +13,11 @@ export function configureProjectPositions(event,onSaved,{onContinue,onBack,steps
  const list=h('div',{class:'position-editor__list'}),items=[];
  let drawer,busy=false,guard;
  const local=value=>value?.slice(0,19)||'';
- const deadline=enhanceDateTimeField(field({label:'统一报名截止（北京时间）',name:'deadline',type:'datetime-local',step:1,required:true,value:local(plan?.deadline),max:local(c.window?.start)}));
+ const deadline=enhanceDateTimeField(field({label:'统一报名截止（北京时间）',name:'deadline',type:'datetime-local',step:1,required:true,value:local(plan?.deadline),max:local(c.window?.end)}));
  const summary=h('strong',{'aria-live':'polite'}),warning=h('p',{class:'position-editor__error',role:'status','aria-live':'polite',hidden:true}),error=h('p',{class:'position-editor__error',role:'alert',hidden:true});
  const hourFields=['serviceHours','trainingHours','travelHours'];
  const readItem=item=>Object.fromEntries(item.inputs.filter(f=>!hourFields.includes(f.control.name)||f.control.value!=='').map(f=>[f.control.name,f.control.value]));
- const read=()=>({deadline:deadline.control.value,positions:items.map(readItem)});
+ const read=()=>({deadline:deadline.control.value,positions:items.map(item=>({...readItem(item),...(item.positionId?{positionId:item.positionId}:{})}))});
  function sync(){
   const total=items.reduce((n,item)=>n+(Number(readItem(item).capacity)||0),0),changes=[];
   summary.textContent=`${items.length} 个岗位 · 总名额 ${total} 人 · 活动容量 ${originalCapacity} 人 · 报名上限 ${originalLimit} 人`;
@@ -38,20 +38,20 @@ export function configureProjectPositions(event,onSaved,{onContinue,onBack,steps
   }
   const work=field({name:'work',label:'岗位工作内容',multiline:true,rows:4,maxlength:500,value:seed.work||'',hint:'填写此岗位的具体任务与要求（选填，最多 500 字）。'});
   work.classList.add('position-editor__work');inputs.push(work);
-  const item={inputs,node:h('section',{class:'position-editor__item'}),title:h('h3')};
+  const item={inputs,positionId:seed.positionId,node:h('section',{class:'position-editor__item'}),title:h('h3')};
   item.node.append(h('header',{class:'position-editor__item-head'},item.title,h('div',{class:'position-editor__actions'},button({label:'复制岗位',onClick:()=>add(readItem(item),true)}),button({label:'移除此岗位',variant:'ghost',onClick:()=>{inputs.forEach(f=>f.disposeDateTimePicker?.());items.splice(items.indexOf(item),1);item.node.remove();sync();addButton.focus();}}))),h('div',{class:'position-editor__grid'},...inputs));
   items.push(item);list.append(item.node);sync();
   if(focus)inputs[0].control.focus();
  }
  const addButton=button({label:'添加岗位',onClick:()=>add({},true)});
- for(const p of plan?.positions||[{}])add(p);
+ for(const [i,p] of (plan?.positions||[{}]).entries())add({...p,positionId:plan?.eventIds?.[i]||p.positionId});
  const initial=JSON.stringify(read());
  const save=button({label:onContinue?'保存并继续通知':'保存岗位安排',variant:'primary',onClick:async()=>{
   if(busy||!deadline.control.reportValidity()||items.some(item=>item.inputs.some(f=>!f.control.reportValidity())))return;
   const payload=read(),total=payload.positions.reduce((n,p)=>n+Number(p.capacity),0);
   if(payload.positions.some(p=>p.serviceHours!==undefined&&Number(p.serviceHours)<=0)){error.textContent='岗位服务时长填写时须大于 0，留空则继承活动配置。';error.hidden=false;error.scrollIntoView({block:'nearest'});return;}
   const keys=payload.positions.map(p=>JSON.stringify([p.start,p.end,p.location.trim(),p.name.trim()]));
-  const message=!items.length?'请至少添加一个岗位。':total>100000?'岗位总名额不能超过 100000 人。':new Set(keys).size!==keys.length?'存在重复岗位，请修改复制岗位的名称、时间或地点。':payload.positions.some(p=>p.end<=p.start)?'岗位结束时间必须晚于开始时间。':payload.deadline>=local(c.window?.start)?'报名截止须早于活动开始。':'';
+  const message=!items.length?'请至少添加一个岗位。':total>100000?'岗位总名额不能超过 100000 人。':new Set(keys).size!==keys.length?'存在重复岗位，请修改复制岗位的名称、时间或地点。':payload.positions.some(p=>p.end<=p.start)?'岗位结束时间必须晚于开始时间。':payload.deadline>=local(c.window?.end)?'报名截止须早于活动结束。':'';
   error.textContent=message;error.hidden=!message;if(message){error.scrollIntoView({block:'nearest'});return;}
   if(event['状态']==='报名中'&&JSON.stringify(payload)!==initial&&!await confirmAction({title:'保存并暂停项目报名？',description:'新岗位安排保存后，整个项目暂停接受新报名。已有报名保留；请检查后点击“统一发布岗位”重新开放。',confirmLabel:'保存岗位安排'}))return;
   busy=true;setFormControlsLocked(drawer.body,true);

@@ -115,11 +115,27 @@ Owner 可直接推送 main；其他开发者继续使用主题分支和 PR。mai
 main，并在 Actions 部署失败或延迟时调用同一个发布接收器。安装、状态与回滚
 边界见 [main 分支十分钟同步](MAIN_SYNC_AUTOMATION.md)。
 
+2026-11-18 起，Actions 先通过受限部署密钥读取服务器当前运行文件的实际 SHA-256，再打包差异文件及完整清单；接收器在持锁后重新核对所有未传输文件的哈希，缺失或不一致则拒绝发布，不会把不完整版本记为成功。服务器接收器需先更新为支持 `NJRC-MANIFEST-V1` 的版本，否则新工作流会停止；原完整包仍受支持。独立托管的 `public/assets/plaza` 与 `public/assets/volunteers` 不在 Git 和发布包内，迁移或恢复服务器时必须另行备份、复制并逐项核对媒体清单，不能只验证源码发布记录。
+
 `scripts/package-release.py` 只打包已跟踪的运行源码（server.js、package/lockfile、lib JavaScript、public 资源），排除隐藏文件、.env、数据库和生产日志。服务器通过独立且限于部署命令的 SSH 密钥接收；主机公钥固定校验，不关闭 SSH 主机验证。密钥保存在 GitHub Actions 加密 Secrets 中，生产 NJUTable Token 不上传到 GitHub。
 
 接收器 `scripts/receive-release.py` 安装在 `/usr/local/sbin/njuredcross-ci-deploy.py`，校验路径、压缩包、文件哈希与 JS 语法，仅替换发生变化的文件。每次备份在 `/opt/njuredcross-backups/main-*`；部署状态与完整运行文件哈希记录在 `/var/lib/njuredcross-deploy/release.json`。只删除上一次部署明确管理、而新提交已移除的运行文件。前端变更无需重启：交付层会按 `index.html` 与 `public/styles/**/*.css` 的文件指纹刷新 HTML shell 和样式 bundle；后端变更重启服务；依赖变化执行 `npm ci --ignore-scripts --omit=dev`。
 
 部署后检查 systemd、HTTPS 页面、运行文件哈希和 .env 未变化。失败恢复已替换文件、依赖和服务，部署状态不前移。此代码回滚不涉及数据库，也不撤销外部业务操作。照片、私有 Base 和环境配置始终独立保留。修改服务器接收器或轮换部署密钥时，需要由 Owner 显式维护外部安装文件和 Secrets。
+
+### 2026-11-22 生产连接恢复
+
+新生产服务器为 `47.116.184.159`，实例 `i-uf6356uwag85yyjpejk0`。本机保留旧
+`njuredcross` 别名指向旧 IP；新主机配置两个独立别名，均严格校验 `known_hosts`：
+
+| 本机别名 | 私钥 | 用途 |
+| --- | --- | --- |
+| `njuredcross-prod` / `njuredcross-new` | `~/.ssh/njuredcross_deploy_diag_ed25519` | GitHub Actions 使用的受限部署密钥；服务器仅允许执行 `/usr/local/sbin/njuredcross-ci-deploy.py` |
+| `njuredcross-diag` | `~/.ssh/njuredcross_readonly_diag_ed25519` | 受限只读诊断密钥；服务器仅允许执行 `/usr/local/sbin/njuredcross-readonly-diagnostics.sh` |
+
+部署密钥通过 `printf 'NJRC-MANIFEST-V1\n' | ssh njuredcross-prod` 返回全部运行文件哈希；CI 部署回执中的 `verifiedFiles` 与该清单一致。诊断密钥直接执行 `ssh njuredcross-diag`，输出 `release.json` 关键字段、systemd 状态、脱敏遥测聚合和 Nginx timing 尾部；不提供 shell、端口转发或文件传输，也不读取账号、Cookie、请求正文或业务表。两把密钥的 `authorized_keys` 行都必须使用带引号的 `command="..."`，否则选项中的空格会被解析成额外 token。
+
+私钥只保存在本机与 GitHub Actions 加密 Secrets，公钥指纹不视为机密；不要输出私钥正文。需要重新配置服务器入口时，使用已登录的阿里云 ECS 云助手对实例执行一次性只读安装脚本，不新增开放端口或安全组规则。
 
 本地验证接收器：`python3 -m unittest discover -s tests -p '*_test.py'`。查看发布状态：GitHub Actions 的部署任务，以及服务器上的 `release.json`。
 
@@ -145,6 +161,8 @@ main，并在 Actions 部署失败或延迟时调用同一个发布接收器。�
 ## 全链路耗时诊断
 
 生产环境默认启用 `PLATFORM_TELEMETRY`（显式 `false` 关闭）；非生产需显式 `true`。JSON 日志写标准输出，由 `njuredcross.service` 的 journald 接收，不新增第三方上报服务，不写 NJUTable。应用使用独立 journal，目标保留 7 天并限制为 256 MiB。安装、查询和质量门禁见 [链路观测与保留策略](TELEMETRY.md)。Nginx timing 日志另按既有 14 份日轮转。
+
+应用提供三个脱敏运维端点：`/healthz` 只报告进程存活；`/readyz` 报告配置、私有状态目录、任务队列和监听状态；`/metrics` 输出固定的 Prometheus 文本指标，仅响应本机回环地址。探针与指标不调用业务数据源，不返回账号、Token、Cookie、查询参数或业务行内容。`PLATFORM_HTTP_CONCURRENCY` 与 `PLATFORM_HTTP_QUEUE_LIMIT` 控制普通 HTTP 请求的并发与等待队列，默认 32 / 64；队列满时返回明确的 503，UNO SSE 长连接不占该闸门。
 
 - `http`：所有入口的脱敏路由、方法、状态、总耗时、断开标志、活动请求数、依赖次数/累计耗时。返回 `X-Request-ID`，Nginx 配置同步更新后亦记录该 ID。
 - `dependency`：SeaTable SDK 请求（包括认证）、SMTP、NJUBox、OSS、外部内容、队列等待、密码计算及后台任务分类。默认最多 10000 条诊断记录/分钟/进程，丢弃数量进入下一条 runtime；并行调用的累计耗时可能大于请求墙钟耗时，不要相减计算网络时间。
@@ -173,7 +191,8 @@ ssh -S /private/tmp/njuredcross-config.sock root@47.82.5.176 "journalctl --names
 
 | 方法 + 路径 | 预算 | 原因 |
 | --- | --- | --- |
-| `POST /api/public/media`、`POST /api/public/attachments/<id>`、`POST /api/console/showcase/batch` | 180 秒 | 照片字节要从本机中转，30 秒会在「写表」那一步把请求掐断 |
+| `POST /api/public/media`、`POST /api/public/attachments/<id>` | 30 分钟 | 中转兜底；字节由请求体传入，入口请求限额按上传接口放行，nginx `client_max_body_size 160M` 与 `proxy_read_timeout 1800s` 需同步 |
+| `POST /api/console/showcase/batch`、`POST /api/portal/workflow/registrations/<id>/attendance`（及后台补签）、附件直传票据/复核 | 180 秒 | 请求体较小或只需云端元数据操作；真正的字节走浏览器直传 |
 | 其余 `/api/*` | 30 秒 | 常规读写，超时即视为依赖异常 |
 
 判定线上「上传很久然后失败」时的顺序：
@@ -190,6 +209,8 @@ ssh -S /private/tmp/njuredcross-config.sock root@47.82.5.176 "journalctl --names
 - 因此 `Content-Security-Policy` 的 `connect-src` 必须包含 Box 源（取 `NJUBOX_SERVER_URL` 的 origin）。漏配的表现是控制台 CSP 报错、页面只显示「上传失败」，容易被误判成云盘故障。
 - 票据 30 分钟内有效、绑定上传人，只能本人确认；过期需重新领票，不要复用旧链接。
 - 直传不可用时（老版本服务端返回 404/501/503）前端自动回落到原中转路径，不需要改配置或回滚。
+
+投稿附件从 2026-11-26 起同样支持大文件直传：图片 ≤100MB、PDF/Word/表格 ≤200MB、视频/压缩包/设计源文件 ≤500MB，可执行内容与 HTML/SVG 仍拒绝。入口限额与中转体量的唯一口径在 `public/app/shared/upload-limits.js`；`POST /api/public/attachments/<id>/upload-ticket` 只签发直链并预建目录，`confirm` 在 `listDir` 核对文件大小与名称后写表，不把字节拉回服务器。nginx 站点配置的 160M/1800s 必须随发布单独安装，`ops/nginx/njuredcross-site.conf` 不在自动发布包内。
 
 ## 回滚和故障
 

@@ -102,3 +102,127 @@ h1, h2, h3 { text-wrap: balance; }
 .portal .blood-slot-capacity { font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .blood-wish-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 0; border-top:1px solid var(--border); }
 @media(max-width:700px) { .blood-wish-row { align-items:flex-start; flex-direction:column; } }
+
+/* Problem feedback: one lightweight composer in the portal and a read-only
+   inbox in the console. Both reuse shared fields, metrics and empty states. */
+.feedback-compose { display:grid; gap:20px; }
+.feedback-compose__field { display:grid; gap:9px; }
+.feedback-compose__activity-fields { display:grid; gap:16px; }
+.feedback-compose .segmented { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%; }
+.feedback-compose .segmented__thumb { display:none; }
+.feedback-compose .segmented button { min-width:0; height:40px; padding-inline:8px; }
+.feedback-compose .segmented button[aria-checked="true"] {
+  color:#fff;
+  background:var(--accent);
+  box-shadow:var(--e2);
+}
+.feedback-compose .segmented button[aria-checked="true"]:hover { color:#fff; }
+.feedback-compose__counter { margin:0; text-align:right; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+.feedback-compose__counter[data-limit="reached"] { color:var(--error); }
+.feedback-inbox { border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); overflow:hidden; }
+.feedback-inbox__head { display:flex; align-items:center; gap:16px; padding:20px 22px; border-bottom:1px solid var(--border); }
+.feedback-inbox__toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:14px 22px; background:var(--bg-sunken); border-bottom:1px solid var(--border); }
+.feedback-filter-groups { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.feedback-list { display:grid; }
+.feedback-item { display:grid; gap:12px; padding:22px; border-bottom:1px solid var(--border); border-left:3px solid transparent; }
+.feedback-item[data-resolved="true"] { border-left-color:var(--success); background:color-mix(in srgb,var(--success-soft) 34%,var(--surface)); }
+.feedback-item:last-child { border-bottom:0; }
+.feedback-item__head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.feedback-item__submitter { font-weight:650; color:var(--text-secondary); }
+.feedback-item__head time { margin-left:auto; }
+.feedback-item__content { margin:0; max-width:78ch; font-size:15px; line-height:1.8; color:var(--text-primary); white-space:pre-wrap; overflow-wrap:anywhere; }
+.feedback-item__activity { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 12px; border-radius:8px; background:var(--bg-sunken); color:var(--text-secondary); font-size:13px; }
+.feedback-item__activity > .row-2 { min-width:0; }
+.feedback-item__activity > .row-2 span:last-child { overflow-wrap:anywhere; }
+.feedback-item__solution { display:grid; gap:6px; padding:12px 14px; border-radius:8px; background:var(--success-soft); color:var(--text-secondary); }
+.feedback-item__solution p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; }
+.feedback-item__solution--original { background:var(--bg-sunken); }
+.feedback-item__foot { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--text-muted); font-size:12px; }
+.feedback-item__meta { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.feedback-item__foot .check { flex:none; }
+@media(max-width:700px) {
+  .feedback-inbox__head, .feedback-inbox__toolbar, .feedback-item { padding:16px; }
+  .feedback-inbox { margin-bottom:92px; }
+  .feedback-inbox__toolbar { align-items:flex-start; }
+  .feedback-inbox__toolbar .segmented { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; }
+  .feedback-inbox__toolbar .segmented__thumb { display:none; }
+  .feedback-inbox__toolbar .segmented button[aria-selected="true"] { color:#fff; background:var(--accent); }
+  .feedback-filter-groups { display:grid; width:100%; gap:8px; }
+  .feedback-item__head time { width:100%; margin-left:0; }
+  .feedback-item__foot { align-items:flex-start; flex-direction:column; }
+}
+
+/* Carousel targets keep their own shared baseline below. */
+
+.home-redesign .home-banner__dots button,
+.events-hero__dots button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.home-redesign .home-banner__dots button::after {
+  width: 7px;
+  height: 7px;
+  margin: 0;
+  border-radius: 50%;
+  background: #fff9;
+}
+
+.home-redesign .home-banner__dots button[aria-pressed=true]::after {
+  background: #bc1539;
+  box-shadow: 0 0 0 2px #fff9;
+}
+
+.events-hero__dots button::after {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d6bdb2;
+}
+
+.events-hero__dots button[aria-current=true]::after {
+  background: var(--plaza-red);
+}
+
+.home-redesign .home-banner__dots,
+.events-hero__dots {
+  gap: 0;
+}
+
+.home-redesign .home-banner__dots {
+  padding: 0;
+}
+
+@media (max-width: 960px) {
+  .home-redesign .home-banner__arrow,
+  .events-hero__arrow {
+    width: 44px;
+    height: 44px;
+  }
+
+  .home-redesign .home-banner__pause,
+  .events-hero__pause {
+    min-height: 44px;
+    padding-inline: var(--s3);
+    font-size: var(--fs-caption);
+  }
+}
+
+@media (min-width: 961px) and (hover: hover) and (pointer: fine) {
+  .home-redesign .home-banner__dots button,
+  .events-hero__dots button {
+    width: 32px;
+    height: 32px;
+  }
+}

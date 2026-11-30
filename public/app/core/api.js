@@ -1,6 +1,7 @@
 import { createPublicReadCache } from './public-read-cache.js';
 import { reportTiming } from './telemetry.js';
 import { UPLOAD_TIMEOUT_MS } from './upload-retry.js';
+import { combineSignals } from './abort-signals.js';
 /* ==========================================================================
    api.js — the single network boundary.
    The browser never holds a SeaTable token: every call goes to this origin's
@@ -143,12 +144,33 @@ const activityCatalogReads = createPublicReadCache({ttlMs:30_000,maxAgeMs:120_00
 const isManagementProjection=path=>/^\/api\/volunteer\/workflow(?:\/(?:catalog|workspace|overview-activity|sources|directory|approval-routing|workspace-drafts(?:\/capabilities)?|events\/[^/]+\/(?:detail|workspace-content|running-review|final-hours|information)))?(?:\?.*)?$/.test(path);
 const isOutreachOverview=path=>path==='/api/outreach/overview';
 const isNotificationProjection=path=>path.split('?')[0]==='/api/notifications/overview';
+const writeTags=path=>{
+ const clean=String(path).split('?')[0];
+ if(clean==='/api/auth/login'||clean==='/api/auth/logout'||clean.startsWith('/api/auth/account'))return [];
+ if(clean.startsWith('/api/materials/')||clean.startsWith('/api/reimbursements/')||clean==='/api/public/materials/borrow')return ['materials'];
+ if(clean.startsWith('/api/events/')||clean.startsWith('/api/volunteer/workflow/')||clean.startsWith('/api/public/events/')||clean.startsWith('/api/portal/workflow/'))return ['events'];
+ if(clean.startsWith('/api/outreach/')||clean.startsWith('/api/public/submissions')||clean.startsWith('/api/public/attachments/')||clean.startsWith('/api/public/media')||clean.startsWith('/api/public/tasks/')||clean.startsWith('/api/console/showcase')||clean.startsWith('/api/console/media'))return ['outreach'];
+ if(clean.startsWith('/api/community/')||clean.startsWith('/api/morning/')||clean.startsWith('/api/public/warmth'))return ['community'];
+ // Untagged writes still clear every in-tab projection. A full clear is safer
+ // than keeping a notification or management snapshot after an unknown write.
+ return ['events','materials','outreach','community'];
+};
 function invalidateManagementReads(){managementReads.clear();activityCatalogReads.clear();for(const key of inflightGets.keys())if(isManagementProjection(key)||isNotificationProjection(key)||isOutreachOverview(key))inflightGets.delete(key);}
+function invalidateWriteReads(tags){
+ if(!tags.length){invalidatePublicReads();invalidateManagementReads();return;}
+ publicReads.invalidate(tags);
+ managementReads.invalidate(tags);
+ activityCatalogReads.invalidate(tags);
+ // In-flight GETs are rare and may have started before the write; keeping the
+ // historical conservative clear avoids a late response repopulating a stale
+ // projection while still avoiding a full cache clear for normal writes.
+ for(const key of inflightGets.keys())if(tags.length&&isPublicProjection(key))inflightGets.delete(key);
+}
 async function timedRead(path,options){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(new DOMException('Read deadline exceeded','TimeoutError')),12_000);
  try{
-  const signal=options.signal?AbortSignal.any([options.signal,controller.signal]):controller.signal;
+  const signal=options.signal?combineSignals([options.signal,controller.signal]):controller.signal;
   for(let attempt=0;attempt<2;attempt++){
    const attemptController=new AbortController();
    // Allow the server the overall budget before headers. Starting the stall
@@ -158,7 +180,7 @@ async function timedRead(path,options){
    // The six-second timer measures inactivity, not total transfer duration.
    // Headers and body chunks reset it; the outer 12-second budget never moves.
    const progress=()=>{if(attempt===0){clearTimeout(attemptTimer);attemptTimer=setTimeout(()=>attemptController.abort(new DOMException('Read attempt stalled','TimeoutError')),6_000);}};
-   try{const result=await performRequest(path,{...options,onProgress:progress,signal:AbortSignal.any([signal,attemptController.signal])});signal.throwIfAborted();return result;}
+   try{const result=await performRequest(path,{...options,onProgress:progress,signal:combineSignals([signal,attemptController.signal])});signal.throwIfAborted();return result;}
    catch(error){if(attempt||signal.aborted||(!attemptController.signal.aborted&&(!(error instanceof ApiError)||![0,502,504].includes(error.status))))throw error;}
    finally{clearTimeout(attemptTimer);}
   }
@@ -173,9 +195,9 @@ function invalidatePublicReads(){publicReads.clear();for(const key of inflightGe
 export async function request(path, options = {}) {
   const method = options.method || 'GET';
   if (method !== 'GET') {
-    invalidatePublicReads();
-    invalidateManagementReads();
-    return performRequest(path, options).finally(()=>{invalidatePublicReads();invalidateManagementReads();});
+    const tags=writeTags(path);
+    invalidateWriteReads(tags);
+    return performRequest(path, options).finally(()=>{invalidateWriteReads(tags);});
   }
   // Abortable reads retain their caller's own cancellation rather than sharing.
   if(options.signal)return timedRead(path,options);
@@ -271,15 +293,16 @@ export async function requestBlob(path, options = {}) {
       requestId=response.headers.get('x-request-id');
     });
   }catch(error){
-    outcome=status>=400?'http':status?'incomplete':error?.name==='AbortError'?'aborted':'network';
+    outcome=options.signal?.aborted?(options.signal.reason?.name==='TimeoutError'?'timeout':'aborted'):status>=400?'http':status?'incomplete':error?.name==='AbortError'?'aborted':'network';
     throw error;
   }finally{
-    reportTiming({route:path,phase:'binary',method:options.method||'POST',status,requestId,clientTrace,durationMs:performance.now()-start,outcome:status>=400?'http':outcome});
+    reportTiming({route:path,phase:'binary',method:options.method||(options.body===undefined?'GET':'POST'),status,requestId,clientTrace,durationMs:performance.now()-start,outcome:status>=400?'http':outcome});
   }
 }
 
-async function executeBlob(path, { method = 'POST', body, headers = {}, retryCsrf = true } = {}, clientTrace, onResponse) {
-  const init = { method, headers: { ...headers, ...(clientTrace?{'X-Client-Trace-ID':clientTrace}:{}) }, credentials: 'same-origin' };
+async function executeBlob(path, { method, body, headers = {}, retryCsrf = true, signal } = {}, clientTrace, onResponse) {
+ const verb = method || (body === undefined ? 'GET' : 'POST');
+ const init = { method: verb, headers: { ...headers, ...(clientTrace?{'X-Client-Trace-ID':clientTrace}:{}) }, credentials: 'same-origin', signal };
   if (body !== undefined) {
     init.headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(body);
@@ -292,14 +315,14 @@ async function executeBlob(path, { method = 'POST', body, headers = {}, retryCsr
     response = await fetch(path, init);
     onResponse(response);
   } catch (error) {
-    if (error?.name === 'AbortError') throw error;
+    if (signal?.aborted || error?.name === 'AbortError') throw error;
     throw new ApiError('网络连接中断，请检查网络后重试。', { status: 0, path, code: 'offline' });
   }
   if (response.status === 403 && retryCsrf) {
     const payload = await response.clone().json().catch(() => null);
     if (payload?.code === 'csrf_failed') {
       const refreshed = await refreshSession().catch(() => null);
-      if (refreshed?.authenticated) return requestBlob(path, { method, body, headers, retryCsrf: false });
+      if (refreshed?.authenticated) return requestBlob(path, { method, body, headers, retryCsrf: false, signal });
     }
   }
   if (response.status === 401) setSession(null);
@@ -310,6 +333,7 @@ async function executeBlob(path, { method = 'POST', body, headers = {}, retryCsr
     });
   }
   const blob = await response.blob();
+  signal?.throwIfAborted();
   return { blob, disposition: response.headers.get('Content-Disposition') || '' };
 }
 
@@ -540,11 +564,15 @@ export const console_ = {
     // v3 多级审核工作流（按栏目选人 / 清单 / 审核链 / 逐级推进 / 意见 Word）
     assignees: (category = '') => request(`/api/outreach/assignees${category ? `?category=${encodeURIComponent(category)}` : ''}`),
     checklist: () => request('/api/outreach/checklist'),
+    // 初审「含美编招募」：按姓名或学号精确检索名册（只返回 姓名/学号/院系/邮箱）
+    members: (query) => request(`/api/outreach/members?q=${encodeURIComponent(String(query || '').trim())}`),
     reviewChain: (contentId) => request(`/api/outreach/reviews/${encodeURIComponent(contentId)}/chain`),
     reviewStep: (contentId, body) => request(`/api/outreach/reviews/${encodeURIComponent(contentId)}/step`, { method: 'POST', body }),
     // 意见 Word：走 requestBlob 以自动注入会话 CSRF（不可用裸 fetch 读 meta[name="csrf-token"]
     // ——该标签从未被注入，token 会是空串，导致 403 csrf_failed）。
     opinion: (contentId, body) => requestBlob(`/api/outreach/reviews/${encodeURIComponent(contentId)}/opinion`, { method: 'POST', body }),
+    // 重发同一轮退回意见（不新增退回次数）：投稿人没收到邮件时的补救入口。
+    resendOpinion: (contentId, body) => request(`/api/outreach/reviews/${encodeURIComponent(contentId)}/opinion/resend`, { method: 'POST', body }),
   },
 
   community: {
@@ -675,6 +703,8 @@ export const publicApi = {
   submissionArticle: (body) => request('/api/public/submissions/article', { method: 'POST', body }),
   submissionDesign: (body) => request('/api/public/submissions/design', { method: 'POST', body }),
   attachmentSlot: (body) => request('/api/public/attachments', { method: 'POST', body }),
+  attachmentTicket: (id, body) => request(`/api/public/attachments/${encodeURIComponent(id)}/upload-ticket`, { method: 'POST', body }),
+  attachmentConfirm: (id, ticketId) => request(`/api/public/attachments/${encodeURIComponent(id)}/confirm`, { method: 'POST', body: { ticketId } }),
   myAttachments: () => request('/api/public/attachments/mine'),
   attachmentDelete: (attachmentId) => request(`/api/public/attachments/${encodeURIComponent(attachmentId)}`, { method: 'DELETE' }),
   warmthInterest: (body) => request('/api/public/warmth/interest', { method: 'POST', body }),
@@ -753,13 +783,13 @@ function traceUpload(xhr, route, sameOrigin=true) {
     xhr.addEventListener(event,()=>reportTiming({
       route,phase:'upload',method:'POST',clientTrace,
       requestId:xhr.getResponseHeader('X-Request-ID'),status:xhr.status,
-      durationMs:Math.min(120000,performance.now()-start),
+      durationMs:Math.min(30*60*1000,performance.now()-start),
       outcome:xhr.status>=400?'http':outcome,
     }),{once:true});
   }
 }
 
-export function uploadAttachment(attachmentId, file, { onProgress = null, signal = null } = {}) {
+export function uploadAttachment(attachmentId, file, { onProgress = null, signal = null, timeoutMs = UPLOAD_TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const path = `/api/public/attachments/${encodeURIComponent(attachmentId)}`;
     const xhr = new XMLHttpRequest();
@@ -767,6 +797,7 @@ export function uploadAttachment(attachmentId, file, { onProgress = null, signal
     traceUpload(xhr,path);
     xhr.withCredentials = true;
     xhr.responseType = 'text';
+    xhr.timeout = timeoutMs;
     if (state.csrfToken) xhr.setRequestHeader('X-CSRF-Token', state.csrfToken);
     const form = new FormData();
     form.append('file', file, file.name);
@@ -779,6 +810,7 @@ export function uploadAttachment(attachmentId, file, { onProgress = null, signal
     xhr.upload.addEventListener('progress', onUploadProgress);
     xhr.addEventListener('abort', onAbort);
     xhr.addEventListener('error', () => reject(new ApiError('网络连接中断，请检查网络后重试。', { status: 0, path, code: 'offline' })));
+    xhr.addEventListener('timeout', () => reject(new ApiError('上传超时，请检查网络后重试。', { status: 0, path, code: 'timeout' })));
     xhr.addEventListener('load', () => {
       let payload = null;
       try { payload = JSON.parse(xhr.responseText); } catch { payload = null; }

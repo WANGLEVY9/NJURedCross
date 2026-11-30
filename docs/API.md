@@ -64,7 +64,15 @@
 
 影像直传（2026-11-12）：浏览器先向 `POST /api/public/media/upload-ticket` 领票据，再把单张图片 `POST` 到返回的 `uploadUrl`（Seafile `seafhttp/upload-api`，自带短期凭据，**不带** CSRF 与 cookie，跨源，CSP 已放行 `NJUBOX_SERVER_URL`），最后 `POST /api/public/media/confirm` 由服务端复核落表。字节不再经过本站，`/api/public/media` 中转为兜底路径。缩略图走 `thumbUploadUrl`：Seafile 的上传直链按目录签发，跨目录复用不在契约内。
 
+影像预览（2026-11-19）：`GET /api/public/media/:id/preview` 仅登录上传人本人可读，
+已删除照片返回 404；返回最长边不超过 1600px、最多 512KB 的 JPEG，`private, no-store`。
+处理并发 1、最多等待 3，压缩字节缓存最多 16 张且有效期 5 分钟；每次命中前仍检查归属和删除状态。
+原图不进入预览缓存，原图下载继续使用 `/api/public/media/:id/link`。
+照片表展示读在 5 秒内合并、写后按表失效；业务修改仍读取当前证据。
+
 未登录调用写接口或 `/api/portal/me` 返回 `401` 且 `code=login_required`；缺少 CSRF 令牌返回 `403` 且 `code=csrf_failed`。
+
+`REGISTRATION_STAFF_EMAIL_DOMAINS` 为可选的逗号分隔精确邮箱域名列表。`registration-config` 只返回规范化且格式合法的域名；当注册邮箱后缀命中该列表时，`POST /api/auth/register` 要求 `staffDeclared` 为 `是` 或 `否`，缺失或 `未确认` 返回 `400` 且 `code=staff_confirmation_required`。该字段写入私有账号资料，不作为角色、权限或管理员身份依据；列表为空时无需声明。
 
 活动是否对公众可见的判定：状态属于 `报名中` / `进行中` / `已结束`，且公开范围不包含 `不公开`、`仅管理员`、`内部限定`。
 
@@ -79,6 +87,8 @@
 
 物资与活动总览额外返回 `series`：按 Asia/Shanghai 逐日聚合的真实事件序列，供趋势图使用。
 
+活动工作区目录和详情的组 ID 见 [活动组 ID 联调说明](ACTIVITY_GROUP_ID.md)。
+
 物资扩展服务的本地预览契约见 [物资管理说明](MATERIALS_MANAGEMENT.md)。`lib/materials/service.js` 当前供隔离预览使用；生产继续使用入口中的既有物资接口和持久化回执，不将预览接口视为生产能力。
 
 ---
@@ -89,7 +99,7 @@
 | --- | --- | --- |
 | `GET /api/auth/session` | 当前会话 | 匿名可读 |
 | `POST /api/auth/login`、`POST /api/auth/logout` | 登录与退出 | 退出要求会话与 CSRF |
-| `GET /api/auth/registration-config` | 注册可用性 | 匿名可读 |
+| `GET /api/auth/registration-config` | 注册可用性、密码策略、邮箱域名与需要教职工声明的规范化域名 | 匿名可读 |
 | `POST /api/auth/register`、`POST /api/auth/email-codes` | 注册与发码 | 校园邮箱、来源、验证码与限频 |
 | `POST /api/auth/verify-email`、`POST /api/auth/reset-password` | 邮箱验证与密码重置 | 一次性验证码与密码策略 |
 | `POST /api/auth/change-password/code`、`POST /api/auth/change-password` | 已登录账号修改密码 | 会话、CSRF 与验证码 |
@@ -110,6 +120,7 @@
 | 管理流程 | `/api/volunteer/workflow`及其子路径 | 管理角色、events范围、写入CSRF |
 | 献血车整周准备 | `POST /api/volunteer/workflow/blood-roster` | 模板与日期、容量、时长校验 |
 | 导出草稿 | `GET /api/volunteer/workflow/events/:id/export-preview` | 活动管理权限；不是xlsx下载 |
+| 下载报名信息表 | `GET` / `HEAD` `/api/volunteer/workflow/events/:id/registration-export` | 活动管理权限、负责人/范围校验与审计；私有 `no-store` xlsx |
 | 在线时长审核表 | `GET /api/volunteer/workflow/events/:id/hours-review` | 活动管理权限；待审核/退回/已审明细 |
 | 批量签到并录入 | `POST /api/volunteer/workflow/events/:id/attendance-batch` | 活动管理权限、CSRF；1～200人，同活动，逐人返回结果 |
 | 编辑待审核服务明细 | `POST /api/volunteer/workflow/events/:id/hours-edit` | 七项服务字段白名单、核对摘要、独立审核人；CSRF；不改变审批状态 |
@@ -124,3 +135,5 @@
 
 
 献血车月度复核：`hours-review`、`members`、`export-preview`、`hours-export` 和 `export.xlsx` 的 GET/HEAD 下载可带 `month=YYYY-MM`（HEAD 仅下载接口）。省略月份保持单活动范围。`hours-edit` / `hours-approve` 的 JSON body 可带同样的 `month`；跨月或非献血活动使用月度参数会拒绝。编辑 items 每项为 `{id, expectedDigest, details}`，details 仅接受 `serviceHours, trainingHours, travelHours, work, location, dates, remark`。月份按原场次日期判定，手改正式工作日期不会改变台账归属月份。服务明细和身份资料仅向有 events 权限的管理员返回。
+
+`registration-export` 是报名进行中可用的受控导出：服务端按活动范围读取当前报名记录，校验负责人/权限证据后生成包含 `姓名 / 学号 / 邮箱 / 报名状态 / 岗位 / 日期 / 时段 / 报名ID` 的 xlsx，并写入 `workflow.registrations.export` 审计。响应为 `private, no-store`，`HEAD` 不返回正文。邮箱用于导出联络，不作为管理端报名工作区表格的常驻显示列；默认页面表格不回显该字段。

@@ -15,6 +15,7 @@ import {createWorkspaceWorkflowBridge} from '../lib/events/workspace-workflow-br
 import {createWorkspaceApprovalRouting} from '../lib/events/workspace-approval-routing.js';
 import {messageRoutes,MESSAGE_TABLE,MESSAGE_COLUMNS} from '../lib/community/messages.js';
 import {craneRoutes,CRANE_TABLE,CRANE_COLUMNS} from '../lib/community/cranes.js';
+import {FEEDBACK_TABLE,FEEDBACK_COLUMNS,feedbackActivityChoices,feedbackRoutes} from '../lib/feedback/index.js';
 /** Isolated browser QA: synthetic in-memory rows; no .env, SMTP or SeaTable. */
 import http from 'node:http';
 import {fileURLToPath} from 'node:url';
@@ -31,6 +32,7 @@ import {createApprovalRouting} from '../lib/events/approval-routing.js';
 import {createMutationQueue} from '../lib/events/safety.js';
 import {ACTIVITY_CATEGORY_OPTIONS} from '../public/app/shared/activity-taxonomy.js';
 import {compileWorkspaceRoleAssignments,withWorkspaceSuperAdmins} from '../lib/events/workspace-role-policy.js';
+import {roleSettingsAccounts} from '../lib/events/workspace-role-store.js';
 import {ORDINARY_GROUP_TABLE} from '../lib/events/ordinary-groups.js';
 import {openWorkspaceDraftStore} from '../lib/events/workspace-draft-store.js';
 import {createWorkspaceDrafts} from '../lib/events/workspace-drafts.js';
@@ -65,7 +67,7 @@ const projectPeoplePreview=process.env.PREVIEW_PROJECT_PEOPLE==='1'?await previe
 let seq=0;const rows=Object.fromEntries(Object.values(WF).map(t=>[t,[]]));
 rows[ORDINARY_GROUP_TABLE]=[];
 rows[CRANE_TABLE]=[{_id:'synthetic-crane-approved',寄语ID:'CRANE-synthetic-approved',内容:'合成测试寄语：每一次行动，都让善意更近一步。',署名:'合成纸鹤',来源:'首页千纸鹤',状态:'已发布',创建人:'synthetic-member',创建时间:'2026-10-12T02:00:00.000Z',更新人:'synthetic-member',更新时间:'2026-10-12T02:00:00.000Z'}];
-const base={async getMetadata(){return{tables:Object.keys(rows).map(name=>({name,columns:name===MESSAGE_TABLE?MESSAGE_COLUMNS.map(name=>({name,type:'text'})):name===CRANE_TABLE?CRANE_COLUMNS.map(name=>({name,type:'text'})):[]}))};},async listRows(t,_v,_o,_c,s=0,n=500){return structuredClone(rows[t].slice(s,s+n));},async appendRow(t,row){const r={...row,_id:`synthetic-${++seq}`};rows[t].push(r);return {_id:r._id};},async updateRow(t,id,patch){Object.assign(rows[t].find(r=>r._id===id),patch);}};
+const base={async getMetadata(){return{tables:Object.keys(rows).map(name=>({name,columns:name===MESSAGE_TABLE?MESSAGE_COLUMNS.map(name=>({name,type:'text'})):name===CRANE_TABLE?CRANE_COLUMNS.map(name=>({name,type:'text'})):name===FEEDBACK_TABLE?FEEDBACK_COLUMNS.map(name=>({name,type:'text'})):[]}))};},async listRows(t,_v,_o,_c,s=0,n=500){return structuredClone(rows[t].slice(s,s+n));},async appendRow(t,row){const r={...row,_id:`synthetic-${++seq}`};rows[t].push(r);return {_id:r._id};},async updateRow(t,id,patch){Object.assign(rows[t].find(r=>r._id===id),patch);}};
 rows['活动报名总表']=[{_id:'legacy1',活动类别:'志愿服务',活动名称:'校园生命教育宣传',报名日期:'2026-10-10',报名时段:'下午',岗位:'宣传岗',姓名:'仅合成',学号:'999990003'}];rows['登记审批']=[{_id:'app1',活动名称:'秋季急救培训',活动类别:'急救培训',活动日期:'2026-10-12'}];
 rows['市血液献血车排班表（模板表）']=[{_id:'template',序号:'周一',点位:'新街口中央',活动时间:'上午 11~15点'}];
 rows['个人主页（编辑版）']=[];rows['活动签到']=[];
@@ -88,7 +90,7 @@ const approvalAccounts=[...Object.values(demoApprovers).map(a=>({accountId:a.id,
 let previewRoleSettings={version:0,assignments:[]};
 const previewRoleAccounts=()=>approvalAccounts.map(row=>({...row,emailVerified:true,email:`${row.accountId}@example.test`}));
 function assertPreviewRoleAdmin(actor){if(actor!=='synthetic-super')throw Object.assign(new Error('仅平台总权限管理员可以分配活动权限'),{statusCode:403});}
-const previewRoleStore={settings:async actor=>{assertPreviewRoleAdmin(actor);return {...structuredClone(previewRoleSettings),accounts:previewRoleAccounts().map(row=>({id:row.accountId,name:row.realName})),legacyRows:0};},save:async(actor,body)=>{
+const previewRoleStore={settings:async actor=>{assertPreviewRoleAdmin(actor);return {...structuredClone(previewRoleSettings),accounts:roleSettingsAccounts(previewRoleAccounts(),previewRoleSettings.assignments),legacyRows:0};},save:async(actor,body)=>{
  assertPreviewRoleAdmin(actor);if(body.version!==previewRoleSettings.version)throw Object.assign(new Error('活动权限配置已变化'),{statusCode:409});
  const rows=compileWorkspaceRoleAssignments(body.assignments,previewRoleAccounts(),{validateAccounts:true});
  previewRoleSettings={version:body.version+1,assignments:structuredClone(body.assignments)};
@@ -118,6 +120,10 @@ const previewWorkspaceSubmissions=createWorkspaceSubmissions({...workspaceDraftS
 const e=await workflow.create({name:'工位值班（合成界面测试）',date:'2026-10-04',slot:'上午',position:'现场服务岗',capacity:3,serviceHours:2,trainingHours:0.5,travelHours:1,location:'合成测试地点',work:'协助现场引导与签到核验'},'synthetic-organizer');await workflow.approve(e._id,'synthetic-reviewer');await workflow.publish(e._id);const r=await workflow.register(e._id,account);await workflow.confirm(r._id);await workflow.checkin(r._id,'synthetic-checker','合成到场核验');const l=await workflow.reviewHours(r._id,'synthetic-hour-checker');await workflow.approveHours(l._id,'synthetic-reviewer');await workflow.post(l._id);
 const b=(await workflow.publicRead()).events.find(e=>e['活动ID'].startsWith('BS-')&&e['地点']==='新街口中央');const br=await workflow.register(b._id,account);await workflow.confirm(br._id);clock=Date.parse('2026-10-12T11:15:00+08:00');
 rows[MESSAGE_TABLE]=[{_id:'synthetic-message',内容:'合成测试寄语：每一次行动，都让善意更近一步。',署名:'合成测试',来源:'仅用于界面测试',状态:'已发布',更新时间:'2026-10-09T00:00:00Z'}];
+rows[FEEDBACK_TABLE]=[
+ {_id:'synthetic-feedback-1',反馈ID:'FDB-SYNTHETIC-1',分类:'活动',反馈内容:'合成示例：希望活动详情页更早显示集合地点，方便提前安排交通。',提交人:'合成测试同学',提交人标识:'ACC-SYNTHETIC',来源:'活动平台成员',提交时间:'2026-10-09T08:30:00.000Z',状态:'待解决',解决人:'',解决时间:'',关联活动ID:'preview-first-aid',关联活动名称:'校园急救培训',负责人邮件状态:'已发送',负责人邮件时间:'2026-10-09T08:30:01.000Z',反馈人邮箱:'feedback-member@example.test',解决方案:'',解决通知状态:'',解决通知时间:''},
+ {_id:'synthetic-feedback-2',反馈ID:'FDB-SYNTHETIC-2',分类:'物资',反馈内容:'合成示例：物资借用表单的归还时间提示可以更醒目。',提交人:'访客',提交人标识:'',来源:'公众访客',提交时间:'2026-10-08T03:15:00.000Z',状态:'待解决',解决人:'',解决时间:'',关联活动ID:'',关联活动名称:'',负责人邮件状态:'',负责人邮件时间:'',反馈人邮箱:'feedback-guest@example.test',解决方案:'',解决通知状态:'',解决通知时间:''},
+];
 const demoDate=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
 clock=Date.parse(`${demoDate}T09:00:00+08:00`);
 const serviceDemo=await workflow.create({name:'校园急救知识宣传 · 签到与时长演示',date:demoDate,slot:'14:00–17:00',position:'宣传服务岗',capacity:40,serviceHours:3,trainingHours:1,travelHours:1,location:'南京大学仙林校区 · 学生活动中心',work:'协助急救知识宣传、现场引导和物料整理'},'synthetic-organizer');
@@ -237,7 +243,9 @@ for(const variant of ['desktop-chromium','mobile-chromium','firefox','webkit']){
  await previewWorkspaceDrafts.confirmPreview(draft.id,{expectedVersion:1,digest:proof.digest},'synthetic-organizer');
  const handoff=await previewWorkspaceSubmissions.submit(draft.id,{expectedVersion:1,digest:proof.digest},'synthetic-organizer'),event=rows[WF.events].find(row=>row['活动ID']===handoff.activityId);
  await workflow.approve(event._id,'synthetic-super','super_admin',workflowApprovalHash(event));await workflow.publish(event._id,{actor:'synthetic-super'});
- const first=await workflow.register(event._id,{...account,accountId:'synthetic-hours-volunteer-'+variant,realName:'合成时长同学',studentId:variant==='desktop-chromium'?'999990099':'999990097',email:variant==='desktop-chromium'?'999990099@smail.nju.edu.cn':'999990097@smail.nju.edu.cn'}),second=await workflow.register(event._id,{...account,accountId:'synthetic-hours-absent-'+variant,realName:'合成未到场同学',studentId:variant==='desktop-chromium'?'999990098':'999990096',email:variant==='desktop-chromium'?'999990098@smail.nju.edu.cn':'999990096@smail.nju.edu.cn'});
+ const hoursStudents={'desktop-chromium':['999990099','999990098'],'mobile-chromium':['999990097','999990096'],'firefox':['999990095','999990094'],'webkit':['999990093','999990092']};
+ const [volunteerId,absentId]=hoursStudents[variant];
+ const first=await workflow.register(event._id,{...account,accountId:'synthetic-hours-volunteer-'+variant,realName:'合成时长同学',studentId:volunteerId,email:`${volunteerId}@smail.nju.edu.cn`}),second=await workflow.register(event._id,{...account,accountId:'synthetic-hours-absent-'+variant,realName:'合成未到场同学',studentId:absentId,email:`${absentId}@smail.nju.edu.cn`});
  const detail=await workflow.detail(event._id);await workflow.stageRoster(event._id,[first._id,second._id],'confirm','',detail.events.find(row=>row._id===event._id).rosterToken,{immediate:true,actor:'synthetic-organizer'});
  await workflow.close(event._id,{scope:'project',actor:'synthetic-organizer'});clock=Date.parse(`${demoDate}T10:00:00+08:00`);
  await workflow.submitAttendance(first['报名ID'],{accountId:'synthetic-hours-volunteer-'+variant},'00000000-0000-4000-8000-000000000001');
@@ -262,26 +270,64 @@ if(bloodAttendancePreview){
  await workflow.archiveBloodWeek(previewArchivedEvent._id,'synthetic-blood-chair');
  clock=Date.parse('2026-10-12T16:00:00+08:00');session.username='synthetic-organizer';session.role='platform_admin';
 }
+const ADMIN_PREVIEW_PERMISSIONS=['materials','events','outreach','community','data','settings','accounts'];
+const PREVIEW_ACCOUNTS=Object.freeze({
+ admin:{username:'preview-admin',role:'platform_admin',label:'预览管理员',permissions:ADMIN_PREVIEW_PERMISSIONS},
+ member:{username:'preview-member',role:'member',label:'普通用户',permissions:[]},
+ super:{username:'preview-super',role:'super_admin',label:'预览超级管理员',permissions:ADMIN_PREVIEW_PERMISSIONS},
+ 'synthetic-reviewer':{username:'synthetic-reviewer',role:'platform_admin',label:'合成测试审核人',permissions:ADMIN_PREVIEW_PERMISSIONS},
+ 'synthetic-super':{username:'synthetic-super',role:'super_admin',label:'合成超级管理员',permissions:ADMIN_PREVIEW_PERMISSIONS},
+ events:{username:'synthetic-events-only',role:'platform_admin',label:'活动权限管理员',permissions:['events']},
+});
+function applyPreviewAccount(name,{signIn=true}={}){
+ const key=String(name||'admin').trim().toLowerCase();
+ const alias={admin:'admin','preview-admin':'admin',member:'member','preview-member':'member',user:'member','synthetic-reviewer':'synthetic-reviewer','synthetic-super':'synthetic-super','preview-super':'super','synthetic-events-only':'events'}[key];
+ const selected=PREVIEW_ACCOUNTS[alias]||{
+  username:key||'synthetic-reviewer',
+  role:'platform_admin',
+  label:'合成测试审核人',
+  permissions:ADMIN_PREVIEW_PERMISSIONS,
+ };
+ session.username=selected.username;session.role=selected.role;
+ previewPermissions=[...selected.permissions];
+ if(signIn)signedIn=true;
+ return selected;
+}
 let signedIn=bloodAttendancePreview||process.env.PREVIEW_START_SIGNED_OUT!=='1';
-let previewPermissions=['materials','events','outreach','community','data','settings','accounts'];
+let previewPermissions=[...ADMIN_PREVIEW_PERMISSIONS];
+if(!bloodAttendancePreview&&process.env.PREVIEW_ACCOUNT)applyPreviewAccount(process.env.PREVIEW_ACCOUNT,{signIn:signedIn});
+const hasConsolePreviewAccess=()=>signedIn&&(session.role==='platform_admin'||session.role==='super_admin');
 if(specialPreviewEnabled)rows[WISHLIST_SCHEMA.name]=[];
 const specialWishlist=specialPreviewEnabled?createWishlist(base,workflow,{now:()=>clock,sendMail:async()=>{}}):null;
 const specialPreview=specialPreviewEnabled?await seedSpecialActivities({workflow,rows,account,setTime:value=>{clock=Date.parse(value);}}):null;
-const sessionPayload=()=>signedIn?{ok:true,authenticated:true,csrfToken:session.csrf,user:{...session,roleLabel:'运营管理员',consoleAccess:true,activityWorkspaceV2:true,permissions:previewPermissions,label:bloodAttendancePreview?(session.username==='synthetic-blood-chair'?'模拟分管主席团':'模拟活动负责人'):'合成测试审核人',surfaces:['console','portal']}}:{ok:true,authenticated:false};
+const sessionPayload=()=>{
+ if(!signedIn)return{ok:true,authenticated:false};
+ const accountMeta=Object.values(PREVIEW_ACCOUNTS).find(item=>item.username===session.username);
+ const consoleAccess=session.role==='platform_admin'||session.role==='super_admin';
+ return{ok:true,authenticated:true,csrfToken:session.csrf,user:{...session,roleLabel:session.role==='member'?'活动平台用户':session.role==='super_admin'?'超级管理员':'运营管理员',consoleAccess,activityWorkspaceV2:true,permissions:previewPermissions,label:bloodAttendancePreview?(session.username==='synthetic-blood-chair'?'模拟分管主席团':'模拟活动负责人'):accountMeta?.label||'合成测试审核人',surfaces:consoleAccess?['console','portal']:['portal']}};
+};
 let overviewRequests=0;
 const previewMediaPaths=new Set(Object.values(MEDIA).flatMap(media=>[media.src,...media.srcset.split(',').map(candidate=>candidate.trim().split(/\s+/)[0])]).map(source=>new URL(source,'http://localhost').pathname));
 const previewMailSettings=await openMailSettings(fileURLToPath(new URL('../.write-state/preview-mail-'+process.pid+'.json',import.meta.url)));
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');
+const previewAccountRoute=url.pathname.match(/^\/preview\/account\/([^/]+)$/);
+if(req.method==='GET'&&previewAccountRoute){
+ const selected=applyPreviewAccount(decodeURIComponent(previewAccountRoute[1]));
+ const requested=url.searchParams.get('next')||'/';
+ const next=requested.startsWith('/')&&!requested.startsWith('//')?requested:'/';
+ res.writeHead(302,{Location:next,'Cache-Control':'no-store'});res.end();return;
+}
 if(bloodAttendancePreview&&req.method==='GET'&&url.pathname==='/preview/blood-attendance'){
  if(url.searchParams.get('role')){session.username=url.searchParams.get('role')==='reviewer'?'synthetic-blood-chair':'synthetic-organizer';session.role='platform_admin';signedIn=true;
   if(url.searchParams.get('time')==='week-ended')clock=Date.parse('2026-10-19T09:00:00+08:00');
   const history=url.searchParams.get('history')==='1',catalog=await workflow.catalog(),active=catalog.events.filter(e=>JSON.parse(e['报名页配置']||'{}').source?.kind==='generated_blood'&&!JSON.parse(e['报名页配置']||'{}').bloodWeekArchive),event=history?previewArchivedEvent:active.find(e=>e._id===monthlyDemo._id)||active[0]||monthlyDemo,task=history||session.username==='synthetic-blood-chair'?'hours':'checkins';
-  res.writeHead(302,{Location:`/console/events?event=${event._id}&scheduleTask=${task}&rosterView=board${history?'&history=1':''}`});res.end();return;
+  const view=url.searchParams.get('rosterView')==='list'?'list':'board';
+  res.writeHead(302,{Location:`/console/events?event=${event._id}&scheduleTask=${task}&rosterView=${view}${history?'&history=1':''}`});res.end();return;
  }
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>献血车流程预览</title><style>body{font:16px/1.7 system-ui;background:#f6f7fa;color:#243043;margin:0;padding:24px}main{max-width:720px;margin:auto;background:white;padding:28px;border-radius:18px}a{display:block;margin:14px 0;padding:14px;border:1px solid #d9dee7;border-radius:10px;color:#a71938;text-decoration:none}</style><main><h1>献血车流程预览</h1><p>仅使用合成数据，重启预览后恢复示例。负责人完成初审后，切换分管主席团终审。</p><a href="?role=organizer">1. 负责人：签到与批量初审</a><a href="?role=reviewer">2. 分管主席团：终审、补录与分批导出</a><a href="?role=reviewer&time=week-ended">3. 本周服务结束：核对待办，导出并结束本周</a><a href="?role=reviewer&history=1">4. 已归档历史周：查看最终表和下载</a><a href="/console/admin">管理员中心：历史活动查看入口</a><p>当前周仍有未完成事项时，不能直接归档；先核实到场、处理未到场和终审。</p></main></html>`);return;
 }
 if(process.env.PREVIEW_TRACE==='1')console.log(req.method,url.pathname);
-if(await mailSettingsRoutes(req,res,url,{store:previewMailSettings,json,readJson:async req=>{let body='';for await(const chunk of req)body+=chunk;return JSON.parse(body||'{}');},requireConsoleAccess:()=>signedIn?session:null,requireCsrf:(_req,res)=>{if(_req.headers['x-csrf-token']===session.csrf)return true;json(res,403,{ok:false});return false;},getAccounts:async()=>[{accountId:session.username,username:session.username,role:session.role,status:'启用',emailVerified:true}],audit:async()=>{}}))return;
+if(await mailSettingsRoutes(req,res,url,{store:previewMailSettings,json,readJson:async req=>{let body='';for await(const chunk of req)body+=chunk;return JSON.parse(body||'{}');},requireConsoleAccess:()=>hasConsolePreviewAccess()?session:null,requireCsrf:(_req,res)=>{if(_req.headers['x-csrf-token']===session.csrf)return true;json(res,403,{ok:false});return false;},getAccounts:async()=>[{accountId:session.username,username:session.username,role:session.role,status:'启用',emailVerified:true}],audit:async()=>{}}))return;
 if(url.pathname==='/api/telemetry/client'){req.resume();res.writeHead(204);res.end();return;}
 // Production volunteer photos are deployed separately and excluded from source.
 // Supply configured originals and responsive variants with synthetic bytes only.
@@ -305,7 +351,7 @@ if(specialPreviewEnabled&&url.pathname==='/api/auth/account')return json(res,sig
 if(url.pathname==='/api/auth/session')return json(res,200,sessionPayload());
 if(url.pathname==='/api/auth/login'){
  let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw||'{}');
- signedIn=true;session.username=body.username||'synthetic-reviewer';session.role=session.username==='synthetic-super'?'super_admin':'platform_admin';previewPermissions=body.username==='synthetic-events-only'?['events']:['materials','events','outreach','community','data','settings','accounts'];
+ applyPreviewAccount(body.username);
  return json(res,200,sessionPayload());
 }
 if(url.pathname==='/api/auth/logout'){signedIn=false;return json(res,200,{ok:true});}
@@ -318,6 +364,8 @@ const discoveryEvents=[
  {eventId:'preview-ended',name:'生命教育主题活动',type:'生命教育',campus:'鼓楼',location:'合成报告厅',status:'已结束',remaining:0,capacity:10,confirmed:10},
  {eventId:'preview-blood',name:'献血车志愿服务',type:'献血车专项',blood:true,workflowId:'preview-blood',campus:'南京',location:'新街口中央',status:'报名中',remaining:2,capacity:3,confirmed:1},
 ].map(event=>({...event,description:'仅用于界面测试的合成活动，不是真实排班。',startAt:'2026-10-12T11:00:00+08:00',endAt:'2026-10-12T15:00:00+08:00',registrationEnd:'2026-10-11T23:00:00+08:00',waitlisted:0,sessions:[]}));
+const feedbackCenters={ 'preview-first-aid':'生命中心', 'preview-suzhou':'博爱中心', 'preview-ended':'生命中心', 'preview-blood':'献血车专项' };
+const feedbackPreviewEvents=()=>discoveryEvents.map(event=>({...event,activityCategory:event.activityCategory||feedbackCenters[event.eventId]||''}));
 if(process.env.PREVIEW_CATEGORY_LABELS==='1'){
  const template=discoveryEvents[0];
  discoveryEvents.splice(0,discoveryEvents.length,...ACTIVITY_CATEGORY_OPTIONS.map((category,index)=>({
@@ -334,7 +382,34 @@ if(url.pathname==='/api/health')return json(res,200,{ok:true,server:'synthetic',
 if(url.pathname==='/api/notifications/overview'){if(!signedIn)return json(res,401,{ok:false});const items=previewPermissions.includes('events')?await workspaceNotificationItems({drafts:await workspaceDraftStore.read(),events:(await workflow.catalog()).events,actor:session.username,roster:workspaceRoster}):[];return json(res,200,{ok:true,items,stats:{total:items.length,high:0,medium:items.length,low:0}});}
 if(url.pathname==='/api/audit/recent')return json(res,200,{ok:true,entries:[]});
 if(url.pathname==='/api/volunteer/workflow/sources'&&process.env.PREVIEW_SOURCE_DELAY_MS)await new Promise(resolve=>setTimeout(resolve,Number(process.env.PREVIEW_SOURCE_DELAY_MS)));
-const ctx={getWorkspaceRoleStore:async()=>previewRoleStore,sendHoursMail:async()=>({ok:true,transport:"smtp"}),getWorkspaceBridge:async()=>previewWorkspaceBridge,getWorkspaceSubmissions:async()=>previewWorkspaceSubmissions,getWorkspaceRoster:async()=>workspaceRoster,getWorkspaceProfileData:async()=>workspaceProfileData,getWorkspaceDrafts:async()=>previewWorkspaceDrafts,approvalRouting:{...approvalRouting,assertHoursReviewer:async(event,actor)=>bloodAttendancePreview&&JSON.parse(event['报名页配置']||'{}').source?.kind==='generated_blood'?workspaceApprovalRouting.assertHoursReviewer(event,actor):approvalRouting.assertReviewer(event,actor),describe:async(events,actor,role)=>Promise.all(events.map(async event=>(await (JSON.parse(event['报名页配置']||'{}').source?.kind==='generated_blood'?workspaceApprovalRouting.describeSourceRegistration([event],actor):(regionalEvent(event)?workspaceApprovalRouting:approvalRouting).describe([event],actor,role)))[0]))},getDirectory:async()=>approvalAccounts,json,requireConsoleAccess:()=>signedIn?session:null,requirePortalSession:()=>signedIn?session:null,requireCsrf:(_req,response)=>{if(_req.headers['x-csrf-token']===session.csrf)return true;json(response,403,{ok:false,code:'csrf_failed'});return false;},getWorkflow:async()=>workflow,getAccount:async()=>specialPreviewEnabled?{...account,role:session.role,status:'启用'}:account,actor:()=>session.username,audit:async()=>{},readJson:async request=>{let body='';for await(const chunk of request)body+=chunk;return JSON.parse(body||'{}');}};
+const ctx={getWorkspaceRoleStore:async()=>previewRoleStore,sendHoursMail:async()=>({ok:true,transport:"smtp"}),getWorkspaceBridge:async()=>previewWorkspaceBridge,getWorkspaceSubmissions:async()=>previewWorkspaceSubmissions,getWorkspaceRoster:async()=>workspaceRoster,getWorkspaceProfileData:async()=>workspaceProfileData,getWorkspaceDrafts:async()=>previewWorkspaceDrafts,approvalRouting:{...approvalRouting,assertHoursReviewer:async(event,actor)=>bloodAttendancePreview&&JSON.parse(event['报名页配置']||'{}').source?.kind==='generated_blood'?workspaceApprovalRouting.assertHoursReviewer(event,actor):approvalRouting.assertReviewer(event,actor),describe:async(events,actor,role)=>Promise.all(events.map(async event=>(await (JSON.parse(event['报名页配置']||'{}').source?.kind==='generated_blood'?workspaceApprovalRouting.describeSourceRegistration([event],actor):(regionalEvent(event)?workspaceApprovalRouting:approvalRouting).describe([event],actor,role)))[0]))},getDirectory:async()=>approvalAccounts,json,requireConsoleAccess:()=>hasConsolePreviewAccess()?session:null,requirePortalSession:()=>signedIn?session:null,requireCsrf:(_req,response)=>{if(_req.headers['x-csrf-token']===session.csrf)return true;json(response,403,{ok:false,code:'csrf_failed'});return false;},getWorkflow:async()=>workflow,getAccount:async()=>specialPreviewEnabled?{...account,role:session.role,status:'启用'}:account,actor:()=>session.username,realNameForRef:ref=>approvalAccounts.find(row=>row.accountId===ref||row.username===ref)?.realName||'',audit:async()=>{},readJson:async request=>{let body='';for await(const chunk of request)body+=chunk;return JSON.parse(body||'{}');}};
+if(url.pathname==='/api/public/feedback'||url.pathname.startsWith('/api/public/feedback/')||url.pathname==='/api/console/feedback'||url.pathname.startsWith('/api/console/feedback/')){
+ return await feedbackRoutes(req,res,url,{
+  json,readJson:ctx.readJson,getBase:async()=>base,enforceLimit:()=>{},recordAudit:async()=>{},
+  getSession:()=>signedIn?session:null,getAccount:()=>account,
+  requireConsoleAccess:(_request,response)=>{
+   if(hasConsolePreviewAccess())return session;
+   json(response,signedIn?403:401,{ok:false,code:signedIn?'console_forbidden':'login_required',message:signedIn?'当前账号没有管理平台权限。':'请先登录管理平台。'});
+   return null;
+  },
+  requireCsrf:ctx.requireCsrf,
+  listActivities:async()=>feedbackActivityChoices(feedbackPreviewEvents()),
+  resolveActivity:async id=>{
+   const activity=feedbackActivityChoices(feedbackPreviewEvents()).find(event=>event.id===id);
+   return activity?{...activity,recipients:[{email:'activity-owner@example.test',name:'合成活动负责人'}]}:null;
+  },
+  sendActivityMail:async()=>({ok:true,transport:'synthetic'}),
+  sendResolutionMail:async()=>({ok:true,transport:'synthetic'}),
+  resolveFeedbackEmail:async({session,account,body})=>session?(account.notificationEmail||account.email):String(body.contactEmail||''),
+  resolveReplyEmail:async row=>String(row['反馈人邮箱']||''),
+  canViewActivity:async(activityId,session)=>{
+   if(!activityId)return true;
+   if(session.role==='super_admin'||['preview-admin','synthetic-suzhou-chair','synthetic-blood-chair','synthetic-organizer'].includes(session.username))return true;
+   return false;
+  },
+  managementUrl:`http://127.0.0.1:${process.env.PORT||3121}/console/feedback`,
+ });
+}
 if(url.pathname==='/api/public/cranes'){
  if(req.method==='POST'&&(!signedIn||!ctx.requireCsrf(req,res))){if(!signedIn)json(res,401,{ok:false,message:'请先登录'});return;}
  return await craneRoutes(req,res,url,{base,session:signedIn?session:null,json,readJson:ctx.readJson,audit:ctx.audit});

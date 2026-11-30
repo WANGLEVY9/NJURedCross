@@ -47,7 +47,6 @@ import { morningRevisionRoutes } from './lib/morning/revisions.js';
 import { morningTagRoutes } from './lib/morning/tags.js';
 import { MORNING_PROTECTED_TABLES } from './lib/morning/shared.js';
 import { createWarmthCapabilities } from './lib/community/capabilities.js';
-import { inspectMorningSchema } from './lib/morning/rollout.js';
 import { readPagedRows } from './lib/http/paged-rows.js';
 import { updateRows, deleteRows } from './lib/http/batch-write.js';
 import { validateAttendancePhoto } from './lib/events/photo-validation.js';
@@ -70,7 +69,7 @@ import { Base } from 'seatable-api';
 import { json, securityHeaders } from './lib/http/response.js';
 import { withDisplayReads, withRequestReads, withoutReadContext, isDisplayRead, isDisplayRequest, invalidateDisplayReads, displayRead, displayReadCacheStats } from './lib/http/display-reads.js';
 import { createReadCache } from './lib/http/read-cache.js';
-import { createWriteJournal, withWriteJournal, writtenTables, trackClient } from './lib/cache/write-tracker.js';
+import { createWriteJournal, withWriteJournal, trackClient } from './lib/cache/write-tracker.js';
 import { createIdleGate } from './lib/background/idle-gate.js';
 import { createJobQueue } from './lib/queue/index.js';
 import { createPdfAssets } from './lib/http/pdf-assets.js';
@@ -90,7 +89,8 @@ import {createActivityApprovalRouter,readWorkspaceProfileData,createWorkspaceRos
 import {workspaceDraftAccess,workspaceDraftListScope,createWorkspaceDraftAuthorization} from './lib/events/workspace-draft-access.js';
 import {assertWorkspaceResponsible} from './lib/events/workspace-responsible.js';
 import {configureMailer,mailerStatus,sendMail,getMailDeliveryStatuses,repairMailRecords,retryQueuedMail} from './lib/mailer.js';
-import {mailRecipient} from './lib/identity/mail-recipient.js';
+import {isValidDeliveryEmail, mailRecipient} from './lib/identity/mail-recipient.js';
+import {eventResponsibleIds} from './public/app/shared/activity-responsibility.js';
 import { eventsOpsRoutes } from './lib/events/api.js';
 import { assertApiRequestPath } from './lib/http/request-path.js';
 import * as njubox from './lib/events/njubox.js';
@@ -122,10 +122,20 @@ import * as showcaseApi from './lib/attachment/showcase.js';
 import * as reviewFlow from './lib/attachment/review.js';
 import * as digestFlow from './lib/attachment/digest.js';
 import {liaisonMailRecipients} from './lib/attachment/liaison-mail-recipients.js';
-import { applyReviewStep, authorizeOpinionExport } from './lib/attachment/review-policy.js';
+import { applyReviewStep, authorizeOpinionExport, authorizeOpinionResend } from './lib/attachment/review-policy.js';
+import { findDirectoryMembers, normalizeMemberQuery } from './lib/attachment/members.js';
+import { syncTemplateRow, isWrittenArticleSubmission } from './lib/attachment/template-sync.js';
 import * as taskApi from './lib/attachment/tasks.js';
 import { searchBusinessRecords } from './lib/console-search.js';
 import { agentRoutes } from './lib/agent/api.js';
+import {
+  FEEDBACK_TABLE,
+  feedbackActivityChoices,
+  feedbackBloodPointIndex,
+  feedbackRoutes,
+  isFeedbackBloodActivity,
+} from './lib/feedback/index.js';
+import { FEEDBACK_SCHEMA } from './lib/production-schema.js';
 import { createAgentTaskService } from './lib/agent/task-service.js';
 import { createConfiguredAgentModel } from './lib/agent/model-factory.js';
 import {
@@ -135,7 +145,7 @@ import {
   readAgentBusinessContext,
 } from './lib/agent/business-context.js';
 import { createFileAgentTaskStore } from './lib/agent/task-store.js';
-import { SUBMISSION_ATTACHMENT_TABLE, MEDIA_TABLE, SHOWCASE_TABLE, formatAttachmentRefs, parseAttachmentRefs, normalizePenName, PEN_NAME_MIN, PEN_NAME_MAX, ARTICLE_CATEGORIES, SHOWCASE_GROUPS, LIAISON_TABLE, CHECKLIST_TABLE, TASK_TABLE, TASK_CLAIM_TABLE, SKILL_TABLE, PUBLISH_FORMS, normalizePublishForm, REVIEW_STATUS, reviewChainFor, reviewProgressFor, parseReviewTrail, canSchedule, canReturnAtLevel, submissionKindFor, attachmentFromRow, ATTACHMENT_STATUS, ATTACHMENT_PROVIDER_NJUBOX } from './lib/attachment/store.js';
+import { SUBMISSION_ATTACHMENT_TABLE, MEDIA_TABLE, SHOWCASE_TABLE, formatAttachmentRefs, parseAttachmentRefs, normalizePenName, PEN_NAME_MIN, PEN_NAME_MAX, ARTICLE_CATEGORIES, SHOWCASE_GROUPS, LIAISON_TABLE, CHECKLIST_TABLE, TASK_TABLE, TASK_CLAIM_TABLE, SKILL_TABLE, PUBLISH_FORMS, normalizePublishForm, parseReviewTrail, canSchedule, canReturnAtLevel, submissionKindFor, attachmentFromRow, ATTACHMENT_STATUS, ATTACHMENT_PROVIDER_NJUBOX, mergeReviewTrailEntry } from './lib/attachment/store.js';
 import { downloadBuffer as downloadBoxBuffer } from './lib/attachment/box.js';
 import { createSessionRevocations } from './lib/identity/session-revocations.js';
 import {
@@ -148,6 +158,8 @@ import {
 import { uploadSeaTableImageRequest } from './lib/http/seatable-image.js';
 import { collectRequestBody } from './lib/http/request-body.js';
 import { readJsonObject } from './lib/http/json-body.js';
+import { createRequestConcurrencyGate, DEFAULT_JSON_BODY_LIMIT_BYTES, DEFAULT_UPLOAD_BODY_LIMIT_BYTES } from './lib/http/request-limits.js';
+import { createRequestMiddleware } from './lib/http/request-middleware.js';
 import { openMaterialReceiptStore } from './lib/materials/receipt-store.js';
 import { openPublicMaterialRequestStore } from './lib/materials/public-request-store.js';
 import { createPublicMaterialsPortal, assertMaterialRequestAsset, materialLinkedIds } from './lib/materials/public-portal.js';
@@ -174,7 +186,6 @@ import { materialApplicationPlan } from './lib/materials/application-plan.js';
 import { openMailDeliveryStore } from './lib/mail/delivery-store.js';
 import { openMailRetryStore } from './lib/mail/retry-store.js';
 import {
-  hashPasswordAsync as hashPassword,
   verifyPasswordAsync as verifyPassword,
 } from './lib/identity/password-async.js';
 import { createAuditWriteHealth } from './lib/audit/write-health.js';
@@ -780,7 +791,6 @@ for (const account of accountLoad.accounts) {
     passwordHash,
     label: String(account.label || role.label).trim(),
     role: account.role,
-    permissions: normalizePermissions(account.permissions, account.role, account),
   });
 }
 if (!isProduction) {
@@ -1001,7 +1011,7 @@ async function getWorkspaceSubmissions(session,authority){
   const actor=businessAccountRef(session),drafts=await getWorkspaceDrafts(session,authority),bridge=await getWorkspaceBridge();
   return createWorkspaceSubmissions({...getWorkspaceDraftStore(),queue:workspaceDraftQueue,drafts,authorize:workspaceDraftAuthorize(actor,authority),...bridge});
 }
-async function getWorkspaceProfileData(accountId,session,authority){
+async function getWorkspaceProfileData(accountId){
   return readWorkspaceProfileData({
     identityBase:await getIdentityBase(),
     volunteerBase:await getVolunteerBase(),
@@ -2105,9 +2115,14 @@ function reviewShapeOf(source) {
     reviewTrail: String(source['审核轨迹'] ?? source.reviewTrail ?? ''),
     status: String(source['审核状态'] || source.status || submissionStatusPending),
     editor: String(source['美编人'] || source.editor || ''),
+    // 2026-11-24：初审登记的美编学号（「宣传投稿表」新增列）。终审写「新媒体审核表」要用。
+    editorStudentId: String(source['美编学号'] || source.editorStudentId || ''),
     articleCategory: String(source['推文类别'] || source.articleCategory || ''),
     // 2026-11-11：退回意见要直投投稿人，联系邮箱随形状一起带出，不再只留在表里。
     submitterEmail: String(source['联系邮箱'] || source.contactEmail || ''),
+    // 2026-11-24：终审要把「文编姓名/学号」写进「新媒体审核表」，投稿人信息随形状带出。
+    contactName: String(source['联系人'] || source.contactName || ''),
+    studentId: String(source['学号'] || source.studentId || ''),
   };
 }
 
@@ -2122,6 +2137,11 @@ function reviewChainView(source, assignees = []) {
   const picked = reviewFlow.assigneesForCategory(assignees, category);
   const trail = parseReviewTrail(shape.reviewTrail);
   const currentLevel = state.current?.level || state.total;
+  // 初审登记的美编（2026-11-24）：优先取轨迹快照（含院系/邮箱），
+  // 老数据没有快照时回落到投稿表的两列原文，让审核抽屉能回显已有值。
+  const initialApproval = trail.find((entry) => Number(entry?.level) === 1 && entry?.decision === 'approve');
+  const manualEditor = initialApproval?.manualEditor
+    || (shape.editor ? { name: shape.editor, studentId: shape.editorStudentId } : null);
   return {
     kind,
     kindLabel: REVIEW_KIND_LABELS[kind] || '审核链',
@@ -2135,6 +2155,7 @@ function reviewChainView(source, assignees = []) {
     passed: state.passed,
     total: state.total,
     done: state.done,
+    manualEditor: manualEditor || null,
     schedulable: canSchedule({ kind, reviewLevel: shape.reviewLevel, reviewTrail: shape.reviewTrail, status: shape.status }),
     // 同一层级最多退回一次（制度 §4.1）。已完成则无需退回。
     canReturn: !state.done && canReturnAtLevel(shape.reviewTrail, currentLevel).allowed,
@@ -2146,6 +2167,37 @@ function reviewChainView(source, assignees = []) {
     current: state.current,
     assignees: picked,
     trail,
+  };
+}
+
+/* --- 审核意见 Word 附件 --- */
+const OPINION_DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/**
+ * 生成《审核意见》.docx 作为邮件附件（退回与重发共用）。
+ *
+ * 2026-11-25：此前退回邮件只有正文，前端却承诺「会收到带检查清单的 Word」——
+ * 投稿人收到信也说「看不到附件」。现在把同一份 Word 真正挂上；
+ * checklist 用模板全量 + 本轮勾选状态，重发时按轨迹里的模板ID 还原。
+ */
+function opinionAttachmentFor({ shape, entry, opinions, template, checkedIds }) {
+  const checklist = (Array.isArray(template) ? template : [])
+    .map((item) => ({ ...item, checked: checkedIds.has(String(item.id)) }));
+  const docx = reviewFlow.buildOpinionDocx({
+    submission: {
+      title: shape.title,
+      articleCategory: reviewFlow.reviewScopeOf(shape) || '未登记',
+      editor: shape.editor || '',
+      reviewLevelText: `第 ${entry.level} 级 · ${entry.name}`,
+    },
+    checklist,
+    opinions,
+    meta: { level: entry.level, generatedAt: new Date().toISOString() },
+  });
+  return {
+    filename: `审核意见-${String(shape.title || shape.id || '未命名稿件').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40)}.docx`,
+    content: docx,
+    contentType: OPINION_DOCX_TYPE,
   };
 }
 
@@ -2687,7 +2739,7 @@ function assertPublicEmail(email) {
   return email;
 }
 
-async function readJson(req, maxBytes) {
+async function readJson(req, maxBytes = DEFAULT_JSON_BODY_LIMIT_BYTES) {
   return readJsonObject(req, maxBytes);
 }
 
@@ -2790,6 +2842,7 @@ const genericWriteProtectedTables = new Map([
   [communitySubmissionTable, '投稿审核必须经过温暖连接流程'],
   ...[blessingLibraryTable, blessingDeliveryTable, blessingReportTable, blacklistTable, warmthLockTable].map(name => [name, '生日祝福数据必须经过专用流程']),
   [MESSAGE_TABLE, '留言内容必须经过红会留言墙管理'],
+  [FEEDBACK_TABLE, '问题反馈必须经过用户提交接口生成，管理端只读'],
   ['红会语录墙', '旧语录内容仅供迁移审查，不允许通用表格写入'],
   [auditTable, '审计记录为系统只写数据'],
   ['平台账号表', '账号必须经过身份与权限管理流程'],
@@ -2839,6 +2892,7 @@ const communityStateSchema = [
 const stateSchema = [
   ...outreachSchema,
   ...communityStateSchema,
+  FEEDBACK_SCHEMA,
 ];
 /**
  * Compares a declared schema against the live Base so the console can show what
@@ -3033,12 +3087,6 @@ async function volunteerRows(client, tableName) {
   return displayRead(client, JSON.stringify(['volunteer-overview', tableName]),
     () => loadAllRows(client, tableName, { pageSize: 1000, maxRows: 100_000 }),
     30_000, [tableName]);
-}
-function volunteerStatus(value) {
-  const text = String(value || '').trim();
-  if (/通过|成功|已完成|已核对|已解决/.test(text)) return 'success';
-  if (/拒绝|失败|未通过|问题/.test(text)) return 'danger';
-  return 'warning';
 }
 async function getVolunteerOverview(client, { notificationsOnly = false } = {}) {
   const [registrations, checkins, approvals, profiles, hours] = await Promise.all([
@@ -3285,7 +3333,7 @@ async function getConsoleSearch(query, permissions) {
 }
 
 async function getNotificationsOverview(client, permissionValue = CONSOLE_PERMISSION_SCOPES, session = null) {
-  const allowed = new Set(normalizePermissions(permissionValue, 'platform_admin'));
+  const allowed = new Set(permissionValue);
   const when = (scope, task, fallback = null) => allowed.has(scope) ? task() : Promise.resolve(fallback);
   const [materialsResult, eventsResult, outreachResult, volunteerResult, communityResult, publicSubmissionResult, warmthResult] = await Promise.allSettled([
     when('materials', () => getMaterialsOverview(client, { notificationsOnly: true })),
@@ -3298,16 +3346,22 @@ async function getNotificationsOverview(client, permissionValue = CONSOLE_PERMIS
    ]);
 
   // Failed sources must not be presented as an empty notification queue.
-  for (const result of [
-    materialsResult,
-    eventsResult,
-    outreachResult,
-    volunteerResult,
-    communityResult,
-    publicSubmissionResult,
-    warmthResult,
-  ]) {
-    if (result.status === 'rejected') throw result.reason;
+  // Aggregate a sanitized failure instead of forwarding upstream error text,
+  // which can contain table names, request payloads or SDK response bodies.
+  const failedSources = [
+    ['materials', materialsResult],
+    ['events', eventsResult],
+    ['outreach', outreachResult],
+    ['volunteer', volunteerResult],
+    ['community', communityResult],
+    ['publicSubmissions', publicSubmissionResult],
+    ['warmth', warmthResult],
+  ].filter(([, result]) => result.status === 'rejected').map(([name]) => name);
+  if (failedSources.length) {
+    throw Object.assign(new Error('部分待办来源暂时无法读取，请稍后刷新。'), {
+      statusCode: 503,
+      code: 'notification_sources_unavailable',
+    });
   }
 
   const items = [];
@@ -3569,6 +3623,7 @@ function publicEventProjection(project, sessions, registrations) {
     name: String(project['活动名称'] || '未命名活动'),
     type: String(project['活动类型'] || '公益活动'),
     description: String(project['活动简介'] || ''),
+    activityCategory: String(project['组织类别'] || project['活动类别'] || ''),
     campus: String(project['校区'] || ''),
     location: String(project['地点'] || ''),
     registrationStart: project['报名开始'] || null,
@@ -3662,6 +3717,136 @@ function getPublicWorkflowData() {
 
 function getPublicEvents(client) {
   return publicReadCache.get('events', () => loadPublicEvents(client));
+}
+
+async function feedbackActivityOwnerRefs(client, activityId) {
+  const events = await getPublicEvents(client);
+  const bloodEvents = events.filter(isFeedbackBloodActivity);
+  const pointIndex = feedbackBloodPointIndex(activityId);
+  const pointChoice = pointIndex >= 0
+    ? feedbackActivityChoices(events).find((activity) => activity.id === activityId)
+    : null;
+  const pointEvents = pointChoice
+    ? bloodEvents.filter((event) => String(event.location || '').trim() === pointChoice.location)
+    : [];
+  const selectedIds = pointIndex >= 0
+    ? (pointEvents.length ? pointEvents : bloodEvents).map((event) => event.eventId)
+    : [activityId];
+  const workflowIds = selectedIds.filter((id) => id.startsWith('workflow:'));
+  const projectIds = selectedIds.filter((id) => !id.startsWith('workflow:'));
+  const [workflow, projects] = await Promise.all([
+    workflowIds.length ? getPublicWorkflowData() : Promise.resolve({ events: [] }),
+    projectIds.length ? listAllRows(client, eventProjectTable) : Promise.resolve([]),
+  ]);
+  const projectOwners = new Map(projects.map((project) => [
+    String(project['活动ID'] || ''),
+    String(project['负责人'] || '').trim(),
+  ]));
+  return [...new Set(selectedIds.flatMap((id) => {
+    if (id.startsWith('workflow:')) {
+      const row = workflow.events.find((event) => event._id === id.slice('workflow:'.length));
+      return row ? eventResponsibleIds(row) : [];
+    }
+    const owner = projectOwners.get(id);
+    return owner ? [owner] : [];
+  }).filter(Boolean))];
+}
+
+async function canViewFeedbackActivity(client, activityId, session = null, account = null) {
+  if (!activityId) return true;
+  if (session?.role === 'super_admin') return true;
+  const roster = await getWorkspaceRoster();
+  const actorRefs = new Set(
+    [session?.username, account?.accountId, account?.username]
+      .filter((ref) => ref !== undefined && ref !== null)
+      .map(String)
+      .filter(Boolean),
+  );
+  const rosterEntry = roster?.complete
+    ? roster.rows.find((row) => (
+      row.active !== false
+      && [row.accountId, row.username]
+        .filter((ref) => ref !== undefined && ref !== null)
+        .map(String)
+        .filter(Boolean)
+        .some((ref) => actorRefs.has(ref))
+    ))
+    : null;
+  if (rosterEntry?.role === 'presidium') return true;
+  return (await feedbackActivityOwnerRefs(client, activityId))
+    .some((ref) => actorRefs.has(String(ref)));
+}
+
+async function resolveFeedbackActivity(client, activityId) {
+  const events = await getPublicEvents(client);
+  const choice = feedbackActivityChoices(events).find((activity) => activity.id === activityId);
+  const bloodPointIndex = feedbackBloodPointIndex(activityId);
+  const pointEvents = bloodPointIndex >= 0 && choice
+    ? events.filter((event) => (
+      isFeedbackBloodActivity(event)
+      && String(event.location || '').trim() === choice.location
+    ))
+    : [];
+  const selected = events.find((event) => event.eventId === activityId)
+    || (bloodPointIndex >= 0 ? pointEvents[0] || events.find(isFeedbackBloodActivity) : null);
+  if (!choice || !selected) throw httpError(400, '所选活动不存在或当前不可反馈。');
+
+  const ownerRefs = await feedbackActivityOwnerRefs(client, activityId);
+  if (!ownerRefs.length) throw httpError(400, '所选活动不存在或当前不可反馈。');
+
+  const accounts = await eventDirectory();
+  const accountIndex = new Map();
+  for (const account of accounts) {
+    for (const ref of [account?.accountId, account?.username]) {
+      const key = String(ref || '').trim();
+      if (key && !accountIndex.has(key)) accountIndex.set(key, account);
+    }
+  }
+  const recipients = [];
+  const seenEmails = new Set();
+  for (const ref of ownerRefs) {
+    const account = accountIndex.get(String(ref));
+    if (!account || !isAccountActive(account) || account.emailVerified !== true) continue;
+    const email = mailRecipient(account);
+    const key = email.toLowerCase();
+    if (!isValidDeliveryEmail(email) || seenEmails.has(key)) continue;
+    seenEmails.add(key);
+    recipients.push({
+      email,
+      name: account.realName || account.label || account.username || '活动负责人',
+    });
+  }
+  return {
+    id: activityId,
+    name: choice.name,
+    status: choice.status || selected.status,
+    ...(choice.locations ? { locations: choice.locations } : {}),
+    recipients,
+  };
+}
+
+async function resolveFeedbackContactEmail({ session, account, body }) {
+  if (!session) return assertPublicEmail(String(body?.contactEmail || '').trim());
+  return mailRecipient(account);
+}
+
+async function resolveFeedbackReplyEmail(row) {
+  const ref = String(row?.['提交人标识'] || '').trim();
+  if (ref) {
+    const accounts = await eventDirectory();
+    const account = accounts.find((candidate) => (
+      [candidate?.accountId, candidate?.username]
+        .filter((value) => value !== undefined && value !== null)
+        .map(String)
+        .includes(ref)
+    ));
+    if (account?.emailVerified === true) {
+      const email = mailRecipient(account);
+      if (isValidDeliveryEmail(email)) return email;
+    }
+  }
+  const stored = String(row?.['反馈人邮箱'] || '').trim();
+  return isValidDeliveryEmail(stored) ? stored : '';
 }
 
 async function loadPublicEvents(client) {
@@ -3764,7 +3949,10 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
 }
 
 function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()); }
-const withEventMutation = createMutationQueue();
+/** Partition independent activity writes; ambiguous or multi-activity operations keep the global barrier. */
+const withEventMutation = createMutationQueue({
+  keyOf: scope => scope?.eventKey ?? '*',
+});
 const withOutreachReview = createMutationQueue();
 const materialLocks = new Map();
 async function withMaterialLock(assetCode, task) {
@@ -4002,12 +4190,12 @@ function requireConsoleAccess(req, res, requiredScope = null) {
     return null;
   }
   if (!consoleRoles.has(session.role)) {
-    json(res, 403, { ok: false, code: 'console_forbidden', message: '当前账号属于活动平台，没有管理平台权限。' });
+    json(res, 403, { ok: false, code: 'console_forbidden', requiredRole: 'console_admin', requiredRoles: ['platform_admin', 'super_admin'], message: '此操作需要管理平台管理员或超级管理员身份。' });
     return null;
   }
   const account = accountsByUsername.get(session.username);
   if (requiredScope && !hasPermission(account, requiredScope)) {
-    json(res, 403, { ok: false, code: 'permission_denied', requiredScope, message: `当前账号没有 ${requiredScope} 模块权限。` });
+    json(res, 403, { ok: false, code: 'permission_denied', requiredScope, message: `当前账号缺少 ${requiredScope} 模块权限。请核对账号的「权限范围」。` });
     return null;
   }
   return session;
@@ -5015,7 +5203,7 @@ async function portalRoutes(req, res, url) {
       return json(res, 200, { ok: true, penName: current || null, bound: Boolean(current) });
     }
 
-    requireCsrf(req, session);
+    if (!requireCsrf(req, res, session)) return;
     // 已绑定：一律拒绝（无改名审核流，D1）
     if (current) {
       return json(res, 409, { ok: false, code: 'pen_name_locked', penName: current, message: `笔名已绑定为「${current}」，绑定后不可更改。` });
@@ -5176,6 +5364,7 @@ const identityCtx = {
     sessionTtlSeconds,
     // Strong binding: student self-registration only accepts campus mail.
     smailDomains: ['smail.nju.edu.cn', 'nju.edu.cn'],
+    staffEmailDomains:(process.env.REGISTRATION_STAFF_EMAIL_DOMAINS||'').split(',').map(value=>value.trim()).filter(Boolean),
     publicEmailDomains,
     publicWriteLimit,
     root,
@@ -5421,9 +5610,14 @@ async function api(req, res, url) {
     /^\/api\/events(?:\/|$)/.test(url.pathname)
     || /^\/api\/public\/events\/[^/]+\/registrations$/.test(url.pathname)
   );
+  const eventMatch = url.pathname.match(/^\/api\/events\/([^/]+)(?:\/|$)/)
+    || url.pathname.match(/^\/api\/public\/events\/([^/]+)\/registrations$/);
+  const eventKey = eventMatch
+    ? (() => { try { return decodeURIComponent(eventMatch[1]); } catch { return null; } })()
+    : null;
 
   const dispatch = () => eventWrite
-    ? withEventMutation(() => dispatchApi(req, res, url))
+    ? withEventMutation(() => dispatchApi(req, res, url), { eventKey })
     : dispatchApi(req, res, url);
 
   // Identity owns per-mailbox/per-student mutation locks. Never wait behind
@@ -5471,6 +5665,38 @@ async function dispatchApi(req, res, url) {
     }
 
     if (await reimbursementApi(req, res, url) !== false) return;
+    if (
+      url.pathname === '/api/public/feedback'
+      || url.pathname.startsWith('/api/public/feedback/')
+      || url.pathname === '/api/console/feedback'
+      || url.pathname.startsWith('/api/console/feedback/')
+    ) {
+      return await feedbackRoutes(req, res, url, {
+        json,
+        readJson,
+        getBase,
+        enforceLimit: enforcePublicLimit,
+        recordAudit,
+        getSession,
+        getAccount: (session) => accountsByUsername.get(session.username),
+        isAccountActive,
+        requireConsoleAccess,
+        requireCsrf,
+        listActivities: async () => {
+          const client = await getBase();
+          return feedbackActivityChoices(await getPublicEvents(client));
+        },
+        resolveActivity: async (activityId) => resolveFeedbackActivity(await getBase(), activityId),
+        sendActivityMail: (message) => sendMail(message, { renderTemplate: false }),
+        sendResolutionMail: (message) => sendMail(message, { renderTemplate: false }),
+        resolveFeedbackEmail: resolveFeedbackContactEmail,
+        resolveReplyEmail: resolveFeedbackReplyEmail,
+        canViewActivity: async (activityId, session, account) => (
+          canViewFeedbackActivity(await getBase(), activityId, session, account)
+        ),
+        managementUrl: `${publicBaseUrl}/console/feedback`,
+      });
+    }
 
     if(['/api/volunteer/workflow','/api/portal/workflow','/api/public/workflow/events'].some(prefix=>url.pathname===prefix||url.pathname.startsWith(`${prefix}/`))) {
       return await workflowRoutes(req,res,url,{getWorkspaceRoleStore,getWorkspaceDrafts,getWorkspaceSubmissions,getWorkspaceRoster,getWorkspaceProfileData,getWorkspaceBridge,approvalRouting,getWorkflow,getPublicWorkflowData,getWishlist,getManagedSources:async()=>getEventsOverview(await getBase(),{notificationsOnly:true}).then(data=>data.events),requireConsoleAccess,requirePortalSession,requireCsrf,readJson,json,
@@ -5480,7 +5706,7 @@ async function dispatchApi(req, res, url) {
           const account=await findAccountByLogin(await getIdentityBase(),session.username);
           const booking=url.pathname==='/api/portal/workflow/me'||/^\/api\/portal\/workflow\/events\/[^/]+\/register$/.test(url.pathname);
           return profileAccess&&booking?accountWithProfileQualification(account,await getProfileBase()):account;
-        },getVolunteerPlatformHours,
+        },realNameForRef:(ref)=>accountByBusinessRef(ref)?.realName||'',getVolunteerPlatformHours,
         resolveHoursParticipant:async input=>{
           const accounts=[...(await loadAccountsFromTable(await getIdentityBase())).values()].filter(account=>String(account.studentId||'').trim()===input.studentId);
           if(accounts.length>1||accounts.some(account=>account.realName!==input.name))throw Object.assign(new Error('学号与平台账号身份不一致，请先核对'),{statusCode:409});
@@ -5821,7 +6047,7 @@ if (url.pathname.startsWith('/api/public/')) {
 
     const qrMatch = url.pathname.match(/^\/api\/materials\/inventory\/([^/]+)\/qr$/);
     if (qrMatch && req.method === 'GET') {
-      const [inventory, configs] = await Promise.all([listAllRows(client, inventoryTable), listAllRows(client, '物资配置表')]);
+      const inventory = await listAllRows(client, inventoryTable);
       const row = inventory.find((item) => item._id === decodeURIComponent(qrMatch[1]));
       if (!row) return json(res, 404, { ok: false, message: 'Inventory item not found' });
       const svg = await QRCode.toString(materialCode(row), { type: 'svg', errorCorrectionLevel: 'M', margin: 1, color: { dark: '#520d2e', light: '#fffdfb' } });
@@ -6009,6 +6235,17 @@ if (url.pathname.startsWith('/api/public/')) {
     if (req.method === 'GET' && url.pathname === '/api/outreach/checklist') {
       return json(res, 200, { ok: true, checklist: await readChecklist(client) });
     }
+    // GET /api/outreach/members?q= —— 按姓名或学号**精确**检索名册（初审「含美编招募」用）
+    // 2026-11-24：只返回值域内的 姓名/学号/院系/邮箱，绝不返回身份证号、银行卡号等列；
+    // 精确等值匹配，避免任何持 outreach 权限的账号拿它枚举全会在册成员。
+    if (req.method === 'GET' && url.pathname === '/api/outreach/members') {
+      const query = String(url.searchParams.get('q') || '').trim();
+      if (!normalizeMemberQuery(query)) {
+        return json(res, 400, { ok: false, message: '请填写要检索的姓名或学号（不支持引号等特殊字符，最长 32 字）。' });
+      }
+      const found = await findDirectoryMembers(client, query);
+      return json(res, 200, { ok: true, ...found });
+    }
     // GET /api/outreach/reviews/:contentId/chain —— 审核链定义 + 当前进度
     const reviewChainMatch = url.pathname.match(/^\/api\/outreach\/reviews\/([^/]+)\/chain$/);
     if (reviewChainMatch && req.method === 'GET') {
@@ -6050,11 +6287,16 @@ if (url.pathname.startsWith('/api/public/')) {
       const decision = String(body.decision || '').trim();
       if (!['approve', 'return'].includes(decision)) return json(res, 400, { ok: false, message: '审核结果必须是 approve 或 return' });
       return await withOutreachReview(async () => {
-        const { existing, shape, assignees, advance } = await applyReviewStep({
+        const reviewAccount = accountsByUsername.get(session.username);
+        const { existing, shape, assignees, advance, publishDate } = await applyReviewStep({
           client, table: outreachSubmissionTable, contentId, body: { ...body, decision },
-          account: accountsByUsername.get(session.username), reviewer: session.username,
+          account: reviewAccount, reviewer: session.username,
           readRows: readOutreachSubmissionRows, readAssignees: readOutreachAssignees,
           readChecklist, shapeOf: reviewShapeOf,
+          // 初审「含美编招募」：按姓名或学号精确命中名册唯一一人，服务端只认名册不认手填。
+          readMember: query => findDirectoryMembers(client, query),
+          // 退回要等邮件发完才能把投递结果写进轨迹，这里先不落库，末尾一次写入。
+          deferWrite: true,
         });
         const opinions = Array.isArray(body.opinions) ? body.opinions : [];
         // 2026-11-11：作用域只认「推文类别」（文创设计退化为内容类型）；缺失即空串，
@@ -6071,6 +6313,17 @@ if (url.pathname.startsWith('/api/public/')) {
         // 通过固定为 digest（等汇总）。
         let deliveryStatus = '';
         if (decision === 'return') {
+          // 逐条意见以轨迹里规范化后的为准（同一次请求，两处必须一致）。
+          const normalizedOpinions = Array.isArray(advance.entry.opinions)
+            ? advance.entry.opinions
+            : reviewFlow.normalizeOpinions(opinions);
+          const checkedIds = new Set((Array.isArray(body.checklist) ? body.checklist : [])
+            .map((item) => String(item && typeof item === 'object' ? (item.id ?? item['模板ID'] ?? '') : item))
+            .filter(Boolean));
+          const attachment = opinionAttachmentFor({
+            shape, entry: advance.entry, opinions: normalizedOpinions,
+            template: await readChecklist(client), checkedIds,
+          });
           deliver = await reviewFlow.deliverOpinion({
             mail: sendMail,
             configured: mailConfigured,
@@ -6085,14 +6338,45 @@ if (url.pathname.startsWith('/api/public/')) {
             },
             entry: advance.entry,
             next: advance.next,
-            opinions,
+            opinions: normalizedOpinions,
             assignees: stepAssignees,
             // 对接人与美编改走汇总；这里只发作者，避免一次退回连发 4 封。
             audience: ['submitter'],
+            attachments: [attachment],
+            attachmentName: attachment.filename,
           });
           deliveryStatus = reviewFlow.deliveryOutcome(deliver);
+          // 溯源：把「发给了谁、什么时候、有没有失败」写进这一轮退回条目。
+          // 投稿人说没收到时，负责人不必再猜，也不必重新退一次。
+          const mergedTrail = mergeReviewTrailEntry(
+            advance.patch.审核轨迹,
+            { level: advance.entry.level, at: advance.entry.at, decision: 'return' },
+            { delivery: reviewFlow.deliveryRecord(deliver) },
+          );
+          advance.patch.审核轨迹 = mergedTrail;
+          // 响应里的 step 也要带投递结果，前端不必再拉一次链才看得到失败原因。
+          const mergedEntry = parseReviewTrail(mergedTrail)
+            .find((item) => item.level === advance.entry.level && item.at === advance.entry.at);
+          if (mergedEntry) advance.entry = mergedEntry;
         } else {
           deliveryStatus = 'digest';
+        }
+        // 状态 + 轨迹（含投递结果）一次写入；deferWrite 保证没有中间态。
+        await client.updateRow(outreachSubmissionTable, existing._id, advance.patch);
+        // 2026-11-24：文字稿件终审通过 → 自动在「新媒体审核表」建一行（免人工二次抄写）。
+        // 台账写入失败不回滚审核结果（用户已点通过），但必须把原因带回前端并留审计。
+        let templateSync = null;
+        if (decision === 'approve' && advance.done && isWrittenArticleSubmission(shape)) {
+          templateSync = await syncTemplateRow({
+            client,
+            trail: advance.patch.审核轨迹,
+            submission: shape,
+            publishDate,
+            finalReviewer: String(reviewAccount?.realName || '').trim(),
+          });
+          if (!templateSync.ok) {
+            console.warn(`[outreach] 新媒体审核表未写入 ${contentId}: ${templateSync.reason} ${templateSync.message || ''}`);
+          }
         }
         await recordAudit(req, session, `outreach.review.step.${decision}`, contentId, 'success', {
           level: advance.entry.level,
@@ -6100,8 +6384,13 @@ if (url.pathname.startsWith('/api/public/')) {
           delivered: deliver.filter((item) => item.ok).length,
           deliveryStatus,
           category: reviewCategory,
+          templateSync: templateSync ? { ok: templateSync.ok, skipped: templateSync.skipped, reason: templateSync.reason } : null,
         });
         const returnSuffix = reviewFlow.deliverySummary(deliveryStatus);
+        const templateSuffix = !templateSync ? ''
+          : templateSync.ok
+            ? (templateSync.skipped ? '；新媒体审核表已有同一行，未重复写入' : '；已写入新媒体审核表')
+            : `；但新媒体审核表未写入（${templateSync.message || '原因未知'}）`;
         return json(res, 200, {
           ok: true,
           step: advance.entry,
@@ -6110,9 +6399,10 @@ if (url.pathname.startsWith('/api/public/')) {
           chain: reviewChainView({ ...existing, 审核状态: advance.status, 审核层级: advance.patch.审核层级, 审核轨迹: advance.patch.审核轨迹 }, assignees),
           delivered: deliver,
           deliveryStatus,
+          templateSync,
           message: decision === 'approve'
             ? (advance.done
-              ? '终审通过，内容可排期发布（对接人将在 08:00 / 20:00 汇总中收到排期提醒）'
+              ? `终审通过，内容可排期发布（对接人将在 08:00 / 20:00 汇总中收到排期提醒）${templateSuffix}`
               : `第 ${advance.entry.level} 级通过，进入「${advance.next?.name || '下一级'}」（汇总提醒 08:00 / 20:00）`)
             : `第 ${advance.entry.level} 级已退回修改（${returnSuffix}）`,
         });
@@ -6166,6 +6456,86 @@ if (url.pathname.startsWith('/api/public/')) {
       });
       res.end(docx);
       return true;
+    }
+    // POST /api/outreach/reviews/:contentId/opinion/resend —— 重发某一轮退回意见
+    //
+    // 2026-11-25：投稿人说「没收到 / 看不到附件」时，负责人不必再退一次
+    // （制度同一级只允许一轮意见，再退会被 409 拦住）。这里重发**同一轮**意见：
+    // 不改审核状态、不推进层级、不新增退回次数，只在轨迹里追加一条重发记录。
+    const reviewResend = url.pathname.match(/^\/api\/outreach\/reviews\/([^/]+)\/opinion\/resend$/);
+    if (reviewResend && req.method === 'POST') {
+      const contentId = decodeURIComponent(reviewResend[1]);
+      const body = await readJson(req);
+      return await withOutreachReview(async () => {
+        const rows = await readOutreachSubmissionRows(client);
+        const existing = rows.find((row) => String(row['投稿ID'] || '') === contentId);
+        if (!existing) return json(res, 404, { ok: false, message: '投稿不存在，无法重发意见。' });
+        const shape = reviewShapeOf(existing);
+        const assignees = await readOutreachAssignees(client);
+        authorizeOpinionResend(shape, accountsByUsername.get(session.username), assignees);
+        const returns = parseReviewTrail(shape.reviewTrail)
+          .filter((entry) => entry && entry.decision === 'return');
+        if (!returns.length) {
+          return json(res, 409, { ok: false, message: '这篇稿件还没有已留存的退回意见，无需重发。' });
+        }
+        const wantedAt = String(body.at || '').trim();
+        const entry = wantedAt
+          ? returns.find((item) => String(item.at || '') === wantedAt)
+          : returns[returns.length - 1];
+        if (!entry) {
+          return json(res, 404, { ok: false, message: '找不到该轮退回意见（可能已被清理），请刷新后重试。' });
+        }
+        const resends = Array.isArray(entry.delivery?.resends) ? entry.delivery.resends : [];
+        const attempt = resends.length + 1;
+        const normalizedOpinions = reviewFlow.normalizeOpinions(entry.opinions);
+        const checkedIds = new Set((Array.isArray(entry.checklist) ? entry.checklist : []).map(String));
+        const attachment = opinionAttachmentFor({
+          shape, entry, opinions: normalizedOpinions,
+          template: await readChecklist(client), checkedIds,
+        });
+        const deliver = await reviewFlow.deliverOpinion({
+          mail: sendMail,
+          configured: mailerStatus().configured,
+          category: reviewFlow.reviewScopeOf(shape),
+          submission: {
+            id: contentId, title: shape.title, editor: shape.editor,
+            editorEmail: accountsByUsername.get(shape.editor)?.email || '',
+            submitterEmail: shape.submitterEmail || '',
+          },
+          entry, next: null,
+          opinions: normalizedOpinions,
+          assignees: reviewFlow.assigneesForCategory(assignees, reviewFlow.reviewScopeOf(shape)),
+          audience: ['submitter'],
+          attachments: [attachment],
+          attachmentName: attachment.filename,
+          attempt,
+        });
+        const record = reviewFlow.deliveryRecord(deliver);
+        const updatedTrail = mergeReviewTrailEntry(shape.reviewTrail, {
+          level: entry.level, at: entry.at, decision: 'return',
+        }, {
+          delivery: {
+            ...(entry.delivery && typeof entry.delivery === 'object' ? entry.delivery : {}),
+            ...record,
+            resends: [...resends, {
+              at: record.at, by: session.username, attempt,
+              status: record.status, recipients: record.recipients, failures: record.failures,
+            }],
+          },
+        });
+        await client.updateRow(outreachSubmissionTable, existing._id, { 审核轨迹: updatedTrail });
+        await recordAudit(req, session, 'outreach.review.opinion.resend', contentId, 'success', {
+          level: entry.level, at: String(entry.at || ''), attempt, status: record.status,
+        });
+        return json(res, 200, {
+          ok: true,
+          delivery: record,
+          deliveryStatus: record.status,
+          attempt,
+          chain: reviewChainView({ ...existing, 审核轨迹: updatedTrail }, assignees),
+          message: `第 ${attempt} 次重发：${reviewFlow.deliverySummary(record.status)}`,
+        });
+      });
     }
     const outreachPublication = url.pathname.match(/^\/api\/outreach\/publications\/([^/]+)\/schedule$/);
     if (outreachPublication && req.method === 'POST') {
@@ -6308,9 +6678,8 @@ if (url.pathname.startsWith('/api/public/')) {
       // 「刷新待办」显式带 ?fresh=1 时仍然直读权威源。
       const permissions = normalizePermissions(accountsByUsername.get(session.username)?.permissions, session.role, accountsByUsername.get(session.username));
       const load = () => getNotificationsOverview(client, permissions, session);
-      if (url.searchParams.has('fresh')) return json(res, 200, await load());
       const cacheKey = `notifications:${session.username}:${permissions.join(',')}`;
-      return json(res, 200, await displayRead(client, cacheKey, load, 15_000, []));
+      return json(res, 200, await displayRead(client, cacheKey, load, 15_000, [], { refresh: url.searchParams.has('fresh') }));
     }
     if (req.method === 'GET' && url.pathname === '/api/community/overview') {
       const consents = await readCommunityConsents(client);
@@ -6718,9 +7087,8 @@ if (url.pathname.startsWith('/api/public/')) {
       // 「刷新待办」显式带 ?fresh=1 时仍然直读权威源。
       const permissions = normalizePermissions(accountsByUsername.get(session.username)?.permissions, session.role, accountsByUsername.get(session.username));
       const load = () => getNotificationsOverview(client, permissions, session);
-      if (url.searchParams.has('fresh')) return json(res, 200, await load());
       const cacheKey = `notifications:${session.username}:${permissions.join(',')}`;
-      return json(res, 200, await displayRead(client, cacheKey, load, 15_000, []));
+      return json(res, 200, await displayRead(client, cacheKey, load, 15_000, [], { refresh: url.searchParams.has('fresh') }));
     }
     // 「我的参与」：与公众端同一套登记模型（温暖连接参加表），不再读旧 consent 结构
     if (req.method === 'GET' && url.pathname === '/api/community/overview') {
@@ -6958,77 +7326,55 @@ const staticFile = createStaticHandler(publicDir);
 const pdfAssets = createPdfAssets();
 // 后台定时任务与页面请求争用同一个上游；有人操作时后台任务主动让路。
 const backgroundGate = createIdleGate();
-const server = http.createServer((req, res) => observer.http(req,res,async () => {
-  // 时延记账独立于 telemetry：关掉日志也要能验收「≤1 秒」。
-  latencyLedger.start(req, res);
-  // 桌游房间使用独立的内存状态，不占 SeaTable 请求预算。
-  if (String(req.url || '').startsWith('/api/games/uno/')) {
-    if (req.method === 'POST') {
-      let trusted = false;
-      try { const origin = new URL(req.headers.origin); trusted = origin.host === req.headers.host && ['https:', 'http:'].includes(origin.protocol); } catch {}
-      if (!trusted || !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
-        return json(res, 403, { ok: false, message: '请求来源不受信任。' });
-      }
-      try { enforcePublicLimit(req, 'uno-write', 2000); }
-      catch (error) { return json(res, 429, { ok: false, message: error.message, retryAfterSeconds: error.retryAfterSeconds }); }
-    }
-    const gameUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    // 已登录则把平台账号身份带给房间（昵称取自账号）；未登录仍可匿名游玩。
-    const unoSession = getSession(req);
-    const unoUser = unoSession
-      ? { username: unoSession.username, name: accountsByUsername.get(unoSession.username)?.displayName || unoSession.username }
-      : null;
-    void handleUnoRequest(req, res, gameUrl, unoUser).then((handled) => {
-      // 未匹配的路径必须显式 404，否则响应永远不发、连接被占住。
-      if (!handled && !res.writableEnded && !res.destroyed) {
-        json(res, 404, { ok: false, code: 'route_not_found', message: '接口不存在或请求方法不受支持。' });
-      }
-    }).catch(() => { if (!res.writableEnded) res.destroy(); });
-    return;
-  }
-  const requestHandled = (async () => {
-  backgroundGate.mark();
-  try {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    if (url.pathname.startsWith('/api/')) {
-      assertApiRequestPath(url.pathname);
-      if(url.pathname==='/api/telemetry/client'){
-        return await clientTelemetry(req,res,{json,limit:r=>enforcePublicLimit(r,'telemetry',12000)});
-      }
-      const display = isDisplayRequest(req.method, url.pathname);
+const concurrencyLimit = Number.parseInt(process.env.PLATFORM_HTTP_CONCURRENCY || '32', 10);
+const queueLimit = Number.parseInt(process.env.PLATFORM_HTTP_QUEUE_LIMIT || '64', 10);
+const requestGate = createRequestConcurrencyGate({
+  limit: concurrencyLimit >= 1 && concurrencyLimit <= 1024 ? concurrencyLimit : 32,
+  queueLimit: queueLimit >= 0 && queueLimit <= 4096 ? queueLimit : 64,
+});
 
-      // 写表记账：请求内记录被写入的表，结束后只失效依赖这些表的投影。
-      const journal = createWriteJournal();
-      try {
-        return await withWriteJournal(journal, () => withHttpRequestBudget(req, res, () =>
-          display
-            ? withDisplayReads(() => api(req, res, url))
-            : api(req, res, url),
-        // 上传类接口单独放宽：字节要过本机中转，30 秒会在「写表」那一步把请求掐掉。
-        { timeoutMs: requestBudgetMsFor(req.method, url.pathname) }));
-      } finally {
-        if (journal.size) for (const table of journal) invalidateWrittenSnapshots(table);
-      }
+async function handleUno(req, res, url) {
+  if (req.method === 'POST') {
+    let trusted = false;
+    try { const origin = new URL(req.headers.origin); trusted = origin.host === req.headers.host && ['https:', 'http:'].includes(origin.protocol); } catch {}
+    if (!trusted || !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+      return json(res, 403, { ok: false, message: '请求来源不受信任。' });
     }
-    if (await pdfAssets(req, res, url)) return;
-    return await staticFile(req, res, url);
-  } catch (error) {
-    if(res.destroyed||res.writableEnded)return;
-    if (!res.headersSent && !res.destroyed) { const failure = apiFailure(error, { method: req.method }); json(res, failure.status, failure.payload); }
-    else res.destroy();
+    try { enforcePublicLimit(req, 'uno-write', 2000); }
+    catch (error) { return json(res, 429, { ok: false, message: error.message, retryAfterSeconds: error.retryAfterSeconds }); }
   }
-  })();
-  // 子路由用 `false` 表示「这个前缀下没有匹配的处理」。
-  // 直接把它 return 出去，响应就永远不会发出：客户端一直等到自己超时，连接被占住。
-  // 这类请求正确的语义是 404（路径或方法不存在），不是挂起。
-  return requestHandled.then((result) => {
-    if (result === false && !res.writableEnded && !res.destroyed) {
-      json(res, 404, { ok: false, code: 'route_not_found', message: '接口不存在或请求方法不受支持。' });
-    }
-  }).catch(() => {
-    if (!res.writableEnded && !res.destroyed) res.destroy();
-  });
-}));
+  const unoSession = getSession(req);
+  const unoUser = unoSession
+    ? { username: unoSession.username, name: accountsByUsername.get(unoSession.username)?.displayName || unoSession.username }
+    : null;
+  const handled = await handleUnoRequest(req, res, url, unoUser);
+  if (!handled && !res.writableEnded && !res.destroyed) return false;
+  return undefined;
+}
+
+const loopbackAddresses = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const metricsAccess = req => {
+  if (!loopbackAddresses.has(req.socket?.remoteAddress)) return false;
+  const forwarded = String(req.headers['x-real-ip'] || '').trim();
+  return forwarded ? loopbackAddresses.has(forwarded) : true;
+};
+
+const requestMiddleware = createRequestMiddleware({
+  api, staticFile, pdfAssets, backgroundGate, requestGate,
+  createWriteJournal, withWriteJournal, withHttpRequestBudget, withDisplayReads,
+  isDisplayRequest, invalidateWrittenSnapshots, requestBudgetMsFor,
+  assertApiRequestPath, clientTelemetry, enforcePublicLimit, handleGame: handleUno,
+  latency: latencyLedger, cacheStats: displayReadCacheStats, queueStats: () => jobQueue.stats(),
+  runtimeStats: () => observer.runtime(), telemetryStats: () => observer.runtime(),
+  readinessChecks: { sessionSecret: () => Boolean(sessionSecret),
+    writeState: () => Boolean(writeStateDir), jobQueue: () => Boolean(jobQueue),
+    server: () => server.listening },
+  metricsAccess,
+  bodyLimitFor: (req, url) => requestBudgetMsFor(req.method, url.pathname) > 30_000
+    ? { uploadMaxBytes: DEFAULT_UPLOAD_BODY_LIMIT_BYTES, allowNonMultipartUpload: true }
+    : undefined,
+});
+const server = http.createServer((req, res) => observer.http(req, res, () => requestMiddleware(req, res)));
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') console.error(`Port ${port} is already in use. Open http://localhost:${port} or set another PORT in .env.`);
   else console.error('HTTP server failed; check service configuration and runtime status.');

@@ -6,7 +6,7 @@ import { observePageResources, reportTiming, timeBrowserPhase } from './core/tel
      · Operations console     (/console/**, session protected)
    ========================================================================== */
 
-import { defineRoutes, mountRouter, setNotFound, navigate, redirect } from './core/router.js';
+import { defineRoutes, mountRouter, setNotFound, redirect, consumePrefetchedRoute } from './core/router.js';
 import { refreshSession, getSessionState, hasConsoleAccess, hasPermission, onSessionChange, request, publicApi } from './core/api.js';
 import { bindKey } from './core/keys.js';
 import { openPalette, clearCommands } from './ui/palette.js';
@@ -24,6 +24,9 @@ const root = document.getElementById('root');
    -------------------------------------------------------------------------- */
 const shells = { portal: null, console: null };
 const shellModules = { portal: null, console: null };
+// The HTML already carries this surface's stylesheet bundle, even before the
+// asynchronous first shell finishes loading. Never infer it from activeSurface.
+const documentSurface = document.documentElement.dataset.surface || (location.pathname.startsWith('/console') || location.pathname.startsWith('/admin') ? 'console' : 'portal');
 let activeSurface = null;
 
 function loadShellModule(surface) {
@@ -44,7 +47,7 @@ async function ensureShell(surface, target = null) {
   // 旧包（栅格、装饰三角、body 背景）会污染新页面，表现为整页无样式与漂移。
   // 跨端一律整页跳转，让浏览器重新建立样式与 shell 上下文。
   // 必须跳到路由的目标地址：此时 history 可能尚未指向新路径。
-  if (activeSurface && activeSurface !== surface) {
+  if (documentSurface !== surface) {
     location.assign(target || `${location.pathname}${location.search}${location.hash}`);
     return new Promise(() => {});
   }
@@ -153,6 +156,7 @@ defineRoutes([
   { path: '/morning/plaza/:cardId', handler: portalPage(() => import('./portal/pages/morning-card-detail.js')) },
   { path: '/morning/invite-feedback', handler: portalPage(() => import('./portal/pages/morning-invite-feedback.js')) },
   { path: '/games/uno', handler: portalPage(() => import('./portal/pages/uno.js')) },
+  { path: '/games/climate', handler: portalPage(() => import('./portal/pages/climate.js')) },
   { path: '/console/community/morning', handler: consolePage(() => import('./console/pages/morning.js')), guard: requireConsoleScope('community') },
   { path: '/console/community/birthday', handler: consolePage(() => import('./console/pages/community.js')), guard: requireConsoleScope('community') },
   { path: '/community', handler: portalPage(() => import('./portal/pages/warmth.js')) },
@@ -175,6 +179,7 @@ defineRoutes([
   { path: '/console', guard: () => '/console/overview', handler: consolePage(() => import('./console/pages/overview.js')) },
   { path: '/admin', guard: () => '/console/overview', handler: consolePage(() => import('./console/pages/overview.js')) },
   { path: '/console/admin', handler: consolePage(() => import('./console/pages/admin.js')), guard: requireConsoleSession },
+  { path: '/console/feedback', handler: consolePage(() => import('./console/pages/feedback.js')), guard: requireConsoleSession },
   { path: '/console/agent', handler: consolePage(() => import('./console/pages/agent.js')), guard: requireConsoleSession },
   { path: '/console/messages', handler: consolePage(() => import('./console/pages/messages.js')), guard: requireConsoleScope('community') },
   { path: '/console/gallery', handler: consolePage(() => import('./console/pages/gallery.js')), guard: requireConsoleSession },
@@ -241,7 +246,10 @@ async function renderer({ context, handler, token }) {
   try {
     const loadPage = developing && !hasConsoleAccess() && getSessionState().user?.localPreview !== true
       ? () => import('./portal/pages/development-gate.js') : handler.load;
-    const pageModule = timeBrowserPhase(context.path,'module',loadPage).then(module => ({ module }), error => ({ error }));
+    const warmed = consumePrefetchedRoute(context.path);
+    const pageModule = warmed
+      ? Promise.resolve({ module: warmed })
+      : timeBrowserPhase(context.path,'module',loadPage).then(module => ({ module }), error => ({ error }));
     shell = await ensureShell(handler.surface, `${context.path}${context.query.toString() ? `?${context.query}` : ''}`);
     if (!token()) return;
     shell.beginNavigation(context);
@@ -280,7 +288,7 @@ async function renderer({ context, handler, token }) {
   currentDispose?.();
   currentDispose = typeof result?.dispose === 'function' ? result.dispose : null;
 
-  await timeBrowserPhase(context.path,'render',()=>shell.showPage(result, context));
+  await timeBrowserPhase(context.path,'paint',()=>shell.showPage(result, context));
   if (!token()) return;
   shell.endNavigation(context, result);
   window.njurcBoot?.complete();

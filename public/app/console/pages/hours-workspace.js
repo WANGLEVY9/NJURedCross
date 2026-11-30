@@ -14,6 +14,7 @@ import { searchField } from '../../ui/search-field.js';
 import { recordTable } from '../lib.js';
 import {canReviewHours} from './activity-approval.js';
 import {supportsHoursSubmission} from '../../shared/hours-submission.js';
+import {positionOptionLabel} from '../../shared/activity-running.js';
 import {manualHoursDialog} from './manual-hours-dialog.js';
 
 // The review page groups displayed rows; all edits and approvals retain individual ledger identities.
@@ -165,17 +166,43 @@ export function hoursWorkspace({ event, actor, superAdmin, state, onSaved, blood
     finally { busy = false; updateSelected(); }
   }
   function editGroup(group) {
-    const entries = groupEntries(group), forms = [], body = h('div', { class: 'field-inspector stack-4' }), errors = h('div', { role: 'status' });
-    body.append(notice(`${group.row.姓名} · ${group.row.院系} · ${group.row.学号}。身份信息不可编辑。多次服务逐条修改，保存后自动重新汇总，避免把总时长重复写入每次服务。`, { tone: 'neutral' }));
+    const entries = groupEntries(group), forms = [], errors = h('div', { role: 'status' });
+    const totalHours = (key) => entries.reduce((sum, entry) => sum + (Number(entry[key]) || 0), 0);
+    const identity = h('div', { class: 'service-detail-identity' },
+      h('div', { class: 'service-detail-identity__main' },
+        h('h3', { class: 'service-detail-identity__name', text: group.row.姓名 || '未提供姓名' }),
+        h('p', { class: 'service-detail-identity__meta', text: [group.row.院系, `学号 ${group.row.学号 || '未提供'}`].filter(Boolean).join(' · ') })),
+      h('dl', { class: 'service-detail-identity__stats' },
+        h('div', {}, h('dt', { text: '服务记录' }), h('dd', { text: `${entries.length} 条` })),
+        h('div', {}, h('dt', { text: '服务时长合计' }), h('dd', { text: `${totalHours('服务时长')} 小时` })),
+        h('div', {}, h('dt', { text: '培训 / 交通' }), h('dd', { text: `${totalHours('培训时长')} / ${totalHours('交通时长')} 小时` }))));
+    const body = h('div', { class: 'service-detail-editor' }, identity,
+      notice('身份信息由平台资料自动带入，不能在此修改。多次服务按下列记录逐条核对；保存后自动重新汇总，不会把总时长重复写入每次服务。', { tone: 'neutral' }));
+    let recordIndex = 0;
     for (const entry of entries) {
+      recordIndex += 1;
       const registration = review.registrations.find(r => r._id === entry['报名行ID']);
       const sourceEvent = review.events.find(e => e['活动ID'] === entry['活动ID']);
       const values = entryValues(entry, registration, sourceEvent), editable = canEdit(entry);
-      const section = h('section', { class: 'stack-3' }, h('h3', { text: `${registration['报名日期']} ${registration['报名时段']}` }), h('p', { class: 't-caption', text: sourceEvent['活动名称'] }));
+      const section = h('section', { class: 'service-detail-record' },
+        h('header', { class: 'service-detail-record__head' },
+          h('div', { class: 'service-detail-record__title' },
+            h('span', { class: 'service-detail-record__index', text: `记录 ${recordIndex}` }),
+            h('h3', { class: 'service-detail-record__date', text: `${registration['报名日期']} ${registration['报名时段']}` }),
+            h('p', { class: 'service-detail-record__event', text: sourceEvent['活动名称'] })),
+          badge(entry['状态'] || '待审核', { tone: approved(entry) ? 'success' : 'warning' })));
       if (editable) {
         const form = hoursFields(values); forms.push({ id: entry._id, expectedDigest: entry['核对摘要'], form, initial: form.values() }); section.append(form.node);
-      } else section.append(notice(reason(entry), { tone: 'neutral' }), h('pre', { class: 'service-detail-text', text: `${values.location}\n${values.dates}\n培训 ${values.trainingHours} / 交通 ${values.travelHours} / 服务 ${values.serviceHours} 小时\n${values.work}\n${values.remark}` }));
-      if (entry['修订人']) section.append(h('small', { text: `最近修改：${entry['修订人']} · ${entry['修订时间']}` }));
+      } else {
+        section.append(notice(reason(entry), { tone: 'neutral' }),
+          h('dl', { class: 'service-detail-readonly' },
+            h('div', {}, h('dt', { text: '地点' }), h('dd', { text: values.location || '未提供' })),
+            h('div', {}, h('dt', { text: '日期' }), h('dd', { text: values.dates || '未提供' })),
+            h('div', {}, h('dt', { text: '服务 / 培训 / 交通' }), h('dd', { text: `${values.serviceHours} / ${values.trainingHours} / ${values.travelHours} 小时` })),
+            h('div', {}, h('dt', { text: '工作内容' }), h('dd', { text: values.work || '未提供' })),
+            h('div', {}, h('dt', { text: '备注' }), h('dd', { text: values.remark || '无' }))));
+      }
+      if (entry['修订人']) section.append(h('p', { class: 'service-detail-record__revision', text: `最近修改：${entry['修订人']} · ${entry['修订时间']}` }));
       body.append(section);
     }
     body.append(errors);
@@ -197,8 +224,8 @@ export function hoursWorkspace({ event, actor, superAdmin, state, onSaved, blood
       } catch (error) { reportError(error, '保存未完成，输入已保留'); }
       finally { saving = false; save.disabled = false; controls.forEach(control => { control.disabled = false; }); }
     } });
-    const drawer = openDrawer({ title: `${group.row.姓名} · 服务明细`, width: 880, workspace: true, body, footer: forms.length ? [save] : [], beforeClose: async () => !saving && (!dirty() || await confirmAction({ title: '放弃未保存的时长修改？', description: '已保存明细不受影响。', confirmLabel: '放弃修改' })) });
-    drawer.surface.classList.add('field-edit-dialog'); drawer.surface.hasUnsaved = () => saving || dirty(); drawer.surface.isSaving = () => saving; drawer.surface.discard = () => { discarded = true; };
+    const drawer = openDrawer({ title: `${group.row.姓名} · 服务明细`, width: 960, workspace: true, body, footer: forms.length ? [save] : [], beforeClose: async () => !saving && (!dirty() || await confirmAction({ title: '放弃未保存的时长修改？', description: '已保存明细不受影响。', confirmLabel: '放弃修改' })) });
+    drawer.surface.classList.add('field-edit-dialog', 'service-detail-dialog'); drawer.surface.hasUnsaved = () => saving || dirty(); drawer.surface.isSaving = () => saving; drawer.surface.discard = () => { discarded = true; };
   }
   function editSelected() {
     if (!review) return;
@@ -274,7 +301,7 @@ export function hoursWorkspace({ event, actor, superAdmin, state, onSaved, blood
   const addPerson=button({label:'手动添加人员',onClick:()=>{
     if(busy||!review)return;
     const events=bloodBoard?.events||review.events;
-    manualHoursDialog({key:event._id,resume:review.pendingManual?.[0],positions:events.filter(row=>{try{return JSON.parse(row['报名页配置']||'{}').bookingMode!=='grouped';}catch{return false;}}).map(row=>({id:row._id,name:`${row['地点']||row['岗位']||row['活动名称']} · ${row['报名日期']} ${row['报名时段']}`,event:row})),submit:body=>request(`${root}/hours-participants`,{method:'POST',body:{...body,...(state.month?{month:state.month}:{})}}),onSaving:value=>{busy=value;addPerson.disabled=value;updateSelected();},onSaved:async()=>{state.filter='todo';filter.control.value='todo';await onSaved?.();await load(true);}});
+    manualHoursDialog({key:event._id,resume:review.pendingManual?.[0],positions:events.filter(row=>{try{return JSON.parse(row['报名页配置']||'{}').bookingMode!=='grouped';}catch{return false;}}).map(row=>({id:row._id,name:positionOptionLabel(row),event:row})),submit:body=>request(`${root}/hours-participants`,{method:'POST',body:{...body,...(state.month?{month:state.month}:{})}}),onSaving:value=>{busy=value;addPerson.disabled=value;updateSelected();},onSaved:async()=>{state.filter='todo';filter.control.value='todo';await onSaved?.();await load(true);}});
   }});addPerson.hidden=bloodWeekArchived(event)||!canReviewHours(event,actor,superAdmin)||event['状态']==='已结束'&&!blood;
   const node = h('section', { class: 'service-workspace stack-4'+(bloodBoard?' blood-hours-list':''), 'aria-label': '时长审核与导出' },
     h('header', { class: 'service-heading service-review-heading' }, h('div', { class: 'stack-2' }, h('h3', { text: '时长审核与导出' })),

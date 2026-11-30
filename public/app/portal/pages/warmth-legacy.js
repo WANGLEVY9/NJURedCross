@@ -15,6 +15,7 @@ import { button, field, checkbox, notice, receipt, badge, segmented, timeline, r
 import { notify, reportError } from '../../core/toast.js';
 import { isSignedIn, loginHref, redirectIfAuthError } from '../auth-gate.js';
 import { buildUnoCard } from '../uno-card.js';
+import { buildClimateCard } from '../climate-card.js';
 
 const PROGRAMS = [
   {
@@ -175,7 +176,7 @@ export default async function warmthPage() {
         h(
           'div',
           { class: 'program__body' },
-          h('div', { class: 'row-3 row-wrap' }, h('h3', { class: 't-h3', text: program.name }), badge('自愿加入', { tone: 'success', iconName: 'check' })),
+          h('div', { class: 'row-3 row-wrap' }, h('h2', { class: 't-h3', text: program.name }), badge('自愿加入', { tone: 'success', iconName: 'check' })),
           h('p', { class: 't-secondary', text: program.summary }),
           h(
             'details',
@@ -210,6 +211,7 @@ export default async function warmthPage() {
       ),
     ),
     buildUnoCard(),
+    buildClimateCard(),
   );
   stagger(cards);
 
