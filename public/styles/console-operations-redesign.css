@@ -341,6 +341,11 @@
   overscroll-behavior-x: contain;
 }
 
+/* Phone cards replace the table columns; a minimum table width would create a hidden horizontal scroll. */
+@media (max-width: 800px) {
+  .console-operations-redesign .datatable--records table { min-width: 0; width: 100%; }
+}
+
 /* Operate 模式的可读数据基线：审核名单是管理员反复核对和点击的工作区，
    不使用门户表格的 13px 紧凑字号，也不靠缩小按钮换取行数。 */
 .console-operations-redesign .notice,
