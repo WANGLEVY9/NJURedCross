@@ -5682,6 +5682,7 @@ async function dispatchApi(req, res, url) {
       || url.pathname.startsWith('/api/console/feedback/')
     ) {
       return await feedbackRoutes(req, res, url, {
+        withMutation:withSharedWriteLock,
         json,
         readJson,
         getBase,

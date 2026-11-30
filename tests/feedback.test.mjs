@@ -69,6 +69,23 @@ function context(base, overrides = {}) {
     ...overrides,
   };
 }
+test('members read and update only their own feedback with CSRF, origin and version guards',async()=>{
+ const own={_id:'own-row',反馈ID:'FDB-own',分类:'活动',反馈内容:'原反馈',提交人标识:'ACC-own',来源:'活动平台成员',关联活动ID:'workflow:event',状态:'待解决'},foreign={...own,_id:'foreign-row',反馈ID:'FDB-foreign',提交人标识:'ACC-other'};
+ const base=syntheticBase({rows:[own,foreign]}),session={username:'member'};
+ const ctx=context(base,{getSession:()=>session,getAccount:()=>({accountId:'ACC-own',emailVerified:true})});
+ const url=new URL('http://localhost/api/public/feedback/mine');
+ const response=await feedbackRoutes({method:'GET'},null,url,ctx);
+ assert.deepEqual(response.body.feedbacks.map(item=>item.id),['FDB-own']);
+ const version=response.body.feedbacks[0].version,updateUrl=new URL(url+'/FDB-own');
+ const req={method:'PATCH',headers:{host:'localhost',origin:'http://localhost'},body:{content:'修改反馈',expectedVersion:version}};
+ await assert.rejects(feedbackRoutes(req,null,new URL(url+'/FDB-foreign'),ctx),{statusCode:404});
+ await assert.rejects(feedbackRoutes({...req,headers:{host:'localhost',origin:'https://foreign.invalid'}},null,updateUrl,ctx),{statusCode:403});
+ await feedbackRoutes(req,null,updateUrl,{...ctx,requireCsrf:()=>false});assert.equal(base.updates.length,0);
+ const updated=await feedbackRoutes(req,null,updateUrl,ctx);assert.equal(updated.body.feedback.content,'修改反馈');
+ await assert.rejects(feedbackRoutes(req,null,updateUrl,ctx),{statusCode:409});
+ assert.equal(foreign['反馈内容'],'原反馈');
+ await assert.rejects(feedbackRoutes({method:'GET'},null,url,{...ctx,getSession:()=>null}),{statusCode:401});
+});
 
 test('feedback categories and payload are validated at the public boundary', () => {
   assert.deepEqual(FEEDBACK_CATEGORIES, ['活动', '物资', '内建', '宣传', '其他']);

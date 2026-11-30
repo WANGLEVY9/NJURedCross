@@ -10,15 +10,15 @@ const MAX_LENGTH = 200;
 
 let activeDrawer = null;
 
-export function openFeedbackDrawer({ category: initialCategory = '' } = {}) {
+export function openFeedbackDrawer({ category: initialCategory = '',existingFeedback=null,onSaved=async()=>{} } = {}) {
   if (activeDrawer) {
     activeDrawer.surface.querySelector('[data-feedback-category]')?.focus();
     return activeDrawer;
   }
 
-  let category = CATEGORIES.includes(initialCategory) ? initialCategory : '';
+  let category = existingFeedback?.category|| (CATEGORIES.includes(initialCategory) ? initialCategory : '');
   let activityCenter = '';
-  let activityId = '';
+  let activityId = existingFeedback?.activityId||'';
   let activities = [];
   let centerField = null;
   let activityField = null;
@@ -57,12 +57,13 @@ export function openFeedbackDrawer({ category: initialCategory = '' } = {}) {
   const content = field({
     label: '反馈意见',
     name: 'feedback-content',
+    value:existingFeedback?.content||'',
     multiline: true,
     rows: 6,
     required: true,
     placeholder: '请具体描述你遇到的问题或建议，最多 200 字',
   });
-  const resultEmail = session.authenticated
+  const resultEmail = session.authenticated||existingFeedback
     ? null
     : field({
       label: '处理结果接收邮箱',
@@ -219,7 +220,7 @@ export function openFeedbackDrawer({ category: initialCategory = '' } = {}) {
         categoryTabs.querySelector('[role="radio"]')?.focus();
         return;
       }
-      if (category === '活动' && (!activityId || !activityField)) {
+      if (!existingFeedback&&category === '活动' && (!activityId || !activityField)) {
         activityField?.setError('请选择反馈对应的活动。');
         focusSelect(activityField);
         if (!activityField) {
@@ -241,9 +242,9 @@ export function openFeedbackDrawer({ category: initialCategory = '' } = {}) {
         return;
       }
       try {
-        const result = await request('/api/public/feedback', {
-          method: 'POST',
-          body: {
+        const result = await request(existingFeedback?`/api/public/feedback/mine/${encodeURIComponent(existingFeedback.id)}`:'/api/public/feedback', {
+          method: existingFeedback?'PATCH':'POST',
+          body: existingFeedback?{content:text,expectedVersion:existingFeedback.version}:{
             category,
             content: text,
             ...(category === '活动' ? { activityId } : {}),
@@ -253,9 +254,10 @@ export function openFeedbackDrawer({ category: initialCategory = '' } = {}) {
         if (result.notification?.required && !result.notification.ok) {
           notify.warning('反馈已记录，但负责人邮件暂未送达', result.message, { duration: 7000 });
         } else {
-          notify.success('反馈已提交', result.message, { duration: 5000 });
+          notify.success(existingFeedback?'反馈已更新':'反馈已提交', result.message, { duration: 5000 });
         }
         drawer.close();
+        await onSaved(result.feedback);
       } catch (error) {
         formError.replaceChildren(notice(error.message || '反馈未提交，请稍后重试。', {
           tone: 'error',
@@ -268,7 +270,7 @@ export function openFeedbackDrawer({ category: initialCategory = '' } = {}) {
 
   drawer = openDrawer({
     eyebrow: '南京大学红十字会 · 问题反馈',
-    title: '告诉我们哪里可以做得更好',
+    title: existingFeedback?'修改活动反馈':'告诉我们哪里可以做得更好',
     description: '请选择问题所属分类；活动反馈可先按中心筛选，也可直接选择或搜索活动。',
     width: 560,
     body: [
@@ -297,5 +299,6 @@ export function openFeedbackDrawer({ category: initialCategory = '' } = {}) {
     onClose: () => { activeDrawer = null; },
   });
   activeDrawer = drawer;
+  if(existingFeedback){for(const control of categoryTabs.querySelectorAll('button,input'))control.disabled=true;activitySlot.hidden=true;}
   return drawer;
 }
