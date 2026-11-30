@@ -17,7 +17,7 @@ test('all stages search includes ended activities while history remains ended-on
  await expect(page.locator('.activity-v2-card').filter({hasText:'11.22 校园防艾闯关赛物资搬运'})).toBeVisible();
  await expect(page.locator('.activity-v2-card').filter({hasText:'已结束'})).toBeVisible();
  await page.goto('/console/events?history=1');
- await expect(page.locator('.activity-v2-filters .select-menu__native').first()).toHaveValue('已结束');
+ await expect(page.locator('.activity-v2-filters select').first()).toHaveValue('已结束');
  await page.getByLabel('搜索活动',{exact:true}).fill('校园防艾闯关赛');
  await expect(page.locator('.activity-v2-card')).toHaveCount(1);
  await expect(page.locator('.activity-v2-card').filter({hasText:'11.22 校园防艾闯关赛物资搬运'})).toHaveCount(0);

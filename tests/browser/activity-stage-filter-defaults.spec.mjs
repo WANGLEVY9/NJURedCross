@@ -10,7 +10,7 @@ test('activity directory defaults to all stages with three dropdown filters',asy
  const filters=page.locator('.activity-v2-filters');
  await expect(filters).toHaveCount(1);
  const stage=filters.getByRole('combobox',{name:'阶段',exact:true});
- const nativeStage=filters.locator('.select-menu__native').first();
+ const nativeStage=filters.locator('select').first();
  await expect(filters.getByRole('combobox',{name:'地区',exact:true})).toBeVisible();
  await expect(filters.getByRole('combobox',{name:'类别',exact:true})).toBeVisible();
  await expect(stage).toBeVisible();

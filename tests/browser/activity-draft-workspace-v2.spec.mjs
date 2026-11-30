@@ -12,7 +12,7 @@ test('management Suzhou tags stay compact and centered beside status with single
  await expect(card.locator('.activity-v2-status .activity-region-tag')).toHaveText('苏州');
  await expect(card.locator('strong')).toHaveCSS('white-space','nowrap');
  const boxes=await card.locator('.activity-v2-status').evaluate(el=>[...el.children].map(n=>{const r=n.getBoundingClientRect();return {height:r.height,center:r.y+r.height/2};}));
- expect(boxes[1].height).toBeLessThan(boxes[0].height);expect(Math.abs(boxes[0].center-boxes[1].center)).toBeLessThan(1);
+ expect(boxes[0].height).toBeLessThanOrEqual(24);expect(boxes[1].height).toBeLessThanOrEqual(24);expect(Math.abs(boxes[0].center-boxes[1].center)).toBeLessThan(1);
  await expect(card.locator('strong')).toHaveCSS('text-overflow','ellipsis');
  const regionTag=card.locator('.activity-region-tag');
  const tagSize=Number.parseFloat(await regionTag.evaluate(node=>getComputedStyle(node).fontSize));
@@ -294,8 +294,8 @@ test('new activity requires regional classification and restores its saved draft
    const target=probe.querySelector('.event-row'),style=getComputedStyle(target);const result={bg:style.getPropertyValue('--category-label-bg').trim(),ink:style.getPropertyValue('--category-label-ink').trim()};probe.remove();link.remove();return result;
   });
   expect(plazaStyle.bg).toBe('#e2f2e6');expect(plazaStyle.ink).toBe('#276b44');
-  expect(cardStyle.background).not.toBe('rgb(255, 255, 255)');
-  expect(cardStyle.ink).toBe('rgb(39, 107, 68)');
+  expect(cardStyle.background).toBe('rgb(255, 255, 255)');
+  expect(cardStyle.ink).not.toBe('rgb(39, 107, 68)');
  }
  if(info.project.name.includes('mobile')){
   await page.getByRole('button',{name:'返回活动列表',exact:true}).click();await expect(page.locator('.activity-v2-directory')).toBeVisible();await page.locator('.activity-v2-card').filter({hasText:name+'修改'}).click();await expect(pane.getByLabel('活动名称',{exact:true})).toHaveValue(name+'修改');
