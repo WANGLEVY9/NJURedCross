@@ -185,11 +185,12 @@ body.is-resizing-activity-directory {
   white-space: nowrap;
 }
 
-/* Directory rows stay neutral; the selected card is the only accented surface. */
+/* Directory cards carry the shared category palette; status remains a separate
+   readable chip, and selection stays the only accented outline. */
 .activity-v2-card {
-  --activity-card-bg: var(--surface);
+  --activity-card-bg: color-mix(in srgb, var(--category-label-bg, var(--surface-muted)) 42%, var(--surface));
   position: relative;
-  border: 1px solid var(--workspace-line);
+  border: 1px solid color-mix(in srgb, var(--category-label-ink, var(--workspace-line)) 28%, var(--workspace-line));
   border-radius: var(--workspace-radius-sm);
   background: var(--activity-card-bg);
   box-shadow: none;
@@ -202,8 +203,8 @@ body.is-resizing-activity-directory {
 }
 
 .activity-v2-card:hover {
-  border-color: var(--accent);
-  background: var(--surface);
+  border-color: var(--category-label-ink, var(--accent));
+  background: color-mix(in srgb, var(--category-label-bg, var(--surface-muted)) 55%, var(--surface));
   box-shadow: var(--e1);
 }
 
@@ -231,7 +232,7 @@ body.is-resizing-activity-directory {
   width: 7px;
   height: 7px;
   border-radius: var(--r-full);
-  background: var(--text-muted);
+  background: var(--category-label-ink, var(--text-muted));
 }
 
 .activity-v2-card strong {

@@ -295,8 +295,8 @@ test('new activity requires regional classification and restores its saved draft
    const target=probe.querySelector('.event-row'),style=getComputedStyle(target);const result={bg:style.getPropertyValue('--category-label-bg').trim(),ink:style.getPropertyValue('--category-label-ink').trim()};probe.remove();link.remove();return result;
   });
   expect(plazaStyle.bg).toBe('#e2f2e6');expect(plazaStyle.ink).toBe('#276b44');
-  expect(cardStyle.background).toBe('rgb(255, 255, 255)');
-  expect(cardStyle.ink).not.toBe('rgb(39, 107, 68)');
+  expect(cardStyle.background).not.toBe('rgb(255, 255, 255)');
+  expect(cardStyle.ink).toBe('rgb(39, 107, 68)');
  }
  if(info.project.name.includes('mobile')){
   await page.getByRole('button',{name:'返回活动列表',exact:true}).click();await expect(page.locator('.activity-v2-directory')).toBeVisible();await page.locator('.activity-v2-card').filter({hasText:name+'修改'}).click();await expect(pane.getByLabel('活动名称',{exact:true})).toHaveValue(name+'修改');
