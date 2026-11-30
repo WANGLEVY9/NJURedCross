@@ -10,6 +10,9 @@ test('activity directory keeps unfinished shortcut and category/region dropdowns
  const stages=page.getByRole('radiogroup',{name:'活动阶段筛选'});
  await expect(stages.getByRole('radio',{name:'未结束',exact:true})).toHaveAttribute('aria-checked','true');
  expect(await stages.locator('button').allTextContents()).toEqual(['未结束','进行中','草稿','待审批','报名中','时长审核','已结束','全部']);
+ const stageGrid=await stages.evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length);
+ expect(stageGrid).toBe(2);
+ expect(await stages.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
  const filters=page.locator('.activity-v2-filters');
  await expect(filters.getByRole('combobox',{name:'地区',exact:true})).toBeVisible();
  await expect(filters.getByRole('combobox',{name:'类别',exact:true})).toBeVisible();

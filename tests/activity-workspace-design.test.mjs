@@ -19,13 +19,15 @@ test('activity management loads one scoped design baseline', async () => {
   assert.doesNotMatch(css, /font-size:\s*10px/);
 });
 
-test('directory cards share the category palette and the selection is the only accent', async () => {
+test('directory stays calm with compact category markers and one accent', async () => {
   const [css, tokens, plaza] = await Promise.all([
     read('public/styles/activity-workspace-redesign.css'),
     read('public/styles/tokens.css'),
     read('public/styles/events-plaza.css'),
   ]);
-  assert.match(css, /\.activity-v2-card \{[^}]*--activity-card-bg: color-mix\(in srgb, var\(--category-label-bg/s);
+  assert.match(css, /\.activity-v2-card \{[^}]*--activity-card-bg: var\(--surface\)/s);
+  assert.match(css, /\.activity-v2-card__meta \{[^}]*padding-left: 10px/s);
+  assert.match(css, /\.activity-v2-stage-filter \.segmented \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
   assert.match(css, /\.activity-v2-card\[aria-pressed=true\] \{[^}]*border-color: var\(--accent\)[^}]*box-shadow: inset 0 0 0 1px/s);
   assert.doesNotMatch(css, /inset 3px 0 0/);
   assert.doesNotMatch(css, /border-left: 2px/);
@@ -106,6 +108,8 @@ test('activity directory uses explicit list semantics and category metadata', as
   assert.match(source, /activity-v2 activity-workspace-redesign/);
   assert.match(source, /value:'active',label:'未结束'/);
   assert.match(source, /ariaLabel:'活动阶段筛选'/);
+  assert.match(source, /class:'activity-v2-stage-filter'/);
+  assert.match(source, /class:'activity-v2-card__category'/);
   assert.match(source, /class:'activity-v2-list',role:'list'/);
   assert.match(source, /role:'listitem'/);
   assert.match(source, /data:\{category:'献血车专项',region:'nanjing'\}/);

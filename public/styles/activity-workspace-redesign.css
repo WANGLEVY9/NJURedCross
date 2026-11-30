@@ -111,8 +111,8 @@ body.is-resizing-activity-directory {
 }
 
 .activity-v2-directory {
-  gap: var(--s3);
-  padding: var(--s4) var(--s3) 0;
+  gap: var(--s4);
+  padding: var(--s4) var(--s4) 0;
   border-right: 1px solid var(--workspace-line);
   background: var(--workspace-soft);
 }
@@ -135,9 +135,26 @@ body.is-resizing-activity-directory {
   font-size: var(--fs-body);
 }
 
-.activity-v2-filters {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.activity-v2-directory-section {
+  display: grid;
   gap: var(--s2);
+  min-width: 0;
+}
+
+.activity-v2-directory-results {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.activity-v2-filter-label {
+  color: var(--workspace-muted);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+}
+
+.activity-v2-filters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
 }
 
 .activity-v2-filters .field__label {
@@ -159,6 +176,41 @@ body.is-resizing-activity-directory {
   height: 14px;
 }
 
+.activity-v2-stage-filter {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.activity-v2-stage-filter .segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: var(--s1);
+  padding: var(--s1);
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--workspace-radius-sm);
+  background: var(--surface);
+}
+
+.activity-v2-stage-filter .segmented__thumb {
+  display: none;
+}
+
+.activity-v2-stage-filter .segmented button {
+  min-width: 0;
+  height: 34px;
+  padding-inline: var(--s2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-v2-stage-filter .segmented button[aria-checked="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: var(--fw-semibold);
+}
+
 .activity-v2-list {
   gap: var(--s3);
   padding: 0 var(--s1) var(--s3);
@@ -168,10 +220,7 @@ body.is-resizing-activity-directory {
 
 .activity-status-scroll {
   min-width: 0;
-  overflow-x: auto;
-  padding: 2px;
-  scrollbar-width: thin;
-  overscroll-behavior-x: contain;
+  display: contents;
 }
 
 .activity-status-scroll .segmented {
@@ -180,22 +229,20 @@ body.is-resizing-activity-directory {
 }
 
 .activity-status-scroll .segmented button {
-  min-height: 38px;
-  padding-inline: var(--s2);
-  white-space: nowrap;
+  min-height: 0;
 }
 
-/* Directory cards carry the shared category palette; status remains a separate
-   readable chip, and selection stays the only accented outline. */
+/* Directory cards share one calm surface. Category colour is a compact marker,
+   status is a text chip, and selection stays the only accented outline. */
 .activity-v2-card {
-  --activity-card-bg: color-mix(in srgb, var(--category-label-bg, var(--surface-muted)) 42%, var(--surface));
+  --activity-card-bg: var(--surface);
   position: relative;
-  border: 1px solid color-mix(in srgb, var(--category-label-ink, var(--workspace-line)) 28%, var(--workspace-line));
+  border: 1px solid var(--workspace-line);
   border-radius: var(--workspace-radius-sm);
   background: var(--activity-card-bg);
   box-shadow: none;
-  padding: var(--s3) var(--s4) var(--s3) calc(var(--s4) + 15px);
-  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  gap: var(--s2);
   transition: border-color var(--dur-1) var(--ease-out),
     background-color var(--dur-1) var(--ease-out),
     box-shadow var(--dur-1) var(--ease-out),
@@ -203,8 +250,8 @@ body.is-resizing-activity-directory {
 }
 
 .activity-v2-card:hover {
-  border-color: var(--category-label-ink, var(--accent));
-  background: color-mix(in srgb, var(--category-label-bg, var(--surface-muted)) 55%, var(--surface));
+  border-color: var(--accent);
+  background: var(--surface);
   box-shadow: var(--e1);
 }
 
@@ -227,10 +274,10 @@ body.is-resizing-activity-directory {
 .activity-v2-card::before {
   content: '';
   position: absolute;
-  top: calc(var(--s3) + 0.45em);
-  left: var(--s4);
-  width: 7px;
-  height: 7px;
+  top: calc(var(--s3) + 0.52em);
+  left: calc(var(--s4) - 2px);
+  width: 6px;
+  height: 6px;
   border-radius: var(--r-full);
   background: var(--category-label-ink, var(--text-muted));
 }
@@ -239,7 +286,22 @@ body.is-resizing-activity-directory {
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
   line-height: var(--lh-snug);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   overflow-wrap: anywhere;
+}
+
+.activity-v2-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.activity-v2-card__head strong {
+  flex: 1 1 auto;
 }
 
 .activity-v2-card__meta,
@@ -248,6 +310,26 @@ body.is-resizing-activity-directory {
   font-size: var(--fs-caption);
   line-height: var(--lh-normal);
   color: var(--workspace-muted);
+}
+
+.activity-v2-card__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding-left: 10px;
+  white-space: nowrap;
+}
+
+.activity-v2-card__category,
+.activity-v2-card__date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-v2-card__date {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .activity-v2-status {
@@ -281,10 +363,13 @@ body.is-resizing-activity-directory {
 
 .activity-v2-card__entry {
   margin-left: auto;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
   color: var(--accent);
   white-space: nowrap;
+}
+
+.activity-v2-card__entry .ico {
+  width: 14px;
+  height: 14px;
 }
 
 .activity-v2-card__facts {
@@ -307,6 +392,7 @@ body.is-resizing-activity-directory {
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
+  min-height: 22px;
   min-width: 0;
   width: 100%;
 }

@@ -168,8 +168,11 @@ export default async function activityWorkspacePage(context){
       const sessionCount=row.sessionCount??1;
       const status=h('span',{class:'activity-v2-status'},h('span',{class:'activity-v2-badge',text:row.stage==='报名中'&&occupancy.get(row.id)?'报名中 · 报名已满':row.statusLabel||row.stage||'未分类'}),activityRegionTag(row));
       const facts=h('span',{class:'activity-v2-card__facts'},status,sessionCount>1?h('small',{class:'activity-v2-card__count',text:`${sessionCount} 个场次`}):null);
-      const footer=h('span',{class:'activity-v2-card__footer'},facts,h('span',{class:'activity-v2-card__entry','aria-hidden':'true'},'进入活动',icon('chevronRight','ico ico--sm')));
-      return h('button',{type:'button',class:'activity-v2-card',data:{record:row.id,region:row.region||'',category:row.category||'',sessions:String(sessionCount)},aria:{pressed:String(row.id===selected)},role:'listitem',on:{click:()=>openActivity(row)}},h('strong',{title:row.name,text:row.name}),h('span',{class:'activity-v2-card__meta',text:row.date||''}),footer);
+      const meta=h('span',{class:'activity-v2-card__meta'},h('span',{class:'activity-v2-card__category',text:row.category||'未分类'}),row.date?h('span',{class:'activity-v2-card__date',text:row.date}):null);
+      return h('button',{type:'button',class:'activity-v2-card',data:{record:row.id,region:row.region||'',category:row.category||'',sessions:String(sessionCount)},aria:{pressed:String(row.id===selected)},role:'listitem',on:{click:()=>openActivity(row)}},
+        h('span',{class:'activity-v2-card__head'},h('strong',{title:row.name,text:row.name}),h('span',{class:'activity-v2-card__entry','aria-hidden':'true'},icon('chevronRight','ico ico--sm'))),
+        meta,
+        h('span',{class:'activity-v2-card__footer'},facts));
     });
     const blood=rows.filter(row=>config(row.event||{}).source?.kind==='generated_blood');count.textContent=`${rows.length-blood.length+(blood.length?1:0)} 项`;
     const schedules=new Map();for(const row of rows.filter(r=>scheduledSession(r.event))){const key=config(row.event).special.rootId;schedules.set(key,[...(schedules.get(key)||[]),row]);}
@@ -603,7 +606,8 @@ export default async function activityWorkspacePage(context){
     modal=openModal({title:'新建活动',body:h('div',{class:'stack-3'},name,names,area,kind),dismissible:false,footer:[sourceButton,button({label:'取消',onClick:()=>{if(!busy)void modal.close();}}),createButton]});
     modal.setCloseGuard(()=>!busy);
   }
-  const directory=h('aside',{class:'activity-v2-directory','aria-label':'活动筛选与目录'},h('div',{class:'row-between'},h('h2',{text:recycling?'活动回收站':'活动列表'}),count),search,recycling?null:h('div',{class:'activity-status-scroll'},stage),h('div',{class:'activity-v2-filters'},region,category),list);
+  const filterSection=h('section',{class:'activity-v2-directory-section','aria-label':'活动筛选'},recycling?null:h('div',{class:'activity-v2-stage-filter'},h('span',{class:'activity-v2-filter-label',text:'阶段'}),stage),h('div',{class:'activity-v2-filters'},region,category));
+  const directory=h('aside',{class:'activity-v2-directory','aria-label':'活动筛选与目录'},h('div',{class:'row-between'},h('h2',{text:recycling?'活动回收站':'活动列表'}),count),h('div',{class:'activity-v2-directory-section'},search),filterSection,h('div',{class:'activity-v2-directory-section activity-v2-directory-results'},list));
   const directoryResizer=h('button',{class:'activity-v2-directory-resizer',type:'button',role:'separator',attrs:{'aria-label':'调整活动列表宽度','aria-orientation':'vertical','aria-valuemin':String(ACTIVITY_DIRECTORY_MIN_WIDTH),'aria-valuemax':String(ACTIVITY_DIRECTORY_MAX_WIDTH),'aria-valuenow':String(ACTIVITY_DIRECTORY_MIN_WIDTH),'aria-controls':'activity-directory'}});
   directory.id='activity-directory';
   const workspace=h('div',{class:'activity-v2-workspace'},directory,directoryResizer,pane);
