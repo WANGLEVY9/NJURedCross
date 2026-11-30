@@ -504,6 +504,7 @@ export const console_ = {
     },
     get: (id) => request(`/api/feedback/${encodeURIComponent(id)}`),
     submit: (body) => request('/api/feedback', { method: 'POST', body }),
+    submitForm: (form) => request('/api/feedback', { method: 'POST', form }),
     transition: (id, body) => request(`/api/feedback/${encodeURIComponent(id)}/transition`, { method: 'POST', body }),
     dispatch: () => request('/api/feedback/dispatch'),
     summary: () => request('/api/feedback/summary'),
@@ -702,6 +703,7 @@ export const publicApi = {
   venueApply: (roomId, body) => request(`/api/public/venues/${encodeURIComponent(roomId)}/applications`, { method: 'POST', body }),
   venueCancel: (id) => request(`/api/public/venues/applications/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} }),
   feedbackSubmit: (body) => request('/api/public/feedback', { method: 'POST', body }),
+  feedbackSubmitForm: (form) => request('/api/public/feedback', { method: 'POST', form }),
   reimbursements: () => request(getSessionState().user?.localPreview === true ? '/api/preview/reimbursements/mine' : '/api/reimbursements/mine'),
   reimbursementCreate: body => request(getSessionState().user?.localPreview === true ? '/api/preview/reimbursements' : '/api/reimbursements', { method: 'POST', body }),
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMaterialsService, MATERIAL_TABLES, readAnnotation, applicationProgress, applicationSummary, flowSummary } from '../lib/materials/service.js';
+import { MATERIAL_FLOW_ARCHIVE_TABLE, MATERIAL_FLOW_ARCHIVE_COLUMN, MATERIAL_FLOW_ARCHIVE_STATUS } from '../lib/materials/archive-schema.js';
 
 const photo = { name: 'checkout.jpg' };
 function fixture() {
@@ -349,4 +350,29 @@ test('并发核查与同步共享flow锁，两种顺序和幂等重放都保留�
       assert.equal(f.locks.size, 0);
     }
   }
+});
+
+test('归档先备份整行快照，回读一致才报成功', async () => {
+  const f = fixture();
+  f.tables[MATERIAL_FLOW_ARCHIVE_TABLE] = [];
+  f.tables[MATERIAL_TABLES.flows].push({ _id: 'flow-old', '操作时间': '2026-09-01 10:00:00', '操作类型': '入库', '数量': 1, [MATERIAL_FLOW_ARCHIVE_COLUMN]: '' });
+  const result = await f.service.archiveFlows('2026-10-01', { confirm: 'ARCHIVE-MATERIAL-FLOWS' });
+  assert.equal(result.archived, 1);
+  assert.equal(result.backedUp, 1);
+  assert.equal(f.tables[MATERIAL_FLOW_ARCHIVE_TABLE].length, 1);
+  assert.equal(f.tables[MATERIAL_FLOW_ARCHIVE_TABLE][0]['原流水ID'], 'flow-old');
+  assert.equal(f.tables[MATERIAL_TABLES.flows].find(row => row._id === 'flow-old')[MATERIAL_FLOW_ARCHIVE_COLUMN], MATERIAL_FLOW_ARCHIVE_STATUS.ARCHIVED);
+});
+
+test('批量更新未持久化时回读失败，不谎报归档成功', async () => {
+  const f = fixture();
+  f.tables[MATERIAL_FLOW_ARCHIVE_TABLE] = [];
+  f.tables[MATERIAL_TABLES.flows].push({ _id: 'flow-old', '操作时间': '2026-09-01 10:00:00', '操作类型': '入库', '数量': 1, [MATERIAL_FLOW_ARCHIVE_COLUMN]: '' });
+  // 回执成功但不落库，模拟批量更新静默失败（旧 bug：仍提示归档成功）。
+  const silentClient = { ...f.client, updateRow: async () => ({ success: true, updated_row_count: 1 }) };
+  const service = f.createService({ client: silentClient });
+  await assert.rejects(service.archiveFlows('2026-10-01', { confirm: 'ARCHIVE-MATERIAL-FLOWS' }), error => error.statusCode === 502 && /归档未确认/.test(error.message));
+  // 备份已先行写入，但流水归档标记未落库。
+  assert.equal(f.tables[MATERIAL_FLOW_ARCHIVE_TABLE].length, 1);
+  assert.equal(f.tables[MATERIAL_TABLES.flows].find(row => row._id === 'flow-old')[MATERIAL_FLOW_ARCHIVE_COLUMN], '');
 });

@@ -57,6 +57,14 @@ test('提交借用申请创建待审批记录并写入提交时间', async () =>
   assert.equal(f.tables[VENUE_APPLICATION_TABLE][0]['提交时间'], '2026-11-17 10:00');
 });
 
+test('申请借用需落在场地可借时段内', async () => {
+  const f = fixture();
+  await assert.rejects(f.apply('room-a', '2026-11-20 07:00', '2026-11-20 09:00', '早于开放', { account: 'u1', realName: '张三' }), /可借时段/);
+  await assert.rejects(f.apply('room-a', '2026-11-20 21:00', '2026-11-20 23:00', '晚于关闭', { account: 'u2', realName: '李四' }), /可借时段/);
+  await f.apply('room-a', '2026-11-20 10:00', '2026-11-20 12:00', '时段内', { account: 'u3', realName: '王五' });
+  assert.equal(f.tables[VENUE_APPLICATION_TABLE].length, 1);
+});
+
 test('同场地重叠时段冲突被拦截，相邻时段允许', async () => {
   const f = fixture();
   await f.apply('room-a', '2026-11-20 10:00', '2026-11-20 12:00', '甲', { account: 'u1', realName: '张三' });

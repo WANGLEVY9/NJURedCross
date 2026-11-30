@@ -111,6 +111,7 @@ export default async function feedbackPage() {
         buttons.push(button({ label: '回复', variant: 'primary', iconName: 'mail', onClick: () => reply(issue) }));
       }
       if (issue.status !== '已关闭') {
+        buttons.push(button({ label: '转派', variant: 'secondary', iconName: 'building', onClick: () => reassign(issue) }));
         buttons.push(button({ label: '关闭', variant: 'danger', iconName: 'close', onClick: () => close(issue) }));
       }
       if (!buttons.length) return notice('该问题已关闭，不可再修改。', { tone: 'neutral', title: '已归档' });
@@ -142,6 +143,41 @@ export default async function feedbackPage() {
       await transition(issue, 'close', note);
     }
 
+    async function reassign(issue) {
+      let targets = [];
+      try { targets = (await consoleApi.feedback.dispatch()).reassignTargets || []; } catch { targets = []; }
+      if (!targets.length) { notify.warning('无法获取业务域列表', '请稍后重试。'); return; }
+      const domainField = field({
+        label: '转派至业务域', name: 'domain', required: true,
+        options: [{ value: '', label: '请选择业务域' }].concat(targets.map(d => ({ value: d, label: d }))),
+        value: issue.domain || '',
+      });
+      const noteField = field({ label: '转派说明（选填）', name: 'note', multiline: true, rows: 2 });
+      const errorSlot = h('div', { role: 'alert' });
+      const submitButton = button({ label: '确认转派', variant: 'primary', iconName: 'building', onClick: () => submit() });
+      const drawer = openDrawer({
+        eyebrow: '跨部门转派', title: `${issue.code} · ${issue.category}`, width: 480,
+        body: [notice('转派只改归属业务域，不改变处理状态；变更会写入处理说明。', { tone: 'info' }), domainField, noteField, errorSlot],
+        footer: [h('span', { class: 'spacer' }), button({ label: '取消', variant: 'ghost', onClick: () => drawer.close() }), submitButton],
+      });
+
+      async function submit() {
+        clear(errorSlot);
+        domainField.setError(null);
+        if (!domainField.control.value) { domainField.setError('请选择目标业务域'); domainField.control.focus(); return; }
+        try {
+          const payload = await runWithLoading(submitButton, () => consoleApi.feedback.transition(issue.id, { action: 'reassign', domain: domainField.control.value, note: noteField.control.value.trim() }));
+          notify.success('已转派', payload.message);
+          drawer.close();
+          render(payload.issue);
+          reloadAll();
+        } catch (error) {
+          errorSlot.replaceChildren(notice(error.message || '转派失败，请重试。', { tone: 'error' }));
+          reportError(error, '转派未完成');
+        }
+      }
+    }
+
     render(initial);
   }
 
@@ -149,11 +185,13 @@ export default async function feedbackPage() {
     const categoryField = field({ label: '问题分类', name: 'category', required: true, options: [{ value: '', label: '请选择分类' }].concat(CATEGORIES.map(c => ({ value: c, label: c }))) });
     const descriptionField = field({ label: '问题描述', name: 'description', required: true, multiline: true, rows: 5 });
     const contactField = field({ label: '联系方式', name: 'contact', placeholder: '用于回复，可留空' });
+    const screenshotField = field({ label: '截图（选填）', name: 'screenshot', type: 'file', hint: '支持 JPG、PNG、WebP，最大 8 MB。' });
+    screenshotField.control.accept = 'image/jpeg,image/png,image/webp';
     const errorSlot = h('div', { role: 'alert' });
     const submitButton = button({ label: '提交问题', variant: 'primary', iconName: 'check', onClick: () => submit() });
     const drawer = openDrawer({
       eyebrow: '平台问题反馈', title: '登记问题', description: '管理端代填的问题会标记来源为「管理端」。',
-      body: [categoryField, descriptionField, contactField, errorSlot],
+      body: [categoryField, descriptionField, contactField, screenshotField, errorSlot],
       footer: [h('span', { class: 'spacer' }), button({ label: '取消', variant: 'ghost', onClick: () => drawer.close() }), submitButton],
     });
 
@@ -163,11 +201,13 @@ export default async function feedbackPage() {
       if (!categoryField.control.value) { categoryField.setError('请选择分类'); categoryField.control.focus(); return; }
       if (!descriptionField.control.value.trim()) { descriptionField.setError('请填写问题描述'); descriptionField.control.focus(); return; }
       try {
-        const payload = await runWithLoading(submitButton, () => consoleApi.feedback.submit({
-          category: categoryField.control.value,
-          description: descriptionField.control.value.trim(),
-          contact: contactField.control.value.trim(),
-        }));
+        const file = screenshotField.control.files?.[0] || null;
+        const form = new FormData();
+        form.append('category', categoryField.control.value);
+        form.append('description', descriptionField.control.value.trim());
+        form.append('contact', contactField.control.value.trim());
+        if (file) form.append('screenshot', file, file.name);
+        const payload = await runWithLoading(submitButton, () => consoleApi.feedback.submitForm(form));
         notify.success('问题已登记', payload.message);
         drawer.close();
         reloadAll();

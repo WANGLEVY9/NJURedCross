@@ -40,9 +40,10 @@ export default async function feedbackPage() {
       placeholder: '用于接收处理回复，如邮箱或手机号', value: profile.email || '',
     });
     const screenshotField = field({
-      label: '截图链接（选填）', name: 'screenshot', placeholder: '可粘贴图片地址',
-      hint: '截图上传正在接入中，暂时支持粘贴图片链接。',
+      label: '截图（选填）', name: 'screenshot', type: 'file',
+      hint: '支持 JPG、PNG、WebP，最大 8 MB；帮助定位问题时很有用。',
     });
+    screenshotField.control.accept = 'image/jpeg,image/png,image/webp';
     const submitButton = button({ label: '提交反馈', variant: 'primary', iconName: 'check', onClick: () => submit() });
 
     formSlot.append(
@@ -71,12 +72,13 @@ export default async function feedbackPage() {
       if (invalid) { shake(invalid); invalid.control.focus(); return; }
 
       try {
-        const payload = await runWithLoading(submitButton, () => publicApi.feedbackSubmit({
-          category: categoryField.control.value,
-          description: descriptionField.control.value.trim(),
-          contact: contactField.control.value.trim(),
-          screenshot: screenshotField.control.value.trim(),
-        }));
+        const file = screenshotField.control.files?.[0] || null;
+        const form = new FormData();
+        form.append('category', categoryField.control.value);
+        form.append('description', descriptionField.control.value.trim());
+        form.append('contact', contactField.control.value.trim());
+        if (file) form.append('screenshot', file, file.name);
+        const payload = await runWithLoading(submitButton, () => publicApi.feedbackSubmitForm(form));
         notify.success('反馈已提交', payload.message);
         clear(formSlot);
         formSlot.append(

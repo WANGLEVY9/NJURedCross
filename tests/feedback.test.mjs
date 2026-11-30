@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFeedbackService, FEEDBACK_STATUS, FEEDBACK_CATEGORIES, categoryDomain } from '../lib/feedback/service.js';
 import { FEEDBACK_TABLE } from '../lib/feedback/schema.js';
+import { createFeedbackNotifications } from '../lib/feedback/notifications.js';
 
 function fixture() {
   const tables = { [FEEDBACK_TABLE]: [] };
@@ -102,4 +103,32 @@ test('截断的操作数据拒绝读取', async () => {
   const f = fixture();
   const truncated = f.createService({ listRows: async table => { const rows = structuredClone(f.tables[table]); Object.defineProperty(rows, 'readMeta', { value: { total: rows.length, truncated: true } }); return rows; } });
   await assert.rejects(truncated.list({}), error => error.statusCode === 503);
+});
+
+test('跨部门转派改业务域并写记录，已关闭不可转派', async () => {
+  const f = fixture();
+  const { issue } = await f.service.submit({ category: 'Bug', description: '报名页报错', contact: 'a@b.c' }, { account: 'u1', realName: '张三' });
+  assert.equal(issue.domain, '综事中心');
+  const reassigned = await f.service.transition(issue.id, { action: 'reassign', domain: '生命中心', note: '归生命中心处理' });
+  assert.equal(reassigned.issue.domain, '生命中心');
+  assert.equal(reassigned.issue.status, FEEDBACK_STATUS.PENDING);
+  assert.match(reassigned.issue.note, /转派：综事中心 → 生命中心/);
+  await assert.rejects(f.service.transition(issue.id, { action: 'reassign', domain: '不存在中心' }), /业务域/);
+  await f.service.transition(issue.id, { action: 'close' });
+  await assert.rejects(f.service.transition(issue.id, { action: 'reassign', domain: '生命中心' }), /已关闭/);
+});
+
+test('回复通知只发提交人邮箱，非邮箱不回退全量管理员', async () => {
+  const sent = [];
+  const sendMail = async ({ to, kind }) => { sent.push({ to, kind }); return { ok: true }; };
+  const notifications = createFeedbackNotifications({ sendMail, resolveRecipients: async () => ['admin@example.com'], enabled: () => true });
+  const issue = { id: 'fb-1', code: 'FB-fb-1', category: 'Bug', note: '已修复', contact: '' };
+  const skipped = await notifications.notifyReply(issue, null);
+  assert.equal(skipped.skipped, true);
+  assert.equal(sent.length, 0);
+  const ok = await notifications.notifyReply(issue, 'user@example.com');
+  assert.equal(ok.sent, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'user@example.com');
+  assert.ok(sent[0].kind.startsWith('feedback.reply.'));
 });

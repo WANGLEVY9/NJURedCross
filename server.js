@@ -638,13 +638,35 @@ function materialPortalActor(session) {
     studentId: account.studentId, email: account.email, emailVerified: account.emailVerified,
     canBorrow: hasMaterialsUserAccess(account), canReview: hasPermission(account, 'materials') } : null;
 }
-/** Platform-feedback recipients: active admins with a verified mailbox, until the
- *  centre-head / presidium mapping lands. Replaceable via the notifier's hook. */
-function feedbackRecipients() {
+/** Platform-feedback recipients: scoped to the issue's 业务域 (department).
+ *  主席团 / 指导组（super_admin）总是收到，作为兜底；各中心负责人取自
+ *  「个人主页（编辑版）」的「部门」列（主任团），与组织权限证据同源，
+ *  学号 + 姓名双重一致才认，避免错投给无关管理员。 */
+const FEEDBACK_DIRECTOR_DEPARTMENTS = Object.freeze({
+  '综事中心主任团': '综事中心',
+  '生命中心主任团': '生命中心',
+  '博爱中心主任团': '博爱中心',
+  '工作组主任团': '工作组',
+  '苏州': '苏州',
+  '主席团 & 指导组': '主席团 / 指导组',
+});
+async function feedbackRecipients({ domain } = {}) {
   const recipients = new Set();
-  for (const account of accountsByUsername.values()) {
+  const accounts = [...accountsByUsername.values()];
+  for (const account of accounts) {
     if (!isAccountActive(account) || !account.email || !account.emailVerified) continue;
-    if (consoleRoles.has(account.role)) recipients.add(account.email);
+    if (account.role === 'super_admin') recipients.add(account.email);
+  }
+  if (domain) {
+    try {
+      const directory = await organizationDirectory(accounts, await getVolunteerBase());
+      for (const account of directory) {
+        const department = account.organization?.department;
+        if (department && FEEDBACK_DIRECTOR_DEPARTMENTS[department] === domain) {
+          if (account.email && account.emailVerified) recipients.add(account.email);
+        }
+      }
+    } catch { /* 个人主页读取失败不阻塞新问题通知，super_admin 兜底仍在。 */ }
   }
   return [...recipients];
 }
@@ -2718,7 +2740,7 @@ async function readJson(req, maxBytes) {
   return readJsonObject(req, maxBytes);
 }
 
-async function readMaterialAction(req) {
+async function readMaterialAction(req, fileField = 'photo') {
   const contentType = String(req.headers['content-type'] || '').toLowerCase();
   if (!contentType.startsWith('multipart/form-data')) return { body: await readJson(req), photo: null };
   const contentLength = Number(req.headers['content-length'] || 0);
@@ -2760,7 +2782,7 @@ async function readMaterialAction(req) {
     }
   }
 
-  const photo = form.get('photo');
+  const photo = form.get(fileField);
   return { body, photo: photo instanceof File && photo.size > 0 ? photo : null };
 }
 
@@ -2775,6 +2797,18 @@ async function uploadSeaTableImage(file) {
   const validated = await validateAttendancePhoto(bytes, { maxBytes: 8 * 1024 * 1024 });
   if (validated.contentType !== file.type) throw httpError(400, '图片类型与实际内容不一致');
   return uploadSeaTableImageRequest(file, { serverUrl, apiToken, filename: safeUploadName(file.name) });
+}
+
+/** 问题反馈提交：读 multipart（截图文件字段 `screenshot`）或纯 JSON，返回 `{ body, screenshot }`。 */
+async function readFeedbackAction(req) {
+  const parsed = await readMaterialAction(req, 'screenshot');
+  return { body: parsed.body, screenshot: parsed.photo };
+}
+
+/** 上传问题反馈截图，返回可直接访问的完整 URL（存「截图」文本列）。 */
+async function uploadFeedbackScreenshot(file) {
+  const path = await uploadSeaTableImage(file);
+  return path ? `${serverUrl}${path}` : null;
 }
 
 function tableFrom(url, body = {}) {
@@ -4266,7 +4300,7 @@ async function publicRoutes(req, res, url) {
     actorFor: materialPortalActor, requirePortalSession, requirePortalWrite,
     enforceLimit: enforcePublicLimit, readJson, recordAudit }) !== false) return;
   if (await feedbackPublicRoutes(req, res, url, { feedback: publicFeedbackService, json,
-    actorFor: materialPortalActor, requirePortalWrite, enforceLimit: enforcePublicLimit, readJson, recordAudit }) !== false) return;
+    actorFor: materialPortalActor, requirePortalWrite, enforceLimit: enforcePublicLimit, readJson, readAction: readFeedbackAction, uploadScreenshot: uploadFeedbackScreenshot, recordAudit }) !== false) return;
 
   if (birthdayRollout.enabled && url.pathname.startsWith('/api/public/warmth/')) await assertBirthdayReady(client);
 
@@ -5797,7 +5831,7 @@ if (url.pathname.startsWith('/api/public/')) {
       actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readJson,
       audit: (req, session, action, outcome) => recordAudit(req, session, action, 'venue', outcome, {}) }) !== false) return;
     if (await feedbackManagementRoutes(req, res, url, { feedback: feedbackCore, client, json,
-      actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readJson,
+      actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readJson, readAction: readFeedbackAction, uploadScreenshot: uploadFeedbackScreenshot,
       audit: (req, session, action, outcome) => recordAudit(req, session, action, 'feedback', outcome, {}) }) !== false) return;
 
 

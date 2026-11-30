@@ -26,25 +26,42 @@ function labelGrid(items) {
   return h('div', { class: 'asset-label-grid' }, ...items.map(labelNode));
 }
 
-function printStylesheet() {
-  return h('style', { text: [
-    '@media print { @page { size: A4; margin: 10mm; } body > *:not(.print-labels) { display: none !important; } }',
-    '.print-labels { position: absolute; inset: 0; }',
+const PRINT_STYLE_ID = 'asset-label-print-style';
+
+/** 打印样式注入 <head>（而非被隐藏的打印容器内），保证 @media print 规则生效。 */
+function ensurePrintStyle() {
+  if (document.getElementById(PRINT_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = PRINT_STYLE_ID;
+  style.textContent = [
+    '@page { size: A4; margin: 10mm; }',
+    '.print-labels { display: none; }',
+    '@media print {',
+    '  body > *:not(.print-labels) { display: none !important; }',
+    '  .print-labels { display: block !important; position: static !important; }',
+    '}',
     '.print-labels .asset-label-grid { display: grid; grid-template-columns: repeat(' + LABEL_COLUMNS + ', 1fr); gap: 4mm; }',
-    '.print-labels .asset-label { break-inside: avoid; page-break-inside: avoid; border: 1px solid #ccc; border-radius: 6px; padding: 4mm; display: flex; flex-direction: column; align-items: center; gap: 2mm; }',
+    '.print-labels .asset-label { box-sizing: border-box; break-inside: avoid; page-break-inside: avoid; border: 1px solid #ccc; border-radius: 6px; padding: 4mm; display: flex; flex-direction: column; align-items: center; gap: 2mm; }',
     '.print-labels .asset-label__qr { width: 24mm; height: 24mm; }',
-    '.print-labels .asset-label__name { font-size: 12pt; text-align: center; }',
-    '.print-labels .asset-label__code { font-size: 9pt; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }',
+    '.print-labels .asset-label__name { font-size: 12pt; text-align: center; overflow-wrap: anywhere; }',
+    '.print-labels .asset-label__code { font-size: 9pt; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }',
     '.print-labels .asset-label__where { font-size: 9pt; color: #888; }',
-  ].join('\n') });
+  ].join('\n');
+  document.head.append(style);
 }
 
 function doPrint(items) {
+  ensurePrintStyle();
   const container = h('div', { class: 'print-labels' });
-  container.append(printStylesheet(), labelGrid(items));
+  container.append(labelGrid(items));
   document.body.append(container);
-  window.print();
-  setTimeout(() => container.remove(), 1000);
+  // 二维码是后端接口，等图片全部解码后再打印，避免打印出空白二维码。
+  const images = [...container.querySelectorAll('img')];
+  Promise.all(images.map(img => (img.complete ? Promise.resolve() : new Promise(resolve => { img.onload = resolve; img.onerror = resolve; }))))
+    .then(() => {
+      window.print();
+      setTimeout(() => container.remove(), 1000);
+    });
 }
 
 export function openPrintLabels(items) {
