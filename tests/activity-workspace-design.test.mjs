@@ -19,21 +19,18 @@ test('activity management loads one scoped design baseline', async () => {
   assert.doesNotMatch(css, /font-size:\s*10px/);
 });
 
-test('directory stays calm with compact category markers and one accent', async () => {
+test('directory separates category surface, phase chip and selected outline', async () => {
   const [css, tokens, plaza] = await Promise.all([
     read('public/styles/activity-workspace-redesign.css'),
     read('public/styles/tokens.css'),
     read('public/styles/events-plaza.css'),
   ]);
-  assert.match(css, /\.activity-v2-card \{[^}]*--activity-card-bg: var\(--surface\)/s);
-  assert.match(css, /\.activity-v2-card__meta \{[^}]*padding-left: 10px/s);
-  assert.match(css, /\.activity-v2-stage-filter \.segmented \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
-  assert.match(css, /\.activity-v2-card\[aria-pressed=true\] \{[^}]*border-color: var\(--accent\)[^}]*box-shadow: inset 0 0 0 1px/s);
-  assert.doesNotMatch(css, /inset 3px 0 0/);
-  assert.doesNotMatch(css, /border-left: 2px/);
-  assert.match(css, /\.activity-v2-badge \{[^}]*min-height: 22px/s);
-  assert.match(css, /\.activity-v2-heading li \{[^}]*min-width: 56px/s);
-  assert.doesNotMatch(css, /content: attr\(data-category\)/);
+  assert.match(css, /--activity-card-bg: color-mix\(in srgb, var\(--category-label-bg/);
+  assert.match(css, /\.activity-v2-card:is\(\[aria-pressed=true\], \[aria-current=true\]\) \{[^}]*border-color: var\(--accent\)/s);
+  assert.match(css, /\.activity-v2 \.activity-v2-badge \{[^}]*background: var\(--stage-fill\)/s);
+  assert.match(css, /\.activity-v2-heading li\.is-current \{[^}]*background: var\(--stage-fill\)/s);
+  assert.match(css, /@container activity-directory \(min-width: 22rem\)/);
+  assert.match(tokens, /\.activity-v2-group,\.activity-v2-card/);
   for (const category of ['主席团专项', '博爱中心', '生命中心', '综事中心', '一加助残专项', '献血车专项', '排班专项']) {
     const escaped = category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const token = tokens.match(new RegExp(`\\[data-category='${escaped}'\\][^{]*\\{([^}]+)\\}`))?.[1];
@@ -109,11 +106,10 @@ test('activity directory uses explicit list semantics and category metadata', as
   assert.match(source, /value:'active',label:'未结束'/);
   assert.match(source, /ariaLabel:'活动阶段筛选'/);
   assert.match(source, /class:'activity-v2-stage-filter'/);
-  assert.match(source, /class:'activity-v2-card__category'/);
-  assert.match(source, /class:'activity-v2-list',role:'list'/);
-  assert.match(source, /role:'listitem'/);
+  assert.match(source, /class:'activity-v2-group',data:\{category:name\},'aria-labelledby':headingId/);
+  assert.match(source, /h\('ul',\{role:'list','aria-labelledby':headingId\},\.\.\.cards\)/);
   assert.match(source, /data:\{category:'献血车专项',region:'nanjing'\}/);
-  assert.match(source, /aria:\{pressed:String\(row\.id===selected\)\}/);
+  assert.match(source, /aria:\{pressed:String\(selectedCard\)\}/);
 });
 
 test('phone layout uses one column, 44px-safe controls and a scrollable action row', async () => {

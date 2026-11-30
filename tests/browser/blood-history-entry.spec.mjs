@@ -18,13 +18,24 @@ test('blood directory exposes a direct history check-in entry and archived weeks
  await page.screenshot({path:info.outputPath('blood-history-checkins-list.png'),animations:'disabled',fullPage:true});
 });
 
-test('directory marker clears the title and shortcuts stay inside a narrow card',async({page})=>{
+test('blood group heading, card title and shortcuts align in a narrow directory',async({page})=>{
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  await page.goto('/console/events');
  const card=page.locator('.activity-blood-directory');
  await expect(card).toBeVisible();
  await card.evaluate(el=>{el.style.width='260px';el.style.boxSizing='border-box';});
- const layout=await card.evaluate(el=>{const title=el.querySelector('strong').getBoundingClientRect(),box=el.getBoundingClientRect(),marker=getComputedStyle(el,'::before');return {clearance:title.left-box.left-parseFloat(marker.left)-parseFloat(marker.width),overflow:el.scrollWidth-el.clientWidth};});
+ const group=page.getByRole('region',{name:'献血车专项',exact:true});
+ await expect(group.locator('.activity-blood-directory')).toHaveCount(1);
+ const layout=await card.evaluate(el=>{
+  const box=el.getBoundingClientRect();
+  const title=el.querySelector('.activity-v2-card__head strong').getBoundingClientRect();
+  const action=el.querySelector('.activity-v2-card__entry').getBoundingClientRect();
+  const shortcuts=[...el.querySelectorAll('.activity-blood-directory__shortcut')].map(node=>node.getBoundingClientRect());
+  return {titleLeft:title.left-box.left,clearance:action.left-title.right,overflow:el.scrollWidth-el.clientWidth,
+   shortcutsFit:shortcuts.every(item=>item.left>=box.left&&item.right<=box.right)};
+ });
+ expect(layout.titleLeft).toBeGreaterThan(0);
  expect(layout.clearance).toBeGreaterThanOrEqual(4);
  expect(layout.overflow).toBeLessThanOrEqual(1);
+ expect(layout.shortcutsFit).toBe(true);
 });
