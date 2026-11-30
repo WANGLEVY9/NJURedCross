@@ -8,6 +8,7 @@ import {createHoursSubmissionStore} from '../lib/events/hours-submission-store.j
 import {hoursReadiness} from '../public/app/shared/hours-submission.js';
 import {activityStage} from '../public/app/shared/activity-stage.js';
 import {workflowRoutes} from '../lib/events/workflow-api.js';
+import {hoursSheetNotification} from '../lib/events/hours-sheet-mail.js';
 
 async function fixture(options={}){
  let seq=0;const rows=Object.fromEntries(Object.values(WF).map(table=>[table,[]]));
@@ -180,4 +181,38 @@ test('HTTP review requires designation and whole-sheet submission; owner may sub
  role='super_admin';body={items:[]};await assert.rejects(call('hours-approve'),{statusCode:403});role='platform_admin';
  body={revision:1,reason:'重新核实'};await assert.rejects(call('return-hours'),{statusCode:403});
  actor='chair';assert.equal((await call('return-hours')).status,200);
+});
+
+test('the committed sheet state feeds the reviewer and owner notices with real counts',async()=>{
+ const {w,e,regs}=await fixture();
+ await w.attendanceBatch(e._id,[{id:regs[0]._id,hours:{serviceHours:2}}],'checker');
+ await w.close(e._id);
+ const absence=await w.markHoursAbsence(e._id,regs[1]._id,'未到场',0,'owner');
+ await w.submitHoursSheet(e._id,absence.revision,'owner');
+ const state=await w.hoursSubmissionStatus(e._id);
+ assert.equal(state.current.phase,'submitted');
+ assert.equal(state.required.length,2);assert.equal(state.absent.length,1);
+ // 合成活动没有配审批链，正好走「转平台超管」兜底——这也是真实数据里最常见的形态。
+ const reviewer={accountId:'sa-1',username:'sa-1',realName:'合成超管',email:'999980001@smail.nju.edu.cn',studentId:'999980001',emailVerified:true,status:'启用',role:'super_admin'};
+
+ const submitted=await hoursSheetNotification('submitted',{
+  state,accounts:[reviewer],routing:{assertHoursReviewer:async()=>{}},origin:'https://njuredcross.cn',actorName:'合成负责人',
+ });
+ assert.equal(submitted.skipped,'');
+ assert.equal(submitted.messages.length,1);
+ assert.match(submitted.messages[0].text,/已处理：2 人（含缺席 1 人）/);
+ assert.match(submitted.messages[0].text,/该活动未配置可用审核人，本提醒由平台超管代处理。/);
+ assert.match(submitted.messages[0].text,/提交人：合成负责人/);
+
+ const returned=await w.returnHoursSheet(e._id,state.current.revision,'核对时长','chair');
+ assert.equal(returned.phase,'returned');
+ const after=await w.hoursSubmissionStatus(e._id);
+ const notice=await hoursSheetNotification('returned',{
+  state:after,accounts:[],routing:{assertHoursReviewer:async()=>{},hoursRecipient:async()=>({accountId:'owner-1',email:'999970001@smail.nju.edu.cn'})},
+  origin:'https://njuredcross.cn',actorName:'合成主席团',reason:'缺席说明需要补充',
+ });
+ assert.equal(notice.skipped,'');
+ assert.deepEqual(notice.messages.map(row=>row.to),['999970001@smail.nju.edu.cn']);
+ assert.match(notice.messages[0].text,/缺席说明需要补充/);
+ assert.match(notice.messages[0].text,/《合成整表提交测试》的时长表已被退回/);
 });

@@ -58,6 +58,7 @@ import { birthdayRolloutConfig, inspectBirthdaySchema } from './lib/community/bi
 import { workflowMode } from './lib/events/workflow-mode.js';
 import {participantDirectory} from './lib/events/participant-directory.js';
 import {buildActivityDigest} from './lib/events/activity-digest.js';
+import {hoursSheetNotification} from './lib/events/hours-sheet-mail.js';
 import http from 'node:http';
 import { observer } from './lib/observability.js';
 import { clientTelemetry } from './lib/client-telemetry.js';
@@ -962,6 +963,27 @@ function queueHoursSync({manual=false}={}){
  }).catch(()=>console.warn('Hours posting deferred; inspect synchronization status'));});
 }
 function queueFinalHoursMail(){setImmediate(()=>{void withoutRequestBudget(reconcileFinalHoursMail).catch(()=>console.warn('Final hours mail deferred for reconciliation'));});}
+/**
+ * 时长表「提交」与「退回」的通知。
+ *
+ * 写库已经成功，这封邮件只是副作用：任何一步失败都只留日志，不能反过来
+ * 让提交/退回报错——否则审核人以为没退成功，会再点一次，把状态搅乱。
+ * 与最终时长表投递一样走后台，避免 SMTP 串行拖慢接口响应。
+ */
+async function deliverHoursSheetNotice(kind,id,actor,reason){
+ if(!mailerStatus().configured)return;
+ try{
+  const w=await getWorkflow(),state=await w.hoursSubmissionStatus(id);
+  const {messages,skipped}=await hoursSheetNotification(kind,{state,accounts:await eventDirectory(),routing:approvalRouting,origin:publicBaseUrl,actorName:accountByBusinessRef(actor)?.realName||'',reason:reason||''});
+  if(skipped)console.warn(`Hours sheet notice skipped: ${skipped}`);
+  for(const message of messages){
+   try{await sendMail(message);}catch(error){console.warn(`Hours sheet notice failed: ${String(error?.code||error?.message||error).slice(0,120)}`);}
+  }
+ }catch(error){console.warn(`Hours sheet notice deferred: ${String(error?.message||error).slice(0,120)}`);}
+}
+function notifyHoursSheet(kind,id,actor,reason){
+ setImmediate(()=>{void withoutRequestBudget(()=>deliverHoursSheetNotice(kind,id,actor,reason)).catch(()=>{});});
+}
 async function getRegistrationNotifications(){
  const base=await getVolunteerBase();
  if(!registrationNotifications)registrationNotifications=createRegistrationNotifications(base,{send:sendMail,recipientFor:recipientForBusinessRow,enabled:()=>process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true'&&mailerStatus().configured,origin:process.env.PUBLIC_BASE_URL||'https://njuredcross.cn'});
@@ -5689,7 +5711,7 @@ async function dispatchApi(req, res, url) {
     if(['/api/volunteer/workflow','/api/portal/workflow','/api/public/workflow/events'].some(prefix=>url.pathname===prefix||url.pathname.startsWith(`${prefix}/`))) {
       return await workflowRoutes(req,res,url,{getWorkspaceRoleStore,getWorkspaceDrafts,getWorkspaceSubmissions,getWorkspaceRoster,getWorkspaceProfileData,getWorkspaceBridge,approvalRouting,getWorkflow,getPublicWorkflowData,getWishlist,getManagedSources:async()=>getEventsOverview(await getBase(),{notificationsOnly:true}).then(data=>data.events),requireConsoleAccess,requirePortalSession,requireCsrf,readJson,json,
         ...(organizationEvents?{getEventAuthority:eventAuthority,getAuthorityBase:getVolunteerBase,queueApprovalReminders}:{}),...(process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true'?{queueRegistrationNotifications}:{}),notifyRegistrationDecisions,getDirectory:eventDirectory,
-        ...(profileAccess?{getParticipantDirectory:async(accounts,registrations)=>participantDirectory(accounts,registrations,await getProfileBase())}:{}),getResultMailStatus:getMailDeliveryStatuses,sendHoursMail:sendMail,queueFinalHoursMail,queueHoursSync,sendResultMail:async message=>process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true'?(await getRegistrationNotifications()).dispatch(message):mailerStatus().configured?sendMail(message):{ok:false},
+        ...(profileAccess?{getParticipantDirectory:async(accounts,registrations)=>participantDirectory(accounts,registrations,await getProfileBase())}:{}),getResultMailStatus:getMailDeliveryStatuses,sendHoursMail:sendMail,queueFinalHoursMail,notifyHoursSheet,queueHoursSync,sendResultMail:async message=>process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true'?(await getRegistrationNotifications()).dispatch(message):mailerStatus().configured?sendMail(message):{ok:false},
         actor:businessAccountRef,getAccount:async session=>{
           const account=await findAccountByLogin(await getIdentityBase(),session.username);
           const booking=url.pathname==='/api/portal/workflow/me'||/^\/api\/portal\/workflow\/events\/[^/]+\/register$/.test(url.pathname);
