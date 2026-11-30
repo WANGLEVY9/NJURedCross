@@ -34,6 +34,7 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
   state.sort ||= 'time';
   state.sortDirection ||= 'asc';
   const node = h('section', { class: 'service-workspace field-attendance stack-4', 'aria-label': '签到核验与时长录入' });
+  if (bloodBoard) node.classList.add('blood-attendance-workspace');
   const content = h('div', { class: 'service-content' });
   const feedback = h('div', { 'aria-live': 'polite' });
   const memberFeedback = h('div', { 'aria-live': 'polite' });
@@ -174,7 +175,7 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
           cell('服务时长', numberInput(registration, 'serviceHours', '服务时长', enabled), 'service-hours-cell'),
           cell('培训时长', numberInput(registration, 'trainingHours', '培训时长', enabled), 'service-hours-cell'),
           cell('交通时长', numberInput(registration, 'travelHours', '交通时长', enabled), 'service-hours-cell'),
-          cell('志愿者工作内容', enabled ? h('textarea', { class: 'input service-work-input', rows: 2, maxlength: 500, disabled: busy,
+          cell('志愿者工作内容', enabled && !bloodBoard ? h('textarea', { class: 'input service-work-input', rows: 2, maxlength: 500, disabled: busy,
             'aria-label': `${registration['姓名']} 工作内容`, text: value.work, on: { input: e => { value.work = e.target.value; value.dirty = true; } } }) : h('span', { text: value.work })),
           cell('状态', h('div', { class: 'stack-2' }, badge(event.bloodAbsences?.[id]?'未到场':event.hoursSubmission?.absences?.[id]?'缺席':entry?.['状态']==='待批准'&&!locked?'已录入，待整表提交':serviceStatus(entry, false, registration, session.blood), { tone: tone(entry) }))),
           cell('操作', edit || h('div', { class: 'stack-2' }, h('small', { text: submitted.has(id) ? '已录入，请刷新查看最新记录' : blockReason(registration, entry) }), button({ label: eligible(registration,true)?'核实到场与初审':'查看签到详情', size: 'sm', onClick: () => showAttendance(registration) }))));
