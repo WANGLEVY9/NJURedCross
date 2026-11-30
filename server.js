@@ -158,10 +158,6 @@ import { createProductionMaterialWorkflow } from './lib/materials/production-wor
 import { materialManagementRoutes } from './lib/materials/management-api.js';
 import { createVenueService } from './lib/materials/venue-service.js';
 import { venueManagementRoutes, venuePublicRoutes } from './lib/materials/venue-api.js';
-import { createFeedbackService } from './lib/feedback/service.js';
-import { feedbackManagementRoutes, feedbackPublicRoutes } from './lib/feedback/api.js';
-import { createFeedbackNotifications } from './lib/feedback/notifications.js';
-import { FEEDBACK_STATUS } from './lib/feedback/schema.js';
 import { reimbursementConfiguration, reimbursementConnection, reimbursementReviewerBindings } from './lib/reimbursements/config.js';
 import { createReimbursementNotifier } from './lib/reimbursements/notifications.js';
 import { FINANCE_REVIEWERS, resolveFinanceReviewerBindings } from './lib/reimbursements/review-routing.js';
@@ -457,19 +453,6 @@ const venueCore = actor => createVenueService({ client: base, listRows: table =>
   actor: actor.realName || actor.id, locks: venueServiceLocks });
 const publicVenueService = createVenueService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
   actor: '公众端', locks: venueServiceLocks });
-
-// Platform problem feedback (N1): shared locks + a single durable notifier.
-const feedbackServiceLocks = new Map();
-const feedbackNotifications = createFeedbackNotifications({
-  sendMail,
-  resolveRecipients: feedbackRecipients,
-  enabled: () => mailerStatus().configured,
-  origin: process.env.PUBLIC_BASE_URL || 'https://njuredcross.cn',
-});
-const feedbackCore = actor => createFeedbackService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
-  actor: actor.realName || actor.id, locks: feedbackServiceLocks, notifications: feedbackNotifications });
-const publicFeedbackService = createFeedbackService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
-  actor: '公众端', locks: feedbackServiceLocks, notifications: feedbackNotifications });
 async function performMaterialApplication({ req, session, client }, applicationId, action, body, photo) {
       const assetCode = String(body.assetCode || '').trim();
       const operation = action === 'checkout' ? '出库' : '归还';
@@ -637,38 +620,6 @@ function materialPortalActor(session) {
   return account ? { id: businessAccountRef(session), realName: account.realName,
     studentId: account.studentId, email: account.email, emailVerified: account.emailVerified,
     canBorrow: hasMaterialsUserAccess(account), canReview: hasPermission(account, 'materials') } : null;
-}
-/** Platform-feedback recipients: scoped to the issue's 业务域 (department).
- *  主席团 / 指导组（super_admin）总是收到，作为兜底；各中心负责人取自
- *  「个人主页（编辑版）」的「部门」列（主任团），与组织权限证据同源，
- *  学号 + 姓名双重一致才认，避免错投给无关管理员。 */
-const FEEDBACK_DIRECTOR_DEPARTMENTS = Object.freeze({
-  '综事中心主任团': '综事中心',
-  '生命中心主任团': '生命中心',
-  '博爱中心主任团': '博爱中心',
-  '工作组主任团': '工作组',
-  '苏州': '苏州',
-  '主席团 & 指导组': '主席团 / 指导组',
-});
-async function feedbackRecipients({ domain } = {}) {
-  const recipients = new Set();
-  const accounts = [...accountsByUsername.values()];
-  for (const account of accounts) {
-    if (!isAccountActive(account) || !account.email || !account.emailVerified) continue;
-    if (account.role === 'super_admin') recipients.add(account.email);
-  }
-  if (domain) {
-    try {
-      const directory = await organizationDirectory(accounts, await getVolunteerBase());
-      for (const account of directory) {
-        const department = account.organization?.department;
-        if (department && FEEDBACK_DIRECTOR_DEPARTMENTS[department] === domain) {
-          if (account.email && account.emailVerified) recipients.add(account.email);
-        }
-      }
-    } catch { /* 个人主页读取失败不阻塞新问题通知，super_admin 兜底仍在。 */ }
-  }
-  return [...recipients];
 }
 async function getIdentityBase() {
   if (!identityAccess) return getBase(); // Local legacy/bootstrap compatibility only.
@@ -2740,7 +2691,7 @@ async function readJson(req, maxBytes) {
   return readJsonObject(req, maxBytes);
 }
 
-async function readMaterialAction(req, fileField = 'photo') {
+async function readMaterialAction(req) {
   const contentType = String(req.headers['content-type'] || '').toLowerCase();
   if (!contentType.startsWith('multipart/form-data')) return { body: await readJson(req), photo: null };
   const contentLength = Number(req.headers['content-length'] || 0);
@@ -2782,7 +2733,7 @@ async function readMaterialAction(req, fileField = 'photo') {
     }
   }
 
-  const photo = form.get(fileField);
+  const photo = form.get('photo');
   return { body, photo: photo instanceof File && photo.size > 0 ? photo : null };
 }
 
@@ -2797,18 +2748,6 @@ async function uploadSeaTableImage(file) {
   const validated = await validateAttendancePhoto(bytes, { maxBytes: 8 * 1024 * 1024 });
   if (validated.contentType !== file.type) throw httpError(400, '图片类型与实际内容不一致');
   return uploadSeaTableImageRequest(file, { serverUrl, apiToken, filename: safeUploadName(file.name) });
-}
-
-/** 问题反馈提交：读 multipart（截图文件字段 `screenshot`）或纯 JSON，返回 `{ body, screenshot }`。 */
-async function readFeedbackAction(req) {
-  const parsed = await readMaterialAction(req, 'screenshot');
-  return { body: parsed.body, screenshot: parsed.photo };
-}
-
-/** 上传问题反馈截图，返回可直接访问的完整 URL（存「截图」文本列）。 */
-async function uploadFeedbackScreenshot(file) {
-  const path = await uploadSeaTableImage(file);
-  return path ? `${serverUrl}${path}` : null;
 }
 
 function tableFrom(url, body = {}) {
@@ -3348,7 +3287,7 @@ async function getConsoleSearch(query, permissions) {
 async function getNotificationsOverview(client, permissionValue = CONSOLE_PERMISSION_SCOPES, session = null) {
   const allowed = new Set(normalizePermissions(permissionValue, 'platform_admin'));
   const when = (scope, task, fallback = null) => allowed.has(scope) ? task() : Promise.resolve(fallback);
-  const [materialsResult, eventsResult, outreachResult, volunteerResult, communityResult, publicSubmissionResult, warmthResult, feedbackResult] = await Promise.allSettled([
+  const [materialsResult, eventsResult, outreachResult, volunteerResult, communityResult, publicSubmissionResult, warmthResult] = await Promise.allSettled([
     when('materials', () => getMaterialsOverview(client, { notificationsOnly: true })),
     when('events', () => getEventsOverview(client, { notificationsOnly: true })),
     when('outreach', () => getOutreachOverview(client, { notificationsOnly: true })),
@@ -3356,7 +3295,6 @@ async function getNotificationsOverview(client, permissionValue = CONSOLE_PERMIS
     when('community', () => readCommunitySubmissions(client, { view: 'active' }), []),
     when('outreach', () => readPublicSubmissions(client), []),
     when('community', () => readWarmthInterests(client, { 状态: enrollmentStatusPending }), []),
-    when('settings', () => feedbackCore({ id: 'notifications', realName: '通知中心' }).summary()),
    ]);
 
   // Failed sources must not be presented as an empty notification queue.
@@ -3368,7 +3306,6 @@ async function getNotificationsOverview(client, permissionValue = CONSOLE_PERMIS
     communityResult,
     publicSubmissionResult,
     warmthResult,
-    feedbackResult,
   ]) {
     if (result.status === 'rejected') throw result.reason;
   }
@@ -3381,7 +3318,6 @@ async function getNotificationsOverview(client, permissionValue = CONSOLE_PERMIS
   const communitySubmissions = communityResult.status === 'fulfilled' ? communityResult.value : [];
   const publicSubmissions = publicSubmissionResult.status === 'fulfilled' ? publicSubmissionResult.value : [];
   const warmthInterests = warmthResult.status === 'fulfilled' ? warmthResult.value : [];
-  const feedback = feedbackResult.status === 'fulfilled' ? feedbackResult.value : null;
   (materials?.overdue || []).slice(0, 8).forEach((item) => items.push({
     type: '物资逾期',
     priority: 'high',
@@ -3501,14 +3437,6 @@ async function getNotificationsOverview(client, permissionValue = CONSOLE_PERMIS
         program: item.program,
       },
     }));
-  (feedback?.pending || []).slice(0, 8).forEach((item) => items.push({
-    type: '问题待处理',
-    priority: 'medium',
-    title: `${item.category} · ${item.domain || '待分派'}`,
-    detail: String(item.description || '').slice(0, 60),
-    view: 'feedback',
-    target: { kind: 'feedback', id: item.id },
-  }));
   if(session&&allowed.has('events')){
     try{
       const [data,roster]=await Promise.all([(await getWorkflow()).catalog(),getWorkspaceRoster()]);
@@ -3519,7 +3447,7 @@ async function getNotificationsOverview(client, permissionValue = CONSOLE_PERMIS
       if(error.statusCode!==503)throw error;
     }
   }
-  const scopeByView = { materials: 'materials', activities: 'events', services: 'events', outreach: 'outreach', community: 'community', feedback: 'settings' };
+  const scopeByView = { materials: 'materials', activities: 'events', services: 'events', outreach: 'outreach', community: 'community' };
   const visibleItems = items.filter((item) => allowed.has(scopeByView[item.view]));
   const priority = { high: 0, medium: 1, low: 2 };
   visibleItems.sort((a, b) => priority[a.priority] - priority[b.priority]);
@@ -4299,8 +4227,6 @@ async function publicRoutes(req, res, url) {
   if (await venuePublicRoutes(req, res, url, { venue: publicVenueService, json,
     actorFor: materialPortalActor, requirePortalSession, requirePortalWrite,
     enforceLimit: enforcePublicLimit, readJson, recordAudit }) !== false) return;
-  if (await feedbackPublicRoutes(req, res, url, { feedback: publicFeedbackService, json,
-    actorFor: materialPortalActor, requirePortalWrite, enforceLimit: enforcePublicLimit, readJson, readAction: readFeedbackAction, uploadScreenshot: uploadFeedbackScreenshot, recordAudit }) !== false) return;
 
   if (birthdayRollout.enabled && url.pathname.startsWith('/api/public/warmth/')) await assertBirthdayReady(client);
 
@@ -5830,9 +5756,6 @@ if (url.pathname.startsWith('/api/public/')) {
     if (await venueManagementRoutes(req, res, url, { venue: venueCore, client, json,
       actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readJson,
       audit: (req, session, action, outcome) => recordAudit(req, session, action, 'venue', outcome, {}) }) !== false) return;
-    if (await feedbackManagementRoutes(req, res, url, { feedback: feedbackCore, client, json,
-      actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readJson, readAction: readFeedbackAction, uploadScreenshot: uploadFeedbackScreenshot,
-      audit: (req, session, action, outcome) => recordAudit(req, session, action, 'feedback', outcome, {}) }) !== false) return;
 
 
         const recoveryAction = url.pathname.match(

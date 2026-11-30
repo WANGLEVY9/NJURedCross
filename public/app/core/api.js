@@ -496,20 +496,6 @@ export const console_ = {
     calendar: () => request('/api/venues/calendar'),
   },
 
-  feedback: {
-    list: (filters = {}) => {
-      const query = new URLSearchParams();
-      for (const [key, value] of Object.entries(filters)) if (value !== '' && value !== null && value !== undefined) query.set(key, String(value));
-      return request(`/api/feedback${query.toString() ? `?${query}` : ''}`);
-    },
-    get: (id) => request(`/api/feedback/${encodeURIComponent(id)}`),
-    submit: (body) => request('/api/feedback', { method: 'POST', body }),
-    submitForm: (form) => request('/api/feedback', { method: 'POST', form }),
-    transition: (id, body) => request(`/api/feedback/${encodeURIComponent(id)}/transition`, { method: 'POST', body }),
-    dispatch: () => request('/api/feedback/dispatch'),
-    summary: () => request('/api/feedback/summary'),
-  },
-
   events: {
     overview: (options = {}) => request('/api/events/overview', options),
     schemaPreview: () => request('/api/events/schema-preview'),
@@ -702,8 +688,6 @@ export const publicApi = {
   venueMyApplications: () => request('/api/public/venues/my-applications'),
   venueApply: (roomId, body) => request(`/api/public/venues/${encodeURIComponent(roomId)}/applications`, { method: 'POST', body }),
   venueCancel: (id) => request(`/api/public/venues/applications/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} }),
-  feedbackSubmit: (body) => request('/api/public/feedback', { method: 'POST', body }),
-  feedbackSubmitForm: (form) => request('/api/public/feedback', { method: 'POST', form }),
   reimbursements: () => request(getSessionState().user?.localPreview === true ? '/api/preview/reimbursements/mine' : '/api/reimbursements/mine'),
   reimbursementCreate: body => request(getSessionState().user?.localPreview === true ? '/api/preview/reimbursements' : '/api/reimbursements', { method: 'POST', body }),
 
