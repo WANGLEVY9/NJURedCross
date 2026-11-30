@@ -1,4 +1,6 @@
-import {leaveStatus} from './activity-leave-review.js';
+import {leaveStatus,batchLeaveButton} from './activity-leave-review.js';
+import {registrationCapabilities} from '../../shared/registration-capabilities.js';
+import {registrationDownloadButton} from './registration-download.js';
 import {rosterColumns} from '../roster-columns.js';
 import {h} from '../../core/dom.js';
 import {button,badge,field,panel,emptyState,notice,definitionList,avatar} from '../../ui/primitives.js';
@@ -19,7 +21,8 @@ const certificateLabel=state=>state==='yes'?'已具备':state==='no'?'未具备'
 const certificateTone=state=>state==='yes'?'success':state==='no'?'neutral':'warning';
 const profileSection=(title,rows)=>h('section',{class:'registration-profile__section'},h('h3',{class:'registration-profile__heading',text:title}),definitionList(rows));
 
-export function legacyRosterPanel({event,events=[],registrations=[],directory=[],directoryError=false,state,busy=false,onBatch,onBatchLeave,onApprove,onReason,onDetails,context,matches,compact=false,showLegend=true,headerActions=[]}){
+export function legacyRosterPanel({event,events=[],registrations=[],directory=[],directoryError=false,state,busy=false,onBatch,onBatchLeave,onApprove,onReason,onDetails,onProcess,onRenotify,onRefresh=async()=>{},context,matches,compact=false,showLegend=true,headerActions=[]}){
+ const capabilities=registrationCapabilities(event);
  for(const [key,value] of Object.entries({search:'',date:'',position:'',session:'',status:'',campus:'',leave:'',order:'asc',selectionMode:'approval'}))if(state[key]===undefined)state[key]=value;
  if(compact){for(const key of ['position','session','campus','leave'])state[key]='';state.order='asc';}
  const pendingLeave=row=>row['请假状态']==='待审批'&&['待筛选','已确认'].includes(row['报名状态']);
@@ -173,5 +176,15 @@ export function legacyRosterPanel({event,events=[],registrations=[],directory=[]
   showLegend&&positions.legend?h('p',{class:'t-caption activity-legacy-roster__legend',text:positions.legend}):null,
   h('div',{class:'activity-roster-filters activity-legacy-roster__filters'},...(compact?[search,date,status]:[search,date,position,session,status,campus,leave,order,reset])),
   h('div',{class:'activity-legacy-roster__batch'},count,select,selectLeave,deselect,approve,approveLeave,rejectLeave,columns.control),records)});
+ const tools=resultPanel.querySelector('.activity-legacy-roster__batch');
+ if(capabilities.exportRegistration)tools.append(registrationDownloadButton(event,{canDownload:()=>!busy}));
+ if(capabilities.batchLeave&&capabilities.rangeSelection)tools.append(batchLeaveButton({getRows:()=>busy?[]:visibleRows(),refresh:onRefresh}));
+ if(capabilities.batchAdmission&&onProcess)tools.append(button({label:'批量拒绝报名并通知',onClick:()=>{
+  const rows=visibleRows().filter(row=>state.selected.has(row._id)&&canApprove(row));if(busy||!rows.length)return;
+  const reason=field({label:'拒绝原因',multiline:true,required:true,maxlength:500});let saving=false,drawer;
+  const save=button({label:'确认拒绝并通知',onClick:async()=>{if(saving||!reason.control.reportValidity()||!reason.control.value.trim())return;saving=true;save.disabled=true;try{await onProcess(rows,'reject',true,reason.control.value.trim());saving=false;await drawer.close();}finally{saving=false;save.disabled=false;}}});
+  drawer=openDrawer({title:`拒绝 ${rows.length} 条报名`,body:reason,footer:[save]});drawer.setCloseGuard(()=>!saving);
+ }}));
+ if(onRenotify)tools.append(button({label:'再次通知当前报名结果',onClick:()=>{if(!busy)return onRenotify(visibleRows().filter(row=>['已确认','已签到','未入选'].includes(row['报名状态'])));}}));
  renderRows();return resultPanel;
 }
