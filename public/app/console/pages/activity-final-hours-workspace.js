@@ -181,6 +181,9 @@ export function activityFinalHoursWorkspace({adminEditInformation,initial,load,s
   content.replaceChildren(h('div',{class:'row-between'},h('strong',{text:ended()?'最终时长表':'时长审核'}),h('span',{class:'t-caption',text:`共 ${state.rows.length} 人 · 通过 ${state.rows.filter(valid).length} 人`})));
   const merged=state.rows.filter(row=>(row.memberIds||[]).length>1).length;
   if(merged&&!ended())content.append(h('p',{class:'t-caption',text:`有 ${merged} 人参加了多个场次，请核对每个场次的签到和时长后再确认合计。`}));
+  // 整体摘要漂移但逐人证据一致时照常放行（例如提交后改了项目介绍并重新审批），
+  // 但必须让人知道「这不是提交时那一版」，否则等于把差异藏起来。
+  if(state.sourceDrift&&!ended())content.append(notice('时长初审提交后活动信息有改动；已逐人核对，参与与签到依据未变，本次按当前数据继续审核。',{tone:'info'}));
   if(ended())content.append(notice(({sent:'最终表附件及录入提醒已发送给负责人。',pending:'负责人邮件等待发送，最终表可直接下载。',failed:'负责人邮件暂未发送成功，最终表可直接下载。',unknown:'负责人邮件发送结果待核对，最终表可直接下载。'})[state.mailStatus]||'最终表已归档。',{tone:state.mailStatus==='sent'?'success':'warning'}));
   if(ended()&&['pending','failed'].includes(state.mailStatus))content.append(retry);
   const pendingPosting=ended()?postingPanel():null;

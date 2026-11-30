@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFinalHours} from '../lib/events/final-hours.js';
-import {createRunningReview,runningLedgerEntries,isRunningLedgerRow,runningSourceDigest,recomputeSourceDigest,isV2SourceDigest,isWorkspaceHoursRow} from '../lib/events/running-review.js';
+import {createRunningReview,runningLedgerEntries,isRunningLedgerRow,runningSourceDigest,currentSourceDigest,recomputeSourceDigest,isV2SourceDigest,isWorkspaceHoursRow} from '../lib/events/running-review.js';
 import {workflowConfig} from '../lib/events/blood-roster.js';
 import {createHash} from 'node:crypto';
 import {parseRunningFile,matchRunningImport} from '../lib/events/running-import.js';
@@ -34,7 +34,7 @@ test('review state overflows preserve approval, initial reopening, final edits a
   const c=JSON.parse(f.event['报名页配置']);c.description='文'.repeat(9680-JSON.stringify(c).length);f.event['报名页配置']=JSON.stringify(c);f.event['批准摘要']=workflowApprovalHash(f.event);
   let state=await f.review.runningReview('parent','director');await f.review.saveRunningReview('parent',{token:state.token,items:[f.item]},'director');state=await f.review.runningReview('parent','director');let proof=await f.review.previewRunningReview('parent',{token:state.token,items:state.entries},'director');await f.review.submitRunningReview('parent',{token:proof.token,items:proof.items,previewToken:proof.previewToken},'director');
   assert.ok(JSON.parse(f.event['报名页配置']).runningReview.stateRef);assert.equal(workflowApprovalHash(f.event),f.event['批准摘要']);
-  const submitted=readHoursConfig(f.event,store).runningReview;assert.match(submitted.sourceDigest,/^v2:[0-9a-f]{64}$/);assert.equal(submitted.previewToken,proof.previewToken);
+  const submitted=readHoursConfig(f.event,store).runningReview;assert.match(submitted.sourceDigest,/^v3:[0-9a-f]{64}$/);assert.equal(submitted.previewToken,proof.previewToken);
   await f.review.reopenRunningReview('parent',{reason:'合成纸质名单核对'},'director');state=await f.review.runningReview('parent','director');assert.equal(state.canRecord,true);assert.equal(state.entries[0].decision,'pass');
   proof=await f.review.previewRunningReview('parent',{token:state.token,items:state.entries},'director');await f.review.submitRunningReview('parent',{token:proof.token,items:proof.items,previewToken:proof.previewToken},'director');
   const final=createFinalHours({...f.storage,stateStore:store,now:()=>123456});let sheet=await final.finalHours('parent','chair');await final.saveFinalHours('parent',{token:sheet.token,items:[{id:'one',serviceHours:4,remark:'保留合成终审修改'}]},'chair');
@@ -297,6 +297,31 @@ test('source digest ignores unrelated columns and transport ordering',()=>{
   assert.notEqual(runningSourceDigest(data.events,data.registrations,data.checkins,data.ledger),before,`${key} 属于参与依据，必须改变摘要`);
   reg[key]=saved;
  }
+});
+/**
+ * v3 口径：项目容器不参与来源摘要。
+ *
+ * 生产事故（2026-11-27「11.27 防艾展台」）：初审提交后负责人编辑了项目的父活动并
+ * 重新审批。父活动自己没有任何报名行，却把整份摘要换掉，终审一打开就 409，
+ * 对应的报名行与逐人证据其实一条都没变。
+ */
+test('the project container stays out of the current source digest',()=>{
+ const f=fixture(),c=JSON.parse(f.event['报名页配置']);
+ c.ordinary={groupId:'synthetic-container'};c.bookingMode='grouped';c.positionPlan={groupId:'synthetic-container'};
+ f.event['报名页配置']=JSON.stringify(c);f.event['批准摘要']=workflowApprovalHash(f.event);
+ const session={...f.event,_id:'session',活动ID:'session-code',报名页配置:JSON.stringify({...c,bookingMode:'unified',parentActivityId:'parent-code'})};
+ session['批准摘要']=workflowApprovalHash(session);f.data.events.push(session);
+ f.data.registrations[0]['活动ID']='session-code';
+ const digest=()=>currentSourceDigest(f.data.events,f.data.registrations,f.data.checkins,f.data.ledger);
+ const before=digest();
+ assert.match(before,/^v3:[0-9a-f]{64}$/);
+ // v2 的历史口径把容器算进去：这条断言保证存量冻结值仍能按它自己的口径重算。
+ const legacyBefore=runningSourceDigest(f.data.events,f.data.registrations,f.data.checkins,f.data.ledger);
+ Object.assign(f.event,{申请版本:'7'});f.event['批准摘要']=workflowApprovalHash(f.event);
+ assert.notEqual(runningSourceDigest(f.data.events,f.data.registrations,f.data.checkins,f.data.ledger),legacyBefore,'v2 仍按原口径把容器算进去');
+ assert.equal(digest(),before,'项目容器不得改变「参与与签到依据」');
+ session['申请版本']='2';session['批准摘要']=workflowApprovalHash(session);
+ assert.notEqual(digest(),before,'承载报名的班次重新审批仍属于参与依据');
 });
 test('legacy whole-row digests are still recomputed with their own recipe',()=>{
  const f=fixture(),{data}=f;
