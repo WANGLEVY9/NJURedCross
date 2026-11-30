@@ -1,5 +1,5 @@
 import {getSessionState,request} from '../../core/api.js';
-import {eventResponsibleIds} from '../../shared/activity-responsibility.js';
+import {canReviewActivityLeave} from '../../shared/activity-responsibility.js';
 import {h} from '../../core/dom.js';
 import {button,field} from '../../ui/primitives.js';
 import {openModal} from '../../ui/overlay.js';
@@ -49,4 +49,6 @@ export function batchLeaveButton({getRows,refresh,onBusy=()=>{}}){
 }
 export const leaveStatus=row=>row['请假状态']?({待审批:'请假待审批',已批准:'请假已批准',已驳回:'请假已驳回'})[row['请假状态']]||row['请假状态']:'未请假';
 
-export function canReviewLeave(event){const user=getSessionState().user||{};return user.role==='super_admin'||eventResponsibleIds(event).includes(user.accountId||user.username);}
+export function canReviewLeave(event,user=getSessionState().user||{}){
+ return canReviewActivityLeave(event,user);
+}
