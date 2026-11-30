@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-test('management Suzhou tags stay compact and centered beside status with single-line titles',async({page},info)=>{
+test('management Suzhou tags stay centered beside status with long card titles',async({page},info)=>{
  await page.request.post('/api/auth/login',{data:{username:'synthetic-suzhou-director'}});
  const content={name:'合成苏州标签活动与跨校区急救宣传志愿服务长标题',region:'suzhou',category:'生命中心',responsibleId:'synthetic-suzhou-director',bookingMode:'unified',date:'2030-01-01',endDate:'2030-01-01',start:'09:00',end:'12:00',deadline:'2029-12-31T18:00',location:'苏州校区活动室',capacity:'4',serviceHours:'3',trainingHours:'0',travelHours:'0',work:'合成苏州现场服务',notice:'合成苏州活动通知'};
  const created=await page.request.post('/api/volunteer/workflow/workspace-drafts',{headers:{'x-csrf-token':'synthetic-ui'},data:{requestId:crypto.randomUUID(),content}});
@@ -9,11 +9,13 @@ test('management Suzhou tags stay compact and centered beside status with single
  const card=page.locator(`.activity-v2-card[data-record="${suzhou.id}"]`);
  await expect(card).toBeVisible();
  await expect(card.locator('strong .activity-region-tag')).toHaveCount(0);
- await expect(card.locator('.activity-v2-status .activity-region-tag')).toHaveText('苏州');
- await expect(card.locator('strong')).toHaveCSS('white-space','nowrap');
- const boxes=await card.locator('.activity-v2-status').evaluate(el=>[...el.children].map(n=>{const r=n.getBoundingClientRect();return {height:r.height,center:r.y+r.height/2};}));
+ await expect(card.locator('.activity-v2-card__facts .activity-region-tag')).toHaveText('苏州');
+ const title=card.locator('.activity-v2-card__head strong');
+ await expect(title).toHaveAttribute('title',content.name);
+ const fits=await title.evaluate(node=>node.getBoundingClientRect().height<=parseFloat(getComputedStyle(node).lineHeight)*2+1);
+ expect(fits).toBe(true);
+ const boxes=await card.locator('.activity-v2-card__facts').evaluate(el=>[...el.children].map(n=>{const r=n.getBoundingClientRect();return {height:r.height,center:r.y+r.height/2};}));
  expect(boxes[0].height).toBeLessThanOrEqual(24);expect(boxes[1].height).toBeLessThanOrEqual(24);expect(Math.abs(boxes[0].center-boxes[1].center)).toBeLessThan(1);
- await expect(card.locator('strong')).toHaveCSS('text-overflow','ellipsis');
  const regionTag=card.locator('.activity-region-tag');
  const tagSize=Number.parseFloat(await regionTag.evaluate(node=>getComputedStyle(node).fontSize));
  expect(tagSize).toBeGreaterThanOrEqual(12);expect(tagSize).toBeLessThanOrEqual(13);
@@ -288,15 +290,20 @@ test('new activity requires regional classification and restores its saved draft
  await page.reload();await expect(page.getByRole('region',{name:'活动操作工作区'}).getByLabel('活动名称',{exact:true})).toHaveValue(name+'修改');
  const card=page.locator('.activity-v2-card[aria-pressed=true]');await expect(card).toHaveAttribute('data-region','nanjing');await expect(card).toHaveAttribute('data-category','生命中心');await expect(card.locator('small')).toHaveCount(0);
  if(!info.project.name.includes('mobile')){
-  const cardStyle=await card.evaluate(node=>({background:getComputedStyle(node).backgroundColor,ink:getComputedStyle(node,'::before').backgroundColor}));
+  const cardStyle=await card.evaluate(node=>{
+   const style=getComputedStyle(node);
+   const neutral=getComputedStyle(node.closest('.activity-v2-workspace').querySelector('.activity-v2-detail')).backgroundColor;
+   return {background:style.backgroundColor,neutral,categoryFill:style.getPropertyValue('--category-label-bg').trim(),categoryInk:style.getPropertyValue('--category-label-ink').trim()};
+  });
   const plazaStyle=await page.evaluate(async()=>{
    const link=document.createElement('link');link.rel='stylesheet';link.href='/styles/events-plaza.css';document.head.append(link);await new Promise(resolve=>link.addEventListener('load',resolve,{once:true}));
    const probe=document.createElement('div');probe.className='events-page';probe.innerHTML='<div class="event-row" data-category="生命中心"></div>';probe.style.position='absolute';probe.style.opacity='0';document.body.append(probe);
    const target=probe.querySelector('.event-row'),style=getComputedStyle(target);const result={bg:style.getPropertyValue('--category-label-bg').trim(),ink:style.getPropertyValue('--category-label-ink').trim()};probe.remove();link.remove();return result;
   });
   expect(plazaStyle.bg).toBe('#e2f2e6');expect(plazaStyle.ink).toBe('#276b44');
-  expect(cardStyle.background).toBe('rgb(255, 255, 255)');
-  expect(cardStyle.ink).toBe('rgb(39, 107, 68)');
+  expect(cardStyle.background).not.toBe(cardStyle.neutral);
+  expect(cardStyle.categoryFill).toBe(plazaStyle.bg);
+  expect(cardStyle.categoryInk).toBe(plazaStyle.ink);
  }
  if(info.project.name.includes('mobile')){
   await page.getByRole('button',{name:'返回活动列表',exact:true}).click();await expect(page.locator('.activity-v2-directory')).toBeVisible();await page.locator('.activity-v2-card').filter({hasText:name+'修改'}).click();await expect(pane.getByLabel('活动名称',{exact:true})).toHaveValue(name+'修改');
