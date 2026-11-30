@@ -26,7 +26,8 @@ export function bloodRegistrationBoard({events,registrations,state,busy=false,ca
  grid.addEventListener('scroll',()=>{state.boardScrollLeft=grid.scrollLeft;},{passive:true});
  const selected=state.selected;
  const configEnabled=e=>{try{return JSON.parse(e['报名页配置']||'{}').sourceRegistration?.enabled!==false;}catch{return true;}};
- const statusText=text=>h('strong',{class:'blood-board-status '+(['报名成功','已确认','已签到'].includes(text)?'blood-board-status--success':['报名中','报名失败','未入选','停点'].includes(text)?'blood-board-status--red':'blood-board-status--muted'),text});
+ // 未审批用红色、已批准／报名成功用绿色：两者原来都是灰色，负责人看不出哪条还没处理。
+ const statusText=text=>h('strong',{class:'blood-board-status '+(['待审批','请假待审批','待审核'].includes(text)?'blood-board-status--red':['报名成功','已确认','已签到','请假已批准'].includes(text)?'blood-board-status--success':['报名中','报名失败','未入选','停点'].includes(text)?'blood-board-status--red':'blood-board-status--muted'),text});
  const shown=()=>events.filter(e=>(!week.control.value||monday(e['报名日期'])===week.control.value)&&(!date.control.value||e['报名日期']===date.control.value)&&(!point.control.value||e['地点']===point.control.value));
  const shownRows=()=>registrations.filter(r=>shown().some(e=>e['活动ID']===r['活动ID']));
  function select(rows,checked){for(const row of rows.filter(eligible))if(checked)selected.add(row._id);else selected.delete(row._id);render();}
@@ -93,7 +94,7 @@ export function bloodRegistrationBoard({events,registrations,state,busy=false,ca
    const live=rows.filter(r=>!['未入选','已取消','已请假'].includes(r['报名状态'])&&r['请假状态']!=='已批准');
    const displayRows=live.slice(0,2);
    const label=!event?'未排班':['已结束','停点','已归档'].includes(event['状态'])?event['状态']:live.some(r=>r['请假状态']==='待审批')?'请假待审批':live.some(r=>r['报名状态']==='待筛选')?'待审批':live.length?'报名成功':event['状态']==='报名中'&&configEnabled(event)&&(!layout||registrationOpen(event))?'可报名':layout&&event['状态']==='报名中'?(event.registrationControl?.enabled===false||!configEnabled(event)?'报名已暂停':'报名已截止'):configEnabled(event)?event['状态']:'报名已暂停';
-   const tone=label==='可报名'?'available':['报名成功','已签到'].includes(label)?'success':['待审批','请假待审批'].includes(label)?'review':label==='报名中'?'open':label==='进行中'?'running':['报名失败','停点'].includes(label)?'failed':label.startsWith('请假')?'leave':'ended';
+   const tone=label==='可报名'?'available':['报名成功','已签到','请假已批准'].includes(label)?'success':['待审批','请假待审批'].includes(label)?'pending':label==='报名中'?'open':label==='进行中'?'running':['报名失败','停点'].includes(label)?'failed':label.startsWith('请假')?'leave':'ended';
    const card=h('article',{class:'blood-schedule-card'+(!event?' is-unplanned':''),tabindex:0,role:'button','aria-label':day+' '+names[index]+' '+period+' '+label,on:{click:()=>details(event,rows,day,location),keydown:ev=>{if(ev.target===card&&['Enter',' '].includes(ev.key)){ev.preventDefault();details(event,rows,day,location);}}}},
     h('div',{class:'blood-schedule-card__title'},h('span',{class:'blood-schedule-status blood-schedule-status--'+tone,text:label}),h('strong',{text:(JSON.parse(event?.['报名页配置']||'{}').recurringDuty?'组宣部':names[index])+'·'+(layout?layout.label(period):period)})));
    const people=h('div',{class:'blood-schedule-card__people'},layout?h('small',{class:'t-caption',text:layout.time(period)}):null);

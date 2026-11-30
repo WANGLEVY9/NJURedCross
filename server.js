@@ -7453,6 +7453,23 @@ server.listen(port, () => {
     const bloodWeekTimer=setInterval(()=>{if(backgroundGate.allow())void bloodWeekAutomation();},5*60*1000);
     bloodWeekTimer.unref();
     void bloodWeekAutomation();
+    // 请假逾期默认通过：项目内班次全部结束满 24 小时仍待审批的请假自动批准，
+    // 免得一条没人处理的申请把整周归档永远挡住（2026-11-27 第 49 周即此例）。
+    // 归档入口也会先跑一遍，这里只负责让看板和名单在事件结束后自己变干净。
+    let leaveSweepRunning=false;
+    const leaveSweep=async()=>{
+      if(leaveSweepRunning)return;
+      leaveSweepRunning=true;
+      try{
+        const workflow=await getWorkflow();
+        const outcome=await workflow.autoApproveOverdueLeaves();
+        if(outcome?.approved||outcome?.normalized)console.log(`[leave] 逾期自动通过 ${outcome.approved} 条，状态补齐 ${outcome.normalized} 条`);
+      }catch(error){console.warn('Leave auto approval deferred:',error.code||'service_unavailable');}
+      finally{leaveSweepRunning=false;}
+    };
+    const leaveSweepTimer=setInterval(()=>{if(backgroundGate.allow())void leaveSweep();},30*60*1000);
+    leaveSweepTimer.unref();
+    void leaveSweep();
     // 一次 operations() 会全量读活动/报名/通知表并跑对账（实测单次约 13 秒）。原来每分钟一次，
     // 前台 detail/catalog 请求被后台挤到 4–12 秒。报名决策仍会即时入队，这里只负责兜底补偿。
     // 每日 18:00 的提醒窗口只有一次：与 180 秒的对账轮分开，按一分钟探测，
