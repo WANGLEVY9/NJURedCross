@@ -4412,7 +4412,7 @@ async function publicRoutes(req, res, url) {
   if (url.pathname.startsWith('/api/public/materials/') && await publicMaterialRoutes(req, res, url, { portal: publicMaterialsPortal, client, json,
     actorFor: materialPortalActor, requirePortalSession, requirePortalWrite,
     enforceLimit: enforcePublicLimit, readJson, readAction: readMaterialAction, returns: materialWorkflow, recordAudit }) !== false) return;
-  if (await venuePublicRoutes(req, res, url, { venue: publicVenueService, json,
+  if (url.pathname.startsWith('/api/public/venues') && await venuePublicRoutes(req, res, url, { venue: publicVenueService, json,
     actorFor: materialPortalActor, requirePortalSession, requirePortalWrite,
     enforceLimit: enforcePublicLimit, readJson, recordAudit }) !== false) return;
 
