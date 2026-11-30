@@ -3131,6 +3131,7 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
 .role-choice.is-selected::before{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6 6.3 12 13 4.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
 .role-choice__text{display:grid;grid-column:2;gap:3px;min-width:0}
 .role-choice__label{font-size:var(--fs-secondary);font-weight:var(--fw-medium);line-height:var(--lh-snug);color:var(--text-primary);overflow-wrap:anywhere}
+.role-choice__help{font-size:var(--fs-caption);line-height:var(--lh-normal);color:var(--text-secondary);overflow-wrap:anywhere}
 .role-inline-feedback>.notice{margin:0}
 @media(max-width:900px){
  .console .modal:has(.role-workspace){width:calc(100vw - var(--s4))}

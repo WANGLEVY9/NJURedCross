@@ -185,12 +185,11 @@ body.is-resizing-activity-directory {
   white-space: nowrap;
 }
 
-/* Directory rows use the plaza's category palette, with the category named in
-   text and workflow state kept as a separate readable chip. */
+/* Directory rows stay neutral; the selected card is the only accented surface. */
 .activity-v2-card {
-  --activity-card-bg: color-mix(in srgb, var(--category-label-bg, var(--surface-muted)) 42%, var(--surface));
+  --activity-card-bg: var(--surface);
   position: relative;
-  border: 1px solid color-mix(in srgb, var(--category-label-ink, var(--workspace-line)) 28%, var(--workspace-line));
+  border: 1px solid var(--workspace-line);
   border-radius: var(--workspace-radius-sm);
   background: var(--activity-card-bg);
   box-shadow: none;
@@ -203,8 +202,8 @@ body.is-resizing-activity-directory {
 }
 
 .activity-v2-card:hover {
-  border-color: var(--category-label-ink, var(--accent));
-  background: color-mix(in srgb, var(--category-label-bg, var(--surface-muted)) 55%, var(--surface));
+  border-color: var(--accent);
+  background: var(--surface);
   box-shadow: var(--e1);
 }
 
@@ -232,7 +231,7 @@ body.is-resizing-activity-directory {
   width: 7px;
   height: 7px;
   border-radius: var(--r-full);
-  background: var(--category-label-ink, var(--text-muted));
+  background: var(--text-muted);
 }
 
 .activity-v2-card strong {
@@ -373,10 +372,10 @@ body.is-resizing-activity-directory {
 
 .activity-v2-heading li.is-current {
   border: 0;
-  background: var(--surface);
+  background: var(--surface-accent-soft, var(--surface));
   color: var(--accent);
   font-weight: var(--fw-semibold);
-  box-shadow: var(--e1);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .activity-v2-detail>.activity-draft-workspace>.activity-draft-toolbar,

@@ -19,13 +19,14 @@ test('activity management loads one scoped design baseline', async () => {
   assert.doesNotMatch(css, /font-size:\s*10px/);
 });
 
-test('directory cards share the plaza category palette and status stays a readable chip', async () => {
+test('directory cards stay neutral and the selection is the only accent', async () => {
   const [css, tokens, plaza] = await Promise.all([
     read('public/styles/activity-workspace-redesign.css'),
     read('public/styles/tokens.css'),
     read('public/styles/events-plaza.css'),
   ]);
-  assert.match(css, /\.activity-v2-card \{[^}]*--activity-card-bg: color-mix\(in srgb, var\(--category-label-bg/s);
+  assert.match(css, /\.activity-v2-card \{[^}]*--activity-card-bg: var\(--surface\)/s);
+  assert.doesNotMatch(css, /--activity-card-bg:\s*color-mix/);
   assert.match(css, /\.activity-v2-card\[aria-pressed=true\] \{[^}]*border-color: var\(--accent\)[^}]*box-shadow: inset 0 0 0 1px/s);
   assert.doesNotMatch(css, /inset 3px 0 0/);
   assert.doesNotMatch(css, /border-left: 2px/);
