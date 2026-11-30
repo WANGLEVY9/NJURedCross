@@ -52,6 +52,22 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
     return h('div', { class: 'service-evidence-summary stack-1' }, h('span', { text: registration['签到照片ID'] ? evidence.label : '查看到场依据' }),
       button({ label: '查看签到记录', variant: 'secondary', size: 'sm', onClick: () => showAttendance(registration) }));
   }
+  const reminding = new Set();
+  function reminderButton(registration) {
+    const control = button({ label: '提醒签到', variant: 'secondary', size: 'sm', onClick: async () => {
+      if (reminding.has(registration._id)) return;
+      reminding.add(registration._id); control.disabled = true;
+      try {
+        const actual = events.find(item => item['活动ID'] === registration['活动ID']) || event;
+        const result = await request(`${root}/events/${encodeURIComponent(actual._id)}/attendance-reminder`, { method: 'POST', body: { registrationId: registration._id } });
+        notify.success(result.message);
+      } catch (error) { reportError(error, '签到提醒未完成，请核对发送结果后再试'); }
+      finally { reminding.delete(registration._id); control.disabled = false; }
+    } });
+    control.classList.add('service-reminder-button');
+    control.disabled = reminding.has(registration._id);
+    return control;
+  }
   node.hasUnsaved = () => [...state.drafts.values()].some(value => value.dirty);
   node.isSaving = () => busy;
   node.discard = () => state.drafts.clear();
@@ -178,7 +194,7 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
           cell('志愿者工作内容', enabled && !bloodBoard ? h('textarea', { class: 'input service-work-input', rows: 2, maxlength: 500, disabled: busy,
             'aria-label': `${registration['姓名']} 工作内容`, text: value.work, on: { input: e => { value.work = e.target.value; value.dirty = true; } } }) : h('span', { text: value.work })),
           cell('状态', h('div', { class: 'stack-2' }, badge(event.bloodAbsences?.[id]?'未到场':event.hoursSubmission?.absences?.[id]?'缺席':entry?.['状态']==='待批准'&&!locked?'已录入，待整表提交':serviceStatus(entry, false, registration, session.blood), { tone: tone(entry) }))),
-          cell('操作', edit || h('div', { class: 'stack-2' }, h('small', { text: submitted.has(id) ? '已录入，请刷新查看最新记录' : blockReason(registration, entry) }), button({ label: eligible(registration,true)?'核实到场与初审':'查看签到详情', size: 'sm', onClick: () => showAttendance(registration) }))));
+          cell('操作', h('div', { class: 'service-attendance-actions stack-2' }, edit || h('div', { class: 'stack-2' }, h('small', { text: submitted.has(id) ? '已录入，请刷新查看最新记录' : blockReason(registration, entry) }), button({ label: eligible(registration,true)?'核实到场与初审':'查看签到详情', size: 'sm', onClick: () => showAttendance(registration) })), bloodBoard ? reminderButton(registration) : null)));
       tbody.append(row);
     }
     content.append(serviceRecords({ rows: rows.map(registration => ({ id: registration._id, registration,
@@ -186,7 +202,7 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
       context: `${sessionFor(registration).date} ${sessionFor(registration).slot} · ${positionOf(registration)}`,
       hours: draft(registration), status: event.bloodAbsences?.[registration._id]?'未到场':event.hoursSubmission?.absences?.[registration._id] ? '缺席' : ownLedger(registration)?.['状态'] === '待批准' && !locked ? '已录入，待整表提交' : serviceStatus(ownLedger(registration), false, registration, sessionFor(registration).blood), tone: tone(ownLedger(registration)),
       enabled: eligible(registration), action: eligible(registration)?(generatedBlood(events.find(e=>e['活动ID']===registration['活动ID'])||event)&&registration['报名状态']==='已确认'&&!registration['签到照片ID']?'核实到场与初审':'核验并录入'):'查看签到详情' })),
-      selected: state.selected, busy, open: row => showAttendance(row.registration),
+      selected: state.selected, busy, open: row => showAttendance(row.registration), reminder: bloodBoard ? row => reminderButton(row.registration) : null,
       onSelect: (id, checked) => { if (checked) state.selected.add(id); else state.selected.delete(id); updateSelection(); } }));
     content.append(h('div', { class: 'service-table-scroll service-desktop-records', tabindex: 0, 'aria-label': '签到核验表' },
       h('table', { class: 'service-table service-table--fit' }, h('caption', { class: 'sr-only', text: '签到及实际时长录入表' }), h('colgroup', {}, ...[3, 10, 17, 9, 11, 6, 6, 6, 13, 9, 10].map(width => h('col', { vars: { 'column-width': `${width}%` } }))), tableHead(columns), tbody)));

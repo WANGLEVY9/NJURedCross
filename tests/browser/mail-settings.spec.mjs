@@ -1,5 +1,19 @@
 import {test,expect} from '@playwright/test';
 
+test('super-admin can edit and save the attendance reminder template',async({page},info)=>{
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ await page.goto('/console/admin');await page.getByRole('button',{name:'邮件模板与参与说明',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'邮件模板与参与说明',exact:true});
+ await modal.getByRole('combobox',{name:'邮件类型',exact:true}).click();await page.getByRole('option',{name:'签到提醒',exact:true}).click();
+ await expect(modal.getByRole('textbox',{name:'邮件主题',exact:true})).toHaveValue('南大红会｜签到提醒：{活动名称}');
+ await expect(modal.locator('.mail-template-preview')).toContainText('示例志愿者同学');
+ await modal.getByRole('textbox',{name:'邮件正文',exact:true}).fill('{姓名}同学，请及时完成签到。\n{报名信息}\n{报名网址}');
+ await expect(modal.locator('.mail-template-preview')).toContainText('示例志愿者同学，请及时完成签到。');
+ await page.screenshot({path:info.outputPath('attendance-reminder-template.png')});
+ await modal.getByRole('button',{name:'保存模板与说明',exact:true}).click();await expect(modal).toHaveCount(0);
+ const saved=await page.request.get('/api/console/mail-settings');expect(saved.ok()).toBe(true);expect((await saved.json()).settings.templates['attendance-reminder'].text).toContain('请及时完成签到');
+});
+
 test('super-admin edits a selected mail template and ordinary administrators cannot access settings',async({page},info)=>{
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  await page.goto('/console/admin');await page.getByRole('button',{name:'邮件模板与参与说明',exact:true}).click();

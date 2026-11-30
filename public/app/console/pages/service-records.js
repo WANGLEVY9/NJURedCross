@@ -3,7 +3,7 @@ import { badge, button, checkbox } from '../../ui/primitives.js';
 import { recordTable } from '../lib.js';
 
 // Use the same record list, paging, keyboard navigation and phone cards as other workspaces.
-export function serviceRecords({ rows, selected, open, onSelect, busy = false }) {
+export function serviceRecords({ rows, selected, open, onSelect, busy = false, reminder }) {
   const list = recordTable({
     rows, getKey: row => row.id, searchable: false,
     columns: [
@@ -21,7 +21,7 @@ export function serviceRecords({ rows, selected, open, onSelect, busy = false })
         onChange: checked => onSelect(row.id, checked) }) : null;
       if (select) { select.control.disabled = busy; select.control.setAttribute('aria-label', `选择${row.name}`); }
       return h('div', { class: 'row-between row-wrap' }, select || h('span', { class: 't-caption', text: row.note || '' }),
-        button({ label: row.action, variant: 'ghost', size: 'sm', iconName: 'chevronRight', onClick: () => open(row) }));
+        button({ label: row.action, variant: 'ghost', size: 'sm', iconName: 'chevronRight', onClick: () => open(row) }), reminder?.(row));
     },
   });
   list.classList.add('service-mobile-records');
