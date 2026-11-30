@@ -19,7 +19,7 @@ import {hoursLocked,hoursReadiness,supportsHoursSubmission} from '../../shared/h
 
 const generatedBlood=event=>nativeGeneratedBlood(event)||scheduledSession(event)||(()=>{try{return JSON.parse(event?.['报名页配置']||'{}').special?.type==='province-service';}catch{return false;}})();
 const root = '/api/volunteer/workflow';
-const tone = row => ['已批准', '已入账'].includes(row?.['状态']) ? 'success' : 'warning';
+const tone = row => ['已批准', '已入账'].includes(row?.['状态']) ? 'success' : 'error';
 
 export function serviceWorkspace({ event, events = [event], registrations, ledger, kind, actor, superAdmin, state, onSaved, onNavigate, bloodBoard }) {
   if (kind === 'hours') return hoursWorkspace({ event, actor, superAdmin, state, onSaved, onNavigate, bloodBoard });

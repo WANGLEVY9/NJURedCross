@@ -996,3 +996,8 @@ details.service-tools:not([open])>:not(summary){display:none}
 .console .blood-attendance-workspace .service-attendance-actions .btn{width:112px;white-space:normal;line-height:1.5}
 .console .blood-attendance-workspace .service-evidence-summary .service-reminder-button{white-space:nowrap}
 .console .blood-attendance-workspace .service-evidence-summary .btn{padding-inline:10px}
+
+/* 未审批（报名待审批 / 请假待审批 / 时长待审核）固定用红色，已通过用绿色。
+   2026-12-01 用户要求：原来未审批是琥珀色、和已通过的绿/灰不易分辨。 */
+.blood-schedule-status--pending{background:#fdeaea;color:#a9262e;border-color:#f0cccc}
+.blood-schedule-card:has(.blood-schedule-status--pending){background:#f9dede;border-color:#eec6c6}
