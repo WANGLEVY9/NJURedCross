@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import {parseRunningFile,matchRunningImport} from '../lib/events/running-import.js';
+test('hours-only import preserves a saved failure and reason while invalidating evidence',()=>{
+ const reg={_id:'one',学号:'20300001',姓名:'合成',活动ID:'event'};
+ const [item]=matchRunningImport([{姓名:'合成',学号:'20300001',服务时长:3,培训时长:0,交通时长:0}],[reg],[],[{id:'one',serviceHours:2,trainingHours:0,travelHours:0,decision:'fail',reason:'未完成服务',evidenceChecked:true}]);
+ assert.equal(item.decision,'fail');assert.equal(item.reason,'未完成服务');assert.equal(item.evidenceChecked,false);
+});
 import {hoursWorkbook} from '../lib/events/hours-workbook.js';
 import {runningTemplateWorkbook,RUNNING_TEMPLATE_COLUMNS} from '../lib/events/running-template.js';
 const csv='姓名,学号,服务时长,培训时长,交通时长,岗位\n合成甲,20300001,2,0,0,接待岗\n';
@@ -16,13 +21,13 @@ test('CSV reads literal values in bounded worker and rejects missing hours rathe
  await assert.rejects(parseRunningFile({name:'合成.csv',bytes:Buffer.from('姓名,学号,服务时长\n合成甲,20300001,2').toString('base64')}),/表头/);
  assert.throws(()=>parseRunningFile({name:'fake.xls',bytes:'YQ=='}),{statusCode:400});
 });
-test('exact identity and position disambiguate repeated person; changed hours clear prior review',()=>{
+test('exact identity and position disambiguate repeated person; changed hours retain decisions',()=>{
  const regs=[{_id:'1',活动ID:'a',姓名:'合成甲',学号:'20300001'},{_id:'2',活动ID:'b',姓名:'合成甲',学号:'20300001'}],events=[{活动ID:'a',岗位:'接待岗'},{活动ID:'b',岗位:'培训岗'}];
  const row={姓名:'合成甲',学号:'20300001',服务时长:'2',培训时长:'0',交通时长:'0'};
  assert.throws(()=>matchRunningImport([row],regs,events),/唯一匹配/);
  assert.throws(()=>matchRunningImport([{...row,岗位:'接待岗'}],regs,events),/全部岗位/);
  const result=matchRunningImport([{...row,岗位:'接待岗'},{...row,岗位:'培训岗'}],regs,events,[{id:'1',serviceHours:3,trainingHours:0,travelHours:0,decision:'pass',evidenceChecked:true}]);
- assert.deepEqual(result.map(item=>item.id),['1','2']);assert.equal(result[0].decision,'');assert.equal(result[0].evidenceChecked,false);
+ assert.deepEqual(result.map(item=>item.id),['1','2']);assert.equal(result[0].decision,'pass');assert.equal(result[0].evidenceChecked,false);
  assert.throws(()=>matchRunningImport([{...row,岗位:'接待岗'},{...row,岗位:'接待岗'}],regs,events),/重复指向同一条报名记录/);
 });
 test('existing XLSX export can be read as values and CSV preserves leading-zero student IDs',async()=>{
