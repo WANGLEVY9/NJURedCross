@@ -6,7 +6,11 @@ test('approved activity calendar has ordered navigation, shared colours and mont
  await expect(page.getByText('已同步 ·',{exact:false})).toBeVisible();
 
  await expect(page.locator('.activity-calendar-grid')).toBeVisible();
- await expect(page.locator('.activity-calendar-day')).toHaveCount(42);
+ // 月视图按整周补齐，5 周或 6 周取决于当月首日：2026-12 只需 35 格，写死 42 会在月初必红。
+ const cells=page.locator('.activity-calendar-day'),count=await cells.count();
+ expect(count%7).toBe(0);expect(count).toBeGreaterThanOrEqual(35);expect(count).toBeLessThanOrEqual(42);
+ const firstDate=await cells.first().getAttribute('aria-label');
+ expect(new Date(firstDate+'T00:00:00Z').getUTCDay()).toBe(1);
  const data=await(await page.request.get('/api/volunteer/workflow/calendar')).json();expect(data.ok).toBe(true);expect(data.events.length).toBeGreaterThan(0);
  await page.getByRole('button',{name:'周',exact:true}).click();await expect(page.locator('.activity-calendar-day')).toHaveCount(7);
  await page.getByRole('button',{name:'今天',exact:true}).click();await expect(page.locator('.is-today')).toHaveCount(1);
@@ -32,6 +36,8 @@ test('multi-day activities span columns and continue into the next week',async({
 
 
 test('all cards share two-line name/status formatting and equal height with compact top alignment',async({page})=>{
+ // 日历默认打开「今天」所在月份；这里用 11 月的合成活动，必须把时钟一并固定在 11 月。
+ await page.clock.setFixedTime(new Date('2026-11-18T10:00:00+08:00'));
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  const event=(id,name,date,end=date)=>({_id:id,活动ID:id,活动名称:name,组织类别:'主席团专项',活动地区:'南京地区',状态:'报名中',报名日期:date,报名页配置:JSON.stringify({window:{start:date+'T08:30:00+08:00',end:end+'T10:30:00+08:00'}})});
  await page.route('**/api/volunteer/workflow/calendar',route=>route.fulfill({json:{ok:true,events:[event('a','11.18 献血周志愿服务活动','2026-11-18'),event('b','11.19 献血周志愿服务活动','2026-11-19'),event('c','11.20 单日活动','2026-11-20'),event('d','11.21 周六活动','2026-11-21')]}}));
