@@ -1891,8 +1891,8 @@ async function readOutreachSubmissionRows(client) {
  * 投稿附件全表（校验「附件绑定」用）。
  *
  * 与 readOutreachAttachmentIndex 同理必须翻页：SeaTable 单页上限 1000，
- * 而每次投稿最多绑 6 个附件（MAX_FILES_PER_SUBMISSION），附件表过一千行
- * 只需要约 167 篇投稿。一旦溢出一页，投稿人**刚上传**的附件就不在读到的那批里，
+ * 而每次投稿最多绑 12 个附件（MAX_FILES_PER_SUBMISSION），附件表过一千行
+ * 只需要约 84 篇投稿。一旦溢出一页，投稿人**刚上传**的附件就不在读到的那批里，
  * validateAttachmentBinding 会回「附件 X 不存在，请移除后重新提交」——
  * 用户无论怎么重传都过不去，这是把基础设施上限变成了用户侧的假错误。
  *

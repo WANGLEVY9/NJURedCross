@@ -53,7 +53,7 @@ const DEFAULT_ARCHIVE_FALLBACK = { center: '主席团活动', activity: '宣新�
 
 /* Front-end mirror of the server file matrix: catches mistakes before a
    slot is spent. The server remains the authority. */
-const MAX_FILES = 6;
+const MAX_FILES = 12;
 const DRAFT_KEY = 'nju-rc-submit-draft-v2';
 const DRAFT_DEBOUNCE_MS = 800;
 
@@ -79,7 +79,7 @@ export default async function submitPage(context) {
   let kind = initialKind.value;
 
   const attachments = [];
-  let attachmentConfig = { storageConfigured: false, maxFilesPerSubmission: MAX_FILES, maxUnboundPerAccount: 10, acceptedHint: '' };
+  let attachmentConfig = { storageConfigured: false, maxFilesPerSubmission: MAX_FILES, maxUnboundPerAccount: 12, acceptedHint: '' };
   let localSeq = 0;
 
   const stepBar = h('div');
@@ -390,7 +390,7 @@ export default async function submitPage(context) {
   },
   icon('upload', 'ico ico--lg'),
   h('span', { class: 'dropzone__title', text: '点击选择文件，或把文件拖到这里' }),
-  h('span', { class: 'dropzone__hint', text: `${ALLOWED_UPLOAD_HINT}，最多 6 个` }));
+  h('span', { class: 'dropzone__hint', text: `${ALLOWED_UPLOAD_HINT}，最多 ${MAX_FILES} 个` }));
   const filelist = h('div', { class: 'filelist' });
   const attachmentSlot = h('div', { class: 'stack-4' }, fileInput, dropzone, filelist);
 
