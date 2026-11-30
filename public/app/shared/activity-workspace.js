@@ -1,6 +1,6 @@
 import { activityWindow, shanghaiInstant } from './activity-window.js';
 import { ACTIVITY_CATEGORY_OPTIONS, canonicalActivityCategory, activityRegion } from './activity-taxonomy.js';
-import {noticeRegistrationTime} from './activity-management.js';
+import {noticeRegistrationTime,syncNoticeSchedule} from './activity-management.js';
 import {flexibleCapacity} from './activity-capacity.js';
 import {normalizeSpecialDraft,normalizeSpecialActivity,scheduleType,registryDisplayStatus,isManagedDutyContent} from './special-activity.js';
 
@@ -169,4 +169,12 @@ export function workspaceNotice(input,options={}) {
   lines.push(`【报名截止】${time?`${time}（北京时间）`:'待补充'}`,d.bookingMode==='grouped'?'【报名方式】请在平台活动页面选择相应岗位并提交报名。':'【报名方式】请在平台活动页面填写并提交报名。','https://njuredcross.cn/events','【结果通知】报名审核结果将通过邮件通知，请留意查收；后续安排以活动通知为准。');
   return lines.join('\n');
 }
-export const isWorkspaceNoticeAuto=content=>!content.notice||content.notice===workspaceNotice(content)||[{}, {legacy:true}, {previous:true}].some(options=>content.notice===historicalWorkspaceNotice(content,options));
+export function isWorkspaceNoticeAuto(content){
+ const notice=String(content.notice||'').split(/\r?\n/).filter(line=>!/^【报名开始】\d{1,2}月\d{1,2}日 \d{2}:\d{2}(?::\d{2})? 开始报名（北京时间）$/.test(line)).join('\n');
+ return !notice||notice===workspaceNotice(content)||[{}, {legacy:true}, {previous:true}].some(options=>notice===historicalWorkspaceNotice(content,options));
+}
+export function syncWorkspaceNotice(previous,next,publishAt){
+ const result=normalizeWorkspaceDraft(next);
+ if(isWorkspaceNoticeAuto(previous)&&(result.notice===previous.notice||isWorkspaceNoticeAuto(result)))result.notice=syncNoticeSchedule(workspaceNotice(result),publishAt);
+ return result;
+}
