@@ -109,6 +109,10 @@ export default async function adminPage(context) {
             iconName: 'mail', title: '邮件模板与参与说明',
             description: '统一维护各类邮件正文、提醒与参与须知。',
             action: () => openMailSettings().catch(error => reportError(error, '设置暂时无法加载')),
+          }), actionRow({
+            iconName: 'clock', title: '明日活动提醒',
+            description: '配置前一天自动提醒时间与活动参与邮件。',
+            action: () => openMailSettings('participation-reminder').catch(error => reportError(error, '设置暂时无法加载')),
           })],
         }));
         groups.push(actionGroup({

@@ -7432,7 +7432,6 @@ server.listen(port, () => {
       // 参与提醒/报名通知只依赖活动与报名两张表；原先每 180 秒 read() 全量
       // 读 6~10 张表（实测约 13 秒），是前台目录请求变慢的主要来源之一。
       const data=await workflow.publicRead();
-      if(mailerStatus().configured){const messages=participationReminderMessages(data.events,data.registrations,process.env.PUBLIC_BASE_URL||'https://njuredcross.cn',Date.now(),recipientForBusinessRow);if(messages.length)decisionMail.enqueue(messages.map(m=>({kind:'participation',id:m.registrationId,requestAt:m.startAt})));}
       // Inventory is observational outside booking mutations; never changes registration history.
       if(process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true')await observer.dependency('background','reconcile',()=>reconcileRegistrationNotifications(data));
       await reconcileApprovalReminders();
@@ -7455,6 +7454,18 @@ server.listen(port, () => {
     void bloodWeekAutomation();
     // 一次 operations() 会全量读活动/报名/通知表并跑对账（实测单次约 13 秒）。原来每分钟一次，
     // 前台 detail/catalog 请求被后台挤到 4–12 秒。报名决策仍会即时入队，这里只负责兜底补偿。
+    // 每日 18:00 的提醒窗口只有一次：与 180 秒的对账轮分开，按一分钟探测，
+    // 由决策邮件队列、模板时间及 SMTP 幂等键共同去重。
+    let tomorrowReminderRunning=false;
+    const tomorrowReminder=async()=>{if(tomorrowReminderRunning||!mailerStatus().configured)return;tomorrowReminderRunning=true;try{
+      await withRequestBudget(()=>observer.dependency('background','deliver',async()=>{
+        const data=await (await getWorkflow()).publicRead();
+        const messages=participationReminderMessages(data.events,data.registrations,process.env.PUBLIC_BASE_URL||'https://njuredcross.cn',Date.now(),recipientForBusinessRow);
+        if(messages.length)decisionMail.enqueue(messages.map(m=>({kind:'participation',id:m.registrationId,requestAt:m.startAt})));
+        return messages.length;
+      }));
+    }catch{console.warn('Tomorrow activity reminders deferred');}finally{tomorrowReminderRunning=false;}};
+    const tomorrowReminderTimer=setInterval(()=>{if(backgroundGate.allow())void tomorrowReminder();},60_000);tomorrowReminderTimer.unref();void tomorrowReminder();
     const registrationTimer=setInterval(()=>{if(backgroundGate.allow())operations();},180_000);registrationTimer.unref();
     const finalHoursTimer=setInterval(()=>{if(backgroundGate.allow())queueFinalHoursMail();},60_000);finalHoursTimer.unref();queueFinalHoursMail();
     const hoursSyncTimer=setInterval(()=>{if(backgroundGate.allow())queueHoursSync();},60_000);hoursSyncTimer.unref();queueHoursSync();
@@ -7581,7 +7592,7 @@ server.listen(port, () => {
     // 单封 20MB 双向传输实测可达数分钟，放到 10 分钟，靠 running 标记防重入。
     const DIGEST_REQUEST_TIMEOUT_MS = 10 * 60_000;
     const digestTimer=setInterval(()=>{if(backgroundGate.allow())void withRequestBudget(outreachDigest,{timeoutMs:DIGEST_REQUEST_TIMEOUT_MS});},60_000);digestTimer.unref();
-    registerShutdownCleanup(server,()=>{clearInterval(vacancyTimer);clearInterval(activityTimer);clearInterval(registrationTimer);clearInterval(profileTimer);clearInterval(finalHoursTimer);clearInterval(hoursSyncTimer);clearInterval(bloodWeekTimer);clearInterval(digestTimer);});
+    registerShutdownCleanup(server,()=>{clearInterval(vacancyTimer);clearInterval(activityTimer);clearInterval(tomorrowReminderTimer);clearInterval(registrationTimer);clearInterval(profileTimer);clearInterval(finalHoursTimer);clearInterval(hoursSyncTimer);clearInterval(bloodWeekTimer);clearInterval(digestTimer);});
   }
 
   const warmthDeliveryHour = Number(process.env.WARMTH_DELIVERY_HOUR || 8);

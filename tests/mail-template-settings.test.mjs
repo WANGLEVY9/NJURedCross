@@ -72,12 +72,18 @@ test('reminders use previous calendar day 18:00 Beijing time, skip cancelled/sto
  assert.equal(get(event,registration,due-1).length,0);assert.equal(get().length,1);
  assert.equal(get(event,registration,Date.parse('2030-10-23T11:00:00+08:00')).length,0);
  for(const r of [{...registration,报名状态:'待筛选'},{...registration,报名状态:'已请假'},{...registration,请假状态:'待审批'},{...registration,邮箱:'someone@example.test'}])assert.equal(get(event,r).length,0);
- assert.equal(get({...event,状态:'停点'}).length,0);
+ assert.equal(get({...event,状态:'停点'}).length,1,'关闭报名的停点班次仍提醒已确认参与者');
+ const closed={...event,状态:'进行中',报名页配置:JSON.stringify({...JSON.parse(event['报名页配置']),registrationPaused:true})};
+ assert.equal(get(closed).length,1,'截止或暂停报名后仍提醒已确认参与者');
+ assert.equal(get({...event,状态:'已结束'}).length,0);
+ assert.equal(get({...event,状态:'已归档',报名页配置:JSON.stringify({workspaceRemoval:{action:'archive'}})}).length,0);
+ assert.equal(get({...event,报名页配置:JSON.stringify({rosterReview:{phase:'publishing'}})}).length,0);
  const later={...event,报名页配置:JSON.stringify({blood:{start:'2030-10-24T11:00:00+08:00'}})};
  assert.equal(get(later).length,0);assert.notEqual(get()[0].idempotencyKey,get(later,registration,due+86400000)[0].idempotencyKey);
  assert.equal(get()[0].templateVariables['姓名'],'合成同学');
  const child={...event,报名页配置:JSON.stringify({bookingMode:'grouped',parentActivityId:'parent',ordinary:{start:'2030-10-23T11:00:00+08:00'}})};assert.equal(get(child).length,1);
  const midnight={...event,报名页配置:JSON.stringify({ordinary:{start:'2031-01-01T00:30:00+08:00'}})};assert.equal(get(midnight,registration,Date.parse('2030-12-31T18:00:00+08:00')).length,1);
+ assert.equal(participationReminderMessages([event],[registration],origin,due,()=>'preferred@example.test')[0].to,'preferred@example.test');
 });
 
 test('encrypted reminder queue freezes rendered text and skips leave/started records without duplicate sends',async()=>{
@@ -94,6 +100,9 @@ test('encrypted reminder queue freezes rendered text and skips leave/started rec
   const secondItem={...item,id:second._id};worker.enqueue([secondItem]);await worker.drain();assert.equal(count,1);
   data.registrations[0]={...second,请假状态:'已批准',报名状态:'已请假'};time+=40000;await worker.drain();assert.equal(count,1);
   const third={...registration,_id:'row-three',报名ID:'registration-three'};data={events:[event],registrations:[third]};worker.enqueue([{...item,id:third._id}]);time=Date.parse(item.requestAt);await worker.drain();assert.equal(count,1);
-  worker.close();store.close();store=await openDecisionMailStore(path,{secret});assert.equal(store.info().sent,1);
+ const paused={...event,状态:'进行中',报名页配置:JSON.stringify({...JSON.parse(event['报名页配置']),registrationPaused:true})};
+ const fourth={...registration,_id:'row-four',报名ID:'registration-four'};data={events:[paused],registrations:[fourth]};
+ worker.enqueue([{...item,id:fourth._id}]);time=due;await worker.drain();assert.equal(count,2);
+ worker.close();store.close();store=await openDecisionMailStore(path,{secret});assert.equal(store.info().sent,2);
  }finally{worker?.close();store?.close();await rm(dir,{recursive:true,force:true});}
 });
