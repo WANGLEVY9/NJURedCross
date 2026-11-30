@@ -45,6 +45,21 @@ test('historical metadata changes allow current managers, retain ledgers and pro
  assert.equal(f.event['地点'],'历史更正地点');assert.equal(f.event['状态'],'已结束');assert.equal(f.event['申请版本'],version);
  assert.deepEqual(f.tables[WF.ledger],ledger);assert.equal(f.store.get('change-1').proposal.actor,'owner');
 });
+test('historical tag and metadata corrections retain per-request actor and field differences',async t=>{
+ const f=await fixture(t);f.event['状态']='已结束';
+ const schedule=[f.event['报名日期'],f.event['报名时段'],f.event['容量']];
+ await f.submit({活动名称:'补录名称',地点:'补录地点',工作内容:'补录工作',活动标签:'同伴教育'});await f.review();
+ assert.equal(JSON.parse(f.event['报名页配置']).activityTag,'同伴教育');
+ assert.deepEqual([f.event['报名日期'],f.event['报名时段'],f.event['容量']],schedule);
+ const context=await f.workflow.activityChanges.context(f.event._id,'manager');assert.equal(context.history.length,1);
+ assert.equal(context.history[0].proposal.actor,'owner');
+ assert.deepEqual(context.history[0].proposal.changes.find(c=>c.field==='活动标签'),{field:'活动标签',before:'',after:'同伴教育'});
+ await f.workflow.activityChanges.submit(f.event._id,{地点:'二次更正地点'},{actor:'manager',requestId:'change-2',expectedDigest:context.expectedDigest});
+ await f.workflow.activityChanges.review('change-2',{actor:'reviewer',version:1,decision:'approve'});
+ const history=(await f.workflow.activityChanges.context(f.event._id,'owner')).history;
+ assert.equal(history.length,2);assert.equal(history[0].proposal.actor,'manager');assert.equal(history[1].proposal.actor,'owner');
+ await assert.rejects(f.workflow.activityChanges.submit(f.event._id,{活动标签:'编造标签'},{actor:'owner',requestId:'bad-tag'}),{statusCode:400});
+});
 test('real workflow keeps the formal event unchanged until approval and signs the resulting revision', async t => {
   const f = await fixture(t), before = structuredClone(f.event);
   f.tables[WF.registrations].push({ _id: 'registration-1', 活动ID: f.event['活动ID'], 报名状态: '已确认', 学号: 'synthetic' });

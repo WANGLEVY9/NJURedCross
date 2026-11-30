@@ -5,6 +5,7 @@ import { button, field, notice, badge } from '../../ui/primitives.js';
 import { openDrawer, confirmAction } from '../../ui/overlay.js';
 import { protectDrawerDraft } from '../../ui/drawer-draft.js';
 import { activityChangePatch, isActivityChangeSupported } from '../../shared/activity-change.js';
+import {ACTIVITY_TAG_GROUPS} from '../../shared/activity-taxonomy.js';
 export { isActivityChangeSupported } from '../../shared/activity-change.js';
 
 const pathFor = event => `/api/volunteer/workflow/events/${encodeURIComponent(event._id || event['活动ID'])}/change-request`;
@@ -40,6 +41,7 @@ export function openActivityChangeDrawer({ event, registrations = [], onSaved = 
       if (result.result) renderEntry(result.result);
       else if (result.canSubmit && isActivityChangeSupported(result.event)) renderForm(result.event, result.expectedDigest);
       else body.replaceChildren(notice('当前活动或账号不支持提交变更，请联系活动负责人。', { tone: 'neutral' }));
+      if(result.history?.length)body.append(h('section',{class:'stack-3'},h('h3',{text:'最近100条已通过的信息修改'}),...result.history.map(entry=>h('article',{},h('p',{text:`修改人：${entry.proposal.actor} · 审核人：${entry.reviewer||'—'} · ${entry.updatedAt}`}),comparison(entry.proposal.changes)))));
     } catch (error) {
       if (!closed) body.replaceChildren(notice(error.message || '变更申请读取失败', { tone: 'warning' }), button({ label: '重新读取变更', onClick: () => load(id) }));
     }
@@ -89,7 +91,7 @@ export function openActivityChangeDrawer({ event, registrations = [], onSaved = 
   function renderForm(current, expectedDigest) {
     const config = JSON.parse(current['报名页配置'] || '{}'), hasRegistrations = registrations.length > 0;
     const controls = new Map();
-    const definitions = current['状态']==='已结束'?[['活动名称','text'],['地点','text'],['工作内容','text',true]]:[
+    const definitions = current['状态']==='已结束'?[['活动标签','text'],['活动名称','text'],['地点','text'],['工作内容','text',true]]:[
       ['活动名称', 'text'], ['地点', 'text'], ['容量', 'number'], ['工作内容', 'text', true], ['通知草稿', 'text', true],
       ...(config.window ? [['windowStart', 'datetime-local'], ['windowEnd', 'datetime-local']] : [['报名日期', 'date'], ['报名时段', 'text']]),
       ['服务时长', 'number'], ['培训时长', 'number'], ['交通时长', 'number'],
@@ -123,9 +125,9 @@ export function openActivityChangeDrawer({ event, registrations = [], onSaved = 
     submit.disabled = true;
     for (const [name, type, multiline] of definitions) {
       const scheduling = ['windowStart', 'windowEnd', '报名日期', '报名时段', '服务时长', '培训时长', '交通时长'].includes(name);
-      const value = name === 'windowStart' ? config.window.start.slice(0, 19) : name === 'windowEnd' ? config.window.end.slice(0, 19) : current[name] ?? '';
+      const value = name === '活动标签'?config.activityTag||'':name === 'windowStart' ? config.window.start.slice(0, 19) : name === 'windowEnd' ? config.window.end.slice(0, 19) : current[name] ?? '';
       const node = field({ label: name === 'windowStart' ? '活动开始时间' : name === 'windowEnd' ? '活动结束时间' : name,
-        value, type, multiline, rows: name === '通知草稿' ? 5 : 3, required: true });
+        value, type, multiline, rows: name === '通知草稿' ? 5 : 3, required: name!=='活动标签',...(name==='活动标签'?{options:[{value:'',label:'未分类'},...ACTIVITY_TAG_GROUPS.flatMap(group=>group.tags.map(tag=>({value:tag,label:`${group.name}／${tag}`}))),...(value&&!ACTIVITY_TAG_GROUPS.some(group=>group.tags.includes(value))?[{value,label:value}]:[])]}:{}) });
       if (type === 'number') { node.control.min = name === '容量' ? '1' : '0'; node.control.step = name === '容量' ? '1' : 'any'; }
       if (type === 'datetime-local') node.control.step = '1';
       node.control.disabled = hasRegistrations && scheduling;

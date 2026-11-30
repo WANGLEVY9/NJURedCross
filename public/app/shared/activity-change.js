@@ -7,7 +7,7 @@ export function isActivityChangeSupported(event) {
 }
 
 export function activityChangePatch(event, values) {
-  const fields = ['活动名称', '报名日期', '报名时段', '容量', '服务时长', '培训时长', '交通时长', '地点', '工作内容', '通知草稿'];
+  const fields = ['活动名称', '报名日期', '报名时段', '容量', '服务时长', '培训时长', '交通时长', '地点', '工作内容', '通知草稿',...(event['状态']==='已结束'?['活动标签']:[])];
   const next = { ...values };
   if (Object.hasOwn(values, 'windowStart') || Object.hasOwn(values, 'windowEnd')) {
     const normalize = value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? value + ':00' : value;
