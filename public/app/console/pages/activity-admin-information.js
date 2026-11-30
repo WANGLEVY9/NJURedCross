@@ -3,8 +3,10 @@ import {h} from '../../core/dom.js';
 import {field,button} from '../../ui/primitives.js';
 import {openDrawer} from '../../ui/overlay.js';
 import {reportError,notify} from '../../core/toast.js';
+import {openActivityChangeDrawer} from './activity-change-editor.js';
 
 export async function editAdminActivityInformation(event,onSaved=async()=>{}){
+ if(event['状态']==='已结束')return openActivityChangeDrawer({event,onSaved});
  const url=`/api/volunteer/workflow/events/${encodeURIComponent(event._id)}/admin-information`;
  let data;try{data=await request(url,{fresh:true});}catch(error){reportError(error,'活动信息加载失败');return;}const controls={};
  for(const [key,label] of [['name','活动名称'],['description','活动介绍'],['notice','报名通知'],['qqGroup','联系 QQ 群'],['invitation','入群邀请'],['notes','注意事项']])controls[key]=field({label,value:data.values[key]||'',required:key==='name',multiline:key!=='name'&&key!=='qqGroup',maxlength:key==='name'?200:10000});

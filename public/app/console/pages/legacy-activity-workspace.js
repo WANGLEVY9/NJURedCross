@@ -379,7 +379,7 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
   nestedEditor?.dispose?.();nestedEditor=null;service=null;
   const row=current(),state=stage(),c=config(row),controls=[button({label:'活动信息查看',onClick:openInformation}),...(scheduledSession(row)?[button({label:'项目总表',onClick:()=>openScheduleTotal(row)})]:[])];if(superAdmin)controls.push(button({label:'活动信息修改',onClick:()=>canEditMeta(row,{ledger:data.ledger})&&!data.registrations.length&&!c.positionPlan&&!c.parentActivityId&&!c.ordinary&&!c.blood?editInformation():editAdminActivityInformation(row,onChanged)}));
   if(!superAdmin&&canManage()&&['draft','approval','ready'].includes(state)&&!c.positionPlan&&!c.parentActivityId&&!c.ordinary&&!c.blood)controls.push(button({label:'活动信息修改',disabled:!canEditMeta(row,{ledger:data.ledger})||Boolean(data.registrations.length),onClick:editInformation}));
-  if(!superAdmin&&canManage()&&!scheduledSession(row)&&isActivityChangeSupported(row)&&!data.ledger.length&&!data.registrations.some(item=>item['报名状态']==='已签到'))controls.push(button({label:'活动信息修改',onClick:()=>openActivityChangeDrawer({event:row,registrations:data.registrations,onSaved:onChanged})}));
+  if(!superAdmin&&canManage()&&!scheduledSession(row)&&isActivityChangeSupported(row)&&(row['状态']==='已结束'||!data.ledger.length&&!data.registrations.some(item=>item['报名状态']==='已签到')))controls.push(button({label:'活动信息修改',onClick:()=>openActivityChangeDrawer({event:row,registrations:data.registrations,onSaved:onChanged})}));
   if(state==='approval')controls.push(...approvalActions());
   if(config(current()).source?.kind==='generated_blood')controls.push(button({label:'排班来源与模板',onClick:async()=>{
    const {openScheduleSource}=await import('./activity-schedule-source.js');

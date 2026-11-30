@@ -1,6 +1,7 @@
 export function isActivityChangeSupported(event) {
   let config;
   try { config = JSON.parse(event['报名页配置'] || '{}'); } catch { return false; }
+  if(event['状态']==='已结束')return config.source?.kind!=='generated_blood';
   return event['状态'] === '报名中' && !config.blood && !config.ordinary && !config.positionPlan && !config.parentActivityId
     && config.bookingMode !== 'grouped' && config.source?.kind !== 'generated_blood';
 }

@@ -304,7 +304,7 @@ export default async function activityWorkspacePage(context){
       const loadContent=async()=>(await request(`${base}/workspace-content`)).result;
       void Promise.all([request(`${base}/detail`),loadContent()]).then(([data,content])=>{
         if(disposed||sequence!==detailSequence)return;loading.remove();
-        editor=activityApprovalWorkspace({adminEditInformation:getSessionState().user?.role==='super_admin'?()=>editAdminActivityInformation(row.event,load):undefined,loadProjectPeopleOptions,event:data.events.find(e=>e._id===row.id),content,actionsNode:moreActions(row),loadContent,
+        editor=activityApprovalWorkspace({adminEditInformation:(getSessionState().user?.role==='super_admin'||row.stage==='已结束'&&row.event.approvalAccess?.canManageRegistration===true)?()=>editAdminActivityInformation(row.event,load):undefined,loadProjectPeopleOptions,event:data.events.find(e=>e._id===row.id),content,actionsNode:moreActions(row),loadContent,
           save:body=>request(`${base}/workspace-content`,{method:'PATCH',body}),
           mutate:(action,body)=>request(`${base}/${action}`,{method:'POST',body}),
           loadResponsibleOptions:async params=>(await request(`${root}/responsible-options?${new URLSearchParams(params)}`,{fresh:true})).options,
@@ -327,7 +327,7 @@ export default async function activityWorkspacePage(context){
         const base=`/api/volunteer/workflow/events/${encodeURIComponent(row.id)}`;
         const loadInformation=config(row.event).workspaceSubmission?async()=>(await request(`${base}/workspace-content`)).result:undefined;
         changed(data);
-        editor=activityRegistrationWorkspace({adminEditInformation:getSessionState().user?.role==='super_admin'?()=>editAdminActivityInformation(row.event,load):undefined,event:row.event,data,actionsNode:moreActions(row),reload,loadInformation,
+        editor=activityRegistrationWorkspace({adminEditInformation:(getSessionState().user?.role==='super_admin'||row.stage==='已结束'&&row.event.approvalAccess?.canManageRegistration===true)?()=>editAdminActivityInformation(row.event,load):undefined,event:row.event,data,actionsNode:moreActions(row),reload,loadInformation,
           decideLeave:(id,approved,reason)=>request(`/api/volunteer/workflow/registrations/${encodeURIComponent(id)}/${approved?'leave-approve':'leave-reject'}`,{method:'POST',body:{reason}}),
           editInformation:loadInformation?onSaved=>activityLiveInformation({loadProjectPeopleOptions,load:loadInformation,save:body=>request(`${base}/workspace-content`,{method:'PATCH',body}),loadResponsibleOptions:async params=>(await request(`${root}/responsible-options?${new URLSearchParams(params)}`,{fresh:true})).options,loadResponsibleProfile:async params=>(await request(`${root}/responsible-profile?${new URLSearchParams(params)}`,{fresh:true})).profile,onSaved}):undefined,
           // 一次取回整个项目全部场次的邮件状态，取代逐场次请求。
@@ -350,7 +350,7 @@ export default async function activityWorkspacePage(context){
       // auxiliary read only degrades the review pane, never the whole detail.
       void reload().then(data=>{
         if(disposed||sequence!==detailSequence)return;loading.remove();
-        editor=activityRunningWorkspace({adminEditInformation:getSessionState().user?.role==='super_admin'?()=>editAdminActivityInformation(row.event,load):undefined,event:data.events.find(event=>event._id===row.id)||row.event,data,actionsNode:moreActions(row),reload,loadReview,
+        editor=activityRunningWorkspace({adminEditInformation:(getSessionState().user?.role==='super_admin'||row.stage==='已结束'&&row.event.approvalAccess?.canManageRegistration===true)?()=>editAdminActivityInformation(row.event,load):undefined,event:data.events.find(event=>event._id===row.id)||row.event,data,actionsNode:moreActions(row),reload,loadReview,
           decideLeave:(id,approved,reason)=>request(`/api/volunteer/workflow/registrations/${encodeURIComponent(id)}/${approved?'leave-approve':'leave-reject'}`,{method:'POST',body:{reason}}),
           saveReview:body=>request(`${base}/running-review`,{method:'PATCH',body}),
           importFile:async body=>(await request(`${base}/running-import`,{method:'POST',body})).result,
@@ -376,7 +376,7 @@ export default async function activityWorkspacePage(context){
       const base=`/api/volunteer/workflow/events/${encodeURIComponent(row.id)}`,loadSheet=async options=>(await request(`${base}/final-hours`,options?.fresh?{fresh:true}:{})).result;
       void loadSheet().then(initial=>{
         if(disposed||sequence!==detailSequence)return;loading.remove();
-        editor=activityFinalHoursWorkspace({adminEditInformation:getSessionState().user?.role==='super_admin'?()=>editAdminActivityInformation(row.event,load):undefined,initial,load:loadSheet,actionsNode:moreActions(row),
+        editor=activityFinalHoursWorkspace({adminEditInformation:(getSessionState().user?.role==='super_admin'||row.stage==='已结束'&&row.event.approvalAccess?.canManageRegistration===true)?()=>editAdminActivityInformation(row.event,load):undefined,initial,load:loadSheet,actionsNode:moreActions(row),
           openPosting:getSessionState().user?.role==='super_admin'?()=>openHoursSync():null,
           postingAction:getSessionState().user?.role==='super_admin'?body=>request(`${base}/hours-posting`,{method:'POST',body}):null,
           save:body=>request(`${base}/final-hours`,{method:'PATCH',body}),exportFile:body=>request(`${base}/final-hours-export`,{method:'POST',body}),

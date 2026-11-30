@@ -9,6 +9,7 @@ async function fixture(t) {
   let sequence = 0;
   const state = { failedResponse: false, denyReviewer: false };
   const routing = {
+    async assertRegistrar(_,actor){if(!['owner','manager','reviewer','super'].includes(actor))throw Object.assign(Error('无权管理'),{statusCode:403});},
     assign: async () => ({ category: '博爱中心', reviewerId: 'reviewer', reviewerIds: ['reviewer'] }),
     async assertReviewer(_, actor) {
       if (state.denyReviewer || !['reviewer', 'super'].includes(actor)) throw Object.assign(new Error('非审核人'), { statusCode: 403 });
@@ -33,6 +34,17 @@ async function fixture(t) {
   const review = (extra = {}) => workflow.activityChanges.review('change-1', { actor: 'reviewer', version: 1, decision: 'approve', ...extra });
   return { workflow, store, tables, event, submit, review, state };
 }
+test('historical metadata changes allow current managers, retain ledgers and prohibit scheduling edits',async t=>{
+ const f=await fixture(t);f.event['状态']='已结束';
+ f.tables[WF.ledger].push({_id:'historical-hours',活动ID:f.event['活动ID'],服务时长:'3'});
+ const ledger=structuredClone(f.tables[WF.ledger]),version=f.event['申请版本'];
+ for(const actor of ['owner','manager','reviewer'])assert.equal((await f.workflow.activityChanges.context(f.event._id,actor)).canSubmit,true);
+ await assert.rejects(f.workflow.activityChanges.context(f.event._id,'stranger'),{statusCode:403});
+ await assert.rejects(f.submit({容量:'50'}),{statusCode:400});
+ await f.submit({地点:'历史更正地点'});await f.review();
+ assert.equal(f.event['地点'],'历史更正地点');assert.equal(f.event['状态'],'已结束');assert.equal(f.event['申请版本'],version);
+ assert.deepEqual(f.tables[WF.ledger],ledger);assert.equal(f.store.get('change-1').proposal.actor,'owner');
+});
 test('real workflow keeps the formal event unchanged until approval and signs the resulting revision', async t => {
   const f = await fixture(t), before = structuredClone(f.event);
   f.tables[WF.registrations].push({ _id: 'registration-1', 活动ID: f.event['活动ID'], 报名状态: '已确认', 学号: 'synthetic' });

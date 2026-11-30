@@ -89,7 +89,7 @@ export function openActivityChangeDrawer({ event, registrations = [], onSaved = 
   function renderForm(current, expectedDigest) {
     const config = JSON.parse(current['报名页配置'] || '{}'), hasRegistrations = registrations.length > 0;
     const controls = new Map();
-    const definitions = [
+    const definitions = current['状态']==='已结束'?[['活动名称','text'],['地点','text'],['工作内容','text',true]]:[
       ['活动名称', 'text'], ['地点', 'text'], ['容量', 'number'], ['工作内容', 'text', true], ['通知草稿', 'text', true],
       ...(config.window ? [['windowStart', 'datetime-local'], ['windowEnd', 'datetime-local']] : [['报名日期', 'date'], ['报名时段', 'text']]),
       ['服务时长', 'number'], ['培训时长', 'number'], ['交通时长', 'number'],
