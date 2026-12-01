@@ -150,6 +150,18 @@ test('a single activity draft sorts form rows and evidence together, previews th
   await assert.rejects(service.summaries.review(final, summary.id, approveSummary(summary)), { statusCode: 409 });
 });
 
+test('material that fails the final check returns to initial review without an activity summary first', async () => {
+  const { service, submit } = await setup(); const { request } = await submit();
+  const sent = (await service.review(initial, request.id, decision(request, 'initial-approve'))).request;
+  assert.equal(service.summaries.list(final).summaries.length, 0);
+  const back = (await service.review(final, sent.id, decision(sent, 'final-return', '发票抬头不符合要求'))).request;
+  assert.equal(back.status, 'initial_returned');
+  assert.equal(back.finalReview, null);
+  assert.equal(back.history.findLast(event => event.action === 'final-return').note, '发票抬头不符合要求');
+  const resent = (await service.review(initial, back.id, decision(back, 'initial-approve'))).request;
+  assert.equal(resent.status, 'final_pending');
+});
+
 test('missing campus, forged/incomplete ordering, and stale draft versions fail closed; return remains routed through initial', async () => {
   const { service, submit } = await setup(); const { request, input } = await submit();
   let activity = service.summaries.listActivities(final).activities[0];
