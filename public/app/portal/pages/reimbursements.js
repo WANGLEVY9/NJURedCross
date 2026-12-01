@@ -307,7 +307,16 @@ export default async function reimbursementsPage() {
       status.replaceChildren(receipt({ title: '申请已进入审核队列', rows: [['申请编号', result.request.code], ['当前状态', result.request.statusLabel]] }));
       announceMaterialChange('reimbursement-created');
       reset(); await loadMine();
-    } catch (error) { status.replaceChildren(notice(error.message, { tone: 'error', title: '申请未提交，填写内容已保留' })); }
+    } catch (error) {
+      // 5xx 与网络中断都可能是「已经写进去了，只是没等到响应」。这时候断言
+      // 「未提交」会诱导用户再点一次：幂等键能拦住同一份材料，但补充材料每次
+      // 都会换新 bundle，重复点击仍会多出一条待补充记录。
+      const uncertain = !(Number(error?.status) >= 400 && Number(error?.status) < 500);
+      status.replaceChildren(notice(error.message, { tone: 'error',
+        title: uncertain ? '提交结果待确认，填写内容已保留' : '申请未提交，填写内容已保留' }));
+      // 立刻回读一次：真的写进去了，这里就会出现刚才那条申请，用户不必靠猜。
+      loadMine().catch(() => {});
+    }
     finally { delete submit.dataset.loading; lock(false); renderFiles(); }
   }
   function invalidAssociations() {
