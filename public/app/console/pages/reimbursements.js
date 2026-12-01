@@ -33,7 +33,7 @@ export default async function reimbursementsPage() {
   const ledgerLink = button({ label: '总表与明细导出', variant: 'secondary', href: '/console/reimbursements/ledger' }); ledgerLink.hidden = true;
   const may = permission => workflow.permissions.includes(permission);
   const initialStage = item => ['pending', 'initial_returned'].includes(item.status);
-  const mayHandle = item => initialStage(item) && may('initial') || item.status === 'final_pending' && may('final') && !workflow.activityReview;
+  const mayHandle = item => initialStage(item) && may('initial') || item.status === 'final_pending' && may('final');
   const mayPay = item => workflow.paymentRegistration === true && may('payment') && item.paymentEligibility?.eligible;
   let linkedRequestOpened = false;
   const checks = createInvoiceChecks(api.analyze, { includeSupporting: true });
@@ -56,7 +56,7 @@ export default async function reimbursementsPage() {
       h('p', { class: 't-caption', ref: label => { checkLabels.set(item.bundle.id, label); label.textContent = invoiceCheckSummary(checks.get(item.bundle.id)); } })),
       h('b', { class: 'material-finance-row__amount', text: reimbursementAmount(item.amountCents) }),
       button({ label: mayHandle(item) ? item.status === 'final_pending' ? '复审材料' : '初审材料' : mayPay(item) ? '登记打款' : '查看记录', variant: mayHandle(item) || mayPay(item) ? 'secondary' : 'ghost',
-        ...(workflow.activityReview && item.status === 'final_pending' && may('final') ? { label: '活动终审', href: `/console/reimbursements/summary?activity=${encodeURIComponent(item.activityId)}` } : { onClick: () => mayPay(item) ? openPaymentRegistration(item, { onDone: () => data.reload() }) : openReview(item) }) }));
+        onClick: () => mayPay(item) ? openPaymentRegistration(item, { onDone: () => data.reload() }) : openReview(item) }));
     const activities = new Map();
     for (const item of items) {
       const key = item.activityId || '';
@@ -104,13 +104,17 @@ export default async function reimbursementsPage() {
     note.control.addEventListener('input', () => { note.setError(null); if (note.control.value.trim()) returnFeedback.hidden = true; });
     checked.control.addEventListener('change', () => checked.control.removeAttribute('aria-invalid'));
     let busy = false;
-    const approve = button({ label: workflow.version === 1 ? '审核通过' : finalStage ? '复审通过' : '初审通过并送复审', variant: 'primary', onClick: () => decide(true) });
+    const approve = workflow.activityReview && finalStage
+      ? button({ label: '前往活动终审', variant: 'primary', href: `/console/reimbursements/summary?activity=${encodeURIComponent(item.activityId)}` })
+      : button({ label: workflow.version === 1 ? '审核通过' : finalStage ? '复审通过' : '初审通过并送复审', variant: 'primary', onClick: () => decide(true) });
     const back = button({ label: workflow.version === 1 ? '退回补充' : finalStage ? '退回初审' : '退回申请人补充', variant: 'secondary', onClick: () => decide(false) });
     const decision = actionable ? h('div', { class: 'stack-4 material-review-decision' },
       materialSection(finalStage ? '复审核对' : '初审核对', ''),
       item.status === 'initial_returned' ? notice(`复审意见：${item.history.findLast(event => event.action === 'final-return')?.note || '请核查审核记录。'}`, { tone: 'warning' }) : null,
       checked, note, feedback,
-      h('p', { class: 't-caption', text: finalStage ? '通过后进入待打款；退回交由初审处理。' : workflow.activityReview ? '核对合并材料后可直接通过或退回，条目材料已自动整理。' : '先核对并生成本版材料，再送复审。生成材料不会自动送审。' })) : null;
+      h('p', { class: 't-caption', text: finalStage
+        ? workflow.activityReview ? '整批通过请在活动终审中完成；材料不合格可在此退回初审。' : '通过后进入待打款；退回交由初审处理。'
+        : workflow.activityReview ? '核对合并材料后可直接通过或退回，条目材料已自动整理。' : '先核对并生成本版材料，再送复审。生成材料不会自动送审。' })) : null;
     const drawer = openDrawer({ title: `报销材料 · ${item.code}`, width: 1050,
       body: [h('div', { class: 'material-finance-layout' }, detail, h('aside', { class: 'stack-5 material-review-sidebar' },
         materialSection('申请与审核', ''), editor?.node || requestInfo(item), decision))],
