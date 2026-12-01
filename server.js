@@ -333,8 +333,11 @@ const withBackgroundMaintenanceLock = await createWriteCoordinator(
   join(writeStateDir, 'background-maintenance-lock.sqlite'),
 );
 // 财务使用独立 Base 与独立表，与活动/报名表没有交集；大附件上传不应阻塞报名按钮。
+// 报销的单次写要合并 PDF、生成 Word 包并写事务日志，等待上限给到 60 秒：
+// 30 秒以内的排队失败会让申请人反复重试，而实际只是前面那条正在生成汇总。
 const withReimbursementWriteLock = await createWriteCoordinator(
   join(writeStateDir, 'write-lock-reimbursements.sqlite'),
+  { waitMs: 60_000 },
 );
 const morningPlazaSnapshotStore = await openMorningPlazaSnapshotStore(
   join(writeStateDir, 'morning-plaza-daily.sqlite'),
