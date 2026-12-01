@@ -24,6 +24,14 @@ import showcaseAdminPage from './showcase.js';
 import { protectDrawerDraft } from '../../ui/drawer-draft.js';
 import { memberPicker, memberLookupHint } from '../../ui/member-picker.js';
 import { makeThumbnail } from '../../core/image-thumb.js';
+import { fileRuleFor } from '../../shared/upload-limits.js';
+
+/**
+ * 这一行是不是压缩包（影像库自 2026-12-01 起收压缩包）。
+ * 压缩包没有预览图可压，「缺图回填」对它毫无意义——放着不管会为了压一张
+ * 不存在的缩略图去把整个包拉一遍。
+ */
+const isArchiveRow = (photo) => fileRuleFor(photo?.mimeType, photo?.filename)?.kind === 'archive';
 
 const CHANNELS = [
   { value: 'site', label: '平台页面' },
@@ -1801,6 +1809,8 @@ export default async function outreachPage(context, shell) {
   function queueThumbBackfill(photo) {
     const id = photo?.id;
     if (!id || thumbBackfilled.has(id) || thumbBackfillQueue.has(id)) return;
+    // 压缩包不排队：没有画面可压，排进去只会把整个包拉一遍。
+    if (isArchiveRow(photo)) return;
     thumbBackfillQueue.set(id, photo);
     drainThumbBackfill();
   }
@@ -1853,6 +1863,11 @@ export default async function outreachPage(context, shell) {
 
   /** 列表里的小图（44×33）与抽屉里的大图共用同一套「缺图回填」逻辑。 */
   function mediaThumb(photo, { large = false } = {}) {
+    const sizeClass = `media-thumb${large ? ' media-thumb--lg' : ''}`;
+    // 压缩包直接给占位图标：没有缩略图可看，也不去拉原包。
+    if (isArchiveRow(photo)) {
+      return h('span', { class: `${sizeClass} is-missing` }, icon('box', 'ico'));
+    }
     // 本次会话若已下过这张原图，后续渲染（抽屉、翻页回来）直接用它，不用再等一轮 404。
     const pendingPreview = thumbObjectUrls.get(photo.id);
     const img = h('img', {
@@ -1865,7 +1880,7 @@ export default async function outreachPage(context, shell) {
         'data-thumb-id': photo.id,
       },
     });
-    const holder = h('span', { class: `media-thumb${large ? ' media-thumb--lg' : ''}` }, img, icon('image', 'ico'));
+    const holder = h('span', { class: sizeClass }, img, icon('image', 'ico'));
     img.addEventListener('load', () => holder.classList.remove('is-missing'));
     img.addEventListener('error', () => {
       // 已经挂着本地预览还报错，说明不是缺图，别再排一次回填。
@@ -1886,11 +1901,11 @@ export default async function outreachPage(context, shell) {
         notify.warning('原图打开失败', error?.message || '请稍后重试。');
       }
     };
-    const openButton = button({ label: '查看原图', variant: 'ghost', size: 'sm', iconAfter: 'external', onClick: () => openOriginal(openButton) });
+    const openButton = button({ label: isArchiveRow(photo) ? '下载压缩包' : '查看原图', variant: 'ghost', size: 'sm', iconAfter: 'external', onClick: () => openOriginal(openButton) });
     return h('figure', { class: 'media-preview' },
       mediaThumb(photo, { large: true }),
       h('figcaption', { class: 'media-preview__bar' },
-        h('span', { class: 't-caption t-faint', text: '预览为压缩图，确认光影与构图建议看原图。' }),
+        h('span', { class: 't-caption t-faint', text: isArchiveRow(photo) ? '压缩包不支持在线预览，请下载后解压查看。' : '预览为压缩图，确认光影与构图建议看原图。' }),
         openButton));
   }
 
