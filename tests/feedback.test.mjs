@@ -564,3 +564,45 @@ test('schema readiness requires every declared text column', async () => {
     },
   }), false);
 });
+
+
+test('activity templates validate the selected activity, render readable answers and preserve the form on edit', async () => {
+  const base = syntheticBase();
+  const mail = [];
+  const ctx = context(base, {
+    getSession: () => ({username:'member'}),
+    getAccount: () => ({accountId:'ACC-member',emailVerified:true,email:'member@example.invalid'}),
+    resolveActivity: async id => ({id,name:'合成活动',feedbackTemplate:'ihl',recipients:[{email:'owner@example.invalid'}]}),
+    sendActivityMail: async message => {mail.push(message);return {ok:true};},
+  });
+  const url=new URL('http://localhost/api/public/feedback');
+  const payload={category:'活动',activityId:'workflow:one',template:'ihl',
+    answers:{memorable:'案例讨论',leastHelpful:'没有',learning:'三点所学',engagement:'能',suggestions:'增加互动'}};
+  const submit=body=>feedbackRoutes({method:'POST',body},null,url,ctx);
+  await assert.rejects(submit({...payload,template:'simple-rating',answers:{rating:5,suggestions:''}}),{statusCode:409});
+  await assert.rejects(submit({...payload,answers:{...payload.answers,unknown:'错误字段'}}),{statusCode:400});
+  assert.equal(base.appended.length,0);
+  assert.equal((await submit(payload)).status,201);
+  assert.match(mail[0].text,/案例讨论/);
+  assert.doesNotMatch(mail[0].text,/NJU-ACTIVITY-FEEDBACK/);
+  const mine=new URL(url+'/mine');
+  const {body:{feedbacks:[item]}}=await feedbackRoutes({method:'GET'},null,mine,ctx);
+  assert.equal(item.template,'ihl');
+  assert.deepEqual(item.answers,payload.answers);
+  assert.match(item.content,/案例讨论/);
+  const change=new URL(mine+'/'+item.id);
+  const update=body=>feedbackRoutes({method:'PATCH',body:{...body,expectedVersion:item.version}},null,change,ctx);
+  await assert.rejects(update({content:'覆盖原模板'}),{statusCode:400});
+  const edited=await update({template:item.template,answers:{...item.answers,suggestions:'补充实例'}});
+  assert.equal(edited.body.feedback.answers.suggestions,'补充实例');
+  await assert.rejects(update({template:item.template,answers:item.answers}),{statusCode:409});
+});
+
+test('ratings and short summaries require the expected fields', () => {
+  const input={category:'活动',activityId:'workflow:one'};
+  assert.deepEqual(normalizeFeedback({...input,template:'simple-rating',answers:{rating:5,suggestions:''}}).answers,{rating:5,suggestions:''});
+  assert.throws(()=>normalizeFeedback({...input,template:'simple-rating',answers:{rating:0,suggestions:''}}),/评分/);
+  const summary={experience:'现场引导',impressions:'流程清楚',learning:'团队协作',suggestions:'补充标识'};
+  assert.deepEqual(normalizeFeedback({...input,template:'short-summary',answers:summary}).answers,summary);
+  assert.throws(()=>normalizeFeedback({...input,template:'short-summary',answers:{...summary,learning:''}}),/收获/);
+});
