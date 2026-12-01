@@ -98,7 +98,7 @@ import * as njubox from './lib/events/njubox.js';
 import { summarizeVolunteerWorkflow, registrationReadiness, previewHoursEntry } from './lib/events/volunteer-workflow.js';
 import { projectWorkflowEvents, finishedSubmissionActivities } from './lib/events/public-workflow.js';
 import { reimbursementActivityCatalogue } from './lib/reimbursements/activity-catalogue.js';
-import { activityKind, activityRegion, categoryFacets } from './public/app/shared/activity-taxonomy.js';
+import { activityKind, activityRegion, categoryFacets, activityFeedbackTemplate } from './public/app/shared/activity-taxonomy.js';
 import { createWorkflow, WF } from './lib/events/workflow.js';
 import {createHoursSubmissionStore} from './lib/events/hours-submission-store.js';
 import { ORDINARY_GROUP_TABLE } from './lib/events/ordinary-groups.js';
@@ -3630,12 +3630,14 @@ function isPubliclyListed(project) {
 
 function publicEventProjection(project, sessions, registrations) {
   const eventId = String(project['活动ID'] || '');
+  const feedbackTemplate = activityFeedbackTemplate(project['活动标签'],project['活动反馈模板']);
   const related = registrations.filter((row) => String(row['活动ID'] || '') === eventId && row['报名状态'] !== '已取消');
   const capacity = Math.max(0, Math.floor(toFiniteNumber(project['容量'])));
   const confirmed = related.filter((row) => row['报名状态'] === '已确认').length;
   const waitlisted = related.filter((row) => row['报名状态'] === '候补').length;
   return {
     eventId,
+    ...(feedbackTemplate ? { feedbackTemplate } : {}),
     name: String(project['活动名称'] || '未命名活动'),
     type: String(project['活动类型'] || '公益活动'),
     description: String(project['活动简介'] || ''),
@@ -3836,6 +3838,7 @@ async function resolveFeedbackActivity(client, activityId) {
     id: activityId,
     name: choice.name,
     status: choice.status || selected.status,
+    feedbackTemplate: choice.feedbackTemplate,
     ...(choice.locations ? { locations: choice.locations } : {}),
     recipients,
   };

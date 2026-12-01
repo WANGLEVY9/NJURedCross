@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkflow, WF, workflowEventApproved, workflowApprovalHash } from '../lib/events/workflow.js';
+import { projectWorkflowEvents } from '../lib/events/public-workflow.js';
 import { createActivityChangeStore } from '../lib/events/activity-change-store.js';
 
 async function fixture(t) {
@@ -50,6 +51,7 @@ test('historical tag and metadata corrections retain per-request actor and field
  const schedule=[f.event['报名日期'],f.event['报名时段'],f.event['容量']];
  await f.submit({活动名称:'补录名称',地点:'补录地点',工作内容:'补录工作',活动标签:'同伴教育'});await f.review();
  assert.equal(JSON.parse(f.event['报名页配置']).activityTag,'同伴教育');
+ assert.equal(projectWorkflowEvents([f.event],[])[0]?.feedbackTemplate,'ihl');
  assert.deepEqual([f.event['报名日期'],f.event['报名时段'],f.event['容量']],schedule);
  const context=await f.workflow.activityChanges.context(f.event._id,'manager');assert.equal(context.history.length,1);
  assert.equal(context.history[0].proposal.actor,'owner');
@@ -148,4 +150,16 @@ test('server preview includes any regenerated notice before the owner submits', 
   assert.ok(result.changes.some(change => change.field === '通知草稿' && change.after.includes('新地点')));
   assert.equal(f.event['地点'], '原地点');
   assert.equal(f.store.active(f.event['活动ID']), null);
+});
+
+
+test('approved feedback template configuration is projected to the public activity form', async t => {
+ const f=await fixture(t);f.event['状态']='已结束';
+ await assert.rejects(f.submit({活动反馈模板:'arbitrary'}),{statusCode:400});
+ await f.submit({活动反馈模板:'short-summary'});
+ assert.equal(projectWorkflowEvents([f.event],[])[0]?.feedbackTemplate,undefined);
+ await f.review();
+ assert.equal(projectWorkflowEvents([f.event],[])[0]?.feedbackTemplate,'short-summary');
+ const context=await f.workflow.activityChanges.context(f.event._id,'owner');
+ assert.equal(context.event['活动反馈模板'],'short-summary');
 });
