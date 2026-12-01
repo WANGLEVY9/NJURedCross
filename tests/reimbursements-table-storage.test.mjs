@@ -83,18 +83,24 @@ test('lost journal ACK reconciles once; an unconfirmed publication fences furthe
   assert.equal(f.calls.length, count); assert.equal((await f.makeService().summaries.listActivities(owner)).activities[0].name, activity.name);
 });
 
-test('projection failure keeps accepted submission; retry repairs the same stable row without duplicating a request', async () => {
+test('projection failure still accepts the submission, and a hand-edited mirror row is rewritten from the journal', async () => {
   const f = reimbursementTableFixture(), service = f.makeService(); await service.summaries.saveActivity(final, activity);
   f.state.afterTable = f.tables.requests; f.state.hideTable = f.tables.requests;
-  await assert.rejects(claim(f, service), { code: 'reimbursement_projection_pending' });
-  assert.equal(f.rows.get(f.tables.requests).length, 1); f.state.afterTable = null; f.state.hideTable = null;
+  // 事务已经落库、回执也在；投影只是财务看的副本，不能把这次提交变成 5xx。
+  const accepted = await claim(f, service);
+  assert.equal(accepted.request.status, 'pending');
+  assert.equal(f.rows.get(f.tables.requests).length, 1);
+  assert.equal(f.state.pending, null, '不得留下会卡住后续写入的投影栅栏');
+  f.state.afterTable = null; f.state.hideTable = null;
   const requests = (await f.makeService().list(owner)).requests; assert.equal(requests.length, 1);
   // Another harmless write repairs mirrors by platform ID and preserves the accepted journal.
   await f.makeService().summaries.saveActivity(final, { ...activity, revision: 1 });
   assert.equal(f.rows.get(f.tables.requests).length, 1);
+  assert.equal(f.rows.get(f.tables.requests)[0]['报销金额'], 15);
+  // 财务直接在表里改了展示列（这里用金额示例）：下一次写入按事务覆盖回来，而不是报错。
   f.rows.get(f.tables.requests)[0]['报销金额'] = 999;
-  await assert.rejects(f.makeService().summaries.saveActivity(final, { ...activity, revision: 2 }), { code: 'reimbursement_projection_changed' });
-  assert.equal(f.rows.get(f.tables.requests)[0]['报销金额'], 999);
+  await f.makeService().summaries.saveActivity(final, { ...activity, revision: 2 });
+  assert.equal(f.rows.get(f.tables.requests)[0]['报销金额'], 15);
 });
 
 test('corrupt referenced chunks or files fail closed, while stale transactions cannot overwrite accepted versions', async () => {

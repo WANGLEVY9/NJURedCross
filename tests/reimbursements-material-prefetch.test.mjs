@@ -64,7 +64,7 @@ test('报销存储类失败给出可执行的提示而不是统一兜底', () =>
     reimbursement_box_save_failed: /材料上传到云盘失败；本次提交没有写入记录/,
     reimbursement_box_read_failed: /读取已存材料失败；本次提交没有写入记录/,
     reimbursement_journal_conflict: /正在被其他操作更新/,
-    reimbursement_projection_pending: /上一次写入还在核对中/,
+    reimbursement_projection_pending: /提交已记录，但财务展示表还没更新确认/,
     reimbursement_commit_unconfirmed: /请先核对「我的报销申请」/,
     paged_read_unavailable: /数据读取失败，本次操作没有执行/,
     incomplete_operational_data: /数据读取不完整/,
