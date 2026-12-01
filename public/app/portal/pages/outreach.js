@@ -15,7 +15,7 @@ import { OUTREACH_SLIDES } from '../plaza-slides.js';
 
 const CHANNELS = [
   { title: '投稿专栏', iconName: 'edit', description: '文字投稿与文创设计两个入口，同一页切换提交。', detail: '文字稿件 · 文创设计 · 笔名或实名', link: '/submit' },
-  { title: '影像作品', iconName: 'camera', description: '按中心与活动归档上传现场照片，支持批量整理与精选。', detail: '中心归档 · 留用标记 · 精选送审', link: '/photos' },
+  { title: '影像作品', iconName: 'camera', description: '按中心与活动归档上传现场照片，也可整包上传素材压缩包。', detail: '中心归档 · 压缩包整包 · 留用标记 · 精选送审', link: '/photos' },
   { title: '任务申领', iconName: 'sparkle', description: '认领宣传任务，按技能星级匹配心愿清单。', detail: '任务发布 · 心愿清单 · 星级匹配', link: '/tasks' },
   { title: '宣传展示', iconName: 'megaphone', description: '公众号推文与文创作品汇成一块公开展示墙。', detail: '公开可见 · 分组卡片 · 点击直达原文', link: '/showcase' },
 ];

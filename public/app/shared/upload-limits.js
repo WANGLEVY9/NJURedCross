@@ -25,7 +25,13 @@ export const SPREADSHEET_MIME_PATTERN = /^(application\/vnd\.openxmlformats-offi
 const BLOCKED_MIME = /^(?:text\/html|application\/(?:javascript|x-javascript|x-msdownload|x-msi|exe|java-archive|x-shockwave-flash)|image\/svg\+xml)/;
 
 const DOCUMENT_MIME = /^(?:application\/(?:msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document|vnd\.openxmlformats-officedocument\.presentationml\.presentation|vnd\.ms-powerpoint|vnd\.oasisfilenameisnotdefined|rtf|x-rtf))$/;
-const ARCHIVE_MIME = /^application\/(?:zip|x-7z-compressed|x-rar-compressed|x-tar|gzip|x-gzip)$/;
+/**
+ * 压缩包：除了标准 application/zip，还要覆盖浏览器与系统真实会报出来的变体——
+ * Windows 上的 Chrome / Edge 传 .zip 报的是 application/x-zip-compressed，
+ * .rar 在新版系统里是 application/vnd.rar，.tar.gz 有 x-compressed-tar 这种写法。
+ * 少收一个变体，用户看到的就是「这个文件类型不支持」。
+ */
+const ARCHIVE_MIME = /^application\/(?:zip|x-zip-compressed|x-7z-compressed|x-rar-compressed|vnd\.rar|x-tar|x-compressed-tar|gzip|x-gzip)$/;
 const DESIGN_MIME = /^(?:application\/postscript|image\/vnd\.adobe\.photoshop|application\/vnd\.adobe\.illustrator)$/;
 
 /** maxSize is per file; labels are user-facing and must stay in sync in both runtimes. */

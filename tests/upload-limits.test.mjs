@@ -24,6 +24,11 @@ test('常见文档、图片和压缩包按更大上限放行', () => {
     assert.ok(rule, `${name} 应受支持`);
     assert.equal(rule.maxSize, max, name);
   }
+  // 浏览器真实报出来的压缩包变体：Windows 上的 Chrome/Edge 传 .zip 是
+  // application/x-zip-compressed，新版系统里 .rar 是 application/vnd.rar。
+  for (const mime of ['application/x-zip-compressed', 'application/vnd.rar', 'application/x-compressed-tar']) {
+    assert.equal(fileRuleFor(mime, '素材.zip')?.kind, 'archive', `${mime} 应识别为压缩包`);
+  }
   assert.ok(DIRECT_UPLOAD_MAX_BYTES >= 500 * MB, '直传需要容纳最大文件档');
   assert.ok(RELAY_UPLOAD_MAX_BYTES <= 128 * MB, '中转不能超过 nginx 请求体上限');
 });
