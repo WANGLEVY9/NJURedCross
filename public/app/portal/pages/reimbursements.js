@@ -312,7 +312,9 @@ export default async function reimbursementsPage() {
       // 「未提交」会诱导用户再点一次：幂等键能拦住同一份材料，但补充材料每次
       // 都会换新 bundle，重复点击仍会多出一条待补充记录。
       const uncertain = !(Number(error?.status) >= 400 && Number(error?.status) < 500);
-      status.replaceChildren(notice(error.message, { tone: 'error',
+      // 5xx 带上错误码：报障时可以直接说出是哪一层，不必再靠猜「服务暂时不可用」。
+      const code = uncertain && error?.code ? `（错误码 ${error.code}）` : '';
+      status.replaceChildren(notice(`${error.message}${code}`, { tone: 'error',
         title: uncertain ? '提交结果待确认，填写内容已保留' : '申请未提交，填写内容已保留' }));
       // 立刻回读一次：真的写进去了，这里就会出现刚才那条申请，用户不必靠猜。
       loadMine().catch(() => {});

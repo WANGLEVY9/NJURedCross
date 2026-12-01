@@ -4,6 +4,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      diagnose:
+        description: 读取生产报销接口的最近失败行
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
   schedule:
     - cron: '17 21 * * *'
 permissions:
@@ -372,3 +378,45 @@ jobs:
             echo "### 公网只读冒烟（非阻塞）"
             echo "结果：${{ job.status }}。失败只告警，不影响已完成的发布；详见 production-deployment-receipt。"
           } >> "$GITHUB_STEP_SUMMARY"
+  diagnose:
+    name: Read production failure log
+    # 只在手动触发时运行：把生产 journald 里最近的报销接口失败行读回来。
+    # 仓库是公开的，因此只输出「时间 / 方法 / 路由 / 状态 / 错误类型」，
+    # 消息正文与任何像凭据的长串一律打码。
+    if: github.event_name == 'workflow_dispatch' && inputs.diagnose == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Prepare secure access
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_SSH_KEY" && test -n "$DEPLOY_HOST" && test -n "$DEPLOY_KNOWN_HOSTS"
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/njuredcross-deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+      - name: Read reimbursement failures
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "root@$DEPLOY_HOST" \
+            "journalctl -u njuredcross -u njuredcross.service --since '-7 days' --no-pager -o cat 2>/dev/null | grep -F '/api/reimbursements' | tail -n 200 || true" \
+            > /tmp/reimbursement-failures.txt
+          wc -l < /tmp/reimbursement-failures.txt
+          # 只保留 时间 / 方法 / 路由 / 状态 / 错误类型，其余打码。
+          sed -E 's/[A-Za-z0-9_+\/=-]{24,}/<masked>/g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+/<email>/g' /tmp/reimbursement-failures.txt \
+            | sed -E 's/^.*(API [A-Z]+ [^ ]+ -> [0-9]{3} [A-Za-z_]*).*$/\1/' | tail -n 120
+      - name: Read runtime health
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "root@$DEPLOY_HOST" \
+            "systemctl is-active njuredcross; date -u; uptime" || true
