@@ -289,14 +289,19 @@ export default async function reimbursementsPage() {
       submitFeedback.hidden = false; submitFeedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return;
     }
     lock(true); submit.dataset.loading = 'true';
+    let submitting = false;
     try {
       if (!bundle) {
-        status.replaceChildren(notice('正在上传材料，请稍候。', { tone: 'info' }));
+        status.replaceChildren();
+        submitHint.textContent = '正在上传和整理材料，请保留当前页面。';
         const data = await materialUploadForm(files, { typedUploads, revisionSource: resubmitContext, retainOnServer });
         const uploaded = await api.upload(data);
         if (disposed) return;
         bundle = uploaded.bundle;
       }
+      submitting = true;
+      status.replaceChildren();
+      submitHint.textContent = '材料已就绪，正在登记申请。';
       const result = await api.submit({ ...rules(), ...(resubmitContext ? { revision: resubmitContext.revision, stateVersion: resubmitContext.stateVersion } : {}), name: name.control.value.trim(), amount: amount.control.value.trim(),
         purpose: purpose.control.value.trim(), bundleId: bundle.id, idempotencyKey: key,
         ...(sharedPaymentAmount ? { sharedPaymentAmount } : {}),
@@ -305,19 +310,24 @@ export default async function reimbursementsPage() {
           ...(row.category.control.value === '火车票/高铁票' && row.rail.value() ? { railJourney: row.rail.value() } : {}) } : {}), label: row.label.control.value.trim(), amount: row.amount.control.value.trim(), note: row.note.control.value.trim() })) }, resubmitId);
       if (disposed) return;
       status.replaceChildren(receipt({ title: '申请已进入审核队列', rows: [['申请编号', result.request.code], ['当前状态', result.request.statusLabel]] }));
+      status.scrollIntoView({ block: 'nearest' });
       announceMaterialChange('reimbursement-created');
       reset(); await loadMine();
     } catch (error) {
       // 5xx 与网络中断都可能是「已经写进去了，只是没等到响应」。这时候断言
       // 「未提交」会诱导用户再点一次：幂等键能拦住同一份材料，但补充材料每次
       // 都会换新 bundle，重复点击仍会多出一条待补充记录。
-      const uncertain = !(Number(error?.status) >= 400 && Number(error?.status) < 500);
+      const uncertain = submitting && !(Number(error?.status) >= 400 && Number(error?.status) < 500);
       // 5xx 带上错误码：报障时可以直接说出是哪一层，不必再靠猜「服务暂时不可用」。
-      const code = uncertain && error?.code ? `（错误码 ${error.code}）` : '';
+      if (disposed) return;
+      const code = error?.code ? `（错误码 ${error.code}）` : '';
       status.replaceChildren(notice(`${error.message}${code}`, { tone: 'error',
-        title: uncertain ? '提交结果待确认，填写内容已保留' : '申请未提交，填写内容已保留' }));
+        title: !submitting ? '材料上传未完成，原件和表单已保留'
+          : uncertain ? '提交结果待确认，填写内容已保留' : '申请未提交，填写内容已保留' }));
+      status.scrollIntoView({ block: 'nearest' });
+      submitHint.textContent = bundle ? '材料已就绪。重试会沿用本次已上传的材料。' : '可核对材料后重试上传。';
       // 立刻回读一次：真的写进去了，这里就会出现刚才那条申请，用户不必靠猜。
-      loadMine().catch(() => {});
+      if (uncertain) loadMine().catch(() => {});
     }
     finally { delete submit.dataset.loading; lock(false); renderFiles(); }
   }

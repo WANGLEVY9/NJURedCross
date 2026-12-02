@@ -22,7 +22,7 @@ export default async function intakePage({ query = new URLSearchParams() } = {})
   const newMaterialActions = h('div', { class: 'stack-2', hidden: true });
   const applicationHint = h('p', { class: 't-caption', aria: { live: 'polite' } });
   const reference = field({ label: '来源 / 去向 / 核对说明', name: 'intakeReference', required: true, maxlength: 500 });
-  const photo = field({ label: '出库照片', name: 'movementPhoto', type: 'file', required: true, hint: '借用备货须拍照留痕。' });
+  const photo = field({ label: '出库照片', name: 'movementPhoto', type: 'file', required: true, hint: '上传 JPG、PNG 或 WebP，单张不超过 8 MB。' });
   photo.control.accept = 'image/jpeg,image/png,image/webp';
   const modeNotice = h('div', { class: 'material-mode-notice' });
   const status = h('div', { aria: { live: 'polite' } });
@@ -191,8 +191,9 @@ export default async function intakePage({ query = new URLSearchParams() } = {})
     if (returning() && count + missing > returnProgress(selected).outstanding) { quantity.setError('归还与损耗总数超过待核销件数'); return; }
     if (direction.control.value === 'out' && count > item.quantity) { quantity.setError('出库数量不能超过当前库存'); return; }
     if (!reference.control.value.trim()) { reference.setError('请填写来源、去向或核对说明'); reference.control.focus(); return; }
+    const isReturn = returning();
     const file = borrowing() ? photo.control.files[0] : null;
-    if (borrowing() && (!file || file.size > 8 * 1024 * 1024 || !/^image\/(jpeg|png|webp)$/.test(file.type))) { photo.setError('请上传不超过 8 MB 的 JPG、PNG 或 WebP 出库照片'); return; }
+    if (borrowing() && (!file?.size || file.size > 8 * 1024 * 1024 || !/^image\/(jpeg|png|webp)$/.test(file.type))) { photo.setError('请上传不超过 8 MB 的 JPG、PNG 或 WebP 出库照片'); return; }
     lock(true); status.replaceChildren();
     try {
       const label = reasonLabel();
@@ -213,9 +214,9 @@ export default async function intakePage({ query = new URLSearchParams() } = {})
       if (disposed) return;
       updateReasonAfterLoad();
       status.replaceChildren(receipt({ title: result.duplicate ? '本次登记已有记录，库存未重复变更' : `${label}已${schema.capabilities?.stockMovements?.mode === 'production' ? '' : '在本地'}登记`, rows: [
-        ['物资', name], ['登记数量', `${count} ${unit}`], ...(returning() ? [['损耗', `${missing} ${unit}`]] : []),
+        ['物资', name], ['登记数量', `${count} ${unit}`], ...(isReturn ? [['损耗', `${missing} ${unit}`]] : []),
         ['当前库存', `${result.item.quantity} ${unit}`], ['流水编号', result.flowId],
-        ...(selected ? [['借用状态', result.syncPending ? '待同步' : returning() ? count + missing === returnProgress(selected).outstanding ? '已归还' : '借出中（部分归还）' : '借出中']] : []),
+        ...(selected ? [['借用状态', result.syncPending ? '待同步' : isReturn ? count + missing === returnProgress(selected).outstanding ? '已归还' : '借出中（部分归还）' : '借出中']] : []),
         ...(result.syncPending ? [['申请同步', '流水已登记，请到共用台账重试同步，勿重复登记']] : [])] }));
       if (reloadError) status.append(notice('登记已完成，但记录列表刷新失败，请点击“刷新记录”，勿重复登记。', { tone: 'warning' }));
     } catch (error) { if (!disposed) status.replaceChildren(notice(error.message, { tone: 'error', title: '登记未完成，填写内容已保留' })); }

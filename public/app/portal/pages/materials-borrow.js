@@ -49,9 +49,11 @@ export default async function materialsBorrowPage() {
     if (!stockHint) return;
     const item = selectedItem();
     if (!item) {
+      quantityField.control.removeAttribute('max');
       stockHint.textContent = '请先选择物资种类，再填写借用数量。';
       return;
     }
+    quantityField.control.max = String(item.remaining);
     stockHint.textContent = item.remaining <= 0
       ? '该物资当前无库存，暂时无法借用。'
       : `当前剩余 ${item.remaining} ${item.unit} · 存放于 ${item.location}。${item.approvalMode === 'automatic' ? '马甲借用免人工审批，提交后自动通过，出库时登记实际数量。' : '提交后由管理员审批。'}`;
@@ -111,7 +113,8 @@ export default async function materialsBorrowPage() {
     quantityField = field({ label: '借用数量', name: 'quantity', type: 'number', min: 1, step: 1, value: '1', required: true });
     stockHint = h('p', { class: 't-caption t-muted', text: '请先选择物资种类，再填写借用数量。' });
 
-    materialField.control.addEventListener('change', updateStock);
+    materialField.control.addEventListener('change', () => { updateStock(); validateQuantity(); });
+    updateStock();
     quantityField.control.addEventListener('input', validateQuantity);
 
     formSlot.append(
@@ -141,7 +144,7 @@ export default async function materialsBorrowPage() {
   }
 
   async function submit() {
-    if (!eligible || disposed || !materialField || !quantityField) return;
+    if (!eligible || disposed || submitButton.disabled || !materialField || !quantityField) return;
     clear(submitError);
     for (const control of [materialField, quantityField, purposeField, nameField, studentIdField, emailField, borrowDateField, returnDateField]) if (control) control.setError(null);
 
@@ -157,7 +160,8 @@ export default async function materialsBorrowPage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailField.control.value.trim())) { emailField.setError('请填写有效的邮箱地址'); invalid = invalid || emailField; }
     const borrow = borrowDateField.control.value;
     const back = returnDateField.control.value;
-    if (borrow && back && back < borrow) { returnDateField.setError('归还日期不能早于借用日期'); invalid = invalid || returnDateField; }
+    if (!borrow || borrow < today) { borrowDateField.setError('请选择今天或之后的借用日期'); invalid ||= borrowDateField; }
+    if (!back || back < (borrow || today)) { returnDateField.setError('请选择归还日期，且不能早于借用日期'); invalid ||= returnDateField; }
     if (invalid) { shake(invalid); invalid.control.focus(); return; }
     if (!consent.control.checked) { shake(consent); notify.warning('需要你的确认', '请先确认借用与归还责任条款。'); return; }
 
@@ -176,6 +180,7 @@ export default async function materialsBorrowPage() {
         plannedReturnDate: returnDateField.control.value,
         consent: true,
       }));
+      if (disposed) return;
       notify.success('申请已提交', payload.message);
       announceMaterialChange();
       operationKey = crypto.randomUUID();
@@ -192,7 +197,7 @@ export default async function materialsBorrowPage() {
         }),
         h('div', { class: 'row-3 row-wrap' }, copyableCode(payload.request.code, { label: '复制申请编号' }), h('span', { class: 't-caption', text: payload.request.approvalMode === 'automatic' ? '无需等待人工审批，请联系物资管理员安排备货与领取。' : '请等待物资管理员审核，并核对领取安排。' })),
         notice('出库会拍照留痕，归还照片可选填，管理员核对实物后入账。请按约定时间归还。', { tone: 'neutral' }),
-        h('div', { class: 'row-3' }, button({ label: '返回物资广场', variant: 'secondary', href: '/materials' }), button({ label: '再借一批', variant: 'ghost', iconName: 'plus', onClick: () => buildForm() })),
+        h('div', { class: 'row-3' }, button({ label: '返回物资广场', variant: 'secondary', href: '/materials' }), button({ label: '再借一批', variant: 'ghost', iconName: 'plus', onClick: loadCatalog })),
       );
     } catch (error) {
       if (redirectIfAuthError(error)) return;
@@ -211,6 +216,7 @@ export default async function materialsBorrowPage() {
   }
 
   async function loadCatalog() {
+    formSlot.replaceChildren(notice('正在加载物资目录，请稍候。', { tone: 'info' }));
     try { catalog = await publicApi.materialCatalog(); } catch (error) {
       if (disposed) return;
       formSlot.replaceChildren(notice(`物资目录未加载：${error.message}`, { tone: 'error' }), button({ label: '重试', onClick: loadCatalog })); return;

@@ -26,14 +26,32 @@ test('the activity review page returns one request or the whole batch to initial
     await expect(page.getByRole('heading', { name: '活动终审', exact: true })).toBeVisible();
     const rows = page.locator('tr[data-summary-item]');
     await expect(rows).toHaveCount(2);
+    const profile = page.locator('.finance-activity-info');
+    await profile.locator('summary').click();
+    await expect(profile.getByText('活动终审退回验证', { exact: true })).toBeVisible();
+    expect((await profile.locator('dd').first().boundingBox()).width).toBeGreaterThan(120);
+    expect(await page.locator('.material-summary').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
     const row = rows.filter({ hasText: '甲物资' });
-    await row.getByRole('button', { name: '退回', exact: true }).click();
+    const secondRow = rows.filter({ hasText: '乙物资' });
+    await secondRow.getByRole('checkbox').uncheck();
+    await expect(page.getByRole('button', { name: '退回本批 1 笔申请', exact: true })).toBeVisible();
+    await page.locator('[name=summaryHandlerPhone]').fill('SYNTHETIC');
+    const amount = row.getByRole('spinbutton');
+    await amount.fill('7.50');
+    await page.getByRole('button', { name: '生成报销单和合并材料', exact: true }).click();
+    await expect(page.getByText('甲物资：核定金额有调整，请填写原因。', { exact: true })).toBeVisible();
+    await expect(row.getByRole('textbox')).toBeFocused();
+    await row.getByRole('button', { name: '退回初审', exact: true }).click();
+    await page.getByRole('button', { name: /^确认退回/ }).click();
+    await expect(page.getByText('请填写退回原因', { exact: true })).toBeVisible();
     await page.locator('[name="activityReturnNote"]').fill('发票抬头不符合要求');
     await page.getByRole('button', { name: /^确认退回/ }).click();
     await expect(rows).toHaveCount(1);
     await expect(page.locator('[name="activityReturnNote"]')).toHaveCount(0);
 
+    await expect(page.getByRole('button', { name: '退回所选申请', exact: true })).toBeDisabled();
+    await secondRow.getByRole('checkbox').check();
     await page.getByRole('button', { name: '退回本批 1 笔申请', exact: true }).click();
     await page.locator('[name="activityReturnNote"]').fill('整批材料需重做');
     await page.getByRole('button', { name: /^确认退回/ }).click();
@@ -43,5 +61,9 @@ test('the activity review page returns one request or the whole batch to initial
     const items = (await (await page.request.get(f.origin + '/api/reimbursements/finance')).json()).items;
     expect(items.filter(item => ['甲物资', '乙物资'].includes(item.label)).map(item => item.status)).toEqual(['initial_returned', 'initial_returned']);
     expect(errors).toEqual([]);
+    f.state.username = 'initial-suzhou';
+    await page.reload();
+    await expect(page.getByText('当前账号没有活动终审查看权限', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: '物资借用', exact: true })).toHaveCount(0);
   } finally { await f.close(); }
 });

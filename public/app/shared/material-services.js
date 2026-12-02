@@ -1,3 +1,4 @@
+import { hasPermission } from '../core/api.js';
 import { h, icon } from '../core/dom.js';
 
 /** Keep the four services in one small navigation row, without multiplying the global sidebar. */
@@ -9,7 +10,9 @@ export function materialServices(active, { console: admin = false } = {}) {
     ['venue', '场地借用', admin ? '/console/materials/rooms' : '/materials/rooms'],
   ];
   const icons = { loan: 'box', return: 'inbox', finance: 'file', venue: 'pin', intake: 'scan' };
-  return h('nav', { class: 'material-services', aria: { label: '物资服务' } }, ...items.map(([id, label, href]) => href
+  const available = admin ? items.filter(([id]) => id === active || (id === 'finance' ? hasPermission('finance') || hasPermission('materials') : hasPermission('materials'))) : items;
+  if (available.length < 2) return null;
+  return h('nav', { class: 'material-services', aria: { label: '物资服务' } }, ...available.map(([id, label, href]) => href
     ? h('a', { href, class: ['material-services__item', id === active ? 'is-active' : ''], aria: { current: id === active ? 'page' : null } },
       icon(icons[id], 'ico ico--sm'), h('span', { text: label }))
     : h('span', { class: 'material-services__item is-disabled', title: id === 'venue' ? '暂未开放' : '由管理人员操作' },

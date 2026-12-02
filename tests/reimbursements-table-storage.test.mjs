@@ -30,7 +30,10 @@ test('Table metadata plus Box objects restore two-stage reviews, materials, summ
   assert.equal((await service.list(owner)).requests[0].status, 'final_pending');
   assert.deepEqual((await service.attachment(owner, request.bundle.id, 0)).bytes, bytes);
   assert.equal((await service.analyze(final, request.bundle.id, 1)).cached, true);
+  const readsBeforeRetry = f.state.reads;
+  await assert.rejects(service.submit({ id: 'stranger' }, input), { statusCode: 404 });
   assert.equal((await service.submit(owner, input)).duplicate, true);
+  assert.equal(f.state.reads, readsBeforeRetry, 'ownership failures and replay receipts should not download Box objects');
   const approved = (await service.review(final, request.id, decision(pending, 'final-approve'))).request;
   const summaryBody = { activityId: activity.id, activityRevision: 1, selections: [{ requestId: request.id, revision: 1 }],
     form: { handlerName: '合成经办', handlerPhone: 'SYNTHETIC', fillDate: '2026-10-22' }, idempotencyKey: 'summary-one' };
