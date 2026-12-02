@@ -28,10 +28,10 @@ export default async function outreachPage() {
         ariaLabel: '宣传广场精选',
         slides: OUTREACH_SLIDES,
         copy: { title: '让热心被看见，让故事被记住', motto: '记录 · 表达 · 分享', description: '分享活动记录、影像与创意，\n一起记录红会的校园日常。' },
-        actions: [button({ label: '开始投稿', href: '/submit', variant: 'primary', iconName: 'plus' }), button({ label: '我的投稿', href: '/me?view=records', variant: 'secondary', iconName: 'file' })],
+        actions: [button({ label: '我要投稿', href: '/submit', variant: 'primary', iconName: 'plus' }), button({ label: '我的投稿', href: '/me?view=records', variant: 'secondary', iconName: 'file' })],
       }).node,
       h('section', { class: 'plaza-section', aria: { label: '选择板块' } },
-        h('div', { class: 'plaza-section__head' }, h('h2', { class: 't-h2', text: '你想做什么？' }), h('p', { class: 't-caption', text: '四个板块各自独立，点击直达。' })),
+        h('div', { class: 'plaza-section__head' }, h('h2', { class: 't-h2', text: '你想做什么？' }), h('p', { class: 't-caption', text: '四个板块各自独立，点击直达；投稿后可到会员中心查看审核进度。' })),
         h('div', { class: 'outreach-channels' }, ...CHANNELS.map((channel) =>
           h('a', { class: 'outreach-channel', href: channel.link },
             h('span', { class: 'outreach-channel__icon' }, icon(channel.iconName, 'ico ico--lg')),

@@ -167,6 +167,26 @@ test('API uses the session actor, verifies authority before identity resolution 
  await assert.rejects(workflowRoutes({method:'POST',headers:{}},null,new URL(`http://localhost/api/volunteer/workflow/events/${event._id}/hours-participants`),denied),{statusCode:403});assert.equal(resolved,0);
 });
 
+test('supplement directory search is authorized per event, not by a global role guard',async()=>{
+ const f=fixture(),event=(await f.w.read()).events[0];
+ let checked='';
+ const ctx={
+  getWorkflow:async()=>({...f.w,hoursSupplementDirectory:async(id,actor)=>{checked=`${id}:${actor}`;return {ok:true};}}),
+  requireConsoleAccess:()=>({username:'organizer',role:'platform_admin'}),
+  requirePortalSession:()=>({username:'organizer',role:'platform_admin'}),
+  requireCsrf:()=>true,
+  actor:()=>'organizer',
+  json:(_res,status,payload)=>({status,payload}),
+  getEventAuthority:undefined,
+  getDirectory:async()=>[{accountId:'member',username:'member',realName:'补录同学',studentId:'00123456',status:'启用'}],
+ };
+ const url=new URL(`http://localhost/api/volunteer/workflow/hours-supplement-directory?event=${event._id}&q=001234`);
+ const result=await workflowRoutes({method:'GET',headers:{}},null,url,ctx);
+ assert.equal(result.status,200);
+ assert.equal(checked,`${event._id}:organizer`);
+ assert.equal(result.payload.items[0].accountId,'member');
+});
+
 
 for(const workspace of [false,true])test(`actual service after rejection supplements hours without rewriting the original (${workspace?'workspace':'legacy'})`,async()=>{
  const f=fixture({workspace}),body=input('event');
