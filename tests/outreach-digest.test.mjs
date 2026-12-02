@@ -229,7 +229,7 @@ test('汇总文案：写明条数、栏目、环节与截止说明，且带控�
   const slot = digestSlot(new Date('2026-11-11T12:00:00.000Z'));
   const [recipient] = buildDigest({ rows: [pendingRow()], assignees: ASSIGNEES });
   const subject = digestSubject({ slot, count: recipient.items.length });
-  assert.match(subject, /【宣传待办·晚间汇总】1 条（11-11 20:00）/);
+  assert.match(subject, /【红会待办中心 · 宣传待办】晚间汇总 1 条（11-11 20:00）/);
 
   const text = digestMailText({ recipient, slot, baseUrl: 'https://njuredcross.cn/' });
   assert.ok(text.includes('王诺，你好：'));

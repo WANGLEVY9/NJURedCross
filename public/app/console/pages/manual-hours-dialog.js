@@ -27,14 +27,15 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
  const resultsBox=h('div',{class:'stack-2 hours-supplement-results'});
  const pickedBox=h('div',{class:'t-caption'});
  const email=field({label:'邮箱（可选）',value:draft?.email||'',maxlength:160,type:'email'});
+ const searchHint=h('p',{class:'t-caption',text:searchPeople?'可选择已注册且启用的平台成员；仅输入姓名或学号后将从平台目录检索。':'当前环境未接入人员目录，请手工填写姓名、学号与院系。'});
  const manualName=field({label:'姓名',required:true,value:draft?.name||'',maxlength:80});
  const manualStudent=field({label:'学号',required:true,value:draft?.studentId||'',maxlength:32});
  const manualDepartment=field({label:'院系',required:true,value:draft?.department||'',maxlength:120});
  // field() 返回的就是可挂载的节点本身（带 .control / .setError），没有 .node 子属性。
  const manualIdentity=h('div',{class:'activity-draft-grid',hidden:Boolean(searchPeople)},manualName,manualStudent,manualDepartment);
  function paintPicked(){
-  if(!searchPeople){pickedBox.replaceChildren(h('span',{text:'当前环境未接入人员目录，请手工填写姓名、学号与院系。'}));resultsBox.replaceChildren();return;}
-  pickedBox.replaceChildren(h('span',{text:picked?`已选：${picked.name} · ${picked.studentId} · ${picked.department||'院系未填'}`:'只能选择已注册平台的成员；未注册的人搜不到，也就无法补录。'}));
+  if(!searchPeople){pickedBox.replaceChildren();resultsBox.replaceChildren();return;}
+  pickedBox.replaceChildren(h('span',{class:picked?'hours-supplement-results__picked':'',text:picked?`已选：${picked.name} · ${picked.studentId} · ${picked.department||'院系未填'}`:'尚未选择成员；请从下方结果中点选。"已注册"指平台账号，姓名或学号至少输入 2 个字。'}));
   if(picked)resultsBox.replaceChildren();
  }
  function identityValue(){
@@ -44,15 +45,15 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
  async function runSearch(){
   if(!searchPeople)return;
   const query=searchInput.value.trim();
-  if(query.length<2){resultsBox.replaceChildren();return;}
+  if(query.length<2){resultsBox.replaceChildren(h('p',{class:'t-caption',text:'请至少输入 2 个字或数字再检索。'}));return;}
   resultsBox.replaceChildren(h('p',{class:'t-caption',text:'正在检索…'}));
   try{
    const items=await searchPeople(query);
    if(!Array.isArray(items)||!items.length){
-    resultsBox.replaceChildren(h('p',{class:'t-caption',text:'没有匹配的已注册成员。若本人尚未注册平台账号，请先完成注册后再补录。'}));
+    resultsBox.replaceChildren(h('p',{class:'t-caption',text:'没有匹配到已注册且启用的平台成员。请确认输入的姓名或学号与平台账号一致；未注册的人无法补录。'}));
     return;
    }
-   resultsBox.replaceChildren(...items.map(item=>button({label:`${item.name} · ${item.studentId}${item.department?` · ${item.department}`:''}`,size:'sm',variant:'ghost',onClick:()=>{
+    resultsBox.replaceChildren(...items.map(item=>button({label:`${item.name} · ${item.studentId}${item.department?` · ${item.department}`:''}`,size:'sm',variant:'ghost',onClick:()=>{
     picked={accountId:item.accountId,name:item.name,studentId:item.studentId,department:item.department||''};
     searchInput.value=`${picked.name}（${picked.studentId}）`;
     paintPicked();dirty=true;remember();
@@ -95,7 +96,7 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
   if(saving)return;
   const reconciling=Boolean(submitted);
   if(!submitted){
-   if(searchPeople&&!picked){feedback.replaceChildren(notice('请先搜索并选择一名已注册成员',{tone:'warning'}));searchInput.focus();return;}
+   if(searchPeople&&!picked){feedback.replaceChildren(notice('请从搜索结果中选择一名已注册且启用的平台成员，再添加人员。',{tone:'warning'}));searchInput.focus();return;}
    if(!searchPeople&&!Object.values({manualName,manualStudent,manualDepartment}).every(node=>node.control.reportValidity()))return;
    if(!positions.some(row=>row.id===position.control.value)){
     // 岗位是补录的核心归属：没选就不能提交，否则会默认记到某个岗位上。
@@ -128,7 +129,7 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
  const body=h('div',{class:'stack-3'},
   notice('补录人员会同步到活动报名总表，并保留人工核验依据；主席团确认后才计入导出表。',{tone:'neutral'}),
   feedback,
-  searchPeople?h('div',{class:'stack-2'},h('div',{class:'t-caption',text:'补录人员（必选）'}),searchInput,pickedBox,resultsBox):null,
+  searchPeople?h('div',{class:'stack-2'},h('div',{class:'t-caption',text:'补录人员（必选）'}),searchInput,searchHint,pickedBox,resultsBox):null,
   manualIdentity,email,
   position,detailsHost,reason,
   h('label',{},checked,' 已核对实际服务及补录依据'));

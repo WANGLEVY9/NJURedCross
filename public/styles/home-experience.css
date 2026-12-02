@@ -40,6 +40,8 @@
 .home-redesign .home-cranes__head { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 28px 32px 0; pointer-events: none; }
 .home-redesign .home-cranes__head .btn { pointer-events: auto; border-radius: 30px; color: var(--home-wine); border-color: var(--home-wine); background: #fffaf5; white-space: nowrap; }
 .home-redesign .home-cranes h1 { color: #96112d; font-family: var(--font-serif,serif); font-size: clamp(26px,2.5vw,38px); font-weight: 750; line-height: 1.25; margin: 0 0 5px; padding: 0 0 5px 16px; border-bottom: 1px solid color-mix(in srgb, #a61737 35%, transparent); }
+.home-redesign .home-service-links { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:0 0 24px; padding:14px 16px; border:1px solid #eddbd4; border-radius:14px; background:#fffaf670; }
+.home-redesign .home-service-links .btn { min-height:44px; }
 .home-redesign .home-cranes__head p { margin: 0; padding-left: 21px; font-size: 15px; color: #8a726a; }
 .home-redesign .home-cranes__sky { position: relative; height: 340px; margin-top: -8px; }
 .home-redesign .home-cranes__sky::before, .home-redesign .home-cranes__sky::after { content: ''; position: absolute; width: 75%; height: 53%; left: 10%; top: 22%; border: 1px dashed #e7bdb180; border-radius: 50%; transform: rotate(-12deg); pointer-events: none; }
@@ -117,6 +119,8 @@
   .home-redesign .home-cranes h1 { font-size: 24px; padding-left: 10px; }
   .home-redesign .home-cranes__head p { font-size: 12px; padding-left: 14px; }
   .home-redesign .home-cranes__head .btn { font-size: 12px; padding: 8px 10px; min-height: 36px; }
+  .home-redesign .home-service-links { margin-bottom:16px; padding:12px; }
+  .home-redesign .home-service-links .btn { flex:1 1 30%; }
   .home-redesign .home-cranes__sky { height: 290px; margin-top: 12px; }
   .home-redesign .home-crane { width: 70px; }
   .home-redesign .home-crane--5,.home-redesign .home-crane--10 { left: 76%; }

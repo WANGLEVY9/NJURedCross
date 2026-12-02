@@ -517,6 +517,10 @@ a.material-services__item:hover { background:var(--bg-sunken); color:var(--text-
   gap: var(--s1);
 }
 
+.hours-supplement-results { margin-top: var(--s1); }
+.hours-supplement-results .btn { text-align:left; white-space:normal; min-height:44px; }
+.hours-supplement-results__picked { color:var(--success, #23834b); font-weight:var(--fw-medium); overflow-wrap:anywhere; }
+
 .finance-workspace.finance-operations-surface > .pagehead .t-h1 {
   font-size: var(--fs-h1);
   line-height: var(--lh-snug);
