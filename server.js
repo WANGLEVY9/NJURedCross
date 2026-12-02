@@ -56,6 +56,7 @@ import { birthdayDeliveryQuota } from './lib/community/birthday-delivery.js';
 import { friendBlessingTarget, friendSchemaReady, assertFriendSchema, deliverFriendBlessings, shanghaiDate as friendDeliveryDate } from './lib/community/friend-blessings.js';
 import { birthdayRolloutConfig, inspectBirthdaySchema } from './lib/community/birthday-rollout.js';
 import { workflowMode } from './lib/events/workflow-mode.js';
+import { readVolunteerNotices } from './lib/events/notice-feed.js';
 import {participantDirectory} from './lib/events/participant-directory.js';
 import {buildActivityDigest} from './lib/events/activity-digest.js';
 import {hoursSheetNotification} from './lib/events/hours-sheet-mail.js';
@@ -3177,7 +3178,7 @@ async function buildCampaignRows(client) {
 async function getOutreachOverview(client, { notificationsOnly = false } = {}) {
   const [{ counts, rows: campaignRows }, notices, publications, assigneeRows, submissionRows] = await Promise.all([
     buildCampaignRows(client),
-    !notificationsOnly && volunteerBase ? getVolunteerBase().then(base => safeRows(base, process.env.SEATABLE_VOLUNTEER_NOTICE_TABLE || '报名通知')) : Promise.resolve([]),
+    !notificationsOnly && volunteerBase ? getVolunteerBase().then(base => readVolunteerNotices({ base, read: safeRows })).catch(() => []) : Promise.resolve([]),
     readOutreachPublications(client),
     readOutreachAssignees(client).catch(() => []),
     readOutreachSubmissionRows(client),
