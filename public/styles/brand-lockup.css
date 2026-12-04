@@ -1,11 +1,26 @@
-/* Shared official brand lockup. The emblem stays intact; only type is unified. */
+/* The society wordmark is the OFL Zhi Mang Xing subset already shipped for the
+   activity plaza (public/assets/fonts/events/wordmark.woff2). It covers exactly
+   the eight characters in the name, so the header downloads ~3 KB instead of a
+   full CJK face. Declared here rather than in events-fonts.css because the brand
+   lockup appears on every surface, while that sheet also carries the 350 KB
+   plaza UI shards. */
+@font-face {
+  font-family: "NJU Wordmark";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/fonts/events/wordmark.woff2?v=c61c53a14843ca39c78330220323a32c709180348c7c34a7b87ce3f852e3c23d") format("woff2");
+}
+
+/* Shared official brand lockup. The emblem stays intact; the society name is set
+   in its running-script wordmark with the full English name as a serif subline. */
 .brand-lockup {
-  --brand-lockup-emblem: 44px;
-  --brand-lockup-cn: 17px;
-  --brand-lockup-en: 11px;
+  --brand-lockup-emblem: 52px;
+  --brand-lockup-cn: 27px;
+  --brand-lockup-en: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   color: var(--text-primary);
   text-decoration: none;
@@ -22,7 +37,7 @@
 
 .brand-lockup__text {
   display: grid;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
   line-height: 1.12;
 }
@@ -31,11 +46,11 @@
   min-width: 0;
   overflow: hidden;
   color: var(--brand-crimson-deep, #a3132a);
-  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-family: "NJU Wordmark", "STXingkai", "KaiTi", "Kaiti SC", cursive;
   font-size: var(--brand-lockup-cn);
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.16;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -43,42 +58,45 @@
 .brand-lockup__en {
   min-width: 0;
   overflow: hidden;
-  color: var(--text-secondary);
-  font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif; /* impeccable-disable-line overused-font */
+  color: var(--brand-crimson-deep, #a3132a);
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
   font-size: var(--brand-lockup-en);
-  font-weight: 600;
-  letter-spacing: 0.055em;
-  line-height: 1.2;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  line-height: 1.25;
   text-overflow: ellipsis;
-  text-transform: none;
   white-space: nowrap;
 }
 
 .brand-lockup--compact {
-  --brand-lockup-emblem: 36px;
-  --brand-lockup-cn: 15px;
-  --brand-lockup-en: 10px;
-  gap: 8px;
+  --brand-lockup-emblem: 40px;
+  --brand-lockup-cn: 21px;
+  --brand-lockup-en: 9px;
+  gap: 10px;
 }
 
-/* Console uses the same mark at a denser scale, never a separate wordmark. */
+/* Console uses the same mark at a denser scale, never a separate wordmark. The
+   rail is only ~165px wide once the emblem and gutters are taken, so the English
+   subline wraps instead of being cut off mid-word. */
 .console .brand-lockup {
-  --brand-lockup-emblem: 40px;
-  --brand-lockup-cn: 14px;
-  --brand-lockup-en: 10px;
-  gap: 8px;
+  --brand-lockup-emblem: 38px;
+  --brand-lockup-cn: 18px;
+  --brand-lockup-en: 9px;
+  gap: 9px;
 }
 
 .console .brand-lockup__cn { color: var(--text-primary); }
+.console .brand-lockup__en { color: var(--text-secondary); white-space: normal; }
 
 .gate__brand.brand-lockup,
 .development-gate__brand.brand-lockup {
-  --brand-lockup-emblem: 40px;
-  --brand-lockup-cn: 17px;
-  --brand-lockup-en: 11px;
+  --brand-lockup-emblem: 44px;
+  --brand-lockup-cn: 24px;
+  --brand-lockup-en: 10px;
 }
 
 @media (max-width: 640px) {
-  .brand-lockup { --brand-lockup-emblem: 36px; --brand-lockup-cn: 15px; --brand-lockup-en: 10px; }
-  .console .brand-lockup { --brand-lockup-emblem: 36px; --brand-lockup-cn: 14px; --brand-lockup-en: 10px; }
+  .brand-lockup { --brand-lockup-emblem: 40px; --brand-lockup-cn: 21px; --brand-lockup-en: 9px; gap: 9px; }
+  .console .brand-lockup { --brand-lockup-emblem: 36px; --brand-lockup-cn: 17px; --brand-lockup-en: 9px; }
 }

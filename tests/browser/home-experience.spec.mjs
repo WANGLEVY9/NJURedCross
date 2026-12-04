@@ -15,7 +15,7 @@ test('carousel changes image and opens the corresponding supplied article', asyn
   await expect(banner.getByRole('button', { name: '播放轮播' })).toBeVisible();
 });
 
-test('home carousel crossfades into the page background without darkening photo edges', async ({ page }) => {
+test('home carousel crossfades without an overlay washing out the photo edges', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.route('**/mmbiz.qpic.cn/**', route => route.fulfill({
     contentType: 'image/svg+xml',
@@ -26,17 +26,22 @@ test('home carousel crossfades into the page background without darkening photo 
   const stage = banner.locator('.home-banner__stage');
   await expect(stage.locator('.home-banner__frame')).toHaveCount(1);
 
+  // 舞台不再叠一层向页面底色淡出的遮罩：那层遮罩会把照片的上下缘洗成纸色，
+  // 正是「图片顶部被遮蔽」的来源。照片必须自己撑满舞台的上下缘。
   const edge = await stage.evaluate(node => {
     const style = getComputedStyle(node, '::after');
+    const image = node.querySelector('.home-banner__frame img');
+    const stageBox = node.getBoundingClientRect();
+    const imageBox = image ? image.getBoundingClientRect() : null;
     return {
       background: style.backgroundImage,
-      backgroundColour: getComputedStyle(node).backgroundColor,
       shadow: style.boxShadow,
+      fills: imageBox ? Math.round(stageBox.top) === Math.round(imageBox.top) && Math.round(stageBox.bottom) === Math.round(imageBox.bottom) : false,
     };
   });
-  expect(edge.background).toContain('linear-gradient');
-  expect(edge.background.match(/rgb\([^)]+\)/)?.[0]).toBe(edge.backgroundColour);
+  expect(edge.background).toBe('none');
   expect(edge.shadow).toBe('none');
+  expect(edge.fills).toBe(true);
 
   await banner.getByRole('button', { name: '下一张图片' }).click();
   await expect.poll(() => stage.locator('.home-banner__frame').count()).toBeGreaterThan(1);

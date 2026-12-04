@@ -14,36 +14,46 @@
 .events-page .btn--primary:hover {background:var(--action-primary-hover);}
 .events-page :is(button,a):focus-visible {outline:3px solid var(--plaza-red);outline-offset:4px;}
 /* Copy and photograph sit in separate grid tracks, so the carousel arrows can be
-   pinned to the photograph's own edge and can never drift onto the copy. */
-.events-hero {position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,46%) minmax(0,54%);align-items:stretch;min-height:320px;margin:0 -36px;overflow:hidden;}
-.events-hero__copy {grid-column:1;grid-row:1;position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;width:auto;min-width:0;padding:55px 50px;pointer-events:none;}
+   pinned to the photograph's own edge and can never drift onto the copy. The
+   copy track is 40% so the photograph starts where the reading column's own
+   gutter ends instead of leaving a wide blank band in the middle of the hero.
+   The hero bleeds by exactly the frame's gutter, so that gutter is re-applied as
+   the hero's own inline-start padding: the headline then shares the reading
+   column's left edge instead of floating in from it. */
+.events-hero {position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);align-items:stretch;min-height:320px;margin:0 -36px;padding-inline-start:36px;overflow:hidden;}
+.events-hero__copy {grid-column:1;grid-row:1;position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;width:auto;min-width:0;padding:55px 50px 55px 0;pointer-events:none;}
 .events-hero__copy a {pointer-events:auto;}
 .events-hero__eyebrow {font-size:13px;color:var(--plaza-red);letter-spacing:.18em;margin:0 0 10px;}
-.events-hero h1 {font-family:var(--plaza-serif);font-weight:800;font-size:clamp(30px,3vw,42px);line-height:1.28;letter-spacing:-.02em;color:var(--plaza-deep);margin:0;text-wrap:balance;overflow-wrap:anywhere;}
-.events-hero__motto {font-family:var(--plaza-serif);font-size:20px;letter-spacing:.2em;color:var(--plaza-deep);margin:4px 0 12px;}
+.events-hero h1 {font-family:var(--plaza-serif);font-weight:800;font-size:clamp(32px,4.1vw,54px);line-height:1.24;letter-spacing:-.02em;color:var(--plaza-deep);margin:0;text-wrap:balance;overflow-wrap:anywhere;}
+.events-hero__motto {font-family:var(--plaza-serif);font-size:20px;letter-spacing:.2em;color:var(--plaza-deep);margin:6px 0 12px;}
 .events-hero__description {white-space:pre-line;color:#4d5965;font-size:16px;line-height:1.55;margin:0 0 16px;}
 .events-hero__copy .btn {padding:9px 22px;font-size:15px;}
 /* `inset` and `width` must be reset explicitly: components.css still positions the
    photograph absolutely and narrows the copy to 60%, and both would survive the
    switch to grid tracks. The image is taken out of flow so its 3:2 intrinsic ratio
-   cannot dictate the hero's height. */
-.events-hero__art {grid-column:2;grid-row:1;position:relative;inset:auto;z-index:-2;overflow:hidden;background:var(--plaza-paper);}
+   cannot dictate the hero's height. `z-index: 0` lifts the photograph above the
+   decorative layers (light field, page art, hero scrim), which all sit at -1 and
+   used to be painted across the picture. */
+.events-hero__art {grid-column:2;grid-row:1;position:relative;inset:auto;z-index:0;overflow:hidden;background:var(--plaza-paper);}
 .events-hero__art>img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--hero-position,center);background:var(--plaza-paper);}
+/* Only the photograph's leading edge is feathered into the paper. The top and
+   bottom stay hard so nothing covers the picture's own frame. */
 .events-hero__art::after {
   content:'';
   position:absolute;
   inset:0;
   pointer-events:none;
-  background:linear-gradient(0deg,var(--plaza-paper) 0%,color-mix(in srgb,var(--plaza-paper) 92%,transparent) .5%,transparent 2%,transparent 98%,color-mix(in srgb,var(--plaza-paper) 92%,transparent) 99.5%,var(--plaza-paper) 100%);
+  background:linear-gradient(90deg,var(--plaza-paper) 0%,color-mix(in srgb,var(--plaza-paper) 55%,transparent) 4%,transparent 11%);
 }
 .events-hero__missing {position:absolute;left:16px;bottom:16px;z-index:1;margin:0;padding:6px 10px;border-radius:8px;background:rgba(23,18,14,.62);color:#fff;font-size:13px;line-height:1.4;}
-/* The copy track is already paper, so the scrim only softens the photograph's
-   leading edge; it no longer has to wash out the whole frame to keep the
-   headline readable. */
-.events-hero::after {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--plaza-paper) 0%,var(--plaza-paper) 42%,#fcf9f5d9 47%,#fcf9f573 52%,transparent 58%);pointer-events:none;}
 /* 照片就位前：暖纸渐变 + 会徽水印的品牌化占位，保持轮播结构完整。 */
 .events-hero__placeholder {height:100%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;overflow:hidden;
  background:radial-gradient(ellipse at 68% 22%,#fbe4d2 0%,#f5d6c1 42%,#eccdba 74%,#e3c3ae 100%);}
+/* The page-art ornament layer is anchored to the right half of its host, which in
+   the plaza hero is exactly where the photograph lives: its plane, ornaments and
+   axis all used to be drawn across the picture. The hero already carries its own
+   light field, so the layer is dropped here rather than re-anchored. */
+.events-hero > .page-art {display:none;}
 .events-hero__placeholder::before {content:'';position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(circle at 16% 84%,#ffffff59,transparent 40%),radial-gradient(circle at 86% 10%,#ffffff6b,transparent 36%),
   repeating-linear-gradient(45deg,#b50b300d 0 16px,transparent 16px 32px);}
@@ -146,8 +156,8 @@
 body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;overflow:auto;}
 .plaza-example-header {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 4%;background:#fff9;}.plaza-example-brand {display:flex;align-items:center;gap:12px;color:#a10b27;font-family:var(--plaza-serif);font-size:22px;font-weight:700;text-decoration:none;}.plaza-example-brand img {border-radius:50%;width:46px;height:46px;}.plaza-example-brand small {display:block;font:10px Georgia,serif;letter-spacing:.04em;margin-top:5px;}.plaza-example-header nav {display:flex;gap:25px;font-size:14px;}.plaza-example-header nav a {text-decoration:none;color:#493a36;}.plaza-example-header nav a[aria-current] {color:#b50b30;border-bottom:2px solid;padding-bottom:10px;}.plaza-example-footer {padding:28px;text-align:center;color:#817775;font-size:12px;}
 .plaza-example .discovery-filters label {display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--plaza-muted);}.plaza-example :is(input,select) {font:inherit;padding:10px 12px;border:1px solid var(--plaza-line);border-radius:8px;background:white;color:var(--plaza-ink);min-width:0;}.plaza-example input {width:100%;}.plaza-example .example-search {flex:1;min-width:190px;}.plaza-example .example-layout {display:grid;gap:16px;}.plaza-example .event-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-@media(max-width:900px) {.events-hero__copy {padding:24px 20px 24px 24px;}.events-hero__controls {right:14px;bottom:12px;}.events-guide {align-items:flex-start;flex-direction:column;}.events-guide ol {width:100%;gap:12px;}.plaza-example-header nav {gap:14px;font-size:12px;}.plaza-example-header nav a:nth-child(n+4) {display:none;}}
-@media(max-width:640px) {.portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {padding:0 16px 24px;gap:16px;}.events-hero {margin:0 -16px;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:188px auto;}.events-hero::after {background:none;}.events-hero__art {grid-column:1;grid-row:1;}.events-hero__copy {grid-column:1;grid-row:2;padding:18px 20px 22px;}.events-hero h1 {font-size:30px;}.events-hero__eyebrow {font-size:11px;margin-bottom:8px;}.events-hero__motto {font-size:18px;margin:4px 0 10px;}.events-hero__description {font-size:15px;margin-bottom:14px;}.events-hero__placeholder {justify-content:flex-start;padding-top:25px;gap:10px;}.events-hero__placeholder img {width:50px;height:50px;}.events-hero__placeholder>span {font-size:20px;}.events-hero__arrow {grid-column:1;grid-row:1;width:36px;height:36px;margin:0;}.events-hero__arrow--prev {justify-self:start;margin-left:10px;}.events-hero__arrow--next {justify-self:end;margin-right:10px;}.events-hero__controls {position:relative;bottom:auto;right:auto;grid-column:1;grid-row:1;align-self:end;justify-self:end;margin:0 10px 8px 0;}.events-categories {gap:8px;}.events-category {padding:10px 2px 8px;}.events-category strong {font-size:13px;}.events-category>span:last-child {font-size:10px;}.events-category .activity-emblem {width:40px;height:40px;}.portal .events-page .discovery-results .event-list,.plaza-example .event-list {grid-template-columns:1fr;}.portal .events-page .event-row.event-row--category {grid-template-columns:68px minmax(0,1fr);gap:4px 12px;}.portal .events-page .event-row--category .event-row__date {width:68px;}.portal .events-page .event-row--category .event-row__body h3 {font-size:17px;}.events-guide ol {grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}.plaza-example-header {padding:14px 16px;}.plaza-example-brand {font-size:17px;}.plaza-example-header nav {display:none;}}
+@media(max-width:900px) {.events-hero__copy {padding:24px 20px 24px 0;}.events-hero__controls {right:14px;bottom:12px;}.events-guide {align-items:flex-start;flex-direction:column;}.events-guide ol {width:100%;gap:12px;}.plaza-example-header nav {gap:14px;font-size:12px;}.plaza-example-header nav a:nth-child(n+4) {display:none;}}
+@media(max-width:640px) {.portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {padding:0 16px 24px;gap:16px;}.events-hero {margin:0 -16px;padding-inline-start:0;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:188px auto;}.events-hero__art {grid-column:1;grid-row:1;}.events-hero__art::after {background:none;}.events-hero__copy {grid-column:1;grid-row:2;padding:18px 20px 22px 16px;}.events-hero h1 {font-size:30px;}.events-hero__eyebrow {font-size:11px;margin-bottom:8px;}.events-hero__motto {font-size:18px;margin:4px 0 10px;}.events-hero__description {font-size:15px;margin-bottom:14px;}.events-hero__placeholder {justify-content:flex-start;padding-top:25px;gap:10px;}.events-hero__placeholder img {width:50px;height:50px;}.events-hero__placeholder>span {font-size:20px;}.events-hero__arrow {grid-column:1;grid-row:1;width:36px;height:36px;margin:0;}.events-hero__arrow--prev {justify-self:start;margin-left:10px;}.events-hero__arrow--next {justify-self:end;margin-right:10px;}.events-hero__controls {position:relative;bottom:auto;right:auto;grid-column:1;grid-row:1;align-self:end;justify-self:end;margin:0 10px 8px 0;}.events-categories {gap:8px;}.events-category {padding:10px 2px 8px;}.events-category strong {font-size:13px;}.events-category>span:last-child {font-size:10px;}.events-category .activity-emblem {width:40px;height:40px;}.portal .events-page .discovery-results .event-list,.plaza-example .event-list {grid-template-columns:1fr;}.portal .events-page .event-row.event-row--category {grid-template-columns:68px minmax(0,1fr);gap:4px 12px;}.portal .events-page .event-row--category .event-row__date {width:68px;}.portal .events-page .event-row--category .event-row__body h3 {font-size:17px;}.events-guide ol {grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}.plaza-example-header {padding:14px 16px;}.plaza-example-brand {font-size:17px;}.plaza-example-header nav {display:none;}}
 @media(prefers-reduced-motion:reduce) {.events-page * {scroll-behavior:auto!important;}}
 @media(max-width:640px) {
  .portal .events-page .event-list,.portal .events-page .discovery-results[data-layout] .event-list {grid-template-columns:minmax(0,1fr);}
@@ -168,7 +178,7 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
 .plaza-example-brand small {font:9px/1.3 Georgia,'Times New Roman',serif;letter-spacing:0;-webkit-text-stroke:0;}
 .plaza-example-header nav,.plaza-example-login {font-family:'NJU Heading','Microsoft YaHei',sans-serif;}
 .plaza-example-login {font-weight:700;}
-.events-hero h1 {font-family:var(--plaza-serif);font-weight:750;font-size:clamp(30px,3vw,42px);line-height:1.28;letter-spacing:-.02em;}
+.events-hero h1 {font-family:var(--plaza-serif);font-weight:750;font-size:clamp(32px,4.1vw,54px);line-height:1.24;letter-spacing:-.02em;}
 .events-hero__motto {font-family:var(--plaza-serif);font-weight:600;letter-spacing:.16em;line-height:1.5;}
 .events-hero__eyebrow {font-weight:400;}
 .events-hero__description {font-family:var(--plaza-sans);font-weight:400;}
@@ -263,15 +273,18 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
 }
 
 /* Keep plaza entry cards compact on desktop while retaining their distinct
-   layouts and readable content at narrower widths. */
+   layouts and readable content at narrower widths. The community page has
+   exactly four programmes, so three columns always left one card orphaned on a
+   second row; two columns give a clean 2x2 until the frame is wide enough for
+   all four to stand side by side. */
 @media (min-width: 1200px) {
- .portal .community-view .community-programs {grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;}
+ .portal .community-view .community-programs {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;}
  .portal .community-view .community-programs .program {padding:22px;gap:14px;}
  .portal .community-view .program__body {gap:10px;}
  .portal .community-view .program__body > p {line-height:1.65;}
  .portal .community-view .program__title {font-size:19px;}
  .portal .community-view .community-program {padding:22px;}
- .portal .community-view .community-program__copy {margin:38px 0 20px;}
+ .portal .community-view .community-program__copy {margin:38px 0 20px;position:relative;z-index:1;}
  .portal .community-view .community-program h2 {font-size:25px;margin-bottom:12px;}
  .portal .community-view .community-program__copy > p {font-size:16px;line-height:1.6;}
  .portal .community-view .community-program__copy .community-program__description {font-size:13px;line-height:1.65;margin-top:14px;}
@@ -281,6 +294,12 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
  .portal .outreach-page .outreach-channel {padding:22px;gap:14px;}
  .portal .materials-page .square-card {min-height:200px;padding:22px;gap:12px;}
  .portal .materials-page .square-card__icon {width:48px;height:48px;}
+}
+@media (min-width: 1500px) {
+ .portal .community-view .community-programs {grid-template-columns:repeat(4,minmax(0,1fr));}
+ /* A quarter-width card leaves no room beside the title for the paper ornament. */
+ .portal .community-view .community-art {width:78px;height:64px;top:46px;right:16px;}
+ .portal .community-view .community-program h2 {font-size:22px;}
 }
 
 /* Final cascade for plaza route bundle. */

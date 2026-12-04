@@ -7,16 +7,6 @@
 .home-redesign .home-banner__frame.is-active { opacity: 1; pointer-events: auto; }
 .home-redesign .home-banner__frame.is-leaving { opacity: 0; }
 .home-redesign .home-banner__frame > a, .home-redesign .home-banner__frame > .home-photo, .home-redesign .home-banner__frame > a > .home-photo { display: block; height: 100%; }
-.home-redesign .home-banner__stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, var(--bg-base) 0%, color-mix(in srgb, var(--bg-base) 88%, transparent) 1.5%, transparent 7%, transparent 93%, color-mix(in srgb, var(--bg-base) 88%, transparent) 98.5%, var(--bg-base) 100%),
-    linear-gradient(0deg, var(--bg-base) 0%, color-mix(in srgb, var(--bg-base) 88%, transparent) 1.5%, transparent 9%, transparent 91%, color-mix(in srgb, var(--bg-base) 88%, transparent) 98.5%, var(--bg-base) 100%);
-}
 .home-redesign .home-photo { position: relative; min-width: 0; overflow: hidden; background: linear-gradient(135deg,#f4e9e2,#eee2da); height: 100%; }
 .home-redesign .home-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .home-redesign .home-photo__empty { display: grid; place-items: center; height: 100%; min-height: 150px; color: #907a72; font-size: 16px; letter-spacing: .12em; }
@@ -138,6 +128,29 @@
 }
 @media (max-width: 640px) {
   .home-redesign { padding-inline: 16px; }
+}
+
+/* Wide-screen composition shared with the four plazas: the frame becomes a
+   full-width band, the reading column is capped on the children and the banner
+   bleeds to the viewport edges, so the homepage no longer renders as a narrow
+   column in the middle of a wide display. The cap matches the portal header's
+   own content width, keeping the nav and the reading edge aligned. */
+@media (min-width: 1200px) {
+  .home-redesign { max-width: none; padding-inline: 40px; }
+  .home-redesign > :not(.home-banner):not(.light-field) {
+    width: 100%;
+    max-width: 1360px;
+    margin-inline: auto;
+  }
+  .home-redesign .home-banner { margin-inline: -40px; border-radius: 0; }
+  /* The photograph band is capped instead of following its 900/342 ratio, which
+     at full bleed would turn into a 660px slab on a wide display. */
+  .home-redesign .home-banner__stage { aspect-ratio: auto; height: clamp(320px, 27vw, 460px); }
+  .portal:has(.home-page) .phead__inner { max-width: 1440px; padding-inline: 40px; }
+}
+@media (min-width: 1700px) {
+  .home-redesign > :not(.home-banner):not(.light-field) { max-width: 1600px; }
+  .portal:has(.home-page) .phead__inner { max-width: 1680px; }
 }
 
 /* Final cascade: route bundle owns the composition, so the legibility and

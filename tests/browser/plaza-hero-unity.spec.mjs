@@ -51,21 +51,29 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
       const style = getComputedStyle(node, '::after');
       return { background: style.backgroundImage, shadow: style.boxShadow };
     });
-    // 上下缘仍向暖纸淡出；左右缘不再淡出，因为照片已经满幅出血到视口边缘，
-    // 再淡出只会在页面右侧留下一条白边。
-    expect(edge.background, path).toContain('linear-gradient');
-    expect(edge.background, path).toMatch(/linear-gradient\(0deg/);
-    expect(edge.background, path).toContain('2%');
-    expect(edge.shadow, path).toBe('none');
-    const heroScrim = await hero.evaluate(node => getComputedStyle(node, '::after').backgroundImage);
+    // 只有照片的前缘向暖纸淡出；上下缘保持硬边，页头装饰层也不再画在照片上，
+    // 否则影像顶部会被插画与光晕盖住。
     if (page.viewportSize().width > 640) {
-      // 文案与照片并排时需要一层横向渐隐，保证标题落在足够不透明的纸面上。
-      expect(heroScrim, path).toContain('linear-gradient');
-      expect(heroScrim, path).not.toMatch(/linear-gradient\(0deg/);
+      expect(edge.background, path).toContain('linear-gradient');
+      expect(edge.background, path).toMatch(/linear-gradient\(90deg/);
+      expect(edge.background, path).toContain('11%');
     } else {
-      // 窄屏文案独占照片下方的一行，两者不再重叠，渐隐只会白白洗掉照片。
-      expect(heroScrim, path).toBe('none');
+      // 窄屏照片独占一行，前缘淡出只会在左侧留下一条白边。
+      expect(edge.background, path).toBe('none');
     }
+    expect(edge.shadow, path).toBe('none');
+    // 照片必须盖在光晕层之上，并且不再挂载页头插画层。
+    const stacking = await hero.evaluate(node => {
+      const zIndex = selector => Number.parseInt(getComputedStyle(node.querySelector(selector)).zIndex, 10);
+      const pageArt = node.querySelector('.page-art');
+      return {
+        art: zIndex('.events-hero__art'),
+        field: zIndex('.events-hero__light-field-layer'),
+        pageArt: pageArt ? getComputedStyle(pageArt).display : 'absent',
+      };
+    });
+    expect(stacking.art, path).toBeGreaterThan(stacking.field);
+    expect(stacking.pageArt, path).not.toBe('block');
     const dots = hero.locator('.events-hero__dots button');
     // 各广场影像数量可以不同（活动广场 6 张、其余 3 张），只要求可轮播。
     await expect.poll(() => dots.count()).toBeGreaterThan(1);

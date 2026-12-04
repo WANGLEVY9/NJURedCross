@@ -19,11 +19,16 @@ test('all top-left brand surfaces use the shared lockup',async()=>{
  assert.doesNotMatch(portal,/NJURedCross/);
 });
 
-test('brand type uses a clean bilingual sans system and readable tracking',async()=>{
+test('brand type pairs the running-script wordmark with a serif English subline',async()=>{
  const css=await read('../public/styles/brand-lockup.css');
- assert.match(css,/"Helvetica Neue", Helvetica, Arial/);
- assert.match(css,/letter-spacing: 0\.055em/);
- assert.match(css,/--brand-lockup-en: 11px/);
- assert.match(css,/"PingFang SC", "Hiragino Sans GB"/);
+ // The eight characters of the society name come from the OFL wordmark subset,
+ // never from a full CJK face, and the English name is the full official one.
+ assert.match(css,/@font-face \{[\s\S]*font-family: "NJU Wordmark"[\s\S]*wordmark\.woff2/);
+ assert.match(css,/"NJU Wordmark", "STXingkai", "KaiTi"/);
+ assert.match(css,/font-family: Georgia, "Iowan Old Style"/);
+ assert.match(css,/font-style: italic/);
+ assert.match(css,/--brand-lockup-en: 10px/);
  assert.doesNotMatch(css,/Times New Roman/);
+ const component=await read('../public/app/ui/brand-lockup.js');
+ assert.match(component,/Red Cross Society of Nanjing University/);
 });
