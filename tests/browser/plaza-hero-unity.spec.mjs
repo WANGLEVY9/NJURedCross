@@ -27,14 +27,23 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
       const geometry = await hero.evaluate(node => {
         const rect = selector => node.querySelector(selector).getBoundingClientRect();
         return {
-          prevRight: rect('.events-hero__arrow--prev').right,
+          copyRight: rect('.events-hero__copy').right,
           artLeft: rect('.events-hero__art').left,
           artRight: rect('.events-hero__art').right,
+          prevLeft: rect('.events-hero__arrow--prev').left,
+          prevRight: rect('.events-hero__arrow--prev').right,
           nextLeft: rect('.events-hero__arrow--next').left,
+          nextRight: rect('.events-hero__arrow--next').right,
         };
       });
-      expect(geometry.artLeft, path).toBeGreaterThan(geometry.prevRight);
-      expect(geometry.artRight, path).toBeLessThan(geometry.nextLeft);
+      // 文案与照片各占一条栅格轨道，箭头被钉在照片自己的轨道里：文案轨道在
+      // 上一张箭头之前就结束，照片右缘是下一张箭头的边界。满幅出血后照片贴到
+      // 视口右缘，箭头不可能再留在照片外侧，因此这里核对的是「不压文案」而不是
+      // 「夹在照片两侧」。
+      expect(geometry.copyRight, path).toBeLessThanOrEqual(geometry.prevLeft);
+      expect(geometry.prevRight, path).toBeLessThanOrEqual(geometry.artRight);
+      expect(geometry.nextLeft, path).toBeGreaterThanOrEqual(geometry.artLeft);
+      expect(geometry.nextRight, path).toBeLessThanOrEqual(geometry.artRight);
     }
     // 旧版页头不应与新主视觉并存。
     await expect(page.locator('.plaza-intro')).toHaveCount(0);
@@ -42,15 +51,21 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
       const style = getComputedStyle(node, '::after');
       return { background: style.backgroundImage, shadow: style.boxShadow };
     });
+    // 上下缘仍向暖纸淡出；左右缘不再淡出，因为照片已经满幅出血到视口边缘，
+    // 再淡出只会在页面右侧留下一条白边。
     expect(edge.background, path).toContain('linear-gradient');
     expect(edge.background, path).toMatch(/linear-gradient\(0deg/);
-    expect(edge.background, path).toContain('3.5%');
-    expect(edge.background, path).toContain('96.5%');
     expect(edge.background, path).toContain('2%');
     expect(edge.shadow, path).toBe('none');
     const heroScrim = await hero.evaluate(node => getComputedStyle(node, '::after').backgroundImage);
-    expect(heroScrim, path).toContain('linear-gradient');
-    expect(heroScrim, path).not.toMatch(/linear-gradient\(0deg/);
+    if (page.viewportSize().width > 640) {
+      // 文案与照片并排时需要一层横向渐隐，保证标题落在足够不透明的纸面上。
+      expect(heroScrim, path).toContain('linear-gradient');
+      expect(heroScrim, path).not.toMatch(/linear-gradient\(0deg/);
+    } else {
+      // 窄屏文案独占照片下方的一行，两者不再重叠，渐隐只会白白洗掉照片。
+      expect(heroScrim, path).toBe('none');
+    }
     const dots = hero.locator('.events-hero__dots button');
     // 各广场影像数量可以不同（活动广场 6 张、其余 3 张），只要求可轮播。
     await expect.poll(() => dots.count()).toBeGreaterThan(1);

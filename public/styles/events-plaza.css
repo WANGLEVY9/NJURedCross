@@ -69,7 +69,7 @@
 .events-page .discovery-filters {display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:12px;border:1px solid var(--plaza-line);border-radius:12px;background:#fff8;}
 .events-page .discovery-filters__search {flex:1 1 270px;}.events-page .discovery-filters__group {flex:0 1 auto;}
 .events-page .discovery-filters .field__label {font-size:11px;color:var(--plaza-muted);}
-.portal .events-page.event-browser--aligned .discovery-filters {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.3fr);align-items:center;gap:10px;padding:12px;}
+.portal .events-page.event-browser--aligned .discovery-filters {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1.25fr) minmax(0,1.2fr);align-items:center;gap:10px;padding:12px;}
 .events-page .discovery-filters__search {grid-column:auto;}
 .events-page .discovery-filters__kind>.field {margin:0;gap:0;}
 .events-page .discovery-filters :is(.discovery-campus,.active-filters) {grid-column:1/-1;}
@@ -82,8 +82,10 @@
 .portal .events-page .discovery-filters__group:is(.discovery-filters__region,.discovery-filters__status)::before {font-size:var(--fs-caption);color:var(--plaza-muted);letter-spacing:.04em;white-space:nowrap;}
 .portal .events-page .discovery-filters__group:is(.discovery-filters__region,.discovery-filters__status) .filter-segments {flex:1;min-width:0;}
 /* Below the desktop grid the segmented groups need real width, so the bar
-   becomes two rows instead of squeezing five controls into one. */
-@media(max-width:1199px) {
+   becomes two rows instead of squeezing five controls into one. Keyed to the
+   container, not the viewport: browser and text zoom shrink the content box
+   without changing the viewport width, and the labels must not be clipped. */
+@container (max-width:1199px) {
  .portal .events-page.event-browser--aligned .discovery-filters {grid-template-columns:repeat(6,minmax(0,1fr));}
  .events-page .discovery-filters__search {grid-column:span 3;}
  .events-page .discovery-filters__kind {grid-column:span 2;}
@@ -91,8 +93,8 @@
  .events-page .discovery-filters__region {grid-column:span 3;}
  .events-page .discovery-filters__status {grid-column:span 3;}
 }
-@media(max-width:1100px) {.events-page .discovery-filters .filter-segments button {font-size:13px;padding-inline:3px;}}
-@media(max-width:640px) {
+@container (max-width:1100px) {.events-page .discovery-filters .filter-segments button {font-size:13px;padding-inline:3px;}}
+@container (max-width:660px) {
  .portal .events-page.event-browser--aligned .discovery-filters {grid-template-columns:minmax(0,1fr);}
  .events-page .discovery-filters :is(.discovery-filters__search,.discovery-filters__kind,.discovery-filters__campus,.discovery-filters__region,.discovery-filters__status) {grid-column:auto;}
 }
@@ -197,26 +199,40 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
  .portal .events-page .event-row--category .event-row__body h3 {font-size:17px;}
 }
 
-/* Wide-screen plaza composition. The photograph bleeds to the viewport edges so
-   the hero uses the full web width, while the copy column stays pinned to the
-   shared content grid so the reading edge never moves. */
+/* Wide-screen plaza composition. The frame becomes a full-width band and the
+   reading column is capped on the children, so the photograph can bleed to the
+   viewport edges without any viewport units: Chromium resolves `vw` against the
+   unzoomed viewport, so a `100vw` bleed is 1.25x too wide under 125% layout zoom
+   and the headline is clipped off the left edge. Percentages resolve against the
+   real box, so they stay correct at every zoom level. The cap matches the portal
+   header's own content width, keeping the nav and the reading edge aligned. */
 @media (min-width: 1200px) {
   .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {
-    max-width: 1440px;
+    max-width: none;
     padding-inline: 40px;
     gap: 22px;
+  }
+  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame > :not(.plaza-hero) {
+    /* `width` is required: auto inline margins stop a grid item from stretching,
+       so without it the section would shrink to its own max-content width. */
+    width: 100%;
+    max-width: 1360px;
+    margin-inline: auto;
   }
   .portal:has(:is(.events-page, .outreach-page, .community-view, .materials-page)) .phead__inner {
     max-width: 1440px;
     padding-inline: 40px;
   }
   .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero {
-    width: 100vw;
-    margin-inline: calc(50% - 50vw);
+    width: auto;
+    margin-inline: -40px;
+    /* Same left edge as the reading column: the frame's own gutter plus half of
+       whatever the band is wider than the capped column. */
+    padding-inline-start: max(40px, calc(40px + (100% - 1360px) / 2));
     min-height: clamp(300px, 21vw, 340px);
   }
   .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__copy {
-    padding: 26px 28px 26px max(40px, calc((100vw - 1440px) / 2 + 40px));
+    padding: 26px 28px 26px 0;
   }
   .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__controls { right: 20px; }
   .portal :is(.outreach-page, .materials-page) .plaza-section__head { align-items: baseline; }
@@ -225,14 +241,14 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
 
 /* Very wide displays earn one more card column and a wider reading frame. */
 @media (min-width: 1700px) {
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {
-    max-width: 1680px;
+  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame > :not(.plaza-hero) {
+    max-width: 1600px;
   }
   .portal:has(:is(.events-page, .outreach-page, .community-view, .materials-page)) .phead__inner {
     max-width: 1680px;
   }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__copy {
-    padding-inline-start: max(40px, calc((100vw - 1680px) / 2 + 40px));
+  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero {
+    padding-inline-start: max(40px, calc(40px + (100% - 1600px) / 2));
   }
   .portal .events-page .discovery-results[data-layout] .event-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
