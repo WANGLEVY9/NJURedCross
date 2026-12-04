@@ -23,7 +23,7 @@ test('attendance reminder is editable, persists, renders variables and upgrades 
   assert.equal(settings.version,4);assert.equal(settings.templates.other.text,'保留的自定义内容');
   assert.match(settings.templates['attendance-reminder'].text,/尚未提交签到/);
   const message={templateId:'attendance-reminder',templateVariables:{...eventMailVariables(event,registration),'报名网址':'https://njuredcross.cn/me'}};
-  const initial=applyMailTemplate(message);assert.match(initial.subject,/签到提醒：合成献血车服务/);assert.match(initial.text,/合成同学/);assert.match(initial.text,/https:\/\/njuredcross.cn\/me/);
+  const initial=applyMailTemplate(message);assert.match(initial.subject,/活动签到-合成献血车服务签到提醒/);assert.match(initial.text,/合成同学/);assert.match(initial.text,/https:\/\/njuredcross.cn\/me/);
   settings.templates['attendance-reminder']={subject:'请签到：{活动名称}',text:'{姓名}，请补交签到。\n{报名信息}\n{报名网址}'};
   await store.save(settings);
   assert.match(applyMailTemplate(message).subject,/^请签到：/);assert.match(applyMailTemplate(message).text,/合成同学，请补交签到/);

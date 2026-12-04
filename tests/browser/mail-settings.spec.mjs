@@ -5,7 +5,7 @@ test('super-admin can edit and save the attendance reminder template',async({pag
  await page.goto('/console/admin');await page.getByRole('button',{name:'邮件模板与参与说明',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'邮件模板与参与说明',exact:true});
  await modal.getByRole('combobox',{name:'邮件类型',exact:true}).click();await page.getByRole('option',{name:'签到提醒',exact:true}).click();
- await expect(modal.getByRole('textbox',{name:'邮件主题',exact:true})).toHaveValue('南大红会｜签到提醒：{活动名称}');
+ await expect(modal.getByRole('textbox',{name:'邮件主题',exact:true})).toHaveValue('活动签到-{活动名称}签到提醒');
  await expect(modal.locator('.mail-template-preview')).toContainText('示例志愿者同学');
  await modal.getByRole('textbox',{name:'邮件正文',exact:true}).fill('{姓名}同学，请及时完成签到。\n{报名信息}\n{报名网址}');
  await expect(modal.locator('.mail-template-preview')).toContainText('示例志愿者同学，请及时完成签到。');
@@ -35,7 +35,7 @@ test('tomorrow activity reminder opens its own template and highlight the remind
  await page.goto('/console/admin');await page.getByRole('button',{name:'明日活动提醒',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'邮件模板与参与说明',exact:true});
  await expect(modal.getByRole('combobox',{name:'邮件类型',exact:true})).toContainText('明日活动提醒');
- await expect(modal.getByRole('textbox',{name:'邮件主题',exact:true})).toHaveValue('南大红会｜明日活动参与提醒：{活动名称}');
+ await expect(modal.getByRole('textbox',{name:'邮件主题',exact:true})).toHaveValue('活动提醒-明日{活动名称}参与提醒');
  await expect(modal.getByLabel('前一天提醒时间（北京时间）',{exact:true})).toHaveValue('18:00');
  await expect(modal.getByLabel('前一天提醒时间（北京时间）',{exact:true}).locator('xpath=ancestor::div[contains(@class,"field")]')).toHaveClass(/is-emphasized/);
 });
