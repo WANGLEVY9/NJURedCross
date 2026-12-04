@@ -26,7 +26,7 @@ test('blood week mail uses approved display copy without changing records or oth
  const bloodWeek={...event,报名页配置:JSON.stringify({ordinary:{groupId:'NJU-RC-BLOOD-WEEK-2026-10'}})};
  const original=structuredClone({bloodWeek,registration});
  const message=confirmationMessage(bloodWeek,registration,'https://fixture.invalid');
- assert.equal(message.subject,'南大红会｜2026南大红会无偿献血周报名成功');
+ assert.equal(message.subject,'活动报名-2026南大红会无偿献血周报名成功');
  assert.match(message.text,/活动：2026南大红会无偿献血周\n/);
  assert.match(message.text,/岗位：献血周服务（岗位后续分配）\n/);
  assert.deepEqual({bloodWeek,registration},original);

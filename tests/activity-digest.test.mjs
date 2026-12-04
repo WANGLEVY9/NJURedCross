@@ -531,7 +531,7 @@ test('汇总文案：活动段写明状态、时段、待办明细与控制台�
   const [recipient] = mergeDigestRecipients(activity);
 
   const subject = digestSubject({ slot, count: recipient.items.length, recipient });
-  assert.match(subject, /【红会待办中心 · 活动待办】晚间汇总 1 条（11-11 20:00）/);
+  assert.match(subject, /待办汇总-活动 1 条（11-11 20:00）/);
 
   const text = digestMailText({ recipient, slot, baseUrl: 'https://njuredcross.cn/', now: new Date('2026-11-14T12:00:00.000Z') });
   assert.ok(text.includes('王诺，你好：'));
@@ -544,14 +544,14 @@ test('汇总文案：活动段写明状态、时段、待办明细与控制台�
   assert.ok(!text.includes('/console/outreach'), '只有活动待办时不附宣传入口');
 });
 
-test('汇总文案：两类待办同封时同时给出两个入口，主题升级为红会待办', () => {
+test('汇总文案：两类待办同封时同时给出两个入口，主题写明两类待办', () => {
   const slot = digestSlot(new Date('2026-11-11T00:00:00.000Z'));
   const activity = buildActivityDigest({ events: [event()], registrations: [registration()], accounts: ACCOUNTS });
   const [recipient] = mergeDigestRecipients(outreachRecipients(), activity)
     .filter((row) => row.email === LIAISON.邮箱);
 
   const subject = digestSubject({ slot, count: recipient.items.length, recipient });
-  assert.match(subject, /【红会待办中心 · 红会待办】早间汇总 2 条/);
+  assert.match(subject, /待办汇总-宣传与活动 2 条/);
 
   const text = digestMailText({ recipient, slot, baseUrl: 'https://njuredcross.cn' });
   assert.ok(text.includes('【待你审核】'));
@@ -591,7 +591,7 @@ test('sendDigest：活动收件人同样一人一封，幂等键带时段与邮�
   assert.equal(results[0].ok, true);
   assert.equal(sent[0].kind, 'outreach.digest.activity');
   assert.equal(sent[0].idempotencyKey, `outreach-digest-2026-11-11-08-${OWNER.email}`);
-  assert.ok(sent[0].subject.includes('活动待办'));
+  assert.ok(sent[0].subject.includes('待办汇总-活动'));
   assert.equal(sent[0].attachments, undefined, '活动待办没有附件');
 });
 

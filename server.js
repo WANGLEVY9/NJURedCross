@@ -91,6 +91,7 @@ import {createActivityApprovalRouter,readWorkspaceProfileData,createWorkspaceRos
 import {workspaceDraftAccess,workspaceDraftListScope,createWorkspaceDraftAuthorization} from './lib/events/workspace-draft-access.js';
 import {assertWorkspaceResponsible} from './lib/events/workspace-responsible.js';
 import {configureMailer,mailerStatus,sendMail,getMailDeliveryStatuses,repairMailRecords,retryQueuedMail} from './lib/mailer.js';
+import {mailSubject} from './lib/mail/subject.js';
 import {isValidDeliveryEmail, mailRecipient} from './lib/identity/mail-recipient.js';
 import {eventResponsibleIds} from './public/app/shared/activity-responsibility.js';
 import { eventsOpsRoutes } from './lib/events/api.js';
@@ -1331,7 +1332,7 @@ async function blacklistParticipant(client, { participantRef, reason, operator }
   }
   const mail = await sendMail({
     to: mailRecipient(account),
-    subject: '关于你的生日祝福计划参与资格',
+    subject: mailSubject('生日祝福', '参与资格暂停通知'),
     text: `你已被移出南京大学红十字会生日祝福计划，并暂停参与资格。\n\n原因：${reason}\n\n如有疑问请联系平台管理员。\n\n南京大学红十字会`,
     kind: 'warmth-blacklist',
     idempotencyKey: `WARMTH-BLACKLIST:${blacklistId}`,
@@ -1528,7 +1529,7 @@ async function runWarmthBirthdayDeliveryUnlocked(client, { now = new Date(), onl
     if (existing && String(existing['站内状态'] || '') === DELIVERY_SITE_DONE) return false;
     const mail = await sendMail({
       to: mailRecipient(account),
-      subject: '南京大学红十字会｜今天有人给你写了生日祝福',
+      subject: mailSubject('生日祝福', '今日祝福已送达'),
       text: `今天是你的生日，这里有一段祝福：\n\n${blessing.content}\n\n—— ${blessing.nickname || '一位同学'}\n\n（平台在你生日当天自动送达；也可以登录网站查看。）`,
       kind: 'warmth-birthday',
       idempotencyKey: `WARMTH-BIRTHDAY:${blessing.submissionId}:${studentId}:${year}-${day}`,
@@ -1607,7 +1608,7 @@ async function runWarmthBirthdayDeliveryUnlocked(client, { now = new Date(), onl
     const account = accountByBusinessRef(row['收件人标识']);
     const mail = await sendMail({
       to: mailRecipient(account),
-      subject: '南京大学红十字会｜今天有人给你写了生日祝福',
+      subject: mailSubject('生日祝福', '今日祝福已送达'),
       text: `今天是你的生日，这里有一段祝福：\n\n${blessing.content}\n\n—— ${blessing.nickname || '一位同学'}\n\n（平台在你生日当天自动送达；也可以登录网站查看。）`,
       kind: 'warmth-birthday',
       idempotencyKey: `WARMTH-BIRTHDAY:${submissionId}:${studentId}:${year}-${day}`,
@@ -4041,7 +4042,7 @@ async function sendOverdueRemindersUnlocked() {
     if (flows.some((flow) => flow['幂等键'] === key)) continue;
     const delivery = await sendMail({
       to: email,
-      subject: `南京大学红十字会物资归还提醒：已逾期 ${overdueDays} 天`,
+      subject: mailSubject('物资归还', `借用物资已逾期 ${overdueDays} 天`),
       text: `您好，您借用的物资“${application['借用物资名及数量'] || ''}”已逾期 ${overdueDays} 天。请联系物资管理员尽快归还。借用用途：${application['借用用途'] || ''}。`,
       kind: 'overdue',
       idempotencyKey: key,
@@ -5581,7 +5582,7 @@ const taskCtx = {
     if (!to || typeof sendMail !== 'function') return false;
     await sendMail({
       to,
-      subject: pending ? `[南大红会] 已提交任务申领：${task.title}` : `[南大红会] 任务认领成功：${task.title}`,
+      subject: pending ? mailSubject('任务申领', `${task.title}已提交待审核`) : mailSubject('任务申领', `${task.title}认领成功`),
       text: pending
         ? `你已提交任务「${task.title}」（${task.stars} 星）的申领，等待管理员审核。\n\n任务说明：${task.description || '（无）'}\n\n审核结果会再通知你。`
         : `你已认领任务「${task.title}」（${task.stars} 星）。\n\n任务说明：${task.description || '（无）'}\n\n请按说明完成并在完成后联系发布人。`,
@@ -6922,9 +6923,7 @@ if (url.pathname.startsWith('/api/public/')) {
         const reporter = accountByBusinessRef(report.reporterRef);
         const notified = await sendMail({
           to: mailRecipient(reporter),
-          subject: isEdit
-            ? '关于你举报的生日祝福：处理结果已更新'
-            : action === 'handle' ? '关于你举报的生日祝福：已受理' : '关于你举报的生日祝福：处理结果',
+          subject: mailSubject('祝福举报', isEdit ? '处理结果已更新' : action === 'handle' ? '举报已受理' : '处理结果'),
           text: isEdit
             ? `你举报的这条生日祝福，管理员更新了处理结果。\n\n当前处理结果：${status}\n\n处理意见：${note || '—'}\n\n南京大学红十字会`
             : action === 'handle'
