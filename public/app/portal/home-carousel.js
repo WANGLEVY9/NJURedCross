@@ -1,5 +1,5 @@
 import { h, setVars } from '../core/dom.js';
-import { managedImage, mediaFor, imageReady, heroSizes, photoSizes, mayPrefetch } from './image-source.js';
+import { managedImage, mediaFor, heroSizes, photoSizes } from './image-source.js';
 
 export function articleLink(value) {
   try {
@@ -27,17 +27,25 @@ export function photo(item, className = '', { priority = false } = {}) {
   return frame;
 }
 
+// The strip shows the selected slide plus one neighbour on each side, so the
+// track carries two clones at either end: stepping past the last real slide
+// lands on a clone, which is then swapped back to its real twin without a
+// transition. That keeps the rotation moving in one direction forever instead of
+// sending a slide back across the whole stage.
+const CLONES = 2;
+const REACH = 2;
+
 export function homeCarousel() {
-  let slides = [], current = 0, timer = null, stopped = false;
-  let hovered = false, focused = false, disposed = false, request = 0, fadeTimer = null;
-  const frames = new Map();
+  let slides = [], items = [], current = 0, pos = CLONES;
+  let timer = null, snapTimer = null, stopped = false;
+  let hovered = false, focused = false, disposed = false;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = h('div', { class: 'home-banner__stage' });
   const dots = h('div', { class: 'home-banner__dots', aria: { label: '选择轮播图片' } });
   const counter = h('span', { class: 'sr-only', aria: { live: 'off' } });
   const pause = h('button', { type: 'button', class: 'home-banner__pause', text: '暂停轮播', on: { click: () => { stopped = !stopped; pause.textContent = stopped ? '播放轮播' : '暂停轮播'; schedule(); } } });
-  const control = (label, step) => h('button', { type: 'button', class: `home-banner__arrow home-banner__arrow--${step < 0 ? 'prev' : 'next'}`, aria: { label }, on: { click: () => show(current + step) } },
-    h('svg', { viewBox: '0 0 24 24', aria: { hidden: 'true' } }, h('polyline', { points: step < 0 ? '15,6 9,12 15,18' : '9,6 15,12 9,18' })));
+  const control = (label, step) => h('button', { type: 'button', class: `home-banner__arrow home-banner__arrow--${step < 0 ? 'prev' : 'next'}`, aria: { label }, on: { click: () => move(step) } },
+    h('svg', { viewBox: '0 0 24 24', aria: { hidden: 'true' } }, h('polyline', { points: step < 0 ? '15,6 9,12 15,18' : '9,6 9,12 15,18' })));
   const prev = control('上一张图片', -1), next = control('下一张图片', 1);
   const mayPlay = () => !disposed && slides.length > 1 && !stopped && !hovered && !focused && !document.hidden && !reduced.matches;
   function schedule() {
@@ -46,83 +54,59 @@ export function homeCarousel() {
     if (mayPlay()) timer = setTimeout(() => {
       timer = null;
       // Preferences can change before their queued change event is delivered.
-      if (mayPlay()) show(current + 1);
+      if (mayPlay()) move(1);
     }, 6500);
-  }
-  function frameAt(index) {
-    if (!frames.has(index)) {
-      if (frames.size >= 3) frames.delete(frames.keys().next().value);
-      // Only the first frame competes with the page's critical resources.
-      frames.set(index, photo(slides[index], '', { priority: index === 0 }));
-    }
-    return frames.get(index);
-  }
-  function activate(image, index) {
-    const img = image?.querySelector('img');
-    if (!img) return;
-    img.setAttribute('loading', 'eager');
-    img.setAttribute('fetchpriority', index === 0 ? 'high' : 'low');
   }
   function contentFor(item, image) {
     const link = articleLink(item.link);
     return link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', aria: { label: `${item.title}（在新窗口打开）` } }, image) : image;
   }
-  function frameFor(item, image) {
-    return h('div', { class: 'home-banner__frame' }, contentFor(item, image));
+  function sync() {
+    [...dots.children].forEach((dot, i) => dot.setAttribute('aria-pressed', String(i === current)));
+    counter.textContent = slides.length ? `${current + 1} / ${slides.length}` : '';
   }
-  function commit(item, image) {
-    const next = frameFor(item, image);
-    const previous = [...stage.children];
-    const animate = previous.length > 0 && !reduced.matches;
-    clearTimeout(fadeTimer);
-    fadeTimer = null;
+  function apply(animate) {
+    items.forEach((node, index) => {
+      const offset = Math.max(-REACH, Math.min(REACH, index - pos));
+      if (!animate) node.style.transition = 'none';
+      node.dataset.offset = String(offset);
+      const isCentre = offset === 0;
+      node.setAttribute('aria-hidden', String(!isCentre));
+      node.inert = !isCentre;
+    });
     if (!animate) {
-      stage.replaceChildren(next);
-      next.classList.add('is-active');
-      return;
+      // Commit the jump before the transition comes back, or the snap would be
+      // animated across the stage instead of being invisible.
+      void stage.offsetWidth;
+      items.forEach(node => { node.style.transition = ''; });
     }
-    previous.forEach(node => {
-      node.classList.add('is-leaving');
-      node.setAttribute('aria-hidden', 'true');
-      node.inert = true;
-    });
-    stage.append(next);
-    requestAnimationFrame(() => {
-      if (!disposed && next.isConnected) next.classList.add('is-active');
-    });
-    fadeTimer = setTimeout(() => {
-      previous.forEach(node => node.remove());
-      fadeTimer = null;
-    }, 470);
+    sync();
+  }
+  function move(step) {
+    if (slides.length < 2 || disposed) return;
+    clearTimeout(snapTimer);
+    snapTimer = null;
+    pos += step;
+    current = (((pos - CLONES) % slides.length) + slides.length) % slides.length;
+    apply(true);
+    if (pos < CLONES || pos > CLONES + slides.length - 1) {
+      snapTimer = setTimeout(() => {
+        snapTimer = null;
+        if (disposed) return;
+        pos = CLONES + current;
+        apply(false);
+      }, 760);
+    }
+    schedule();
   }
   function show(index) {
     if (!slides.length || disposed) return;
+    clearTimeout(snapTimer);
+    snapTimer = null;
     current = (index + slides.length) % slides.length;
-    const selected = current, ticket = ++request;
-    const item = slides[selected], image = frameAt(selected);
-    activate(image, selected);
-    const reveal = () => {
-      if (disposed || ticket !== request) return;
-      commit(item, image);
-      stage.removeAttribute('aria-busy');
-      [...dots.children].forEach((dot, i) => dot.setAttribute('aria-pressed', String(i === selected)));
-      counter.textContent = `${selected + 1} / ${slides.length}`;
-      // Warm the next frame at low priority once this one has arrived.
-      if (!disposed && ticket === request && mayPrefetch() && slides.length > 1) {
-        const nextIndex = (selected + 1) % slides.length;
-        activate(frameAt(nextIndex), nextIndex);
-      }
-      schedule();
-    };
-    if (!stage.childElementCount) reveal();
-    else {
-      stage.setAttribute('aria-busy', 'true');
-      const ready = image.dataset.imageState === 'failed' ? Promise.reject(new Error('Image unavailable')) : imageReady(image.querySelector('img'));
-      void ready.then(reveal).catch(() => {
-        frames.delete(selected);
-        if (ticket === request && !disposed) { stage.removeAttribute('aria-busy'); schedule(); }
-      });
-    }
+    pos = CLONES + current;
+    apply(false);
+    schedule();
   }
   const node = h('section', { class: 'home-banner', aria: { label: '红会活动影像轮播', roledescription: '轮播图' }, on: {
     mouseenter: () => { hovered = true; schedule(); }, mouseleave: () => { hovered = false; schedule(); },
@@ -131,18 +115,29 @@ export function homeCarousel() {
   const visibility = () => schedule();
   document.addEventListener('visibilitychange', visibility);
   reduced.addEventListener('change', visibility);
-  return { node, update(items) {
+  return { node, update(next) {
     if (disposed) return;
-    frames.clear();
-    slides = items.filter(item => item.image).slice(0, 8);
+    clearTimeout(timer);
+    clearTimeout(snapTimer);
+    slides = next.filter(item => item.image).slice(0, 8);
     const multiple = slides.length > 1;
     for (const element of [prev, next, dots, pause]) element.hidden = !multiple;
     dots.replaceChildren(...slides.map((item, i) => h('button', { type: 'button', aria: { label: `第 ${i + 1} 张：${item.title}`, pressed: 'false' }, on: { click: () => show(i) } })));
-    if (slides.length) show(0);
-    else {
-      clearTimeout(fadeTimer);
-      fadeTimer = null;
-      stage.replaceChildren(h('div', { class: 'home-banner__frame is-active' }, photo(null)));
+    if (!slides.length) {
+      items = [];
+      current = 0;
+      pos = CLONES;
+      stage.replaceChildren(h('div', { class: 'home-banner__frame', 'data-offset': '0' }, photo(null)));
+      sync();
+      return;
     }
-  }, dispose() { disposed = true; request++; frames.clear(); clearTimeout(timer); clearTimeout(fadeTimer); document.removeEventListener('visibilitychange', visibility); reduced.removeEventListener('change', visibility); } };
+    const order = multiple ? [...slides.slice(-CLONES), ...slides, ...slides.slice(0, CLONES)] : slides;
+    const centre = Math.min(CLONES, order.length - 1);
+    items = order.map((item, index) => h('div', { class: 'home-banner__frame' }, contentFor(item, photo(item, '', { priority: index === centre }))));
+    stage.replaceChildren(...items);
+    current = 0;
+    pos = multiple ? CLONES : 0;
+    apply(false);
+    schedule();
+  }, dispose() { disposed = true; clearTimeout(timer); clearTimeout(snapTimer); document.removeEventListener('visibilitychange', visibility); reduced.removeEventListener('change', visibility); } };
 }

@@ -1,7 +1,7 @@
 import { h } from '../core/dom.js';
 import { MEDIA } from './media-manifest.js';
 
-export const heroSizes = '(max-width: 640px) 100vw, (max-width: 1280px) 90vw, 1280px';
+export const heroSizes = '(max-width: 640px) 82vw, (max-width: 1199px) 62vw, 50vw';
 export const photoSizes = '(max-width: 640px) 45vw, (max-width: 1280px) 23vw, 300px';
 export const mediaFor = source => MEDIA[source];
 

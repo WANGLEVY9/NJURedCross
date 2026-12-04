@@ -1,24 +1,34 @@
 /* Homepage content only. Shared navigation, footer and activity pages are untouched. */
 .home-redesign { --home-wine: #aa1536; --home-ink: #472c33; width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 36px 38px; color: var(--home-ink); }
 .home-redesign [hidden] { display: none !important; }
-.home-redesign .home-banner { position: relative; overflow: hidden; margin-inline: 0; border-radius: 3px 3px 0 0; background: var(--bg-base); }
-.home-redesign .home-banner__stage { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 900 / 342; background: var(--bg-base); }
-.home-redesign .home-banner__frame { position: absolute; inset: 0; min-width: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-crossfade) var(--ease-out); }
-.home-redesign .home-banner__frame.is-active { opacity: 1; pointer-events: auto; }
-.home-redesign .home-banner__frame.is-leaving { opacity: 0; }
+/* Three slides share the stage instead of one photograph stretching across all of
+   it: the selected cover keeps a width close to its 900px source and its
+   neighbours flank it, so nothing has to be blown up to fill a full-bleed band.
+   The step is a share of a slide's own width, because that is what a translateX
+   percentage resolves against; at 96% the scaled neighbour clears the selected
+   cover instead of sliding underneath it. */
+.home-redesign .home-banner { position: relative; overflow: hidden; margin-inline: 0; border-radius: 3px 3px 0 0; background: var(--bg-base); --home-slide-w: 82%; --home-slide-step: 96%; --home-slide-scale: .88; }
+.home-redesign .home-banner__stage { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 2.4 / 1; background: var(--bg-base); -webkit-mask-image: linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%); mask-image: linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%); }
+.home-redesign .home-banner__frame { position: absolute; inset-block: 0; inset-inline: 0; width: var(--home-slide-w); margin-inline: auto; overflow: hidden; border-radius: 12px; opacity: 0; pointer-events: none; transform: translateX(calc(var(--home-slide-step) * 2)) scale(var(--home-slide-scale)); transition: transform 720ms var(--ease-out),opacity 720ms var(--ease-out); }
+.home-redesign .home-banner__frame[data-offset="0"] { opacity: 1; pointer-events: auto; z-index: 2; transform: translateX(0) scale(1); box-shadow: 0 22px 44px -28px #472c3366; }
+.home-redesign .home-banner__frame[data-offset="1"] { opacity: .62; z-index: 1; transform: translateX(var(--home-slide-step)) scale(var(--home-slide-scale)); }
+.home-redesign .home-banner__frame[data-offset="-1"] { opacity: .62; z-index: 1; transform: translateX(calc(var(--home-slide-step) * -1)) scale(var(--home-slide-scale)); }
+.home-redesign .home-banner__frame[data-offset="2"],.home-redesign .home-banner__frame[data-offset="-2"] { z-index: 0; }
 .home-redesign .home-banner__frame > a, .home-redesign .home-banner__frame > .home-photo, .home-redesign .home-banner__frame > a > .home-photo { display: block; height: 100%; }
 .home-redesign .home-photo { position: relative; min-width: 0; overflow: hidden; background: linear-gradient(135deg,#f4e9e2,#eee2da); height: 100%; }
 .home-redesign .home-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .home-redesign .home-photo__empty { display: grid; place-items: center; height: 100%; min-height: 150px; color: #907a72; font-size: 16px; letter-spacing: .12em; }
 .home-redesign .home-banner__arrow { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid #ffffff80; border-radius: 50%; background: #25212536; color: white; cursor: pointer; }
 .home-redesign .home-banner__arrow svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.home-redesign .home-banner__arrow--prev { left: 16px; }
-.home-redesign .home-banner__arrow--next { right: 16px; }
+/* The stage fades to paper at both ends, so the controls move in onto the selected
+   cover: over the paper they would have no photograph behind them to read against. */
+.home-redesign .home-banner__arrow--prev { left: calc((100% - var(--home-slide-w)) / 2 + 18px); }
+.home-redesign .home-banner__arrow--next { right: calc((100% - var(--home-slide-w)) / 2 + 18px); }
 .home-redesign .home-banner__dots { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 0 6px; border-radius: 24px; background: #0003; }
 .home-redesign .home-banner__dots button { width: 26px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .home-redesign .home-banner__dots button::after { content: ''; display: block; width: 7px; height: 7px; margin: auto; background: #fff9; border-radius: 100%; }
 .home-redesign .home-banner__dots button[aria-pressed=true]::after { background: #bc1539; box-shadow: 0 0 0 2px #fff9; }
-.home-redesign .home-banner__pause { position: absolute; right: 16px; bottom: 14px; padding: 5px 10px; background: #251c246b; color: white; border: 1px solid #ffffff70; border-radius: 20px; cursor: pointer; font-size: 12px; }
+.home-redesign .home-banner__pause { position: absolute; right: calc((100% - var(--home-slide-w)) / 2 + 18px); bottom: 14px; padding: 5px 10px; background: #251c246b; color: white; border: 1px solid #ffffff70; border-radius: 20px; cursor: pointer; font-size: 12px; }
 .home-redesign :is(button,a,input,textarea):focus-visible { outline: 3px solid #9b294d; outline-offset: 4px; }
 .home-redesign .home-impact { display: grid; grid-template-columns: repeat(4,1fr); padding: 30px 12px; }
 .home-redesign .home-impact__item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 12px; text-align: center; }
@@ -99,8 +109,11 @@
   .home-redesign .home-crane svg { transition: none; }
   .home-redesign .home-banner__frame { transition: none; }
 }
+@media (min-width: 641px) {
+  .home-redesign .home-banner { --home-slide-w: 62%; --home-slide-scale: .86; }
+  .home-redesign .home-banner__stage { aspect-ratio: 3.4 / 1; }
+}
 @media (max-width: 720px) {
-  .home-redesign .home-banner__stage { aspect-ratio: 900 / 342; }
   .home-redesign .home-impact { padding: 22px 0; }
   .home-redesign .home-impact__item { padding: 0 6px; }
   .home-redesign .home-impact__item span { font-size: 11px; }
@@ -142,10 +155,8 @@
     max-width: 1360px;
     margin-inline: auto;
   }
-  .home-redesign .home-banner { margin-inline: -40px; border-radius: 0; }
-  /* The photograph band is capped instead of following its 900/342 ratio, which
-     at full bleed would turn into a 660px slab on a wide display. */
-  .home-redesign .home-banner__stage { aspect-ratio: auto; height: clamp(320px, 27vw, 460px); }
+  .home-redesign .home-banner { margin-inline: -40px; border-radius: 0; --home-slide-w: 50%; --home-slide-scale: .86; }
+  .home-redesign .home-banner__stage { aspect-ratio: 4.8 / 1; max-height: 420px; }
   .portal:has(.home-page) .phead__inner { max-width: 1440px; padding-inline: 40px; }
 }
 @media (min-width: 1700px) {
@@ -174,4 +185,18 @@
   .home-redesign .home-banner__dots button { width: 32px; height: 32px; }
   .home-redesign .home-banner__arrow { width: 40px; height: 40px; }
   .home-redesign .home-banner__pause { min-height: 32px; }
+}
+
+/* On a phone the stage is only about 150px tall, so the dots and the pause
+   control sit under the photograph instead of on top of it, and the arrows move
+   out to the stage edges where they no longer cover a third of the card. */
+@media (max-width: 640px) {
+  .home-redesign .home-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
+  .home-redesign .home-banner__stage { flex: 0 0 100%; }
+  .home-redesign .home-banner__arrow--prev { left: 0; }
+  .home-redesign .home-banner__arrow--next { right: 0; }
+  .home-redesign .home-banner__dots { position: static; transform: none; order: 2; background: transparent; }
+  .home-redesign .home-banner__dots button::after { background: #472c3338; }
+  .home-redesign .home-banner__dots button[aria-pressed=true]::after { background: #bc1539; box-shadow: none; }
+  .home-redesign .home-banner__pause { position: static; order: 3; margin: 0 0 0 4px; background: transparent; color: var(--home-ink); border-color: #d9c7be; }
 }

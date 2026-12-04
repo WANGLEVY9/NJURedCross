@@ -52,7 +52,7 @@ test('homepage uses same-origin responsive media and prioritizes its first photo
   page.on('request', request => { if (request.url().includes('mmbiz.qpic.cn')) external.push(request.url()); });
   await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({ contentType: 'image/svg+xml', body: picture }));
   await page.goto('/');
-  const hero = page.locator('.home-banner__stage img');
+  const hero = page.locator('.home-banner__frame[data-offset="0"] img');
   await expect.poll(() => hero.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
   await expect(hero).toHaveAttribute('loading', 'eager');
   await expect(hero).toHaveAttribute('fetchpriority', 'high');
@@ -62,27 +62,15 @@ test('homepage uses same-origin responsive media and prioritizes its first photo
   expect(external).toEqual([]);
 });
 
-test('homepage keeps its current image and article link when a replacement fails', async ({ page }) => {
+test('homepage keeps a slide and its article link usable when its photograph fails', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
-  await page.route('**/assets/volunteers/optimized/**', async route => {
-    if (route.request().url().includes('/cover-2-')) { await gate; return route.abort(); }
-    return route.fulfill({ contentType: 'image/svg+xml', body: picture });
-  });
+  await page.route('**/assets/volunteers/optimized/**', route => route.request().url().includes('/cover-2-') ? route.abort() : route.fulfill({ contentType: 'image/svg+xml', body: picture }));
   await page.route('https://mmbiz.qpic.cn/**', route => route.abort());
-  try {
-    await page.goto('/');
-    const stage = page.locator('.home-banner__stage');
-    await expect.poll(() => stage.locator('img').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
-    const source = await stage.locator('img').getAttribute('src');
-    const link = await stage.locator('a').getAttribute('href');
-    await page.getByRole('button', { name: '下一张图片' }).click();
-    await expect(stage).toHaveAttribute('aria-busy', 'true');
-    await expect(stage.locator('img')).toHaveAttribute('src', source);
-    release();
-    await expect(stage).not.toHaveAttribute('aria-busy', 'true');
-    await expect(stage.locator('img')).toHaveAttribute('src', source);
-    await expect(stage.locator('a')).toHaveAttribute('href', link);
-  } finally { release(); }
+  await page.goto('/');
+  const centre = page.locator('.home-banner__frame[data-offset="0"]');
+  await expect.poll(() => centre.locator('img').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  // 第二张的两级来源都被掐断：轮播照常转过去，坏掉的那格退化成占位而不是把舞台清空。
+  await page.getByRole('button', { name: '下一张图片' }).click();
+  await expect(centre.locator('.home-photo__empty')).toBeVisible();
+  await expect(centre.locator('a')).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
 });

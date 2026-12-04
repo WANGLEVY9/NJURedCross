@@ -5,17 +5,18 @@ test('carousel changes image and opens the corresponding supplied article', asyn
   await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="342"><rect width="900" height="342" fill="#eed"/></svg>' }));
   await page.goto('/');
   const banner = page.locator('.home-banner');
-  await expect(banner.locator('.home-banner__stage a')).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/c5LPrlYEmRNtbpblDvED7w');
+  const centre = banner.locator('.home-banner__frame[data-offset="0"] a');
+  await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/c5LPrlYEmRNtbpblDvED7w');
   await banner.getByRole('button', { name: '下一张图片' }).click();
-  await expect(banner.locator('.home-banner__stage a')).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
+  await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
   await banner.getByRole('button', { name: '下一张图片' }).click();
-  await expect(banner.locator('.home-banner__stage a')).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/WZ5kcdhNIJnHe1kSSeFB6A');
-  await expect(banner.locator('.home-banner__stage a')).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/WZ5kcdhNIJnHe1kSSeFB6A');
+  await expect(centre).toHaveAttribute('rel', 'noopener noreferrer');
   await banner.getByRole('button', { name: '暂停轮播' }).click();
   await expect(banner.getByRole('button', { name: '播放轮播' })).toBeVisible();
 });
 
-test('home carousel crossfades without an overlay washing out the photo edges', async ({ page }) => {
+test('home carousel shows three slides at once and fades the strip into the paper', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.route('**/mmbiz.qpic.cn/**', route => route.fulfill({
     contentType: 'image/svg+xml',
@@ -24,37 +25,53 @@ test('home carousel crossfades without an overlay washing out the photo edges', 
   await page.goto('/');
   const banner = page.locator('.home-banner');
   const stage = banner.locator('.home-banner__stage');
-  await expect(stage.locator('.home-banner__frame')).toHaveCount(1);
+  // 三张真实封面加上两端各两张克隆，克隆让轮播可以一直朝一个方向转下去。
+  await expect(stage.locator('.home-banner__frame')).toHaveCount(7);
+  await expect(stage.locator('.home-banner__frame[data-offset="0"]')).toHaveCount(1);
+  await expect(stage.locator('.home-banner__frame[data-offset="1"]')).toHaveCount(1);
+  await expect(stage.locator('.home-banner__frame[data-offset="-1"]')).toHaveCount(1);
 
   // 舞台不再叠一层向页面底色淡出的遮罩：那层遮罩会把照片的上下缘洗成纸色，
-  // 正是「图片顶部被遮蔽」的来源。照片必须自己撑满舞台的上下缘。
+  // 正是「图片顶部被遮蔽」的来源。中间那张必须自己撑满舞台的上下缘。
   const edge = await stage.evaluate(node => {
     const style = getComputedStyle(node, '::after');
-    const image = node.querySelector('.home-banner__frame img');
+    const image = node.querySelector('.home-banner__frame[data-offset="0"] img');
     const stageBox = node.getBoundingClientRect();
     const imageBox = image ? image.getBoundingClientRect() : null;
     return {
       background: style.backgroundImage,
       shadow: style.boxShadow,
       fills: imageBox ? Math.round(stageBox.top) === Math.round(imageBox.top) && Math.round(stageBox.bottom) === Math.round(imageBox.bottom) : false,
+      mask: getComputedStyle(node).maskImage,
     };
   });
   expect(edge.background).toBe('none');
   expect(edge.shadow).toBe('none');
   expect(edge.fills).toBe(true);
+  expect(edge.mask).toContain('linear-gradient');
 
-  await banner.getByRole('button', { name: '下一张图片' }).click();
-  await expect.poll(() => stage.locator('.home-banner__frame').count()).toBeGreaterThan(1);
-  const leaving = stage.locator('.home-banner__frame.is-leaving');
-  await expect(leaving).toHaveAttribute('aria-hidden', 'true');
-  expect(await leaving.evaluate(node => node.inert)).toBe(true);
-  const transition = await stage.locator('.home-banner__frame.is-active:not(.is-leaving)').evaluate(node => {
+  // 两侧只是陪衬：不可聚焦、不可点击，也不该被读屏念出来。
+  const peek = stage.locator('.home-banner__frame[data-offset="1"]');
+  await expect(peek).toHaveAttribute('aria-hidden', 'true');
+  expect(await peek.evaluate(node => node.inert)).toBe(true);
+
+  const transition = await stage.locator('.home-banner__frame[data-offset="0"]').evaluate(node => {
     const style = getComputedStyle(node);
     return { property: style.transitionProperty, duration: style.transitionDuration };
   });
+  expect(transition.property).toContain('transform');
   expect(transition.property).toContain('opacity');
   expect(Number.parseFloat(transition.duration)).toBeGreaterThan(0);
-  await expect(stage.locator('.home-banner__frame')).toHaveCount(1, { timeout: 2000 });
+
+  // 转满一圈回到第一张，中途经过克隆区再静默换回真身。
+  const centre = stage.locator('.home-banner__frame[data-offset="0"] a');
+  await banner.getByRole('button', { name: '下一张图片' }).click();
+  await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
+  await banner.getByRole('button', { name: '下一张图片' }).click();
+  await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/WZ5kcdhNIJnHe1kSSeFB6A');
+  await banner.getByRole('button', { name: '下一张图片' }).click();
+  await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/c5LPrlYEmRNtbpblDvED7w');
+  await expect(stage.locator('.home-banner__frame')).toHaveCount(7);
 });
 
 test('homepage content keeps the shared shell and exposes crane messages', async ({ page }) => {

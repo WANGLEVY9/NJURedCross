@@ -5,16 +5,17 @@ const links=HOME_CONTENT.slides.map(slide=>slide.link);
 test('article carousel preserves selection, focus and secure article destinations',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/');
  const root=page.locator('.home-banner');await expect(root).toBeVisible();
+ const centre=root.locator('.home-banner__frame[data-offset="0"] a');
  for(let i=0;i<links.length;i++){
   const dot=root.locator('.home-banner__dots button').nth(i);await dot.click();
   await expect(dot).toBeFocused();await expect(dot).toHaveAttribute('aria-pressed','true');
-  await expect(root.locator('.home-banner__stage a')).toHaveAttribute('href',links[i]);
-  await expect(root.locator('.home-banner__stage a')).toHaveAttribute('target','_blank');
-  await expect(root.locator('.home-banner__stage a')).toHaveAttribute('rel','noopener noreferrer');
+  await expect(centre).toHaveAttribute('href',links[i]);
+  await expect(centre).toHaveAttribute('target','_blank');
+  await expect(centre).toHaveAttribute('rel','noopener noreferrer');
   await expect(root.locator('.home-banner__dots [aria-pressed=true]')).toHaveCount(1);
  }
  await root.getByRole('button',{name:'下一张图片',exact:true}).click();
- await expect(root.locator('.home-banner__stage a')).toHaveAttribute('href',links[0]);
+ await expect(centre).toHaveAttribute('href',links[0]);
 });
 
 test('article autoplay pauses for hover, focus, visibility and disposal',async({page})=>{

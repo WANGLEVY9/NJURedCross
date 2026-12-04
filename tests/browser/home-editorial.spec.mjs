@@ -13,9 +13,9 @@ test('article banner preserves geometry, keyboard focus and text when photograph
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
- await expect(page.locator('.home-banner__stage .home-photo__empty')).toBeVisible();
+ await expect(page.locator('.home-banner__frame[data-offset="0"] .home-photo__empty')).toBeVisible();
  await expect(page.getByRole('heading',{name:'让善意，乘风而行',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'志愿者风采',exact:true})).toBeVisible();
- await expect(page.locator('.home-banner__stage a')).toHaveAttribute('href',/^https:\/\/mp\.weixin\.qq\.com\/s\//);
+ await expect(page.locator('.home-banner__frame[data-offset="0"] a')).toHaveAttribute('href',/^https:\/\/mp\.weixin\.qq\.com\/s\//);
  await page.screenshot({path:info.outputPath('without-photographs.png'),fullPage:true});
 });

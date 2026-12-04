@@ -35,7 +35,7 @@ test('home artwork stays available on API failure with reduced motion and workin
   await page.route('**/api/public/overview', r => r.fulfill({status:503,json:{error:'合成服务暂不可用'}}));
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');
-  await expect(page.locator('.home-banner__stage .home-photo')).toBeVisible();
+  await expect(page.locator('.home-banner__frame[data-offset="0"] .home-photo')).toBeVisible();
   await expect(page.locator('.home-impact')).toHaveAttribute('aria-busy','false');
   await expect(page.locator('.home-impact__item b')).toHaveText(['—','—','—','—']);
   await expect(page.getByRole('heading',{name:'让善意，乘风而行',exact:true})).toBeVisible();

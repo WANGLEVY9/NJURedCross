@@ -6,7 +6,7 @@ for(const [url,scene]of[['/','home'],['/events','directory'],['/outreach','edito
  await page.route('**/api/portal/me',r=>r.fulfill({json:{registrations:[],submissions:[],enrollments:[]}}));
  await page.goto(url);
  const art=page.locator(scene==='home'?'.home-banner':'.page-art');await expect(art).toHaveCount(1);
- if(scene==='home'){await expect(art).toHaveAttribute('aria-roledescription','轮播图');await expect(art.locator('.home-banner__stage a')).toHaveCount(1);}
+ if(scene==='home'){await expect(art).toHaveAttribute('aria-roledescription','轮播图');await expect(art.locator('.home-banner__frame[data-offset="0"] a')).toHaveCount(1);}
  else{await expect(art).toHaveAttribute('aria-hidden','true');await expect(art).toHaveCSS('pointer-events','none');await expect(page.locator(`[data-art-scene="${scene}"]`)).toHaveCount(1);}
  for(const theme of['dawn','sail','garden','iris','amber']){
   await page.evaluate(async t=>{const{selectTheme}=await import('/app/core/themes.js');selectTheme('portal',t);},theme);
