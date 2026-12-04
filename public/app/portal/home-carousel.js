@@ -8,19 +8,18 @@ export function articleLink(value) {
   } catch { return null; }
 }
 
-export function photo(item, className = '', { priority = false } = {}) {
+export function photo(item, className = '', { priority = false, crop = true } = {}) {
   const frame = h('div', { class: `home-photo ${className}` });
   const placeholder = () => {
     frame.dataset.imageState = 'failed';
     frame.replaceChildren(h('span', { class: 'home-photo__empty', text: '活动影像待更新' }));
   };
   if (!item?.image) placeholder();
-  const crop = item?.crop;
+  const region = item?.crop;
   const applyCrop = () => {
-    if (crop && [crop.x, crop.y, crop.width, crop.height, crop.sourceWidth].every(Number.isFinite) && crop.width > 0 && crop.height > 0) {
-      frame.classList.add('home-photo--crop');
-      setVars(frame, { '--photo-ratio': String(crop.width / crop.height), '--photo-width': `${crop.sourceWidth / crop.width * 100}%`, '--photo-left': `${-crop.x / crop.width * 100}%`, '--photo-top': `${-crop.y / crop.height * 100}%` });
-    }
+    if (!crop || !region || ![region.x, region.y, region.width, region.height, region.sourceWidth].every(Number.isFinite) || region.width <= 0 || region.height <= 0) return;
+    frame.classList.add('home-photo--crop');
+    setVars(frame, { '--photo-ratio': String(region.width / region.height), '--photo-width': `${region.sourceWidth / region.width * 100}%`, '--photo-left': `${-region.x / region.width * 100}%`, '--photo-top': `${-region.y / region.height * 100}%` });
   };
   if (item?.image) frame.append(managedImage(item.image, { alt: item.title || '红会活动影像', priority, sizes: priority ? heroSizes : photoSizes, onFailure: placeholder, onFallback: applyCrop }));
   if (!mediaFor(item?.image)?.cropped) applyCrop();
@@ -133,7 +132,11 @@ export function homeCarousel() {
     }
     const order = multiple ? [...slides.slice(-CLONES), ...slides, ...slides.slice(0, CLONES)] : slides;
     const centre = Math.min(CLONES, order.length - 1);
-    items = order.map((item, index) => h('div', { class: 'home-banner__frame' }, contentFor(item, photo(item, '', { priority: index === centre }))));
+    // The frame is a fixed-ratio window that object-fit already crops, and the
+    // stored region is measured against the optimized asset. Replaying it on a
+    // fallback original would leave the frame partly uncovered, so the banner
+    // slides never take it.
+    items = order.map((item, index) => h('div', { class: 'home-banner__frame' }, contentFor(item, photo(item, '', { priority: index === centre, crop: false }))));
     stage.replaceChildren(...items);
     current = 0;
     pos = multiple ? CLONES : 0;

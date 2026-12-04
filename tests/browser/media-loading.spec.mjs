@@ -74,3 +74,27 @@ test('homepage keeps a slide and its article link usable when its photograph fai
   await expect(centre.locator('.home-photo__empty')).toBeVisible();
   await expect(centre.locator('a')).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
 });
+
+test('homepage covers still fill their frame when the optimized variant is missing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // 优化变体缺失时浏览器会退回原始外链图，而原始图的尺寸与裁剪区域并不一致：
+  // 舞台必须靠 object-fit 自己裁满，不能留下露底的色带。
+  await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({ status: 404, body: '' }));
+  await page.route('https://mmbiz.qpic.cn/**', route => route.fulfill({ contentType: 'image/svg+xml', body: picture }));
+  await page.goto('/');
+  const stage = page.locator('.home-banner__stage');
+  await expect.poll(() => stage.locator('.home-banner__frame[data-offset="0"] img').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  const fills = await stage.evaluate(node => {
+    const stageBox = node.getBoundingClientRect();
+    const frame = node.querySelector('.home-banner__frame[data-offset="0"]');
+    const imageBox = frame.querySelector('img').getBoundingClientRect();
+    return {
+      cropped: frame.querySelector('.home-photo').classList.contains('home-photo--crop'),
+      top: Math.round(imageBox.top - stageBox.top),
+      bottom: Math.round(stageBox.bottom - imageBox.bottom),
+    };
+  });
+  expect(fills.cropped).toBe(false);
+  expect(fills.top).toBe(0);
+  expect(fills.bottom).toBe(0);
+});
