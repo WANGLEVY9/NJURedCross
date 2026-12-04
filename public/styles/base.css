@@ -100,6 +100,14 @@ table {
   border-radius: var(--r-xs);
 }
 
+/* Route changes move focus to the main landmark so assistive technology starts
+   there. It carries tabindex="-1", so it is never reachable by Tab and a ring
+   would only ever be a full-width bar across every page load. */
+#main:focus,
+#main:focus-visible {
+  outline: none;
+}
+
 ::selection {
   background: var(--accent-ring);
   color: var(--text-primary);

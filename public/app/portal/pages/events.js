@@ -27,6 +27,7 @@ export default async function eventsPage(context) {
     category: context.query.get('category') === 'blood' ? 'blood' : '',
     region: context.query.get('region') || (['nanjing','suzhou'].includes(context.query.get('category')) ? context.query.get('category') : ''),
     kind: canonicalActivityCategory(context.query.get('kind') || ''),
+    campus: context.query.get('campus') || '',
     q: context.query.get('q') || '',
   };
 
@@ -68,8 +69,10 @@ export default async function eventsPage(context) {
     onChange: value => { state.region = value; apply(); },
   });
   const kindSlot = h('div', { class: 'discovery-filters__group discovery-filters__kind' });
+  const campusSlot = h('div', { class: 'discovery-filters__group discovery-filters__campus' });
   let all = [];
   let kindField;
+  let campusField;
   function renderKinds(options) {
     options=[...new Set(options)];
     const counts=new Map();const programmes=new Set();
@@ -83,19 +86,31 @@ export default async function eventsPage(context) {
     kindField.querySelector('.field__label').classList.add('sr-only');
     kindSlot.replaceChildren(kindField);
   }
+  // Campus options come from the loaded activities, so the control can never
+  // offer a value that would filter the list down to nothing.
+  function renderCampuses(options) {
+    const choices=[{value:'',label:'全部校区'},...options.map(value=>({value,label:value}))];
+    if(campusField&&JSON.stringify([...campusField.control.options].map(o=>o.value))===JSON.stringify(choices.map(o=>o.value))){campusField.control.value=state.campus;return;}
+    campusField = field({label:'校区',name:'activity-campus',value:state.campus,
+      options:choices,
+      onInput:event=>{state.campus=event.target.value;apply();}});
+    campusField.querySelector('.field__label').classList.add('sr-only');
+    campusSlot.replaceChildren(campusField);
+  }
   renderKinds(categoryFacets([]));
+  renderCampuses([]);
 
   let disposed=false, displayed=false;
 
 
 
   function clearFilters(){
-    Object.assign(state,{q:'',status:'',category:'',region:'',kind:''});
-    searchBox.setValue('');statusControl.setValue('');regionControl.setValue('');kindField.querySelector('select').value='';
+    Object.assign(state,{q:'',status:'',category:'',region:'',kind:'',campus:''});
+    searchBox.setValue('');statusControl.setValue('');regionControl.setValue('');kindField.querySelector('select').value='';campusField.querySelector('select').value='';
     apply();searchBox.input.focus();
   }
   function renderActiveFilters(){
-    const labels={q:'搜索',status:'状态',category:'专项',region:'地区',kind:'类别'};
+    const labels={q:'搜索',status:'状态',category:'专项',region:'地区',kind:'类别',campus:'校区'};
     const selected=Object.keys(labels).filter(key=>state[key]);
     activeFilters.hidden=!selected.length;
     activeFilters.replaceChildren(...selected.map(key=>{
@@ -106,21 +121,26 @@ export default async function eventsPage(context) {
         if(key==='status')statusControl.setValue('');
         if(key==='region')regionControl.setValue('');
         if(key==='kind')kindField.querySelector('select').value='';
+        if(key==='campus')campusField.querySelector('select').value='';
         apply();
         const control=key==='status'?statusControl:key==='region'?regionControl:null;
-        if(control)control.querySelector('[aria-checked="true"]').focus();else if(key==='kind')kindField.querySelector('[role="combobox"]')?.focus();else searchBox.input.focus();
+        if(control)control.querySelector('[aria-checked="true"]').focus();
+        else if(key==='kind')kindField.querySelector('[role="combobox"]')?.focus();
+        else if(key==='campus')campusField.querySelector('[role="combobox"]')?.focus();
+        else searchBox.input.focus();
       }});
     }),...(selected.length?[button({label:'重置全部',variant:'ghost',size:'sm',onClick:clearFilters})]:[]));
   }
   function apply({ persist = true } = {}) {
     renderActiveFilters();
     categories.setValue(state.kind);
-    if (persist) patchQuery({ status: state.status || 'all', campus: '', category: state.category, region:state.region, kind:state.kind, q: state.q });
+    if (persist) patchQuery({ status: state.status || 'all', campus: state.campus, category: state.category, region:state.region, kind:state.kind, q: state.q });
     const needle = state.q.trim().toLowerCase();
     const filtered = all.filter((event) => {
       if (state.category && eventCategory(event) !== state.category) return false;
       if (state.region && activityRegion(event) !== state.region) return false;
       if (state.kind && activityKind(event) !== state.kind) return false;
+      if (state.campus && event.campus !== state.campus) return false;
       if (state.status && event.status !== state.status) return false;
       if (needle && !`${event.name} ${event.type} ${event.description} ${event.location}`.toLowerCase().includes(needle)) return false;
       return true;
@@ -134,15 +154,16 @@ export default async function eventsPage(context) {
     listSlot.dataset.layout = count===0?'empty':'list';
     const previous = captureRects(qsa('[data-flip-key]', listSlot));
     if (!filtered.length) {
+      const narrowed = state.q || state.status || state.category || state.region || state.kind || state.campus;
       listSlot.replaceChildren(
         emptyState({
           iconName: 'calendar',
-          title: state.q || state.status || state.category || state.region || state.kind ? '没有符合条件的活动' : '暂时没有公开活动',
-          description: state.q || state.status || state.category || state.region || state.kind
+          title: narrowed ? '没有符合条件的活动' : '暂时没有公开活动',
+          description: narrowed
             ? '试试减少一个筛选条件，或清除筛选查看全部活动。'
             : '新的急救培训、无偿献血宣传与生命教育课程发布后会出现在这里。',
           actions: [
-            state.q || state.status || state.category || state.region || state.kind
+            narrowed
               ? button({
                   label: '清除筛选',
                   variant: 'secondary',
@@ -180,11 +201,12 @@ export default async function eventsPage(context) {
         h('div', { class: 'discovery-filters' },
           h('div', { class: 'discovery-filters__search' }, searchBox),
           kindSlot,
+          campusSlot,
           h('div', { class: 'discovery-filters__group discovery-filters__region' }, regionControl),
-          h('div', { class: 'discovery-filters__group discovery-filters__status' }, statusControl),
+          h('div', { class: 'discovery-filters__group discovery-filters__status' }, statusControl)),
+        h('div', { class: 'events-results-head' },
+          h('div', { class: 'events-results-heading' }, h('h2', { text: '近期活动' }), countNode),
           activeFilters),
-        h('div', { class: 'events-results-heading' }, h('h2', { text: '近期活动' })),
-        countNode,
         listSlot,
         eventsGuide(),
       ),
@@ -199,6 +221,9 @@ export default async function eventsPage(context) {
       all.unshift({eventId:'blood-programme',name:'献血车志愿服务',type:'献血车专项',status:'报名中',blood:true,programmePlaceholder:true,startAt:week.start,endAt:week.end,location:'',description:''});
     }
     renderKinds(categoryFacets(all,payload.facets.categories));
+    const campuses=[...new Set(all.map(event=>event.campus).filter(Boolean))];
+    if(state.campus&&!campuses.includes(state.campus))state.campus='';
+    renderCampuses(campuses);
     apply({persist:false});displayed=true;
   }
   const previous=peekPublicResponse('/api/public/events');
