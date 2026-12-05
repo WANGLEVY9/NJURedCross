@@ -78,7 +78,7 @@ test('homepage content keeps the shared shell and exposes crane messages', async
   await page.goto('/');
   await expect(page.locator('.home-redesign')).toBeVisible();
   await expect(page.getByRole('heading', { name: '让善意，乘风而行' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '志愿者风采' })).toBeVisible();
+  await expect(page.locator('.home-volunteers')).toBeHidden();
   await expect(page.getByRole('heading', { name: '红会足迹' })).toBeVisible();
   await expect(page.locator('.home-impact__item')).toHaveCount(4);
   await expect(page.locator('.home-impact')).toHaveAttribute('aria-busy', 'false');

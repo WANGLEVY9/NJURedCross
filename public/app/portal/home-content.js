@@ -22,24 +22,10 @@ export const HOME_CONTENT = {
       "crop": ARTICLE_COVER_CROP
     }
   ],
-  "volunteers": [
-    {
-      "image": "/assets/volunteers/volunteer-01.jpg",
-      "title": "携手同行，传递温暖"
-    },
-    {
-      "image": "/assets/volunteers/volunteer-02.jpg",
-      "title": "青春相聚，让善意被看见"
-    },
-    {
-      "image": "/assets/volunteers/volunteer-03.jpg",
-      "title": "挥手告别，温暖长留"
-    },
-    {
-      "image": "/assets/volunteers/volunteer-04.jpg",
-      "title": "博爱青春，一路同行"
-    }
-  ],
+  // 留空：托管的志愿者影像在生产上缺失（`/assets/volunteers/volunteer-0N.jpg` 与四个
+  // 优化变体全部 404），而 showcase feed 没有「志愿者风采」分组可退回。留着条目只会让
+  // 首页显示四个「活动影像待更新」占位块；留空后该节整节隐藏。原图补传后把条目加回即可恢复。
+  "volunteers": [],
   "footprints": [
     {
       "date": "2026.10.13",

@@ -58,7 +58,7 @@ test('homepage uses same-origin responsive media and prioritizes its first photo
   await expect(hero).toHaveAttribute('fetchpriority', 'high');
   await expect(hero).toHaveAttribute('srcset', /480w/);
   expect(await hero.evaluate(image => new URL(image.currentSrc).origin === location.origin)).toBe(true);
-  await expect(page.locator('.home-volunteers__photos img').first()).toHaveAttribute('loading', 'lazy');
+  await expect(page.locator('.home-volunteers')).toBeHidden();
   expect(external).toEqual([]);
 });
 

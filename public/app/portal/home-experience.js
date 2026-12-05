@@ -24,9 +24,14 @@ export async function createHome() {
   const cranes = homeCranes();
   const impact = h('section', { class: 'home-impact', aria: { label: '参与概览', busy: 'true' } }, ...labels.map(label => figure(null, label)));
   const volunteers = h('div', { class: 'home-volunteers__photos' });
+  const volunteerSection = h('section', { class: 'home-volunteers', aria: { labelledby: 'home-volunteers-title' } }, h('h2', { id: 'home-volunteers-title', text: '志愿者风采' }), volunteers);
   const footprints = h('ol', { class: 'home-footprints__list', tabindex: '0', aria: { label: '红会足迹时间轴，可上下滚动查看更多' } });
   function renderStories(photos, stories) {
-    volunteers.replaceChildren(...(photos.length ? photos.slice(0, 4) : [{}, {}]).map(item => linked(item,
+    // 没有可用影像时整节隐藏：托管影像缺失时占位块只会显示「活动影像待更新」，
+    // 读起来像故障。HOME_CONTENT.volunteers 或 showcase feed 的「志愿者风采」分组
+    // 任何一边有内容，这一节都会自己回来。
+    volunteerSection.hidden = !photos.length;
+    volunteers.replaceChildren(...photos.slice(0, 4).map(item => linked(item,
       h('figure', null, photo(item), item.title ? h('figcaption', { text: item.title }) : null), 'home-volunteers__photo')));
     footprints.replaceChildren(...(stories.length ? [...stories].sort((a, b) => storyDate(b).localeCompare(storyDate(a))).map(item => h('li', null,
       linked(item, h('div', null, item.date ? h('time', { datetime: item.dateTime || item.date.replaceAll('.', '-') }, h('span', { text: item.date }), item.dateLabel ? h('small', { text: item.dateLabel }) : null) : null,
@@ -39,7 +44,7 @@ export async function createHome() {
       button({ label: '宣传广场', href: '/outreach', variant: 'secondary', iconName: 'megaphone' }),
       button({ label: '活动广场', href: '/events', variant: 'secondary', iconName: 'calendar' })),
     h('div', { class: 'home-stories' },
-      h('section', { class: 'home-volunteers', aria: { labelledby: 'home-volunteers-title' } }, h('h2', { id: 'home-volunteers-title', text: '志愿者风采' }), volunteers),
+      volunteerSection,
       h('section', { class: 'home-footprints', aria: { labelledby: 'home-footprints-title' } }, h('h2', { id: 'home-footprints-title', text: '红会足迹' }), footprints)));
   // Each source updates its own region without waiting for the other source.
   let activityCount = null;
