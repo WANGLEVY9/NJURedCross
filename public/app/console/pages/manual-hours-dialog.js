@@ -18,7 +18,11 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
  try{draft=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch{/* Storage is optional. */}
  if(!positions.some(row=>row.id===draft?.eventId))draft=null;
  if(!draft&&resume)draft={...resume,submitted:{...resume,...(token?{token}: {})}};
- const requestId=draft?.requestId||crypto.randomUUID();
+ // 只有「写入可能已经发生」的失败才锁表单：网络中断、读超时、5xx，以及必须原样重放的
+ // 版本冲突。4xx 是业务拒绝——服务端在写入前就抛出了，操作人改了内容就能再提交；
+ // 把它们也当成「结果待核对」会让窗口永久锁死，既改不了也加不了别人。
+ const needsReconcile=error=>!error?.status||error.status===408||error.status>=500||['manual_hours_version_conflict','manual_hours_closed'].includes(error.code);
+ let requestId=draft?.requestId||crypto.randomUUID();
  let saving=false,uncertain=!!draft?.submitted,dirty=!!draft,dialog,submitted=draft?.submitted;
  // 只认已注册账号：草稿里没有 accountId 的（历史补录）一律要求重新选择。
  let picked=draft?.accountId?{accountId:draft.accountId,name:draft.name||'',studentId:draft.studentId||'',department:draft.department||''}:null;
@@ -112,9 +116,9 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
   try{
    if(reconciling&&loadLatest){
     const latest=await loadLatest();
-    if(!latest||latest.status==='exported')throw Object.assign(Error('最终表已归档，不能继续补录，请关闭窗口核对最终名单'),{status:409});
-    if(latest.canSupplement!==true&&latest.canRecord!==true&&latest.canEdit!==true)throw Object.assign(Error('当前账号已无补录权限，请关闭窗口核对'),{status:409});
-    if(!latest.positions?.some(row=>row.id===submitted.eventId))throw Object.assign(Error('原服务班次已变化，请关闭窗口核对；填写内容已保留'),{status:409});
+    if(!latest||latest.status==='exported')throw Object.assign(Error('最终表已归档，不能继续补录，请关闭窗口核对最终名单'),{status:409,code:'manual_hours_closed'});
+    if(latest.canSupplement!==true&&latest.canRecord!==true&&latest.canEdit!==true)throw Object.assign(Error('当前账号已无补录权限，请关闭窗口核对'),{status:409,code:'manual_hours_closed'});
+    if(!latest.positions?.some(row=>row.id===submitted.eventId))throw Object.assign(Error('原服务班次已变化，请关闭窗口核对；填写内容已保留'),{status:409,code:'manual_hours_closed'});
     if(typeof latest.token!=='string'||!latest.token)throw Error('最新时长表版本未读取完整，请稍后核对重试');
     // Keep the immutable business request and its idempotency identity. Only the
     // separately validated version changes; never replay with a cached token.
@@ -122,7 +126,16 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
    }
    await submit(submitted);try{sessionStorage.removeItem(storageKey);}catch{/* Already persisted on the server. */}dirty=false;saving=false;await dialog.close();try{await onSaved?.();}catch(error){reportError(error,'人员已添加，列表刷新失败，请刷新核对');}notify.success('人员已添加，等待主席团确认后计入导出');
   }
-  catch(error){uncertain=![400,403].includes(error.status);if(!uncertain)submitted=null;remember();reportError(error,'人员补录未完成');feedback.replaceChildren(notice(uncertain?'填写内容已保留，请在此窗口核对并重试，避免重复添加。':error.message,{tone:'warning'}));}
+  catch(error){
+   const closed=error.code==='manual_hours_closed';
+   uncertain=needsReconcile(error);
+   if(!uncertain){submitted=null;requestId=crypto.randomUUID();}
+   // 这个窗口已经走不下去了：留着草稿只会让每次重开都锁在同一份内容上，
+   // 连带别人也补录不了。清掉后重开就是一份干净的表单。
+   if(closed){try{sessionStorage.removeItem(storageKey);}catch{/* Storage is optional. */}}else remember();
+   reportError(error,'人员补录未完成');
+   feedback.replaceChildren(notice(uncertain?'填写内容已保留，请在此窗口核对并重试，避免重复添加。':closed?error.message:`${error.message}；填写内容仍可修改后重新提交。`,{tone:'warning'}));
+  }
   finally{saving=false;onSaving(false);lock();}
  }});
  const cancel=button({label:'关闭',onClick:()=>dialog.close()});

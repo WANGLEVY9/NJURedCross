@@ -27,7 +27,9 @@ export function normalizeTimeRange(text){
 }
 export function runningParticipants(data,positionId,entries=[]){
  const jobs=runningPositions(data);
- return data.registrations.filter(row=>['已确认','已签到'].includes(row['报名状态'])&&row['请假状态']!=='已批准').flatMap(row=>{
+ // 补录行（`WMH-`）由主席团在终审里单独确认，不进初审名单：它们没有初审台账行，
+ // 混进来只会按岗位预设时长显示，把补录时填的实际时长顶掉。
+ return data.registrations.filter(row=>!String(row['报名ID']||'').startsWith('WMH-')&&['已确认','已签到'].includes(row['报名状态'])&&row['请假状态']!=='已批准').flatMap(row=>{
   const matches=jobs.filter(event=>event['活动ID']===row['活动ID']||(config(event).sourceActivityIds||[]).includes(row['活动ID']));
   if(matches.length!==1||matches[0]['活动ID']!==positionId)return [];
   const ledger=data.ledger.filter(entry=>entry['报名行ID']===row._id&&entry['活动ID']===row['活动ID']);

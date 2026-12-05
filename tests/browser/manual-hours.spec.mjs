@@ -38,6 +38,52 @@ for(const kind of ['blood','final'])test(`${kind} hours manual addition preserve
 });
 
 /**
+ * 生产事故：同学当天另有一场普通报名，补录被服务端 409 拒绝后窗口锁死——改不了内容，
+ * 也加不了别人。4xx 是业务拒绝（服务端在写入前就抛出了），必须放开表单并换新的
+ * requestId；只有写入可能已发生的失败才需要「核对并重试」。
+ */
+test('a definitive business rejection keeps the form editable so another person can be added',async({page})=>{
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ const event={_id:'reject-event',活动ID:'reject-code',活动名称:'合成补录拒绝',状态:'进行中',地点:'合成场地',报名日期:'2026-11-22',
+  报名时段:'14:00:00-16:00:00',岗位:'服务岗',工作内容:'合成服务',服务时长:2,培训时长:1,交通时长:0,报名页配置:JSON.stringify({})};
+ const submitted=[];
+ await page.route('**/workflow/events/reject-event/final-hours-participants',async route=>{
+  const body=route.request().postDataJSON();submitted.push(body);
+  await route.fulfill(body.studentId==='00123456'
+   ?{status:409,json:{ok:false,message:'该同学在本班次已有报名记录，请修改原记录，不要重复添加'}}
+   :{json:{ok:true,result:{id:'reject-reg'}}});
+ });
+ await page.goto('/console/events');
+ await expect(page.locator('.activity-v2-card').first()).toBeVisible();await page.waitForLoadState('networkidle');
+ await page.evaluate(async({event})=>{
+  const main=document.getElementById('main');
+  const {activityFinalHoursWorkspace}=await import('/app/console/pages/activity-final-hours-workspace.js');
+  const {request}=await import('/app/core/api.js');
+  const state={name:'合成补录拒绝',token:'reject-token',status:'review',canEdit:true,rows:[],positions:[{id:event._id,name:'服务岗 · 2026-11-22 14:00:00-16:00:00 · 合成场地',event}]};
+  const editor=activityFinalHoursWorkspace({initial:state,downloadUrl:'/synthetic-reject-final.xlsx',load:async()=>({...state}),
+   addParticipant:body=>request('/api/volunteer/workflow/events/reject-event/final-hours-participants',{method:'POST',body})});
+  main.replaceChildren(editor.node);
+ },{event});
+ await page.getByRole('button',{name:'手动添加人员',exact:true}).click();
+ const dialog=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:'手动添加时长人员',exact:true})});
+ await dialog.getByLabel(/^姓名/).fill('合成补录');await dialog.getByLabel(/^学号/).fill('00123456');await dialog.getByLabel(/^院系/).fill('合成学院');
+ await dialog.getByLabel(/^补录依据/).fill('合成现场核验名单');await dialog.getByLabel('已核对实际服务及补录依据',{exact:true}).check();
+ await dialog.getByRole('button',{name:'添加人员',exact:true}).click();
+ await expect(dialog).toContainText('请修改原记录');
+ // 表单必须仍可编辑，主按钮也必须回到「添加人员」而不是「核对并重试」。
+ await expect(dialog.getByLabel(/^姓名/)).toBeEnabled();
+ await expect(dialog.getByLabel(/^补录依据/)).toBeEnabled();
+ await expect(dialog.getByRole('button',{name:'添加人员',exact:true})).toBeEnabled();
+ await dialog.getByLabel(/^姓名/).fill('另一位合成同学');await dialog.getByLabel(/^学号/).fill('00654321');
+ await dialog.getByRole('button',{name:'添加人员',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ expect(submitted).toHaveLength(2);
+ // 被拒那次必须换掉 requestId：复用同一个会被服务端判成「补录请求内容冲突」。
+ expect(submitted[0].requestId).not.toBe(submitted[1].requestId);
+ expect(submitted[1]).toMatchObject({studentId:'00654321',name:'另一位合成同学'});
+});
+
+/**
  * 分岗位活动：所有岗位行共用同一个「地点」，补录下拉曾经以地点打头，多个选项显示成
  * 同一串文字，操作人只能顺着默认值提交，整批补录就全记在第一岗位。
  * 这里验证：默认不选、未选拦截、选中后按所选岗位提交。

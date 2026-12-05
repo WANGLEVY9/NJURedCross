@@ -377,17 +377,21 @@ test('manual-hours rows stay out of the new source digest but never out of the l
  assert.equal(recomputeSourceDigest(legacy,data.events,data.registrations,data.checkins,data.ledger),legacy);
 });
 
-test('a manual-hours participant no longer blocks the final review',async()=>{
+test('a manual-hours participant never enters the first review and never blocks the final review',async()=>{
  const store=createActivityLifecycleStore(),f=fixture(store);
  try{
   Object.assign(f.event,{地点:'合成场地',工作内容:'合成服务',报名日期:'2030-01-01',报名时段:'09:00-11:00'});
   f.event['批准摘要']=workflowApprovalHash(f.event);
   Object.assign(f.roster.rows[0],{email:'synthetic@example.test',emailVerified:true});
-  f.data.registrations.push({_id:'manual-one',活动ID:'parent-code',账号ID:'manual:20300002',姓名:'合成补录',学号:'20300002',报名状态:'已确认',报名ID:'WMH-synthetic-request'});
-  let state=await f.review.runningReview('parent','director');
+  f.data.registrations.push({_id:'manual-one',活动ID:'parent-code',账号ID:'manual:20300002',姓名:'合成补录',学号:'20300002',报名状态:'已签到',报名ID:'WMH-synthetic-request'});
   const hours={serviceHours:2,trainingHours:0,travelHours:0,decision:'pass',reason:'',evidenceChecked:true};
-  await f.review.saveRunningReview('parent',{token:state.token,items:[{id:'one',...hours},{id:'manual-one',...hours}]},'director');
+  let state=await f.review.runningReview('parent','director');
+  // 补录行没有 RUNNING 台账行：留在初审名单里只会按岗位预设时长出现，把补录时填的
+  // 实际时长顶掉，模板与上传结果也会跟着回落到预设值。
+  await assert.rejects(f.review.saveRunningReview('parent',{token:state.token,items:[{id:'one',...hours},{id:'manual-one',...hours}]},'director'),{statusCode:409});
+  await f.review.saveRunningReview('parent',{token:state.token,items:[{id:'one',...hours}]},'director');
   state=await f.review.runningReview('parent','director');
+  assert.deepEqual(state.entries.map(entry=>entry.id),['one'],'补录行不进初审名单');
   const proof=await f.review.previewRunningReview('parent',{token:state.token,items:state.entries},'director');
   await f.review.submitRunningReview('parent',{token:proof.token,items:proof.items,previewToken:proof.previewToken},'director');
   // 补录依据随后被写入（签到行晚到），也不该推翻已经冻结的初审来源。
@@ -395,5 +399,21 @@ test('a manual-hours participant no longer blocks the final review',async()=>{
   const sheet=await createFinalHours({...f.storage,stateStore:store,now:()=>123456}).finalHours('parent','chair');
   assert.equal(sheet.status,'review');
   assert.equal(sheet.rows.length,1,'终审常规行只包含非补录参与者');
+ }finally{store.close();}
+});
+
+test('an uploaded first-review sheet cannot overwrite a supplemented person with preset hours',async()=>{
+ const store=createActivityLifecycleStore(),f=fixture(store);
+ try{
+  Object.assign(f.event,{地点:'合成场地',工作内容:'合成服务',报名日期:'2030-01-01',报名时段:'09:00-11:00'});
+  f.event['批准摘要']=workflowApprovalHash(f.event);
+  Object.assign(f.roster.rows[0],{email:'synthetic@example.test',emailVerified:true});
+  f.data.registrations.push({_id:'manual-one',活动ID:'parent-code',账号ID:'manual:20300002',姓名:'合成补录',学号:'20300002',报名状态:'已签到',报名ID:'WMH-synthetic-request'});
+  // 补录人员没有初审台账行，模板里也就没有他；上传只按初审名单匹配，
+  // 不会再因为「缺了补录这一行」被整份打回，也不会用岗位预设时长覆盖他。
+  const imported=await f.review.importRunningReview('parent',[{姓名:'合成甲',学号:'20300001',服务时长:3,培训时长:0,交通时长:0}],'director');
+  assert.deepEqual(imported.items.map(item=>item.id),['one'],'上传只匹配初审名单');
+  // 强行把补录人员写进上传文件也匹配不上：名单里根本没有他。
+  await assert.rejects(f.review.importRunningReview('parent',[{姓名:'合成甲',学号:'20300001',服务时长:3,培训时长:0,交通时长:0},{姓名:'合成补录',学号:'20300002',服务时长:3.5,培训时长:0,交通时长:0}],'director'),{code:'running_import_invalid'});
  }finally{store.close();}
 });

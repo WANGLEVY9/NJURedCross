@@ -254,3 +254,25 @@ test('final version tokens ignore read order but still reject a real concurrent 
  const fresh=await f.w.finalHours('event','reviewer'),result=await f.w.addFinalHoursParticipant('event',{...three,token:fresh.token},'reviewer');
  assert.deepEqual(await f.w.addFinalHoursParticipant('event',three,'reviewer'),result);assert.equal(f.rows[WF.registrations].length,3);assert.equal(f.rows[WF.checkins].length,3);
 });
+
+/**
+ * 生产事故：同学当天另有一场普通报名，补录被拒后窗口锁死，改不了也加不了别人。
+ * 根因是请求存档在校验之前就按 requestId 落库，被拒的那次把 requestId 写死了，
+ * 操作人改完内容再提交只会撞上「补录请求内容冲突」。
+ */
+test('a rejected supplement never burns its request id, so the operator can correct and resubmit',async()=>{
+ const store=createActivityLifecycleStore();
+ try{
+  const f=fixture({store}),body=input('event');
+  f.rows[WF.registrations].push({_id:'same-day',活动ID:'event-code',报名ID:'WR-same-day',账号ID:'member',姓名:body.name,学号:body.studentId,院系:body.department,
+   报名状态:'已确认',报名日期:f.event['报名日期'],报名时段:f.event['报名时段']});
+  await assert.rejects(f.w.addHoursParticipant('event',body,'reviewer',{accountId:'member'}),{statusCode:409});
+  assert.equal(store.manualHoursRequest(body.requestId),null,'被业务规则拒绝的补录不得留下请求存档');
+  assert.equal(f.rows[WF.registrations].length,1);assert.equal(f.rows[WF.checkins].length,0);assert.equal(f.rows[WF.ledger].length,0);
+  // 原记录撤回后用同一个 requestId 重提：内容改过也不会被判成冲突。
+  f.rows[WF.registrations][0]['报名状态']='已撤回';
+  const result=await f.w.addHoursParticipant('event',{...body,reason:'改用另一班次核对后的依据'},'reviewer',{accountId:'member'});
+  assert.ok(f.rows[WF.registrations].find(row=>row._id===result.id)['报名ID'].startsWith(`WMH-${body.requestId}-`));
+  assert.equal(f.rows[WF.registrations].length,2);assert.equal(f.rows[WF.checkins].length,1);
+ }finally{store.close();}
+});
