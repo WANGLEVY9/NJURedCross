@@ -100,6 +100,27 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
   expect(firstImages.size).toBe(PLAZAS.length);
 });
 
+test('short plazas let the footer follow their content', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop plaza geometry');
+  for (const path of ['/materials', '/outreach']) {
+    for (const [width, height] of [[1920, 1080], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(path);
+      await expect(page.locator('.plaza-hero')).toBeVisible();
+      const geometry = await page.evaluate(() => {
+        const frame = document.querySelector('.plaza-frame');
+        const tail = frame.lastElementChild.getBoundingClientRect();
+        const footer = document.querySelector('.pfoot').getBoundingClientRect();
+        return { gap: footer.top - tail.bottom, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      // 页脚紧跟最后一个板块：预留整屏高度会在卡片和页脚之间留出几百像素空白带。
+      expect(geometry.gap, `${path} @ ${width}`).toBeGreaterThanOrEqual(24);
+      expect(geometry.gap, `${path} @ ${width}`).toBeLessThanOrEqual(64);
+      expect(geometry.overflow, `${path} @ ${width}`).toBe(false);
+    }
+  }
+});
+
 test('photo wall hangs the console photographs and its lightbox always closes', async ({ page }) => {
   await page.request.post('/api/auth/login', { data: { username: 'synthetic-super' } });
   // 总览页不再插主视觉，照片集中在独立模块。

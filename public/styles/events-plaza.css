@@ -10,6 +10,11 @@
 }
 /* 页面主体至少占满一屏，避免空结果时页脚被内容高度顶起而留下大片空白。 */
 .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {max-width:1280px;margin:auto;padding:0 36px 40px;min-height:100%;display:grid;align-content:start;gap:24px;}
+/* The outlet reserves a full viewport so short pages keep the footer at the
+   bottom. Materials and outreach are a hero plus one row of cards, so the
+   reservation surfaces as a dead band above the footer; the events plaza
+   already opts out through `.event-browser--aligned`. */
+.portal__outlet:has(:is(.materials-page, .outreach-page)) { min-height: 0; }
 .events-page .btn--primary {background:var(--action-primary);color:white;border:0;border-radius:9px;box-shadow:0 3px 8px #990f2110;}
 .events-page .btn--primary:hover {background:var(--action-primary-hover);}
 .events-page :is(button,a):focus-visible {outline:3px solid var(--plaza-red);outline-offset:4px;}
