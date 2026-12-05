@@ -65,7 +65,7 @@ test('five themes retain bounded homepage composition and readable article contr
 
 test('homepage stories and shared service navigation remain available',async({page})=>{
  await page.goto('/');
- await expect(page.locator('.home-stories>section:not([hidden]) h2')).toHaveText(['红会足迹']);
+ await expect(page.locator('.home-stories>section h2')).toHaveText(['志愿者风采','红会足迹']);
  await expect(page.locator('.home-impact__item')).toHaveCount(4);
  const nav=page.locator('#portal-navigation');
  for(const path of ['/events','/outreach','/community','/materials','/me'])await expect(nav.locator(`a[href="${path}"]`)).toHaveCount(1);
