@@ -99,6 +99,10 @@
 .home-redesign .home-footprints__story h3 { margin: 0; font-size: 16px; line-height: 1.5; }
 .home-redesign .home-footprints__story p { margin: 3px 0 0; font-size: 13px; color: #756057; }
 .home-redesign .home-footprints__empty { color: #756057; font-size: 15px; }
+/* 志愿者节隐藏时没有兄弟节点给这一行定高：`contain: size` 让 .home-footprints 不按内容
+   撑开，网格行会塌成只剩标题、列表高度变 0。改成按内容定高并占满整行。 */
+.home-redesign .home-volunteers[hidden] + .home-footprints { grid-column: 1 / -1; contain: none; grid-template-rows: auto auto; }
+.home-redesign .home-volunteers[hidden] + .home-footprints .home-footprints__list { height: auto; max-height: 460px; }
 .home-crane-form { display: grid; gap: 12px; }
 .home-crane-form textarea,.home-crane-form input:not([type=checkbox]) { width: 100%; padding: 12px; border: 1px solid var(--border,#dbcac3); border-radius: 10px; background: var(--surface,#fffaf5); color: inherit; font: inherit; }
 .home-crane-form__consent { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; }

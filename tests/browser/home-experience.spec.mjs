@@ -79,6 +79,9 @@ test('homepage content keeps the shared shell and exposes crane messages', async
   await expect(page.locator('.home-redesign')).toBeVisible();
   await expect(page.getByRole('heading', { name: '让善意，乘风而行' })).toBeVisible();
   await expect(page.locator('.home-volunteers')).toBeHidden();
+  // 志愿者节隐藏后没人给这一行定高：.home-footprints 的 contain:size 会让列表塌成 0 高。
+  // li 自身仍有盒子、只是被裁掉，toBeVisible() 查不出来，必须量列表的可视高度。
+  await expect.poll(() => page.locator('.home-footprints__list').evaluate(list => list.clientHeight)).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { name: '红会足迹' })).toBeVisible();
   await expect(page.locator('.home-impact__item')).toHaveCount(4);
   await expect(page.locator('.home-impact')).toHaveAttribute('aria-busy', 'false');
