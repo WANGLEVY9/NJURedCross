@@ -179,9 +179,39 @@ test('registry projects use signup phase while keeping direct registration and t
   await page.goto('/console/events?event='+id);
   await expect(page.locator('.activity-v2-heading [aria-current="step"]')).toHaveText('报名中');
   await expect(page.getByRole('button',{name:'结束登记',exact:true})).toBeVisible();
+  // Conditional stage actions must disappear without leaving a text "null" in the toolbar.
+  const toolbar=page.locator('.registry-stage-nav');
+  await expect(toolbar).not.toContainText('null');
+  await expect(toolbar.getByRole('button',{name:'修改活动信息',exact:true})).toBeVisible();
+  await expect(toolbar.getByRole('button',{name:'查看活动信息',exact:true})).toBeVisible();
   await page.goto('/events/workflow:'+id);
   await expect(page.getByRole('button',{name:'提交登记',exact:true})).toBeEnabled();
  }
+});
+
+test('registry toolbar hides conditional actions for ended projects',async({page})=>{
+ const manifest=await (await page.request.get('/preview/special-manifest')).json();
+ const toolbar=page.locator('.registry-stage-nav');
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ const url='/console/events?event='+manifest.componentId;
+ await page.goto(url);
+ await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
+ await expect(toolbar).toBeVisible();
+ await expect(toolbar).not.toContainText('null');
+ // Component donation never uses the historical check-in stage.
+ await expect(toolbar.getByRole('button',{name:'历史签到与初审',exact:true})).toHaveCount(0);
+ // Projections only: ending the shared synthetic registry would break later tests.
+ const markEnded=async route=>{
+  const response=await route.fetch(),payload=await response.json();
+  for(const event of payload.events||[])if(event._id===manifest.componentId)event['状态']='已结束';
+  await route.fulfill({response,json:payload});
+ };
+ await page.route('**/api/volunteer/workflow/catalog',markEnded);
+ await page.route(`**/events/${manifest.componentId}/detail`,markEnded);
+ await page.goto(url);
+ await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
+ await expect(toolbar).not.toContainText('null');
+ await expect(toolbar.getByRole('button',{name:'结束登记',exact:true})).toHaveCount(0);
 });
 
 test('unused duty draft never appears as an activity and manual creation directs to administrator centre',async({page})=>{

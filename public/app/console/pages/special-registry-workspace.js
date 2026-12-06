@@ -1,6 +1,6 @@
 import {registryOpenStatus} from '../../shared/special-activity.js';
 import {searchField} from '../../ui/search-field.js';
-import {h} from '../../core/dom.js';
+import {h,append} from '../../core/dom.js';
 import {request,getSessionState,downloadFile} from '../../core/api.js';
 import {button,field,notice,definitionList,badge} from '../../ui/primitives.js';
 import {openDrawer,confirmAction} from '../../ui/overlay.js';
@@ -38,7 +38,8 @@ export function specialRegistryWorkspace({event,data,onChanged}){
  const information=button({label:'查看活动信息',variant:'ghost',iconName:'eye',onClick:()=>openDrawer({title:'活动信息',body:definitionList([['名称',event['活动名称']],['类别','排班专项'],['活动时间','长期，直至管理员手动结束'],['地点',event['地点']],['说明',event['通知草稿']]])})});
  const editInformation=superAdmin?button({label:'修改活动信息',variant:'ghost',iconName:'edit',onClick:()=>editAdminActivityInformation(event,onChanged)}):null;
  const endRegistry=registryOpenStatus(event['状态'])?button({label:'结束登记',variant:'ghost',iconName:'lock',onClick:()=>reasonDialog('结束本项目登记？',reason=>request(root+'/registry-end',{method:'POST',body:{reason}}))}):null;
- toolbar.append(recordsTab,checkinsTab,hoursTab,h('span',{class:'registry-stage-nav__spacer'}),information,editInformation,endRegistry);
+ // Shared append filters conditional controls; native Element.append would render missing actions as "null".
+ append(toolbar,[recordsTab,checkinsTab,hoursTab,h('span',{class:'registry-stage-nav__spacer'}),information,editInformation,endRegistry]);
  async function renderRecords(){
   body.replaceChildren(notice('正在读取登记记录…',{tone:'neutral'}));const loaded=await request(root+'/registry',{fresh:true});if(disposed)return;
   const rows=loaded.rows,search=searchField({label:'搜索登记记录',placeholder:'姓名、学号、日期或岗位',onSearch:()=>render()}),table=h('div',{class:'activity-registration-table registry-table'}),tools=h('div',{class:'registry-records-tools'});
