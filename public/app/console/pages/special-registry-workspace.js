@@ -28,7 +28,9 @@ export function specialRegistryWorkspace({event,data,onChanged}){
   sub?.dispose?.();sub=null;
   setActiveTask(task);
   if(task==='records'){await renderRecords();return;}
-  sub=task==='hours'?hoursWorkspace({event,actor,superAdmin,state:state.hours||=( {}),onSaved:onChanged}):serviceWorkspace({event,events:data.events,registrations:data.registrations,ledger:data.ledger,kind:'checkins',actor,superAdmin,state:state.checkins||=({}),onSaved:onChanged});body.replaceChildren(sub.node||sub);
+  // Approved registry hours stay visible after a refresh; the default "todo"
+  // filter of ordinary activities would make them look like they disappeared.
+  sub=task==='hours'?hoursWorkspace({event,actor,superAdmin,state:state.hours||={filter:'all'},onSaved:onChanged}):serviceWorkspace({event,events:data.events,registrations:data.registrations,ledger:data.ledger,kind:'checkins',actor,superAdmin,state:state.checkins||=({}),onSaved:onChanged});body.replaceChildren(sub.node||sub);
  };
  function reasonDialog(title,action,preset=''){
   const reason=field({label:'处理说明',multiline:true,required:true,maxlength:400,value:preset});let drawer,saving=false;

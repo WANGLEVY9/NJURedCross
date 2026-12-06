@@ -214,6 +214,22 @@ test('registry toolbar hides conditional actions for ended projects',async({page
  await expect(toolbar.getByRole('button',{name:'结束登记',exact:true})).toHaveCount(0);
 });
 
+test('registry final hours keep approved rows visible after opening the stage',async({page})=>{
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ const manifest=await (await page.request.get('/preview/special-manifest')).json();
+ const event={_id:manifest.provinceId,'活动ID':'E','活动名称':'省血液献血车',状态:'进行中','报名页配置':JSON.stringify({special:{v:1,type:'province-service'}})};
+ const registration={_id:'registry-r','报名日期':'2026-11-10','报名时段':'09:00–12:00',姓名:'合成已通过同学',学号:'999990123',院系:'合成院系'};
+ const entry={_id:'registry-l','报名行ID':registration._id,'活动ID':'E',姓名:registration.姓名,学号:registration.学号,状态:'已批准',服务时长:4,培训时长:1,交通时长:1,工作内容:'合成登记服务',正式工作日期:'2026-11-10'};
+ await page.route('**/events/'+manifest.provinceId+'/hours-review*',route=>route.fulfill({json:{events:[event],registrations:[registration],entries:[entry],rows:[{...registration,院系:'合成院系',具体工作地点:'鼓楼广场献血车',正式工作日期:entry.正式工作日期,服务时长:4,培训时长:1,交通时长:1,志愿者具体工作内容:'合成登记服务'}],groups:[{ids:[entry._id]}],columns:''}}));
+ await page.goto('/console/events?event='+manifest.provinceId);
+ await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'终审与导出',exact:true}).click();
+ const workspace=page.getByRole('region',{name:'时长审核与导出',exact:true});
+ await expect(workspace.getByRole('combobox',{name:'状态筛选',exact:true})).toContainText('全部名单');
+ await expect(workspace.getByRole('row',{name:/合成已通过同学/})).toBeVisible();
+ await expect(workspace.getByRole('button',{name:'导出 Excel',exact:true})).toBeVisible();
+});
+
 test('unused duty draft never appears as an activity and manual creation directs to administrator centre',async({page})=>{
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  await page.route('**/api/volunteer/workflow/catalog',async route=>{
