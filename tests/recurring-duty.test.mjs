@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorkflow,WF,workflowEventApproved,workflowApprovalHash} from '../lib/events/workflow.js';
+import {DUTY_CAPACITY_OPTIONS} from '../public/app/shared/special-activity.js';
 import {ORDINARY_GROUP_TABLE,ordinaryRegistrationOpen} from '../lib/events/ordinary-groups.js';
 import {projectWorkflowEvents} from '../lib/events/public-workflow.js';
 import {activityProjectKey} from '../public/app/shared/activity-projects.js';
@@ -94,7 +95,9 @@ test('legacy settings and already-booked open shifts gain a second seat in place
  const before={...row},member={accountId:'legacy-member',studentId:'999990011',realName:'合成同学',email:'999990011@smail.nju.edu.cn',emailVerified:true};
  const first=await w.register(row._id,member);await w.confirm(first._id);
  const registrations=structuredClone(tables[WF.registrations]),count=tables[WF.events].length;
- const key='recurring:province-publicity-duty';store.setInformation(key,{...store.information(key),capacity:1});
+ const key='recurring:province-publicity-duty';store.setInformation(key,{...store.information(key),capacity:1,capacityVersion:1});
+ const capacityBefore=await w.recurringDutyStatus();
+ assert.equal(capacityBefore.capacity,2);
  assert.equal(w.recurringDutyStatus().capacity,2);
  await w.runRecurringDuty();
  assert.equal(row['容量'],'2');assert.equal(JSON.parse(row['报名页配置']).registrationLimit,2);
@@ -160,6 +163,33 @@ test('manual weeks survive timer runs, preserve records and can return to rollin
  await w.configureRecurringDuty({enabled:true},'owner');assert.deepEqual(groups(),['DUTY-2030-12-09','DUTY-2030-12-30']);
  await w.configureRecurringDuty({enabled:true,mode:'rolling'},'owner');
  assert.deepEqual(groups(),['DUTY-2030-12-09','DUTY-2030-12-16','DUTY-2030-12-23']);
+});
+
+test('capacity is configurable per duty slot and never drops below existing bookings',async()=>{
+ const {w,tables,time}=fixture();
+ await w.configureRecurringDuty({enabled:true},'owner');
+ time('2030-12-05T00:00:00+08:00');
+ assert.deepEqual([...(w.recurringDutyStatus().availableCapacity||[])],DUTY_CAPACITY_OPTIONS);
+ const row=tables[WF.events].find(e=>e['报名日期']==='2030-12-09'&&e['报名时段']==='09:00-12:00');
+ const member={accountId:'capacity-member',studentId:'999990099',realName:'合成同学',email:'999990099@smail.nju.edu.cn',emailVerified:true};
+ const first=await w.register(row._id,member);
+ await w.register(row._id,{...member,accountId:'capacity-member-two',studentId:'999990100',email:'999990100@smail.nju.edu.cn'});
+ await assert.rejects(w.configureRecurringDuty({enabled:true,capacity:1,capacityVersion:2,overrides:{}}, 'owner'),/不能把名额调到 1 人/);
+ await assert.rejects(w.configureRecurringDuty({enabled:true,overrides:{'DUTY-2030-12-09-09':3}},'owner'),/每班名额无效/);
+ tables[WF.registrations].find(entry=>entry._id===first._id)['报名状态']='已请假';
+ const target=Object.fromEntries(['2030-12-09','2030-12-10','2030-12-11','2030-12-12','2030-12-13'].flatMap(date=>[[`DUTY-${date}-09`,1],[`DUTY-${date}-14`,1]]));
+ const status=await w.configureRecurringDuty({enabled:true,mode:'rolling',capacity:1,capacityVersion:2,overrides:target},'owner');
+ assert.equal(status.capacity,1);
+ await w.runRecurringDuty();
+ for(const date of ['2030-12-09','2030-12-10','2030-12-11','2030-12-12','2030-12-13']){
+  const morning=tables[WF.events].find(e=>e['报名日期']===date&&e['报名时段']==='09:00-12:00');
+  const afternoon=tables[WF.events].find(e=>e['报名日期']===date&&e['报名时段']==='14:00-17:00');
+  assert.equal(morning['容量'],'1');assert.equal(afternoon['容量'],'1');
+ }
+ const reopened=await w.configureRecurringDuty({enabled:true,capacity:2,capacityVersion:2,overrides:{}}, 'owner');
+ assert.equal(reopened.capacity,2);
+ await w.runRecurringDuty();
+ assert.equal(tables[WF.events].find(e=>e._id===row._id)['容量'],'2');
 });
 
 test('week settings reject invalid inputs before persisting and export rejects foreign weeks',async()=>{

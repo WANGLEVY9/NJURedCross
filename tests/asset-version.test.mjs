@@ -63,6 +63,8 @@ test('rewriteModuleUrls pins only the UNO leaf module and keeps shared URLs stab
   assert.equal(rewriteModuleUrls(source, ''), source);
   assert.equal(versionablePath('/app/core/router.js'), false);
   assert.equal(versionablePath('/app/portal/pages/about.js'), false);
+  assert.equal(versionablePath('/app/console/pages/special-registry-workspace.js'), true);
+  assert.equal(versionablePath('/app/console/pages/special-registry-enable.js'), true);
   assert.equal(versionablePath('/app/portal/pages/uno.js'), true);
   assert.equal(versionablePath('/app/main.js'), true);
 });

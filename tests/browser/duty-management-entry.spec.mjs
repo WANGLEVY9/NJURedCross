@@ -25,6 +25,8 @@ test('duty exposes information editing and registration download outside the mor
  await edit.click();
  const dialog=page.getByRole('dialog',{name:'活动信息修改',exact:true});
  await expect(dialog).toBeVisible();
+ await expect(dialog.getByRole('textbox',{name:'报名通知',exact:true})).toHaveCount(0);
+ await expect(dialog).toContainText('名额与报名通知由管理员中心');
  await dialog.getByRole('textbox',{name:'活动介绍',exact:true}).fill('合成值班介绍更新');
  await dialog.getByRole('button',{name:'保存修改',exact:true}).click();
  await expect(dialog).toHaveCount(0);
@@ -53,12 +55,13 @@ test('administrator can save explicit duty weeks without changing the enabled sw
  const dialog=page.getByRole('dialog',{name:'省红会组宣部值班',exact:true});
  await dialog.getByRole('combobox',{name:'开放周次方式'}).click();
  await page.getByRole('option',{name:'手动选择开放周次',exact:true}).click();
+ await expect(dialog.getByRole('combobox',{name:'每班名额',exact:true})).toBeVisible();
  await expect(dialog.getByRole('checkbox',{name:'2030-12-02 起的一周'})).toBeChecked();
  await dialog.getByRole('checkbox',{name:'2030-12-09 起的一周'}).uncheck();
  await dialog.getByRole('checkbox',{name:'2030-12-16 起的一周'}).uncheck();
  await dialog.getByRole('checkbox',{name:'2030-12-30 起的一周'}).check();
  await dialog.getByRole('button',{name:'保存开放周次',exact:true}).click();
  await expect(dialog).toHaveCount(0);
- expect(saved).toEqual({enabled:true,mode:'manual',weeks:['2030-12-02','2030-12-30']});
+ expect(saved).toEqual({enabled:true,mode:'manual',weeks:['2030-12-02','2030-12-30'],capacity:2,capacityVersion:2,overrides:{}});
 });
 

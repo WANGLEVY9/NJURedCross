@@ -11,7 +11,8 @@ import {editAdminActivityInformation} from './activity-admin-information.js';
 
 export function specialRegistryWorkspace({event,data,onChanged}){
  const root=`/api/volunteer/workflow/events/${encodeURIComponent(event._id)}`,node=h('div',{class:'activity-legacy-workspace special-registry-workspace'}),toolbar=h('div',{class:'registry-stage-nav','aria-label':'登记项目阶段'}),body=h('div',{class:'activity-registration-content stack-3 registry-stage-content'}),user=getSessionState().user,actor=user?.accountId||user?.username,superAdmin=user?.role==='super_admin';
- const component=JSON.parse(event['报名页配置']).special.type==='component-donation';let selected=new Set(),batch=false,busy=false,disposed=false,sub=null,activeTask='records';const state={};
+ let config={};try{config=JSON.parse(event['报名页配置']||'{}');}catch{/* The caller only opens configured registry projects. */}
+ const type=config.special?.type,component=type==='component-donation';let selected=new Set(),batch=false,busy=false,disposed=false,sub=null,activeTask='records';const state={};
  node.append(h('header',{class:'registry-workspace-head'},
   h('div',{class:'registry-workspace-head__identity'},h('span',{class:'registry-workspace-head__kind',text:'长期登记项目'}),h('h2',{text:event['活动名称']||'登记项目'}),h('p',{text:[event['活动地区'],event['地点'],event['状态']].filter(Boolean).join(' · ')})),
   h('div',{class:'registry-workspace-head__state'},badge(registryOpenStatus(event['状态'])?'登记开放':'登记已结束',{tone:registryOpenStatus(event['状态'])?'success':'neutral'}))),toolbar,body);
@@ -22,7 +23,8 @@ export function specialRegistryWorkspace({event,data,onChanged}){
  const recordsTab=stageButton('records','登记记录','inbox');
  const checkinsTab=component?null:stageButton('checkins','历史签到与初审','camera');
  const hoursTab=stageButton('hours','终审与导出','check');
- const setActiveTask=id=>{activeTask=id;for(const control of [recordsTab,checkinsTab,hoursTab])if(control)control.setAttribute('aria-pressed',String(control.dataset.task===id));};
+ const effectiveTask=id=>id==='checkins'&&component?'hours':id;
+ const setActiveTask=id=>{const selected=effectiveTask(id);activeTask=id;for(const control of [recordsTab,checkinsTab,hoursTab])if(control)control.setAttribute('aria-pressed',String(control.dataset.task===selected));};
  const switchTab=async task=>{
   if(busy||sub?.isSaving?.()||sub?.hasUnsaved?.()&&!await confirmAction({title:'放弃未保存的修改？',confirmLabel:'放弃修改'}))return;
   sub?.dispose?.();sub=null;
@@ -30,7 +32,10 @@ export function specialRegistryWorkspace({event,data,onChanged}){
   if(task==='records'){await renderRecords();return;}
   // Approved registry hours stay visible after a refresh; the default "todo"
   // filter of ordinary activities would make them look like they disappeared.
-  sub=task==='hours'?hoursWorkspace({event,actor,superAdmin,state:state.hours||={filter:'all'},onSaved:onChanged}):serviceWorkspace({event,events:data.events,registrations:data.registrations,ledger:data.ledger,kind:'checkins',actor,superAdmin,state:state.checkins||=({}),onSaved:onChanged});body.replaceChildren(sub.node||sub);
+  if(task==='hours')sub=hoursWorkspace({event,actor,superAdmin,state:state.hours||={filter:'all'},onSaved:onChanged});
+  else if(type==='component-donation')sub=hoursWorkspace({event,actor,superAdmin,state:state.hours||={filter:'all'},onSaved:onChanged});
+  else sub=serviceWorkspace({event,events:data.events,registrations:data.registrations,ledger:data.ledger,kind:'checkins',actor,superAdmin,state:state.checkins||=({}),onSaved:onChanged});
+  body.replaceChildren(sub.node||sub);
  };
  function reasonDialog(title,action,preset=''){
   const reason=field({label:'处理说明',multiline:true,required:true,maxlength:400,value:preset});let drawer,saving=false;
