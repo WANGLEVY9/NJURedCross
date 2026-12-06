@@ -53,6 +53,7 @@ test('attachment index pages through the whole table instead of one oversized re
   assert.equal(f.calls.paged, 1);
   assert.equal(f.calls.pagedOptions.table, '投稿附件表');
   assert.equal(f.calls.pagedOptions.requireComplete, true, '必须要求读全，不许静默截断');
+  assert.ok(f.calls.pagedOptions.maxRows >= 20_000, '附件表容量必须高于旧 5000 行默认上限');
 });
 
 test('attachment index keeps only uploaded NJU Box rows and groups them by submission', async () => {
@@ -63,11 +64,21 @@ test('attachment index keeps only uploaded NJU Box rows and groups them by submi
     { 附件ID: 'ATT-4', 投稿ID: 'SUB-2', 文件名: '旧版.pdf', 对象键: '/o/ATT-4/x.pdf', 存储提供方: 'aliyun-oss', 上传状态: '已上传', 上传时间: '2026-11-01T11:00:00Z' },
     { 附件ID: 'ATT-5', 投稿ID: '', 文件名: '未绑定.png', 对象键: '/p/ATT-5/x.png', 存储提供方: 'njubox', 上传状态: '已上传', 上传时间: '2026-11-01T12:00:00Z' },
   ]);
-  const index = await f.run({});
+  const { index, issues } = await f.run({});
 
   assert.deepEqual(Object.keys(index), ['SUB-1'], '只有已上传且已绑定的 NJU Box 附件入索引');
   // vm 里造的数组原型与本 realm 不同，先展开成当前 realm 的数组再比。
   assert.deepEqual([...index['SUB-1']].map(item => item.id), ['ATT-1', 'ATT-2'], '同一投稿内按上传时间升序');
   assert.equal(index['SUB-1'][0].contentType, 'application/msword');
   assert.equal(index['SUB-1'][0].objectKey, '/p/ATT-1/正文.docx');
+  assert.equal(issues.length, 0);
+});
+
+test('attachment index reports invalid metadata instead of silently dropping files', async () => {
+  const f = fixture([
+    { 附件ID: 'ATT-1', 投稿ID: 'SUB-1', 文件名: '正文.docx', 对象键: '/p/ATT-1/正文.docx', 存储提供方: 'njubox', 上传状态: '已上传', 文件大小: 'broken', MIME类型: 'application/msword' },
+  ]);
+  const { index, issues } = await f.run({});
+  assert.equal(Object.keys(index).length, 0);
+  assert.equal([...issues][0], '附件体积无效');
 });

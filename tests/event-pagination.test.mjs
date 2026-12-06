@@ -116,7 +116,7 @@ test('publishing finds a notice beyond the old 200-row limit', async () => {
 
 test('truncated notice data cannot authorize publication', async () => {
   const f = fixture({
-    [NOTICE_TABLE]: rows(5001, index => ({
+    [NOTICE_TABLE]: rows(20001, index => ({
       通知ID: `notice-${index}`,
     })),
   });
@@ -156,7 +156,7 @@ test('description filling reads all projects before creating a notice', async ()
 
 test('truncated projects stop before any notice creation', async () => {
   const f = fixture({
-    [PROJECT_TABLE]: rows(5001, index => ({
+    [PROJECT_TABLE]: rows(100001, index => ({
       活动ID: index === 0 ? 'target' : `other-${index}`,
     })),
   });

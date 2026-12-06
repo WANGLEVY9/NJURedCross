@@ -1923,17 +1923,26 @@ async function readSubmissionAttachmentRows(client) {
  * 汇总邮件里静默「没有附件」，且没有任何报错。
  */
 async function readOutreachAttachmentIndex(client) {
-  const rows = await readPagedRows(client, SUBMISSION_ATTACHMENT_TABLE, { requireComplete: true });
+  const rows = await readPagedRows(client, SUBMISSION_ATTACHMENT_TABLE, {
+    requireComplete: true,
+    maxRows: 20_000,
+  });
   const index = {};
+  const issues = [];
   for (const row of rows) {
     const record = attachmentFromRow(row);
     if (!record.submissionId || !record.id || !record.filename) continue;
     if (record.status !== ATTACHMENT_STATUS.uploaded || !record.objectKey) continue;
     if (record.provider !== ATTACHMENT_PROVIDER_NJUBOX) continue;
+    const size = Number(record.size);
+    if (!Number.isFinite(size) || size <= 0) {
+      issues.push('附件体积无效');
+      continue;
+    }
     (index[record.submissionId] ||= []).push({
       id: record.id,
       filename: record.filename,
-      size: record.size,
+      size,
       mimeType: record.mimeType,
       contentType: record.mimeType,
       objectKey: record.objectKey,
@@ -1945,7 +1954,7 @@ async function readOutreachAttachmentIndex(client) {
   for (const list of Object.values(index)) {
     list.sort((a, b) => String(a.uploadedAt || '').localeCompare(String(b.uploadedAt || '')));
   }
-  return index;
+  return { index, issues };
 }
 
 function outreachReviewsFromRows(rows) {
@@ -7563,12 +7572,19 @@ server.listen(port, () => {
         const digestAccounts = observer.dependency('content','read',async()=>identityApiToken
           ? [...(await loadAccountsFromTable(await getIdentityBase())).values()]
           : [...accountsByUsername.values()]);
+        let attachmentIssues = [];
         const [rows, assignees, publications, attachments, activityRecipients, accounts] = await Promise.all([
           readOutreachSubmissionRows(client),
           readOutreachAssignees(client),
           readOutreachPublications(client),
-          // 附件是加成，不是前提：附件表读失败也要把提醒发出去。
-          readOutreachAttachmentIndex(client).catch(() => ({})),
+          // 附件是加成，不是前提：附件表读失败也要把提醒发出去，但必须留痕。
+          observer.dependency('content', 'read', () => readOutreachAttachmentIndex(client))
+            .then(({ index, issues }) => { attachmentIssues = issues; return index; })
+            .catch((error) => {
+              console.warn(`[outreach-digest] ${slot.key} 投稿附件索引读取失败，汇总邮件将不带文件：${error?.code || error?.message || 'error'}`);
+              attachmentIssues = ['索引读取失败'];
+              return {};
+            }),
           // 活动业务失败可独立降级；账号地址是双方投递的共同前提。
           digestAccounts.then(readActivityDigestRecipients),
           digestAccounts,
@@ -7579,6 +7595,10 @@ server.listen(port, () => {
           activityRecipients,
         );
         if (!recipients.length) { outreachDigestDone = slot.key; return; }
+        // 只说明附件未随信，不影响审核状态；正文不写错误码、文件路径或账号信息。
+        if (attachmentIssues.length) for (const recipient of recipients) {
+          recipient.attachmentNotice = '本次投稿附件读取不完整，请登录控制台查看原文附件。';
+        }
         const results = await digestFlow.sendDigest({
           mail: sendMail,
           configured: true,
