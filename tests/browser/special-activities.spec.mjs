@@ -178,7 +178,7 @@ test('registry projects use signup phase while keeping direct registration and t
  for(const id of [manifest.provinceId,manifest.componentId]){
   await page.goto('/console/events?event='+id);
   await expect(page.locator('.activity-v2-heading [aria-current="step"]')).toHaveText('报名中');
-  await expect(page.getByRole('button',{name:'结束登记',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'归档项目',exact:true})).toBeVisible();
   // Conditional stage actions must disappear without leaving a text "null" in the toolbar.
   const toolbar=page.locator('.registry-stage-nav');
   await expect(toolbar).not.toContainText('null');
@@ -211,7 +211,11 @@ test('registry toolbar hides conditional actions for ended projects',async({page
  await page.goto(url);
  await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
  await expect(toolbar).not.toContainText('null');
- await expect(toolbar.getByRole('button',{name:'结束登记',exact:true})).toHaveCount(0);
+ // An ended registry project is surfaced as archived, and the workbook stays downloadable.
+ await expect(page.locator('.registry-workspace-head__state')).toHaveText('已归档');
+ await expect(page.getByText('本项目已归档：登记记录、时长与 Excel 导出长期保留，可随时下载。',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'导出当前项目',exact:true})).toBeVisible();
+ await expect(toolbar.getByRole('button',{name:'归档项目',exact:true})).toHaveCount(0);
 });
 
 test('registry final hours keep approved rows visible after opening the stage',async({page})=>{
