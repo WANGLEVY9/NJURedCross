@@ -102,3 +102,33 @@ test('legacy running registries display as signup, keep accepting proof, and pre
  assert.equal(event['状态'],'已结束');assert.equal((await w.registryList(id)).rows.length,1);
  assert.equal(projectWorkflowEvents((await w.publicRead()).events,[])[0].status,'已结束');
 });
+
+test('registry hours are merged by student across dates before approval and in the exported workbook', async () => {
+ const {w,tables}=fixture(), {id}=await w.enableRegistry({v:1,type:'component-donation'},'owner');
+ const account=person(999990020);
+ const dates=['2026-07-06','2026-01-06','2025-11-20','2025-10-28'];
+ for(const date of dates){
+  const registration=await w.registryRegister(id,{requestId:randomUUID(),date,duration:1,quantity:1,photoId:randomUUID()},account);
+  await w.registryDecide(id,[{id:registration._id,revision:1}],'verify','合成献血证与日期已核对','owner');
+ }
+ assert.equal(tables[WF.ledger].length,dates.length);
+ const draft=await w.reviewDraft(id);
+ assert.equal(draft.entries.length,dates.length);
+ assert.equal(draft.rows.length,1,'长期登记项目的终审名单按学号合并');
+ assert.equal(draft.rows[0].学号,account.studentId);
+ assert.equal(draft.rows[0].服务时长,16);
+ assert.equal(draft.rows[0].培训时长,4);
+ assert.equal(draft.rows[0].交通时长,4);
+ assert.equal(draft.rows[0].正式工作日期.split('\n').length,dates.length);
+ assert.equal(draft.groups[0].ids.length,dates.length);
+ const approved=await w.approveBatch(id,draft.entries.map(entry=>({id:entry._id,expectedDigest:entry['核对摘要']})),'chair','super_admin');
+ assert.equal(approved.succeeded,dates.length);
+ const exported=await w.exportDraft(id);
+ assert.deepEqual(exported.rows,draft.rows);
+ const {default:ExcelJS}=await import('exceljs');
+ const workbook=new ExcelJS.Workbook(); await workbook.xlsx.load(await (await import('../lib/events/hours-workbook.js')).hoursWorkbook(exported));
+ const sheet=workbook.worksheets[0];
+ assert.equal(sheet.rowCount,2);
+ assert.equal(sheet.getCell('H2').value,16);
+ assert.equal(sheet.getCell('E2').value,draft.rows[0].正式工作日期);
+});
