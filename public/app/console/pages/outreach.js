@@ -1210,7 +1210,7 @@ export default async function outreachPage(context, shell) {
           }));
           return;
         }
-        const board = h('div', { class: 'board board--adaptive' });
+        const board = h('div', { class: 'board board--adaptive desk-board' });
         for (const column of BOARD_COLUMNS) {
           const items = rows.filter(column.match);
           if (!items.length) continue; // Counts above retain every empty stage.
@@ -1233,8 +1233,21 @@ export default async function outreachPage(context, shell) {
           { columns: 4 },
         ),
         notice(`来源：${payload.sources.join('、')}。审核与排期记录保存在服务端本地，等正式宣传表结构确认后再迁移。`, { tone: 'neutral', iconName: 'info' }),
+        h('ol', { class: 'desk-pipeline', aria: { label: '宣传流水线各阶段计数' } },
+          ...BOARD_COLUMNS.map(column => h('li', null,
+            h('b', { text: column.label }),
+            h('span', { text: `${payload.campaigns.filter(column.match).length} 条` })))),
         payload.campaigns.length
-          ? workspace
+          ? h('div', { class: 'desk-split' },
+            h('div', { class: 'desk-main' }, workspace),
+            h('aside', { class: 'desk-side', aria: { label: '审核规则' } },
+              h('section', null,
+                h('h2', { text: '审核链' }),
+                h('p', { text: '文字 2 级、文创 3 级。退回修改同一级最多一次；末级通过后仍需人工确认渠道发布。' })),
+              h('section', null,
+                h('h2', { text: '阶段口径' }),
+                h('p', { text: '看板按真实审核链状态归类，列表与阶段计数保持一致；外部渠道发布由人工登记结果。' }))),
+          )
           : emptyState({
               iconName: 'megaphone',
               title: '还没有可审核的内容资产',
@@ -2082,9 +2095,10 @@ export default async function outreachPage(context, shell) {
 
   const node = h(
     'div',
-    { class: 'view wspad wspad--wide operations-module operations-outreach console-operations-redesign' },
+    { class: 'view wspad wspad--wide operations-module operations-outreach console-operations-redesign newsroom-desk' },
     pageHead({
-            title: '审核内容，安排发布',
+      label: '内容流水线 · 审核与排期',
+      title: '审核内容，安排发布',
       description: '征集、审核、排期与发布结果登记在一条流水线上。外部渠道仍由人工确认发布，平台负责记录与追溯。',
       actions: [button({ label: '公众端投稿页', variant: 'ghost', iconAfter: 'external', href: '/submit', data: { native: 'true' } })],
     }),

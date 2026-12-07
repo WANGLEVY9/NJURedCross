@@ -148,6 +148,8 @@ const box={createHash,createHmac,randomBytes,timingSafeEqual,sessionSecret:'test
   consoleRoles:new Set(['platform_admin']),roleDefinitions:{member:{label:'member',surfaces:['portal']}},
   accountLoad:{source:'seatable:平台账号表'},getBase:async()=>client,getIdentityBase:async()=>client,readJson:async req=>req.body,recordAudit:async()=>{},
   json:(_res,status,body,headers={})=>({status,body,headers}),Date,Buffer,URL,Map,Set,console,
+  avatarUrl:(account)=>account?.avatarKey?`/api/account-avatar/${account.avatarKey}`:null,
+  withPersistedAvatar:async(session)=>box.sessionPayload(session),
 };
 vm.createContext(box);vm.runInContext(sourceBlock,box);
 const token=box.makeSession(runtime);const req={headers:{cookie:`nju_redcross_session=${token}`},socket:{remoteAddress:'127.0.0.1'}};

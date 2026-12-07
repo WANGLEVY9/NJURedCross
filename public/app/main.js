@@ -36,7 +36,7 @@ function loadShellModule(surface) {
 
 function applySurface(surface) {
   document.documentElement.dataset.surface = surface;
-  document.documentElement.dataset.density = surface === 'console' ? prefs.get('density', 'comfortable') : 'comfortable';
+  document.documentElement.dataset.density = surface === 'console' ? prefs.get('density', 'compact') : 'comfortable';
   applyTheme(surface);
 }
 
@@ -336,7 +336,7 @@ function installGlobalKeys() {
   bindKey('/', () => openPalette(), { label: '搜索', group: '通用' });
   bindKey('mod+shift+d', () => {
     if (activeSurface !== 'console') return;
-    const next = prefs.get('density', 'comfortable') === 'compact' ? 'comfortable' : 'compact';
+    const next = prefs.get('density', 'compact') === 'compact' ? 'comfortable' : 'compact';
     prefs.set('density', next);
     document.documentElement.dataset.density = next;
     notify.info('已切换信息密度', next === 'compact' ? '紧凑模式：适合大批量数据核对。' : '标准模式：适合日常操作。');

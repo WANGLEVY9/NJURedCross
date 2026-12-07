@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 
 const fontSize = locator => locator.evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize));
-const project = testInfo => testInfo.project.name.includes('mobile') ? { body: 14, secondary: 13, target: 44 } : { body: 15, secondary: 14, target: 44 };
+// Console opens in compact density: keep controls readable without relying on
+// browser zoom. Mobile still uses a slightly larger touch-oriented scale.
+const project = testInfo => testInfo.project.name.includes('mobile') ? { body: 14, secondary: 13, target: 44 } : { body: 14, secondary: 13, target: 44 };
 
 test('outreach records and controls use readable operation typography', async ({ page }, testInfo) => {
   const sizes = project(testInfo);

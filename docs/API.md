@@ -98,6 +98,8 @@
 | 方法与路径 | 用途 | 边界 |
 | --- | --- | --- |
 | `GET /api/auth/session` | 当前会话 | 匿名可读 |
+| `POST /api/auth/avatar` | 更新当前账号管理端头像（multipart：`avatar` 图片） | 会话、CSRF；JPG/PNG/WebP，≤2MB，服务端裁切与压缩 |
+| `GET /api/account-avatar/:key` | 读取私有账号头像 | 内容哈希公开不可枚举；头像不含姓名、学号或账号信息 |
 | `POST /api/auth/login`、`POST /api/auth/logout` | 登录与退出 | 退出要求会话与 CSRF |
 | `GET /api/auth/registration-config` | 注册可用性、密码策略、邮箱域名与需要教职工声明的规范化域名 | 匿名可读 |
 | `POST /api/auth/register`、`POST /api/auth/email-codes` | 注册与发码 | 校园邮箱、来源、验证码与限频 |

@@ -127,21 +127,36 @@ export default async function overviewPage(context, shell) {
     render: (payload) => {
       if (!payload) return notice('当前账号没有活动模块权限。', { tone: 'neutral' });
       const result = payload.result || payload;
-      const rows = [
+      const primary = [
         ['活动总数', result.events, '个'],
         ['报名中', result.open, '个'],
         ['进行中', result.running, '个'],
         ['待审批活动', result.pendingApproval, '个'],
+      ];
+      const details = [
         ['报名总数', result.registrations, '人次'],
         ['近 14 天报名', result.recentRegistrations, '人次'],
-        ['已确认 / 已签到', `${result.confirmed} / ${result.checkins}`, '人次'],
+        ['已确认', result.confirmed, '人次'],
+        ['已签到', result.checkins, '人次'],
         ['待确认名单', result.pendingRoster, '人'],
         ['待核时长', result.pendingHours, '条'],
       ];
       return [
-        metricRow(rows.slice(0, 4).map(([label, value, unit]) => metric({ label, value: value ?? 0, unit })), { columns: 4 }),
+        h('div', { class: 'activity-health' },
+          h('div', { class: 'activity-health__summary' },
+            h('p', { class: 'activity-health__eyebrow', text: '活动概览' }),
+            h('p', { class: 'activity-health__figure' },
+              h('strong', { text: String(result.events ?? 0) }),
+              h('span', { text: '个活动' })),
+            h('p', { class: 'activity-health__note', text: `其中 ${result.open ?? 0} 个报名中、${result.running ?? 0} 个进行中、${result.pendingApproval ?? 0} 个待审批。` })),
+          h('dl', { class: 'activity-health__metrics' },
+            ...primary.map(([label, value, unit]) => h('div', { class: 'activity-health__metric' },
+              h('dt', { text: label }),
+              h('dd', null,
+                h('strong', { text: String(value ?? 0) }),
+                h('span', { text: unit })))))),
         h('dl', { class: 'overview-facts' },
-          ...rows.slice(4).map(([label, value, unit]) => h('div', null,
+          ...details.map(([label, value, unit]) => h('div', null,
             h('dt', { text: label }), h('dd', { text: `${value ?? 0} ${unit}` })))),
       ];
     },
@@ -203,7 +218,7 @@ export default async function overviewPage(context, shell) {
     },
   });
 
-  const node = h('div', { class: 'view wspad operations-module operations-overview console-operations-redesign' },
+  const node = h('div', { class: 'view wspad operations-module operations-overview console-operations-redesign newsroom-desk' },
     pageHead({
       title: '运营总览',
       description: '先看现在要处理什么，再看业务是否健康。',
@@ -212,25 +227,30 @@ export default async function overviewPage(context, shell) {
         button({ label: '通知中心', variant: 'secondary', iconName: 'bell', onClick: () => shell.openNotifications() }),
       ],
     }),
-    h('div', { class: 'stack-8' },
-      metricsRegion,
-      region({ title: '待处理事项', description: '按板块聚合，先看紧急事项。', body: queueRegion }),
-      h('div', { class: 'operations-dashboard' },
-        hasPermission('events') ? region({
-          title: '活动健康',
-          actions: [button({ label: '活动管理', variant: 'ghost', size: 'sm', iconAfter: 'arrowRight', iconMotion: 'nudge', href: '/console/events' })],
-          body: activityRegion,
-        }) : null,
-        hasPermission('materials') ? region({
-          title: '库存与在办',
-          actions: [button({ label: '物资管理', variant: 'ghost', size: 'sm', iconAfter: 'arrowRight', iconMotion: 'nudge', href: '/console/materials' })],
-          body: materialsRegion,
-        }) : null,
-        hasPermission('settings') ? region({
-          title: '最近操作记录',
-          actions: [button({ label: '全部记录', variant: 'ghost', size: 'sm', iconAfter: 'arrowRight', iconMotion: 'nudge', href: '/console/audit' })],
-          body: auditRegion,
-        }) : null,
+    h('div', { class: 'desk-split' },
+      h('div', { class: 'desk-main stack-8' },
+        metricsRegion,
+        region({ title: '待处理事项', description: '按板块聚合，先看紧急事项。', body: queueRegion }),
+        h('div', { class: 'operations-dashboard' },
+          hasPermission('events') ? region({
+            title: '活动健康',
+            actions: [button({ label: '活动管理', variant: 'ghost', size: 'sm', iconAfter: 'arrowRight', iconMotion: 'nudge', href: '/console/events' })],
+            body: activityRegion,
+          }) : null,
+          hasPermission('materials') ? region({
+            title: '库存与在办',
+            actions: [button({ label: '物资管理', variant: 'ghost', size: 'sm', iconAfter: 'arrowRight', iconMotion: 'nudge', href: '/console/materials' })],
+            body: materialsRegion,
+          }) : null,
+        ),
+      ),
+      h('aside', { class: 'desk-side', aria: { label: '工作台简报' } },
+        h('section', null,
+          h('h2', { text: '今日值班' }),
+          h('p', { text: '总览先看待办，再看活动与库存。所有数字来自当前账号可读取的业务数据，刷新后会同步更新。' })),
+        hasPermission('settings') ? h('section', null,
+          h('h2', { text: '最近操作' }),
+          auditRegion) : null,
       ),
     ),
   );

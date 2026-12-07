@@ -161,6 +161,9 @@ import {
 import { uploadSeaTableImageRequest } from './lib/http/seatable-image.js';
 import { collectRequestBody } from './lib/http/request-body.js';
 import { readJsonObject } from './lib/http/json-body.js';
+import { processAvatar } from './lib/account-avatar.js';
+import { readAvatarUpload } from './lib/http/avatar-upload.js';
+import { createAccountAvatarService } from './lib/account-avatar-service.js';
 import { createRequestConcurrencyGate, DEFAULT_JSON_BODY_LIMIT_BYTES, DEFAULT_UPLOAD_BODY_LIMIT_BYTES } from './lib/http/request-limits.js';
 import { createRequestMiddleware } from './lib/http/request-middleware.js';
 import { openMaterialReceiptStore } from './lib/materials/receipt-store.js';
@@ -2821,6 +2824,53 @@ function safeUploadName(name = 'photo.jpg') {
   return `nju-redcross-${Date.now()}-${randomBytes(5).toString('hex')}.${extension}`;
 }
 
+const avatarService = await createAccountAvatarService({
+  dir: join(writeStateDir, 'avatars'),
+  mappingFile: join(writeStateDir, 'account-avatars.json'),
+});
+
+function sanitizeAvatarKey(value) {
+  return avatarService.key(value);
+}
+
+function avatarUrl(account) {
+  const key = sanitizeAvatarKey(account?.avatarKey);
+  return key ? `/api/account-avatar/${key}` : null;
+}
+
+async function persistedAvatarUrl(account) {
+  const key = sanitizeAvatarKey(account?.avatarKey) || avatarService.get(account?.username);
+  return key ? `/api/account-avatar/${key}` : null;
+}
+
+async function withPersistedAvatar(session) {
+  const payload = await eventSessionPayload(session);
+  if (payload?.user) payload.user.avatarUrl = await persistedAvatarUrl(accountsByUsername.get(session.username));
+  return payload;
+}
+
+async function accountAvatarRoutes(req, res, url) {
+  const match = url.pathname.match(/^\/api\/account-avatar\/([^/]+)$/);
+  if (!match || req.method !== 'GET') return false;
+  const key = sanitizeAvatarKey(decodeURIComponent(match[1]));
+  if (!key) return json(res, 404, { ok: false, message: '头像不存在。' });
+  try {
+    const bytes = await avatarService.read(key);
+    if (!bytes) return json(res, 404, { ok: false, message: '头像不存在。' });
+    res.writeHead(200, {
+      ...securityHeaders(),
+      'Content-Type': 'image/webp',
+      'Content-Length': bytes.length,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.end(bytes);
+  } catch (error) {
+    if (error?.code === 'ENOENT') return json(res, 404, { ok: false, message: '头像不存在。' });
+    throw error;
+  }
+}
+
 async function uploadSeaTableImage(file) {
   if (!file) return null;
   const bytes = Buffer.from(await file.arrayBuffer());
@@ -4287,6 +4337,8 @@ function sessionPayload(session) {
       email: account?.email || session.email || null,
       notificationEmail: account?.notificationEmail || null,
       realName: account?.realName || null,
+      displayName: account?.label || account?.realName || null,
+      avatarUrl: avatarUrl(account),
       studentId: account?.studentId || null,
       phone: account?.phone || null,
       // v3 第 3/12 项：笔名（首次填写即绑定，绑定后不可改）
@@ -4311,7 +4363,7 @@ async function eventSessionPayload(session){
 async function authApi(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/auth/session') {
     const session = getSession(req);
-    return json(res, 200, session ? await eventSessionPayload(session) : { ok: true, authenticated: false });
+    return json(res, 200, session ? await withPersistedAvatar(session) : { ok: true, authenticated: false });
   }
   if (req.method === 'POST' && url.pathname === '/api/auth/login') {
     const ip = clientIp(req);
@@ -4364,7 +4416,7 @@ async function authApi(req, res, url) {
     clearLoginFailures(ip, username);
     const token = makeSession(account);
     const session = getSession({ headers: { cookie: `nju_redcross_session=${token}` } });
-    return json(res, 200, await eventSessionPayload(session), { 'Set-Cookie': sessionCookie(token) });
+    return json(res, 200, await withPersistedAvatar(session), { 'Set-Cookie': sessionCookie(token) });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/auth/logout') {
@@ -5368,6 +5420,7 @@ const identityCtx = {
   readJson,
   getBase: getIdentityBase,
   requireCsrf,
+  readAvatarUpload,
   requireSession,
   getSession,
   makeSession,
@@ -5379,6 +5432,21 @@ const identityCtx = {
   sendMail,
   accounts: accountsByUsername,
   accountStore: { tableName: ACCOUNT_TABLE, generateMemberCode },
+  avatar: {
+    sessionPayload,
+    accounts: accountsByUsername,
+    save: async (session, file) => {
+      if (!file) throw Object.assign(new Error('请选择一张头像图片。'), { statusCode: 400, code: 'avatar_required' });
+      const processed = await processAvatar(file);
+      const account = [...accountsByUsername.values()].find(item => item.username === session.username || item.accountId === session.username) || accountsByUsername.get(session.username);
+      if (!account) throw Object.assign(new Error('账号不可用。'), { statusCode: 404, code: 'account_missing' });
+      const url = await avatarService.save(account.username, processed.key, processed.buffer);
+      account.avatarKey = processed.key;
+      const payload = sessionPayload(session);
+      payload.user.avatarUrl = url;
+      return { ok: true, avatarUrl: url, user: payload.user };
+    },
+  },
   config: {
     isProduction,
     privateIdentity: Boolean(identityApiToken),
@@ -5839,6 +5907,7 @@ if (isConsoleShowcaseApi) {
 if (url.pathname.startsWith('/api/public/')) {
   return await publicRoutes(req, res, url);
 }
+    if (await accountAvatarRoutes(req, res, url)) return;
     if (url.pathname.startsWith('/api/auth/')) {
       const identity = await identityRoutes(req, res, url, identityCtx);
       if (identity !== false) return identity;

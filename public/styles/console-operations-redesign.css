@@ -5,6 +5,7 @@
   --ops-radius: var(--r-md);
   --ops-line: var(--border);
   --ops-soft: var(--surface-muted, var(--bg-sunken));
+  --ops-editorial: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif;
   font-family: var(--font-sans);
   font-size: var(--fs-body);
   line-height: var(--lh-normal);
@@ -43,6 +44,326 @@
   font-size: var(--fs-secondary);
   line-height: var(--lh-normal);
   color: var(--text-secondary);
+}
+
+/* Editorial masthead: the console reads like a newsroom desk, not a landing page. */
+.console-operations-redesign.newsroom-desk > .pagehead .pagehead__text {
+  gap: var(--s1);
+}
+
+.console-operations-redesign.newsroom-desk > .pagehead .pagehead__text > .t-label {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-label);
+  color: var(--accent);
+}
+
+.console-operations-redesign.newsroom-desk > .pagehead .pagehead__text > h1::after {
+  content: '';
+  display: block;
+  width: 32px;
+  height: 2px;
+  margin-top: var(--s2);
+  background: var(--accent);
+}
+
+/* Newsroom desk layer: editorial headings over dense operational data. */
+.newsroom-desk {
+  display: grid;
+  gap: var(--s6);
+  align-content: start;
+}
+
+.console-operations-redesign.newsroom-desk > .pagehead {
+  padding-bottom: var(--s5);
+}
+
+.console-operations-redesign.newsroom-desk > .pagehead h1 {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-h1);
+  line-height: 1.2;
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+}
+
+.console-operations-redesign.newsroom-desk .wsregion__head h2 {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+}
+
+/* Activity health: a compact editorial ledger instead of four compressed KPI tiles. */
+.activity-health {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.9fr) minmax(0, 1.1fr);
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--surface);
+}
+
+.activity-health__summary {
+  display: grid;
+  align-content: center;
+  gap: var(--s2);
+  padding-right: var(--s4);
+  border-right: 1px solid var(--ops-line);
+}
+
+.activity-health__eyebrow {
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-label);
+  color: var(--text-secondary);
+}
+
+.activity-health__figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.activity-health__figure strong {
+  font-family: var(--ops-editorial);
+  font-size: clamp(2rem, 2.6vw, 2.75rem);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-health__figure span {
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+
+.activity-health__note {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}
+
+.activity-health__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s4);
+  margin: 0;
+}
+
+.activity-health__metric {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+  padding-block: var(--s2);
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.activity-health__metric dt {
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.activity-health__metric dd {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-health__metric dd strong {
+  font-size: var(--fs-title);
+  line-height: 1;
+}
+
+/* The activity-health card shares a two-column grid with inventory; keep the
+   metric labels on one line so compact panels never wrap into each other. */
+.activity-health__metric {
+  gap: var(--s3);
+  padding-block: var(--s1);
+}
+
+.activity-health__metric dt {
+  font-size: var(--fs-caption);
+}
+
+.activity-health__metric dd span {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.console-operations-redesign .overview-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2) var(--s4);
+}
+
+.desk-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.85fr);
+  gap: var(--s4);
+  align-items: start;
+}
+
+.desk-main,
+.desk-side {
+  min-width: 0;
+}
+
+.desk-side {
+  display: grid;
+  gap: var(--s4);
+  position: sticky;
+  top: var(--s4);
+}
+
+.desk-side > section {
+  padding: var(--s4);
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--surface);
+}
+
+.desk-side h2 {
+  margin: 0 0 var(--s2);
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+}
+
+.desk-side p {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-relaxed);
+  color: var(--text-secondary);
+}
+
+.desk-side dl {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.desk-side dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.desk-side dl > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.desk-side dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+
+.desk-side dd {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-pipeline {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--surface);
+  overflow: hidden;
+  list-style: none;
+}
+
+.desk-pipeline li {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  border-left: 1px solid var(--ops-line);
+}
+
+.desk-pipeline li:first-child {
+  border-left: 0;
+}
+
+.desk-pipeline b {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desk-pipeline span {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-board {
+  gap: var(--s3);
+  align-items: start;
+}
+
+.desk-board .board__col {
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--ops-soft);
+}
+
+.desk-board .board__head {
+  min-height: 44px;
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.desk-board .board__head h2 {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+
+.desk-board .board__items {
+  padding: var(--s2);
+}
+
+.desk-board .board__card {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border-radius: calc(var(--ops-radius) - 2px);
+  background: var(--surface);
+  box-shadow: none;
+  text-align: left;
+}
+
+.desk-board .board__card b {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-body);
+  line-height: var(--lh-snug);
+}
+
+.desk-board .board__card .t-caption {
+  font-size: var(--fs-secondary);
 }
 
 .console-operations-redesign > .pagehead .btn {
@@ -329,6 +650,7 @@
 
 .console-operations-redesign .operations-dashboard {
   gap: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
 }
 
 .console-operations-redesign .operations-dashboard>.wsregion,
@@ -443,12 +765,67 @@
   padding: var(--s4);
 }
 
+/* Dense operation tables and filter bars: keep the readable text scale, but
+   remove the extra vertical padding added for editorial pages. */
+.console-operations-redesign .operations-content {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.console-operations-redesign .operations-toolbar,
+.console-operations-redesign .operations-content > .segmented {
+  padding: 0;
+  min-height: 40px;
+}
+
+.console-operations-redesign .operations-content .segmented button {
+  height: 36px;
+}
+
+.console-operations-redesign .datatable--records .toolbar {
+  min-height: 56px;
+  padding: var(--s3) var(--s3);
+}
+
+.console-operations-redesign .datatable--records .table thead th {
+  height: 40px;
+  padding-inline: var(--s3);
+}
+
+.console-operations-redesign .datatable--records .table tbody td {
+  height: 48px;
+  padding-block: var(--s2);
+}
+
 .console-operations-redesign .operations-content > .segmented {
   max-width: 100%;
   overflow-x: auto;
 }
 
+.console-operations-redesign .operations-content {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 960px) {
+  .newsroom-desk .desk-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .newsroom-desk .desk-side {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .desk-pipeline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .desk-pipeline li:nth-child(4) {
+    border-left: 0;
+    border-top: 1px solid var(--ops-line);
+  }
+
   .console-operations-redesign.wspad {
     padding-inline: var(--s3);
   }
@@ -503,6 +880,21 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .activity-health {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .activity-health__summary {
+    padding-right: 0;
+    padding-bottom: var(--s3);
+    border-right: 0;
+    border-bottom: 1px solid var(--ops-line);
+  }
+
+  .console-operations-redesign .overview-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .console-operations-redesign .overview-task {
     grid-template-columns: minmax(0, 1fr) auto;
     padding: var(--s3);
@@ -540,5 +932,25 @@
 @media (prefers-reduced-motion: reduce) {
   .console-operations-redesign .overview-task {
     transition: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .newsroom-desk .desk-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk-pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .desk-pipeline li:nth-child(3),
+  .desk-pipeline li:nth-child(5) {
+    border-left: 0;
+    border-top: 1px solid var(--ops-line);
+  }
+
+  .activity-health__metrics {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

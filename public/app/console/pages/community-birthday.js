@@ -1559,9 +1559,10 @@ export default async function communityPage(context, shell) {
 
   const node = h(
     'div',
-    { class: 'view wspad wspad--wide operations-module operations-community console-operations-redesign' },
+    { class: 'view wspad wspad--wide operations-module operations-community console-operations-redesign newsroom-desk' },
     pageHead({
-            title: '内建管理',
+      label: '成员关怀 · 两条项目线',
+      title: '内建管理',
       description: '按项目管理参加记录、内容审核与举报，检查发送规则和处理结果。',
       meta: [statusIndicator('生日祝福按计划发送', { tone: 'info' })],
       actions: [button({ label: '公众端项目页', variant: 'ghost', iconAfter: 'external', href: '/warmth', data: { native: 'true' } })],

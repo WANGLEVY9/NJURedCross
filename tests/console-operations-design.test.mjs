@@ -13,6 +13,12 @@ test('operations pages share one console-only visual baseline', async () => {
   assert.match(html, /href="\/styles\/console-operations-redesign\.css"[^>]*data-surface="console"/);
   assert.match(css, /--ops-control-h: 40px/);
   assert.match(css, /font-family: var\(--font-sans\)/);
+  assert.match(css, /--ops-editorial:/);
+  assert.match(css, /\.desk-pipeline \{/);
+  assert.match(css, /@media \(max-width: 620px\)/);
+  assert.match(css, /\.activity-health \{/);
+  assert.match(css, /\.operations-toolbar,/);
+  assert.match(css, /\.activity-health__metric dt \{\s*font-size: var\(--fs-caption\)/);
   assert.match(css, /\.metric__value \{[\s\S]*font-variant-numeric: tabular-nums/);
   assert.match(css, /\.console-operations-redesign \.overview-task>\.ico \{\s*display: none/s);
   assert.match(css, /\.overview-bar__track \{[\s\S]*display: block[\s\S]*width: 100%/);
@@ -21,9 +27,31 @@ test('operations pages share one console-only visual baseline', async () => {
   assert.doesNotMatch(css, /font-size:\s*10px/);
 });
 
+test('editorial masthead stays scoped to newsroom desk pages', async () => {
+  const css = await read('public/styles/console-operations-redesign.css');
+  assert.match(css, /\.console-operations-redesign\.newsroom-desk > \.pagehead \.pagehead__text > \.t-label/);
+  assert.match(css, /\.console-operations-redesign\.newsroom-desk > \.pagehead \.pagehead__text > h1::after/);
+  assert.doesNotMatch(css, /\.console-operations-redesign > \.pagehead \.pagehead__text > h1::after/);
+});
+
+test('console opens in a compact reading scale with grouped navigation', async () => {
+  const [main, shell, nav, tokens] = await Promise.all([
+    read('public/app/main.js'),
+    read('public/app/console/shell.js'),
+    read('public/app/console/navigation.js'),
+    read('public/styles/tokens.css'),
+  ]);
+  assert.match(main, /prefs\.get\('density', 'compact'\)/);
+  assert.match(shell, /item\.group/);
+  assert.match(nav, /group:'工作台'/);
+  assert.match(nav, /group:'业务模块'/);
+  assert.match(tokens, /\[data-surface="console"\]\[data-density="compact"\]/);
+});
+
 test('operations page shells opt into the shared baseline', async () => {
   const files = [
     'public/app/console/pages/overview.js',
+    'public/app/console/pages/feedback.js',
     'public/app/console/pages/outreach.js',
     'public/app/console/pages/materials.js',
     'public/app/console/pages/community-birthday.js',
@@ -53,4 +81,22 @@ test('overview distribution bars expose value and compare against the largest bo
   assert.match(source, /valuenow: String\(group\.count\)/);
   assert.match(source, /valuemax: String\(max\)/);
   assert.match(source, /valuetext: `\$\{group\.count\} 项，占最多板块 \$\{percent\}%`/);
+});
+
+test('newsroom desk pages use editorial titles without changing workflow data', async () => {
+  const [feedback, outreach, community, morning] = await Promise.all([
+    read('public/app/console/pages/feedback.js'),
+    read('public/app/console/pages/outreach.js'),
+    read('public/app/console/pages/community-birthday.js'),
+    read('public/app/console/pages/morning.js'),
+  ]);
+  for (const source of [feedback, outreach, community, morning]) {
+    assert.match(source, /console-operations-redesign newsroom-desk/);
+  }
+  assert.match(feedback, /用户来信 · 分类处理/);
+  assert.match(feedback, /title: '问题反馈'/);
+  assert.match(outreach, /内容流水线 · 审核与排期/);
+  assert.match(outreach, /desk-pipeline/);
+  assert.match(outreach, /desk-side/);
+  assert.match(community, /成员关怀 · 两条项目线/);
 });

@@ -69,6 +69,11 @@ export function getSessionState() {
   return { user: state.user, csrfToken: state.csrfToken, expiresAt: state.expiresAt, authenticated: Boolean(state.user) };
 }
 
+export function patchSessionUser(patch) {
+  if (!state.user) return;
+  setSession({ ok: true, authenticated: true, user: { ...state.user, ...patch }, csrfToken: state.csrfToken, expiresAt: state.expiresAt });
+}
+
 /**
  * Whether the signed-in account may open the operations console. The server is
  * the authority; this only lets the router send people to the right surface
@@ -478,6 +483,7 @@ export const console_ = {
   },
 
   health: ({ summary = false } = {}) => request(summary ? '/api/health?summary=true' : '/api/health'),
+  updateAvatar: (form) => request('/api/auth/avatar', { method: 'POST', form }),
   // 服务端对总览有 15 秒缓存；显式刷新必须带查询参数才能绕过。
   notifications: (options = {}) => request(`/api/notifications/overview${options.fresh ? '?fresh=1' : ''}`, options),
   audit: (limit = 60) => request(`/api/audit/recent?limit=${encodeURIComponent(limit)}`),

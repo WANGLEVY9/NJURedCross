@@ -304,7 +304,8 @@ const sessionPayload=()=>{
  if(!signedIn)return{ok:true,authenticated:false};
  const accountMeta=Object.values(PREVIEW_ACCOUNTS).find(item=>item.username===session.username);
  const consoleAccess=session.role==='platform_admin'||session.role==='super_admin';
- return{ok:true,authenticated:true,csrfToken:session.csrf,user:{...session,roleLabel:session.role==='member'?'活动平台用户':session.role==='super_admin'?'超级管理员':'运营管理员',consoleAccess,activityWorkspaceV2:true,permissions:previewPermissions,label:bloodAttendancePreview?(session.username==='synthetic-blood-chair'?'模拟分管主席团':'模拟活动负责人'):accountMeta?.label||'合成测试审核人',surfaces:consoleAccess?['console','portal']:['portal']}};
+ const label=bloodAttendancePreview?(session.username==='synthetic-blood-chair'?'模拟分管主席团':'模拟活动负责人'):accountMeta?.label||'合成测试审核人';
+ return{ok:true,authenticated:true,csrfToken:session.csrf,user:{...session,roleLabel:session.role==='member'?'活动平台用户':session.role==='super_admin'?'超级管理员':'运营管理员',consoleAccess,activityWorkspaceV2:true,permissions:previewPermissions,label,displayName:label,surfaces:consoleAccess?['console','portal']:['portal']}};
 };
 let overviewRequests=0;
 const previewMediaPaths=new Set(Object.values(MEDIA).flatMap(media=>[media.src,...media.srcset.split(',').map(candidate=>candidate.trim().split(/\s+/)[0])]).map(source=>new URL(source,'http://localhost').pathname));

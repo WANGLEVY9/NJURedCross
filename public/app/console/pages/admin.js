@@ -55,7 +55,10 @@ export default async function adminPage(context) {
           h('p', { class: 'admin-card__desc', text: '账号资料与本次会话的管理权限。' }))),
       h('div', { class: 'admin-profile' },
         h('div', { class: 'admin-profile__identity' },
-          h('span', { class: 'admin-profile__avatar', attrs: { 'aria-hidden': 'true' } }, icon('user', 'ico')),
+          h('span', { class: 'admin-profile__avatar', attrs: { 'aria-hidden': 'true' } },
+            user.avatarUrl
+              ? h('img', { src: user.avatarUrl, alt: '', width: 52, height: 52 })
+              : icon('user', 'ico')),
           h('div', { class: 'admin-profile__meta' },
             h('h3', { class: 'admin-profile__name', text: user.label || user.username || '管理员' }),
             h('div', { class: 'admin-profile__subs' },

@@ -10,12 +10,14 @@
 .console-gate { height: 100%; overflow-y: auto; }
 
 .console {
-  --nav-w: var(--console-workspace-rail-width, 240px);
+  --nav-w: var(--console-workspace-rail-width, 224px);
   /* Console pages are data-heavy: widen the reading column independently of
      the portal, whose --content-max stays at its editorial 1360px. */
   --content-max: 1600px;
   display: grid;
   grid-template-columns: var(--nav-w) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
@@ -34,8 +36,13 @@
   grid-template-rows: auto auto 1fr auto;
   min-width: 0;
   min-height: 0;
-  border-right: 1px solid var(--border);
-  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  margin: 0;
+  padding: 10px;
+  box-shadow: var(--e1);
+  background: var(--surface);
+  overflow: hidden;
 }
 
 .nav__brand {
@@ -43,7 +50,7 @@
   align-items: center;
   gap: var(--s3);
   height: var(--topbar-h);
-  padding: 0 var(--s3) 0 var(--s4);
+  padding: 0 var(--s2);
   border-bottom: 1px solid var(--border);
 }
 .brand-mark {
@@ -69,7 +76,7 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  margin: var(--s4) var(--s3) var(--s3);
+  margin: var(--s3) 0 var(--s2);
   min-width: 0;
   max-width: calc(100% - var(--s3) * 2);
   min-height: 58px;
@@ -91,8 +98,8 @@
 .nav__workspace-text small { font-size: var(--fs-caption); line-height: 1.3; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav__workspace-text b { font-size: var(--fs-secondary); line-height: 1.35; font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.nav__scroll { display: flex; flex-direction: column; gap: var(--s1); overflow-y: auto; overflow-x: hidden; padding: 0 var(--s2) var(--s4); min-height: 0; min-width: 0; }
-.nav__group { padding: var(--s4) var(--s3) var(--s1); }
+.nav__scroll { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overflow-x: hidden; padding: var(--s2) 0 var(--s4); min-height: 0; min-width: 0; }
+.nav__group { margin: 8px 8px 2px; padding: 4px 8px; color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
 
 .nav__item {
   position: relative;
@@ -101,10 +108,10 @@
   gap: var(--s2);
   flex: none;
   width: 100%;
-  min-height: 40px;
+  min-height: 38px;
   height: auto;
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r-sm);
+  padding: 7px var(--s3);
+  border-radius: 10px;
   color: var(--text-secondary);
   font-size: var(--fs-body);
   line-height: 1.4;
@@ -126,7 +133,7 @@
 .nav__item[aria-current="page"]::before {
   content: "";
   position: absolute;
-  left: calc(var(--s2) * -1);
+  left: 0;
   top: 50%;
   width: 2px;
   height: 22px;
@@ -296,6 +303,9 @@
 .who__text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who__text b { font-size: var(--fs-caption); font-weight: var(--fw-medium); }
 .who__text small { font-size: 10px; color: var(--text-faint); }
+.who__avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; overflow: hidden; flex: none; background: var(--surface-active); color: var(--accent); }
+.who__avatar .avatar { width: 100%; height: 100%; border-radius: inherit; }
+.who__image { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* Workspace body: main + inspector */
 .wsbody {
@@ -2899,6 +2909,7 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
   background: var(--surface-raised);
   color: var(--accent);
 }
+.admin-card--profile .admin-profile__avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .admin-profile__meta { display: grid; gap: 5px; min-width: 0; }
 .admin-profile__name { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.25; }
 .admin-profile__subs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -18,9 +18,9 @@ import {
   openPalette,
   closePalette,
 } from '../ui/palette.js';
-import { button, iconButton, tooltip, avatar, statusIndicator, badge, queueRow, emptyState, skeletonRows, errorState } from '../ui/primitives.js';
+import { button, iconButton, tooltip, avatar, statusIndicator, badge, queueRow, emptyState, skeletonRows, errorState, field, runWithLoading } from '../ui/primitives.js';
 import { openDrawer, menuFromTrigger, confirmAction } from '../ui/overlay.js';
-import { consoleApi, getSessionState, hasPermission, logout, onSessionChange, prefetchRead } from '../core/api.js';
+import { consoleApi, getSessionState, hasPermission, logout, onSessionChange, patchSessionUser, prefetchRead } from '../core/api.js';
 import { prefs } from '../core/store.js';
 import { bindKeys, MOD_LABEL } from '../core/keys.js';
 import { notify, reportError } from '../core/toast.js';
@@ -70,6 +70,15 @@ const VIEW_ROUTES = {
 export function createShell() {
   const scrollState = createScrollState();
   let displayedContext = null;
+  const displayName = user => user?.displayName || user?.realName || user?.username || '未登录';
+  function renderAvatar(user) {
+    if (user?.avatarUrl) {
+      const image = h('img', { class: 'who__image', src: user.avatarUrl, alt: '', width: 32, height: 32, decoding: 'async' });
+      image.addEventListener('error', () => image.replaceWith(avatar(displayName(user))));
+      return image;
+    }
+    return avatar(displayName(user));
+  }
   /* ---- Navigation ---------------------------------------------------- */
   const dock = h('nav', { class: 'mobile-dock mobile-dock--console', aria: { label: '常用管理模块' } });
   const navItems = new Map();
@@ -82,8 +91,13 @@ export function createShell() {
     for (const section of NAV_GROUPS) {
       const visibleItems = section.items.filter((item) => item.sharedEntry || !item.scope || hasPermission(item.scope));
       if (!visibleItems.length) continue;
-      if (section.group) navScroll.append(h('p', { class: 'nav__group t-label', text: section.group }));
+      let currentGroup = null;
       for (const item of visibleItems) {
+        const group = section.group || item.group || '';
+        if (group && group !== currentGroup) {
+          navScroll.append(h('p', { class: 'nav__group t-label', text: group }));
+          currentGroup = group;
+        }
         const count = h('span', { class: 'nav__item-count', attrs: { 'aria-hidden': 'true' } });
         const link = h(
           'a',
@@ -216,7 +230,7 @@ export function createShell() {
     label: '切换信息密度',
     keys: 'mod+shift+d',
     onClick: () => {
-      const next = prefs.get('density', 'comfortable') === 'compact' ? 'comfortable' : 'compact';
+      const next = prefs.get('density', 'compact') === 'compact' ? 'comfortable' : 'compact';
       prefs.set('density', next);
       document.documentElement.dataset.density = next;
       notify.info('已切换信息密度', next === 'compact' ? '紧凑模式：适合大批量数据核对。' : '标准模式：适合日常操作。');
@@ -226,8 +240,8 @@ export function createShell() {
   const whoButton = h(
     'button',
     { class: 'who', type: 'button', aria: { label: '账号菜单' }, on: { click: (event) => openAccountMenu(event.currentTarget) } },
-    avatar(getSessionState().user?.username || '管'),
-    h('span', { class: 'who__text' }, h('b', { text: getSessionState().user?.username || '未登录' }), h('small', { text: getSessionState().user?.roleLabel || '运营端' })),
+    h('span', { class: 'who__avatar' }, renderAvatar(getSessionState().user)),
+    h('span', { class: 'who__text' }, h('b', { text: displayName(getSessionState().user) }), h('small', { text: getSessionState().user?.roleLabel || '运营端' })),
     icon('chevronDown', 'ico ico--sm'),
   );
 
@@ -486,7 +500,8 @@ export function createShell() {
   function openAccountMenu(trigger) {
     const session = getSessionState();
     menuFromTrigger(trigger, [
-      { label: session.user?.username || '未登录', heading: true },
+      { label: displayName(session.user), heading: true },
+      { label: '更新头像', iconName: 'image', onSelect: () => openAvatarDialog() },
       { label: `会话到期 ${fmt.relative(session.expiresAt)}`, iconName: 'clock', disabled: true, onSelect: () => {} },
       { separator: true },
       { label: '管理员中心', iconName: 'user', onSelect: () => navigate('/console/admin') },
@@ -514,6 +529,47 @@ export function createShell() {
         },
       },
     ]);
+  }
+
+  function openAvatarDialog() {
+    let committed = false;
+    const picker = field({ label: '选择头像', name: 'avatar', type: 'file' });
+    picker.control.required = true;
+    picker.control.accept = 'image/jpeg,image/png,image/webp';
+    const hint = h('p', { class: 't-caption', text: '仅支持 JPG、PNG、WebP，不超过 2 MB。上传后会自动裁成正方形并压缩。' });
+    const errorSlot = h('p', { class: 'field__error', attrs: { role: 'alert', 'aria-live': 'polite' }, hidden: true });
+    const save = button({ label: '保存头像', variant: 'primary', iconName: 'upload', onClick: () => runWithLoading(save, async () => {
+      const file = picker.control.files?.[0];
+      errorSlot.hidden = true;
+      if (!file) {
+        errorSlot.hidden = false;
+        errorSlot.textContent = '请先选择一张图片。';
+        picker.control.focus();
+        return;
+      }
+      const form = new FormData();
+      form.append('avatar', file);
+      try {
+        const result = await consoleApi.updateAvatar(form);
+        patchSessionUser(result.user);
+        committed = true;
+        await drawer.close();
+        notify.success('头像已更新');
+      } catch (error) {
+        errorSlot.hidden = false;
+        errorSlot.textContent = error.message || '头像更新失败，请稍后重试。';
+        reportError(error, '头像更新失败');
+      }
+    }) });
+    const drawer = openDrawer({
+      eyebrow: '账号设置',
+      title: '更新头像',
+      description: '头像只用于当前管理端账号识别，不会出现在公众端。',
+      width: 420,
+      body: [picker.control, hint, errorSlot],
+      footer: [button({ label: '取消', variant: 'ghost', onClick: () => drawer.close() }), h('span', { class: 'spacer' }), save],
+      onClose: () => { if (!committed) picker.control.value = ''; },
+    });
   }
 
   /* ---- Commands + shortcuts -------------------------------------------- */
@@ -614,9 +670,14 @@ export function createShell() {
       healthStatus.replaceChildren(statusIndicator(session.authenticated?'连接中':'未登录',{tone:'neutral'}));
     }
     const label = whoButton.querySelector('.who__text b');
-    if (label) label.textContent = session.user?.username || '未登录';
+    if (label) label.textContent = displayName(session.user);
     const role = whoButton.querySelector('.who__text small');
     if(role)role.textContent=session.user?.roleLabel||'运营端';
+    const avatarSlot = whoButton.querySelector('.who__avatar');
+    if (avatarSlot) {
+      clear(avatarSlot);
+      avatarSlot.append(renderAvatar(session.user));
+    }
     if (session.authenticated) loadChromeData();
   });
 

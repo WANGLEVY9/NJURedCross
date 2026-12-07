@@ -256,6 +256,21 @@
   --control-h: 32px;
 }
 
+/* Console default: a slightly finer reading scale without browser zoom.
+   Portal keeps the normal fluid type scale. */
+[data-surface="console"][data-density="compact"] {
+  --fs-display: clamp(2.25rem, 1.35vw + 1.65rem, 3.25rem);
+  --fs-h1: clamp(1.55rem, 0.8vw + 1.15rem, 2rem);
+  --fs-h2: clamp(1.15rem, 0.55vw + 0.9rem, 1.45rem);
+  --fs-h3: clamp(0.98rem, 0.3vw + 0.82rem, 1.15rem);
+  --fs-title: clamp(0.875rem, 0.15vw + 0.8rem, 0.98rem);
+  --fs-body: 0.875rem;
+  --fs-secondary: 0.8125rem;
+  --fs-caption: 0.75rem;
+  --fs-label: 0.75rem;
+  --fs-data: 0.8125rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-instant: 1ms;
