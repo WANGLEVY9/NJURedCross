@@ -995,6 +995,8 @@ details.service-tools:not([open])>:not(summary){display:none}
 .blood-attendance-workspace .service-attendance-actions,.blood-attendance-workspace .service-attendance-actions>.stack-2{align-items:center}
 .console .blood-attendance-workspace .service-attendance-actions .btn{width:112px;white-space:normal;line-height:1.5}
 .console .blood-attendance-workspace .service-evidence-summary .service-reminder-button{white-space:nowrap}
+.console .blood-attendance-workspace .service-evidence-summary .service-reminder-button{height:28px;min-height:28px;line-height:1.15}
+.console .blood-attendance-workspace .service-evidence-summary .service-reminder-button span{line-height:1.15}
 .console .blood-attendance-workspace .service-evidence-summary .btn{padding-inline:10px}
 
 /* 未审批（报名待审批 / 请假待审批 / 时长待审核）固定用红色，已通过用绿色。

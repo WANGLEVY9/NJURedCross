@@ -501,11 +501,11 @@ export function createShell() {
     const session = getSessionState();
     menuFromTrigger(trigger, [
       { label: displayName(session.user), heading: true },
-      { label: '更新头像', iconName: 'image', onSelect: () => openAvatarDialog() },
       { label: `会话到期 ${fmt.relative(session.expiresAt)}`, iconName: 'clock', disabled: true, onSelect: () => {} },
       { separator: true },
       { label: '管理员中心', iconName: 'user', onSelect: () => navigate('/console/admin') },
       { label: '快捷键一览', iconName: 'help', keys: `${MOD_LABEL}K`, onSelect: () => openPalette({ initialQuery: '' }) },
+      { label: '更新头像', iconName: 'image', onSelect: () => openAvatarDialog() },
       { separator: true },
       {
         label: '退出登录',
