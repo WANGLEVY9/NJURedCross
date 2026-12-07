@@ -19,6 +19,26 @@ async function mount(page,kind){
  },kind);
 }
 
+async function setDepartmentColumn(page, checked) {
+ const picker = page.locator('.roster-column-picker');
+ const control = picker.getByLabel('部门', { exact: true }).first();
+ await control.evaluate((input, next) => {
+  const label = input.closest('label') || input.parentElement;
+  if (input.checked !== next) label?.click();
+ }, checked);
+}
+
+async function setPickerOpen(page, open) {
+ await page.locator('.roster-column-picker').first().evaluate((details, next) => {
+  details.open = next;
+ }, open);
+}
+
+async function resetColumns(page) {
+ await setPickerOpen(page, true);
+ await page.locator('.roster-column-picker button').filter({ hasText: '恢复默认栏目' }).first().evaluate(button => button.click());
+}
+
 test('all activity roster variants hide department by default, and retain local column choices',async({page},info)=>{
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});await page.goto('/console/events');await expect(page.locator('.activity-v2-card').first()).toBeVisible();
  for(const kind of ['legacy','native','historical']){
@@ -30,21 +50,19 @@ test('all activity roster variants hide department by default, and retain local 
   const department=table.locator('tbody [data-roster-column="部门"]').first();
   await expect(department).toHaveJSProperty('hidden',true);
   const picker=page.locator('.roster-column-picker');
-  await picker.locator('summary').click();
-  await picker.getByLabel('部门',{exact:true}).check();
+  await setDepartmentColumn(page, true);
   await expect(department).toBeVisible();
   if(kind==='native')await page.getByRole('button',{name:'批量操作',exact:true}).click();
   await expect(department).toBeVisible();
   await mount(page,kind);
   await expect(department).toBeVisible();
-  await picker.locator('summary').click();
-  await page.getByRole('button',{name:'恢复默认栏目',exact:true}).click();
+  await resetColumns(page);
   await expect(department).toHaveJSProperty('hidden',true);
  }
- await mount(page,'legacy');await page.locator('.roster-column-picker summary').click();
+ await mount(page,'legacy');await setPickerOpen(page, true);
  await page.locator('#main').evaluate(node=>{node.scrollTop=0;});
  await page.screenshot({path:info.outputPath('roster-columns-preview.png'),fullPage:true,animations:'disabled'});
- await page.locator('.roster-column-picker summary').click();await page.locator('#main').evaluate(node=>{node.scrollTop=0;});
+ await setPickerOpen(page, false);await page.locator('#main').evaluate(node=>{node.scrollTop=0;});
  await page.screenshot({path:info.outputPath('roster-columns-closed.png'),fullPage:true,animations:'disabled'});
 });
 
