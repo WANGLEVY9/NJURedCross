@@ -413,13 +413,3 @@ html[data-events-typography] :is(.outreach-page,.community-view,.materials-page,
   .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer {grid-column:1;grid-row:4;padding:15px 18px 18px;}
   .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions {gap:14px;}
 }
-.portal .community-view > .community-page {width:calc(100% - 72px);max-width:1208px;}
-@media (min-width:1200px) {
-  .portal .community-view > .community-page {width:calc(100% - 80px);max-width:1360px;}
-}
-@media (min-width:1700px) {
-  .portal .community-view > .community-page {max-width:1600px;}
-}
-@media (max-width:640px) {
-  .portal .community-view > .community-page {width:calc(100% - 32px);}
-}
