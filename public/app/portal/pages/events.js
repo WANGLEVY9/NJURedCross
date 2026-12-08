@@ -46,8 +46,9 @@ export default async function eventsPage({ query }) {
     title.focus({ preventScroll: true });
     title.scrollIntoView({ behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
   } });
+  const selectedKind = () => state.kind || (state.category === 'blood' ? '献血车专项' : '');
   const categories = eventsCategories(value => {
-    state.kind = state.kind === value ? '' : value;
+    state.kind = selectedKind() === value ? '' : value;
     state.category = '';
     apply();
   });
@@ -113,7 +114,7 @@ export default async function eventsPage({ query }) {
 
   function apply({ persist = true } = {}) {
     // Legacy category=blood links are narrower than the ordinary region facet.
-    categories.setValue(state.kind || (state.category === 'blood' ? '献血车专项' : ''));
+    categories.setValue(selectedKind());
     statusControl.setValue(state.status);
     regionControl.setValue(state.region);
     campusField.control.value = state.campus;

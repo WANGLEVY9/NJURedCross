@@ -23,4 +23,12 @@ test('category shortcuts clear the filter and touch highlight on a second activa
   if(isMobile)await expect.poll(appearance).toEqual(initial);
   await expect(page.getByRole('button',{name:'全部活动',exact:true})).toHaveAttribute('aria-pressed','true');
  }
+ await page.goto('/events?category=blood');
+ const blood=page.getByRole('button',{name:'献血车专项',exact:true});
+ await expect(blood).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.event-row')).toHaveCount(1);
+ await blood.click();
+ await expect(page.getByRole('button',{name:'全部活动',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.event-row')).toHaveCount(4);
+ expect(new URL(page.url()).searchParams.has('category')).toBe(false);
 });
