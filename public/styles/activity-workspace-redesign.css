@@ -10,7 +10,7 @@
   --workspace-radius-sm: var(--r-md);
   --stage-ink: var(--workspace-muted);
   --stage-fill: var(--surface);
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
   font-size: var(--fs-body);
   line-height: var(--lh-normal);
   letter-spacing: var(--tracking-body);
@@ -30,7 +30,7 @@
 }
 
 .activity-v2 :is(h1, h2, h3, h4, strong, th) {
-  font-family: var(--font-sans);
+  font-family: var(--font-heading);
   letter-spacing: var(--tracking-heading);
 }
 

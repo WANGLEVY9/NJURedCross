@@ -2521,9 +2521,26 @@ body:has(.form-workspace:not([data-closing])) .toast-root { top:16px; bottom:aut
 .activity-change-status .notice { flex:1 1 260px; }
 @media(max-width:800px) { .activity-change-fields { grid-template-columns:minmax(0,1fr); } }
 
-/* One Chinese sans-serif family across console pages and their overlays. */
-.console,#overlay-root{--font-sans:"Microsoft YaHei",sans-serif;--border:color-mix(in srgb,var(--text-primary) 12%,var(--surface));--font-serif:var(--font-sans);--font-ui:var(--font-sans);--font-reading:var(--font-sans);--font-heading:var(--font-sans);--font-annotation:var(--font-sans);--font-numeric:var(--font-sans);--font-display-editorial:var(--font-sans);font-family:var(--font-sans)}
-.console :is(button,input,select,textarea,summary),#overlay-root :is(button,input,select,textarea,summary){font-family:var(--font-sans)}
+/* Typography roles for every console page and overlay. The old global
+   override flattened every role to Microsoft YaHei; keep the data-dense
+   scale but let headings, annotations and numerals regain their roles. */
+.console,#overlay-root{
+  --font-sans:var(--font-role-ui);
+  --font-serif:var(--font-role-editorial);
+  --font-ui:var(--font-role-ui);
+  --font-reading:var(--font-role-ui);
+  --font-heading:var(--font-role-editorial);
+  --font-annotation:var(--font-role-annotation);
+  --font-numeric:var(--font-role-numeric);
+  --font-display-editorial:var(--font-role-editorial);
+  --border:color-mix(in srgb,var(--text-primary) 12%,var(--surface));
+  font-family:var(--font-ui);
+  font-variant-numeric:tabular-nums;
+}
+.console :is(button,input,select,textarea,summary),#overlay-root :is(button,input,select,textarea,summary){font-family:var(--font-ui)}
+.console :is(h1,h2,h3,h4,h5,h6,.t-display,.t-h1,.t-h2,.t-h3,.t-title),#overlay-root :is(h1,h2,h3,h4,h5,h6,.t-display,.t-h1,.t-h2,.t-h3,.t-title){font-family:var(--font-heading)}
+.console :is(small,figcaption,.t-caption,.field__hint,.field__error,.help-text),#overlay-root :is(small,figcaption,.t-caption,.field__hint,.field__error,.help-text){font-family:var(--font-annotation);font-style:normal}
+.console :is(.metric__value,.hero__figure b,.blood-slot-capacity,.blood-calendar__date b),#overlay-root :is(.metric__value,.hero__figure b,.blood-slot-capacity,.blood-calendar__date b){font-family:var(--font-numeric);font-variant-numeric:tabular-nums}
 
 .console .panel__head :is(h2,h3),#overlay-root .panel__head :is(h2,h3){font-size:16px;line-height:1.5}
 

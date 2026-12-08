@@ -5,8 +5,8 @@
   --ops-radius: var(--r-md);
   --ops-line: var(--border);
   --ops-soft: var(--surface-muted, var(--bg-sunken));
-  --ops-editorial: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif;
-  font-family: var(--font-sans);
+  --ops-editorial: var(--font-role-editorial);
+  font-family: var(--font-ui);
   font-size: var(--fs-body);
   line-height: var(--lh-normal);
   letter-spacing: var(--tracking-body);
@@ -19,7 +19,7 @@
 }
 
 .console-operations-redesign :is(h1, h2, h3, h4, strong, th) {
-  font-family: var(--font-sans);
+  font-family: var(--font-heading);
   letter-spacing: var(--tracking-heading);
 }
 

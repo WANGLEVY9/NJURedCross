@@ -12,7 +12,7 @@ test('operations pages share one console-only visual baseline', async () => {
   ]);
   assert.match(html, /href="\/styles\/console-operations-redesign\.css"[^>]*data-surface="console"/);
   assert.match(css, /--ops-control-h: 40px/);
-  assert.match(css, /font-family: var\(--font-sans\)/);
+  assert.match(css, /font-family: var\(--font-ui\)/);
   assert.match(css, /--ops-editorial:/);
   assert.match(css, /\.desk-pipeline \{/);
   assert.match(css, /@media \(max-width: 620px\)/);

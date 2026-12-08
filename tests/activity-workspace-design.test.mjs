@@ -14,7 +14,7 @@ test('activity management loads one scoped design baseline', async () => {
   assert.match(css, /\.activity-v2 \{[\s\S]*--workspace-control-h/);
   assert.match(css, /--workspace-control-h: 40px/);
   assert.match(css, /font-size: var\(--fs-body\)/);
-  assert.match(css, /font-family: var\(--font-sans\)/);
+  assert.match(css, /font-family: var\(--font-ui\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.doesNotMatch(css, /font-size:\s*10px/);
 });

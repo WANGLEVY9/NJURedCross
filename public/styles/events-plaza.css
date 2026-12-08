@@ -1,9 +1,13 @@
 /* Activity plaza: shared by the live directory and the isolated design example. */
 /* Chinese typography is scoped to the plaza; licensed glyph shards load on demand. */
-.events-page, .outreach-page, .community-view, .materials-page {
+.events-page, .outreach-page, .community-view, .materials-page, .showcase-page, .morning-view {
  --plaza-paper:#fcf9f5;--plaza-red:#b50b30;--plaza-deep:#920825;--plaza-ink:#10243b;--plaza-muted:#657082;--plaza-line:#eee6df;
- --plaza-sans:var(--font-sans);--plaza-serif:var(--font-serif);
+ --plaza-sans:var(--font-role-ui);--plaza-serif:var(--font-role-editorial);
  font-family:var(--plaza-sans);
+}
+/* Only the four paper plazas paint the full-bleed background; morning and
+   showcase keep their own surfaces but inherit the same typography roles. */
+.events-page, .outreach-page, .community-view, .materials-page {
  color:var(--plaza-ink);background:var(--plaza-paper);--accent:var(--plaza-red);--accent-soft:#fbedeb;
  /* 英雄区满幅出血；放大或窄视口时在页面内裁剪，不产生横向滚动条。 */
  overflow-x:clip;
@@ -177,6 +181,10 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
 }
 .events-page {--plaza-sans:'NJU Heading','Microsoft YaHei','PingFang SC',sans-serif;--plaza-serif:'Events Serif','Noto Serif CJK SC','Songti SC','SimSun',serif;font-family:var(--plaza-sans);}
 .events-page :is(button,input,select,.field,.event__fact,.badge,.status-indicator,.event-row__meta,.event-row__summary) {font-family:var(--plaza-sans);}
+html[data-events-typography] :is(.outreach-page,.community-view,.materials-page,.showcase-page,.morning-view) {--plaza-sans:var(--font-role-ui);--plaza-serif:var(--font-role-editorial);}
+:is(.outreach-page,.community-view,.materials-page,.showcase-page,.morning-view) :is(h1,h2,h3,h4,h5,h6,.t-display,.t-h1,.t-h2,.t-h3,.t-title,.plaza-hero h1,.plaza-intro .t-h1,.morning-plaza-card__title h2,.morning-card-detail__title h1) {font-family:var(--plaza-serif);letter-spacing:0;text-wrap:balance;}
+:is(.outreach-page,.community-view,.materials-page,.showcase-page,.morning-view) :is(small,figcaption,.t-caption,.field__hint,.field__error,.help-text,.plaza-hero__eyebrow,.morning-plaza-card__letterhead,.morning-letter__masthead) {font-family:var(--font-role-annotation);}
+:is(.outreach-page,.community-view,.materials-page,.showcase-page,.morning-view) :is(.metric__value,.stat__value,.plaza-stat__value,.morning-plaza-card__date b) {font-family:var(--font-role-numeric);font-variant-numeric:tabular-nums;}
 .plaza-example-header .plaza-example-brand>span {
  font-family:'Events Running','STXingkai','KaiTi',cursive;font-size:27px;font-weight:400;line-height:1.15;letter-spacing:.02em;-webkit-text-stroke:.25px currentColor;
 }

@@ -64,16 +64,15 @@
   background: var(--bg-base);
   transition: border-color 160ms ease-out, background-color 160ms ease-out, box-shadow 160ms ease-out;
 }
-/* All public pages share the activity plaza's navigation typography. */
+/* Shared public navigation keeps the editorial role stack; the plaza's
+   licensed brand subset remains scoped to /events and its design specimen. */
 .portal :is(.phead,.pfoot,.mobile-dock) {
-  --font-sans:'NJU Heading','Microsoft YaHei','PingFang SC',sans-serif;
-  --font-heading:var(--font-sans);--font-ui:var(--font-sans);--font-reading:var(--font-sans);--font-numeric:var(--font-sans);
-  font-family:var(--font-sans);
+  font-family:var(--font-ui);
 }
 .portal .phead .plogo { min-width: 0; flex-shrink: 1; }
 .portal .phead .plogo__text { min-width: 0; max-width: min(15em, 34vw); }
 .portal .phead .plogo__text b { overflow: hidden; text-overflow: ellipsis; }
-.portal .phead :is(.pnav__link,.phead__auth [data-account]) { font-family:'NJU Heading','Microsoft YaHei',sans-serif; }
+.portal .phead :is(.pnav__link,.phead__auth [data-account]) { font-family:var(--font-ui); }
 .portal .phead .phead__auth [data-account] { font-weight:700; }
 .phead[data-stuck="true"] {
   border-bottom-color: var(--border);

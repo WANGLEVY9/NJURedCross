@@ -296,13 +296,20 @@
 :is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='排班类'],
 :is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='排班专项'] {--category-label-bg:#f9f1c0;--category-label-ink:#806515;}
 
-/* Chinese roles use installed families: PingFang/Songti/Kaiti on macOS,
-   Microsoft YaHei/SimSun/KaiTi on Windows and Noto on Linux. Latin resolves
-   to locally installed Times New Roman; no WebFont request is made. */
+/* Editorial typography roles. Latin resolves to locally installed Times New
+   Roman, Chinese uses installed Songti/PingFang/Kaiti across macOS, Windows
+   and Linux; no new WebFont request is introduced by this role layer. */
 :root {
- --font-display-editorial:var(--font-sans); --font-heading:var(--font-sans);
- --font-ui:var(--font-serif); --font-reading:var(--font-serif);
- --font-numeric:var(--font-serif);
+  --font-role-ui: "Times New Roman", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+  --font-role-editorial: "Times New Roman", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+  --font-role-annotation: "Times New Roman", "Kaiti SC", "KaiTi", "STKaiti", "Noto Serif CJK SC", serif;
+  --font-role-numeric: "Times New Roman", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display-editorial: var(--font-role-editorial);
+  --font-heading: var(--font-role-editorial);
+  --font-ui: var(--font-role-ui);
+  --font-reading: var(--font-role-editorial);
+  --font-numeric: var(--font-role-numeric);
+  --font-annotation: "Times New Roman", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif;
 }
 /* Type scale now lives in :root as fluid clamp() values. Only the roomier
    desktop line-height remains, at the contract desktop breakpoint. */
