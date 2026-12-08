@@ -337,8 +337,8 @@ html[data-events-typography] :is(.outreach-page,.community-view,.materials-page,
   .events-hero__pause { min-height: 32px; }
 }
 
-/* 仅活动广场使用分栏主视觉，边界与下方阅读栏一致。 */
-.portal .events-page .events-hero--framed {
+/* 四个广场使用分栏主视觉，边界与下方阅读栏一致。 */
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {
   grid-template-columns:minmax(0,35%) minmax(0,65%);
   grid-template-rows:300px 50px;
   min-height:0;
@@ -349,67 +349,77 @@ html[data-events-typography] :is(.outreach-page,.community-view,.materials-page,
   border-radius:12px;
   background:#fff9;
 }
-.portal .events-page .events-hero--framed .events-hero__copy {
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy {
   grid-column:1;grid-row:1;padding:24px 34px 100px;background:var(--plaza-paper);
 }
-.portal .events-page .events-hero--framed .events-hero__copy-footer {
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer {
   grid-column:1;grid-row:1;align-self:end;position:relative;z-index:2;padding:0 34px 28px;pointer-events:none;background:var(--plaza-paper);
 }
-.portal .events-page .events-hero--framed .events-hero__copy-footer a {pointer-events:auto;}
-.portal .events-page .events-hero--framed .events-hero__eyebrow {font-size:11px;margin-bottom:9px;}
-.portal .events-page .events-hero--framed h1 {font-size:clamp(32px,3vw,44px);line-height:1.24;letter-spacing:0;}
-.portal .events-page .events-hero--framed .events-hero__motto {font-size:17px;margin:5px 0 10px;}
-.portal .events-page .events-hero--framed .events-hero__description {font-size:14px;line-height:1.65;margin-bottom:14px;}
-.portal .events-page .events-hero--framed .events-hero__actions {display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
-.portal .events-page .events-hero--framed .events-hero__actions .btn {display:inline-flex;align-items:center;gap:6px;padding:9px 16px;font-size:13px;border-radius:9px;}
-.portal .events-page .events-hero--framed .events-hero__actions .ico {width:16px;height:16px;}
-.portal .events-page .events-hero--framed .events-hero__me {display:inline-flex;align-items:center;gap:6px;color:#6b5c53;font-size:13px;font-weight:600;text-decoration:none;padding:8px 0;}
-.portal .events-page .events-hero--framed .events-hero__me:hover {color:var(--plaza-red);}
-.portal .events-page .events-hero--framed .events-hero__art {grid-column:2;grid-row:1;}
-.portal .events-page .events-hero--framed .events-hero__art::after {background:none;}
-.portal .events-page .events-hero--framed .events-hero__light-field-layer {display:none;}
-.portal .events-page .events-hero--framed .events-hero__caption-bar {
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer a {pointer-events:auto;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__eyebrow {font-size:11px;margin-bottom:9px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed h1 {font-size:clamp(32px,3vw,44px);line-height:1.24;letter-spacing:0;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__motto {font-size:17px;margin:5px 0 10px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__description {font-size:14px;line-height:1.65;margin-bottom:14px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions {display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions .btn {display:inline-flex;align-items:center;gap:6px;padding:9px 16px;font-size:13px;border-radius:9px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions .ico {width:16px;height:16px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__me {display:inline-flex;align-items:center;gap:6px;color:#6b5c53;font-size:13px;font-weight:600;text-decoration:none;padding:8px 0;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__me:hover {color:var(--plaza-red);}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__art {grid-column:2;grid-row:1;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__art::after {background:none;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__light-field-layer {display:none;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption-bar {
   grid-column:1/-1;grid-row:2;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:16px;
   min-width:0;padding:0 12px 0 20px;border-top:1px solid var(--plaza-line);background:#fffdf9;
 }
-.portal .events-page .events-hero--framed .events-hero__caption {display:flex;align-items:center;min-width:0;margin:0;font-size:12px;color:#62574f;}
-.portal .events-page .events-hero--framed .events-hero__caption-text {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.portal .events-page .events-hero--framed .events-hero__controls {position:static;display:flex;align-items:center;gap:3px;flex-shrink:0;}
-.portal .events-page .events-hero--framed .events-hero__arrow {width:34px;height:34px;min-height:34px;margin:0;border-radius:7px;background:transparent;color:#5e5148;}
-.portal .events-page .events-hero--framed .events-hero__arrow:hover {background:#f8eae7;color:var(--plaza-red);}
-.portal .events-page .events-hero--framed .events-hero__counter {min-width:64px;text-align:center;font:12px/1 Georgia,serif;color:#594d45;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.portal .events-page .events-hero--framed .events-hero__control-divider {width:1px;height:16px;margin:0 6px;background:#ddd1c6;}
-.portal .events-page .events-hero--framed .events-hero__pause {min-height:34px;padding:6px 8px;border-radius:7px;background:transparent;color:#6b5c53;font-size:11px;}
-.portal .events-page .events-hero--framed .events-hero__pause:hover {background:#f8eae7;color:var(--plaza-red);}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption {display:flex;align-items:center;min-width:0;margin:0;font-size:12px;color:#62574f;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption-text {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__controls {position:static;display:flex;align-items:center;gap:3px;flex-shrink:0;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__arrow {width:34px;height:34px;min-height:34px;margin:0;border-radius:7px;background:transparent;color:#5e5148;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__arrow:hover {background:#f8eae7;color:var(--plaza-red);}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__counter {min-width:64px;text-align:center;font:12px/1 Georgia,serif;color:#594d45;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__control-divider {width:1px;height:16px;margin:0 6px;background:#ddd1c6;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__pause {min-height:34px;padding:6px 8px;border-radius:7px;background:transparent;color:#6b5c53;font-size:11px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__pause:hover {background:#f8eae7;color:var(--plaza-red);}
 @media (min-width:1200px) {
-  .portal .events-page .events-hero--framed {max-width:1360px;margin-inline:auto;}
-  .portal .events-page .events-hero--framed .events-hero__copy {padding:24px 34px 100px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {max-width:1360px;margin-inline:auto;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy {padding:24px 34px 100px;}
 }
 @media (min-width:1700px) {
-  .portal .events-page .events-hero--framed {max-width:1600px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {max-width:1600px;}
 }
 @media (min-width:641px) and (max-width:900px) {
-  .portal .events-page .events-hero--framed {grid-template-columns:minmax(0,38%) minmax(0,62%);grid-template-rows:300px 50px;}
-  .portal .events-page .events-hero--framed .events-hero__copy {padding:24px 20px 108px;}
-  .portal .events-page .events-hero--framed .events-hero__copy-footer {padding:0 20px 24px;}
-  .portal .events-page .events-hero--framed h1 {font-size:32px;}
-  .portal .events-page .events-hero--framed .events-hero__description {font-size:13px;}
-  .portal .events-page .events-hero--framed .events-hero__actions {gap:10px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {grid-template-columns:minmax(0,38%) minmax(0,62%);grid-template-rows:340px 50px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy {justify-content:flex-start;padding:24px 20px 108px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer {padding:0 20px 24px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed h1 {font-size:clamp(24px,3.6vw,28px);}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__description {font-size:13px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions {gap:10px;}
 }
 @media (max-width:640px) {
-  .portal .events-page .events-hero--framed {grid-template-columns:minmax(0,1fr);grid-template-rows:auto 190px 56px auto;margin:0;padding:0;}
-  .portal .events-page .events-hero--framed .events-hero__copy {grid-column:1;grid-row:1;padding:19px 18px 17px;}
-  .portal .events-page .events-hero--framed .events-hero__eyebrow {font-size:10px;margin-bottom:8px;}
-  .portal .events-page .events-hero--framed h1 {font-size:29px;line-height:1.25;}
-  .portal .events-page .events-hero--framed .events-hero__motto {font-size:15px;margin:5px 0 0;}
-  .portal .events-page .events-hero--framed .events-hero__description {font-size:13px;margin:0 0 12px;}
-  .portal .events-page .events-hero--framed .events-hero__art {grid-column:1;grid-row:2;}
-  .portal .events-page .events-hero--framed .events-hero__caption-bar {grid-column:1;grid-row:3;height:56px;padding:0 7px 0 12px;gap:6px;}
-  .portal .events-page .events-hero--framed .events-hero__caption {max-width:46%;font-size:10px;}
-  .portal .events-page .events-hero--framed .events-hero__arrow {width:40px;height:44px;min-height:44px;}
-  .portal .events-page .events-hero--framed .events-hero__counter {min-width:51px;font-size:11px;}
-  .portal .events-page .events-hero--framed .events-hero__control-divider {margin:0 2px;}
-  .portal .events-page .events-hero--framed .events-hero__pause {min-width:44px;min-height:44px;padding:6px;font-size:10px;}
-  .portal .events-page .events-hero--framed .events-hero__copy-footer {grid-column:1;grid-row:4;padding:15px 18px 18px;}
-  .portal .events-page .events-hero--framed .events-hero__actions {gap:14px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {grid-template-columns:minmax(0,1fr);grid-template-rows:auto 190px 56px auto;margin:0;padding:0;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy {grid-column:1;grid-row:1;padding:19px 18px 17px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__eyebrow {font-size:10px;margin-bottom:8px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed h1 {font-size:29px;line-height:1.25;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__motto {font-size:15px;margin:5px 0 0;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__description {font-size:13px;margin:0 0 12px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__art {grid-column:1;grid-row:2;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption-bar {grid-column:1;grid-row:3;height:56px;padding:0 7px 0 12px;gap:6px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption {max-width:46%;font-size:10px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__arrow {width:40px;height:44px;min-height:44px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__counter {min-width:51px;font-size:11px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__control-divider {margin:0 2px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__pause {min-width:44px;min-height:44px;padding:6px;font-size:10px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer {grid-column:1;grid-row:4;padding:15px 18px 18px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions {gap:14px;}
+}
+.portal .community-view > .community-page {width:calc(100% - 72px);max-width:1208px;}
+@media (min-width:1200px) {
+  .portal .community-view > .community-page {width:calc(100% - 80px);max-width:1360px;}
+}
+@media (min-width:1700px) {
+  .portal .community-view > .community-page {max-width:1600px;}
+}
+@media (max-width:640px) {
+  .portal .community-view > .community-page {width:calc(100% - 32px);}
 }

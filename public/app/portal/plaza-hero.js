@@ -5,7 +5,7 @@ import { managedImage, imageReady, mayPrefetch } from './image-source.js';
 /**
  * 广场通用主视觉轮播（活动 / 宣传 / 内建 / 物资共用一套结构与动效）。
  *
- * 默认广场共用结构；活动广场可通过 framed 使用分栏、标题底栏与页码。
+ * 四个广场默认使用 framed 分栏、标题底栏与页码；管理端 banner 保留紧凑结构。
  * 键盘可达性、暂停与自动轮播、低优先级预取、交叉淡入与失败提示统一实现。
  * 只有首帧使用 eager/high；其余帧在展示或预取时 eager/low，不抢首屏带宽。
  * 影像走托管媒体的 srcset，按实际照片轨宽度选择变体，不直接下载原图。
@@ -24,7 +24,7 @@ export function plazaHero({
   actions = [],
   intervalMs = 6500,
   variant = 'plaza',
-  framed = false,
+  framed = variant === 'plaza',
 } = {}) {
   // 'plaza' 是广场大图（带文案区）；'banner' 是管理端工作区的紧凑横幅（只有影像与控件）。
   const base = variant === 'banner' ? 'workspace-hero' : 'events-hero';

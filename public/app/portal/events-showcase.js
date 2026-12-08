@@ -13,7 +13,6 @@ export function eventsHero({ slides = EVENT_SLIDES } = {}) {
     ariaLabel: '活动广场精选',
     slides,
     copy: HERO_COPY,
-    framed: true,
     actions: [
       h('a', { class: 'btn btn--primary', href: '#activity-results' }, h('span', { text: '浏览可报名活动' }), icon('chevronRight', 'ico')),
       h('a', { class: 'events-hero__me', href: '/me' }, icon('user', 'ico'), h('span', { text: '我的报名' })),
