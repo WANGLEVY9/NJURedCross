@@ -1,35 +1,24 @@
-# 活动广场设计与维护
+# 活动广场参考图实现
 
-正式页面为 `/events`。独立的 `/design/events-plaza.html` 复用轮播、分类、卡片和参与流程，演示用活动仅在该案例内存中运行。
+正式页面为 `/events`；独立效果案例为 `/design/events-plaza.html`。
+案例使用内存中的六条演示活动，筛选和轮播均可交互，不访问业务 API，不提交报名。
+两者共享轮播、类别入口、流程组件及活动卡片。
 
-## 版面与交互
+字体：大标题使用站点 serif 栈（`--font-serif`），正文与卡片使用
+`--font-sans`。两者都由设备本地字体组成：macOS 使用 PingFang / Songti /
+Kaiti，Windows 使用 Microsoft YaHei / SimSun / KaiTi，Linux 回退到 Noto。
+应用不再加载中文字体 WebFont：此前按需分包仍会在首次进入时请求约 12 个、
+合计约 2.54MB 的 WOFF2 文件，并显著拖慢活动广场和管理端的首次加载。
+`public/assets/fonts/roles` 仅保留为可选离线资产，不进入页面启动链。
 
-- 首屏用 42∶58 的文案与纪实影像构图。口号使用项目现有的 Events Serif，界面使用 NJU Heading 和中文无衬线回退。保留原有会徽、六张授权照片和会员中心入口。摄影说明、页码、选页和暂停位于照片下方。
-- 「全部活动」及七类入口是唯一的组织类别选择器。状态、地区、校区和文字搜索可以组合；结果数按实际展示卡片计数。URL 继续使用 `kind`、`region`、`status`、`campus`、`q`，兼容早期的 `category` 链接。默认显示报名中，重置显示全部状态。
-- 卡片依次展示类别、状态、名称、时间、地点、参与安排、名额和操作。时间、地点或安排较长时自然换行。底部操作区随卡片等高对齐。献血车仍聚合为一个入口，班次与点位在献血日历中查看。
-- 内容最大宽度 1440px。1100px 起通常为三列，少量偶数结果用完整的两列布局。681–1099px 为两列，680px 及以下为单列。850px 及以下分类使用四列两行，搜索独占一行。参与流程位于活动列表之后。
+六类图标沿用 `activityEmblem()`，不另行生成。
+轮播支持上一张、下一张、圆点、方向键和暂停，鼠标停留、键盘焦点期间停止自动切换；
+系统减少动态效果偏好会停用自动播放。切换路由时清理定时器。
 
-## 样式约定
+轮播照片尚待 Owner 提供，当前明确显示占位。收到后只需修改
+`public/app/portal/events-showcase.js` 的 `EVENT_SLIDES`，填写照片 URL 与替代文本。
+生产照片放独立照片存储，不提交进源码仓库。
 
-| 用途 | 约定 |
-| --- | --- |
-| 品牌与选择 | `--events-red` #A51C38，悬停 #80162B，浅色选中底 #F8ECEE |
-| 页面与卡片 | 页面 #FAF9F6，卡片 #FFFFFF，分隔线 #E6E2DC，交互框边线 #938B83 |
-| 文字 | 正文 #242729，辅助文字 #62666A。只有首屏口号使用衬线显示字 |
-| 状态 | 开放 #287254，满额 #855512，进行中 #365D83。颜色与明确的状态文案同时呈现 |
-| 间距与触控 | 使用项目的 4px 间距基准。卡片内距与桌面卡片间距为 20px，组件圆角 8px，主要触控高度 44px。小型轮播选页至少 24px 宽 |
-| 焦点与动效 | 键盘焦点使用 2px 轮廓线。控件反馈约 180ms，照片过渡 220ms。减少动态效果会关闭自动播放和淡入，仍可手动翻页 |
-
-## 实现与业务边界
-
-- [events.js](../public/app/portal/pages/events.js) 管理筛选、URL、结果、加载和保留筛选条件的重试。请求走已有的 `publicApi.events` 和统一网络观测。
-- [events-showcase.js](../public/app/portal/events-showcase.js) 负责首屏、分类和参与引导。[plaza-hero.js](../public/app/portal/plaza-hero.js) 复用影像加载、轮播、键盘和预取机制。
-- [activity-row.js](../public/app/portal/activity-row.js) 根据公开数据和活动类型决定状态、场次及操作文案。[blood-entry.js](../public/app/portal/blood-entry.js) 保留献血车聚合和日历入口。长期自主登记隐藏作为内部实现细节的容量值。
-- [events-plaza.css](../public/styles/events-plaza.css) 集中管理样式和局部品牌变量。[shell.js](../public/app/portal/shell.js) 继续提供同一套页头、页脚和移动导航，通过路由属性限定活动广场的外观。
-- 保留现有活动排序、详情路由、登录门禁、报名和登记逻辑。列表展示公开状态，个人报名记录及操作仍由详情页和会员中心提供。
-
-## 验收范围
-
-在 1920×1080、1440×900、1280×800、768×1024 和 390×844 使用真实公开活动快照渲染改版前后页面。浏览器回归覆盖筛选组合、加载失败与重试、无结果和焦点恢复、献血车分组、活动详情、长期值班容量、公共页头及其他广场轮播。测试套件中的写操作只使用隔离预览服务。
-
-本地交互检查可分别在端口 3137 和 3138 启动 [静态预览](../scripts/preview-site.mjs) 与 [隔离业务预览](../scripts/preview-workflow.mjs)，再运行 `node scripts/verify-events-plaza.mjs`。脚本默认使用 Edge，设置 `PLAYWRIGHT_CHANNEL=chrome` 可使用 Chrome，截图输出到 `reports`。
+本地验证：分别以端口 3137 启动 `scripts/preview-site.mjs`，以端口 3138 启动
+`scripts/preview-workflow.mjs`；运行 `node scripts/verify-events-plaza.mjs`。
+脚本通过本机 Edge 检查桌面、手机案例交互和正式活动页的合成数据展示，截图保存在 reports。

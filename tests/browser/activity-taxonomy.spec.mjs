@@ -1,25 +1,25 @@
 import {test,expect} from '@playwright/test';
 import {bloodRegistrationWeek} from '../../public/app/portal/activity-presentation.js';
 
-test('organization cards retain the same facts and navigation at desktop and mobile sizes',async({page},info)=>{
- const categories=['主席团专项','博爱中心','生命中心','综事中心','排班专项','一加助残专项','献血车专项'];
- const events=categories.map((center,i)=>({eventId:`synthetic-category-${i}`,name:`${center}合成活动`,center,blood:center==='献血车专项',status:'报名中',startAt:'2030-10-29',endAt:'2030-10-30',remaining:10,capacity:10,sessions:[{}],location:'合成服务地点',region:'南京活动'}));
+test('six organization cards retain the same facts and navigation at desktop and mobile sizes',async({page},info)=>{
+ const categories=['主席团专项','博爱中心','生命中心','综事中心','一加助残专项','献血车专项'];
+ const events=categories.map((center,i)=>({eventId:`synthetic-category-${i}`,name:`${center}合成活动`,center,blood:center==='献血车专项',status:'报名中',startAt:'2030-10-29',endAt:'2030-10-30',remaining:10,capacity:10,location:'合成服务地点',region:'南京活动'}));
  await page.route('**/api/public/events**',route=>route.fulfill({json:{events,facets:{campuses:[]}}}));
  // A failed image request must never erase category identity again.
  await page.route('**/assets/activity-icons/**',route=>route.abort());
  for(const width of info.project.name==='desktop-chromium'?[1440,1920]:[390]){
   await page.setViewportSize({width,height:width===1920?1080:900});
   await page.goto('/events');
-  await expect(page.locator('.event-row')).toHaveCount(categories.length);
+  await expect(page.locator('.event-row')).toHaveCount(6);
   for(const [i,category] of categories.entries()){
    const card=page.locator(`.event-row[data-category="${category}"]`);
-   const categoryButton=page.getByRole('button',{name:category,exact:true});
-   await expect(categoryButton.locator('svg.activity-emblem')).toBeVisible();
-   expect(await categoryButton.locator('svg.activity-emblem path').count()).toBeGreaterThan(0);
-   await expect(categoryButton.locator('.activity-emblem')).toHaveCSS('mask-image','none');
+   await expect(card.locator('.activity-emblem')).toHaveCount(1);
+   await expect(card.locator('svg.activity-emblem')).toBeVisible();
+   expect(await card.locator('svg.activity-emblem path').count()).toBeGreaterThan(0);
+   await expect(card.locator('.activity-emblem')).toHaveCSS('mask-image','none');
    const start=category==='献血车专项'?bloodRegistrationWeek().start:'2030-10-29';
-   await expect(card.locator('[data-fact="date"]')).toContainText(start);
-   await expect(card.locator('.event-row__category')).toHaveText(category);
+   await expect(card.locator('.event-row__date b')).toHaveText(String(Number(start.slice(8))));
+   await expect(card.locator('.event-row__date > span:not(.activity-emblem)')).toHaveText(`${Number(start.slice(5,7))}月`);
    expect(await card.locator('[data-fact]').evaluateAll(nodes=>nodes.map(n=>n.dataset.fact))).toEqual(['date','location','sessions']);
    await expect(card.getByRole('link')).toHaveAttribute('href',category==='献血车专项'?'/workflow-events?type=blood':`/events/synthetic-category-${i}`);
   }
@@ -40,15 +40,15 @@ test('region, legacy category and status combine independently and survive reloa
   await page.goto('/events?region=nanjing&kind=生命中心&status=报名中');
   await expect(page.locator('.event-row')).toHaveCount(1);
   await expect(page.getByRole('heading',{name:'南京生命活动',exact:true})).toBeVisible();
-  const categoryNav=page.getByRole('navigation',{name:'活动类别快捷筛选'});
-  await expect(categoryNav.getByRole('button')).toHaveCount(8);
-  await expect(categoryNav.getByRole('button',{name:'生命中心',exact:true})).toHaveAttribute('aria-pressed','true');
-  await categoryNav.getByRole('button',{name:'博爱中心',exact:true}).click();
+  await page.getByRole('combobox',{name:'活动类别',exact:true}).click();
+  for(const name of ['主席团专项','博爱中心','生命中心','综事中心','一加助残专项','献血车专项'])
+    await expect(page.getByRole('option',{name,exact:true})).toBeVisible();
+  await page.getByRole('option',{name:'博爱中心',exact:true}).click();
   await expect(page.getByRole('heading',{name:'南京博爱活动',exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading',{name:'南京博爱活动',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'清除类别：博爱中心',exact:true}).click();
-  await expect(categoryNav.getByRole('button',{name:'全部活动',exact:true})).toBeFocused();
+  await expect(page.getByRole('combobox',{name:'活动类别',exact:true})).toBeFocused();
   await expect(page.locator('.event-row')).toHaveCount(4);
   await page.getByRole('radiogroup',{name:'按地区筛选'}).getByRole('radio',{name:'苏州地区',exact:true}).click();
   const heading=page.getByRole('heading',{name:'苏州生命活动',exact:true});

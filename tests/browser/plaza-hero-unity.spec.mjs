@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// 四个广场共享轮播；活动广场在照片下方显示说明和控件。
+// 四个广场共用同一套主视觉组件：结构、轮播控件与可达性一致，只有文案与影像不同。
 const PLAZAS = ['/events', '/outreach', '/community', '/materials'];
 const HERO_OBJECT_POSITION = '50% 50%';
 
@@ -18,17 +18,12 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
     if (path === '/outreach') {
       await expect(page.locator('[data-art-scene="editorial"] .page-art__plane')).toBeHidden();
     }
+    if (path === '/events') {
+      await expect(page.locator('[data-art-scene="directory"] .page-art__plane')).toBeHidden();
+    }
     await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-fit', 'cover');
     await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-position', HERO_OBJECT_POSITION);
-    if (path === '/events') {
-      const gap = await hero.evaluate(node => {
-        const image = node.querySelector('.events-hero__art').getBoundingClientRect();
-        const controls = node.querySelector('.events-hero__controls').getBoundingClientRect();
-        return controls.top - image.bottom;
-      });
-      expect(gap).toBeGreaterThanOrEqual(-1);
-      await expect(hero.locator('.events-hero__light-field-layer')).toHaveCount(0);
-    } else if (page.viewportSize().width > 900) {
+    if (page.viewportSize().width > 900) {
       const geometry = await hero.evaluate(node => {
         const rect = selector => node.querySelector(selector).getBoundingClientRect();
         return {
@@ -58,7 +53,7 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
     });
     // 只有照片的前缘向暖纸淡出；上下缘保持硬边，页头装饰层也不再画在照片上，
     // 否则影像顶部会被插画与光晕盖住。
-    if (path !== '/events' && page.viewportSize().width > 640) {
+    if (page.viewportSize().width > 640) {
       expect(edge.background, path).toContain('linear-gradient');
       expect(edge.background, path).toMatch(/linear-gradient\(90deg/);
       expect(edge.background, path).toContain('11%');
@@ -68,19 +63,17 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
     }
     expect(edge.shadow, path).toBe('none');
     // 照片必须盖在光晕层之上，并且不再挂载页头插画层。
-    if (path !== '/events') {
-      const stacking = await hero.evaluate(node => {
-        const zIndex = selector => Number.parseInt(getComputedStyle(node.querySelector(selector)).zIndex, 10);
-        const pageArt = node.querySelector('.page-art');
-        return {
-          art: zIndex('.events-hero__art'),
-          field: zIndex('.events-hero__light-field-layer'),
-          pageArt: pageArt ? getComputedStyle(pageArt).display : 'absent',
-        };
-      });
-      expect(stacking.art, path).toBeGreaterThan(stacking.field);
-      expect(stacking.pageArt, path).not.toBe('block');
-    }
+    const stacking = await hero.evaluate(node => {
+      const zIndex = selector => Number.parseInt(getComputedStyle(node.querySelector(selector)).zIndex, 10);
+      const pageArt = node.querySelector('.page-art');
+      return {
+        art: zIndex('.events-hero__art'),
+        field: zIndex('.events-hero__light-field-layer'),
+        pageArt: pageArt ? getComputedStyle(pageArt).display : 'absent',
+      };
+    });
+    expect(stacking.art, path).toBeGreaterThan(stacking.field);
+    expect(stacking.pageArt, path).not.toBe('block');
     const dots = hero.locator('.events-hero__dots button');
     // 各广场影像数量可以不同（活动广场 6 张、其余 3 张），只要求可轮播。
     await expect.poll(() => dots.count()).toBeGreaterThan(1);

@@ -15,7 +15,7 @@ test('desktop header preserves route hierarchy, scroll state and overlay focus',
     await expect(page.locator('.phead')).toHaveAttribute('data-stuck', 'true');
     await expect(page.locator('.phead')).toHaveCSS('backdrop-filter', 'none');
     await nav.getByRole('link', { name: '活动广场', exact: true }).click();
-    await expect(page.locator('.events-directory')).toBeVisible();
+    await expect(page.locator('.event-browser--aligned')).toBeVisible();
     await expect(nav.getByRole('link', { name: '活动广场', exact: true })).toHaveAttribute('aria-current', 'page');
     const marker = await nav.getByRole('link', { name: '活动广场', exact: true }).evaluate(el => getComputedStyle(el, '::after').display);
     expect(marker).not.toBe('none');
