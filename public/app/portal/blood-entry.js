@@ -17,7 +17,7 @@ export function bloodEntry(events, { list = false } = {}) {
       startAt: start, endAt: end, schedule: period,
       location: points.join(' / '), remaining: summary.remaining, full: events.length>0&&!summary.remaining,
       status: '报名中',
-      statusLabel: events.length?undefined:'报名中',
+      statusLabel: events.length ? undefined : '报名中',
       workflowId: 'blood-programme',
     }, {
       href: '/workflow-events?type=blood',

@@ -3,8 +3,6 @@ import { h } from '../core/dom.js';
 // Static, local artwork follows the section bounds, never the viewport or pointer.
 const scenes = [
   ['.home-page', '.discovery-hero', 'home'],
-  // 活动广场改版后由 eventsHero() 承载页头与装饰。
-  ['.event-browser--aligned', '.events-hero', 'directory'],
   ['.outreach-page', '.plaza-hero', 'editorial'],
   ['.community-view', '.plaza-hero', 'letter'],
   // 会员中心改造后页头是 mc-hero：装饰仍挂在同一块相对定位的容器里。

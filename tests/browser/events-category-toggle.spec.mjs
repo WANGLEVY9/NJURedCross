@@ -20,6 +20,7 @@ test('category shortcuts clear the filter and touch highlight on a second activa
   await expect(tile).toHaveAttribute('aria-pressed','false');
   await expect(page.locator('.event-row')).toHaveCount(4);
   expect(new URL(page.url()).searchParams.has('kind')).toBe(false);
-  if(isMobile)expect(await appearance()).toEqual(initial);
+  if(isMobile)await expect.poll(appearance).toEqual(initial);
+  await expect(page.getByRole('button',{name:'全部活动',exact:true})).toHaveAttribute('aria-pressed','true');
  }
 });

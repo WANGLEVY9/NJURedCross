@@ -32,3 +32,26 @@ test('status filtering preserves equal card widths and the responsive grid',asyn
   }
  }
 });
+
+test('catalogue retry preserves filters and Explore focuses the results heading', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let recover = false;
+  await page.route('**/api/public/events', route => recover
+    ? route.fulfill({ json: { events: [{
+      eventId: 'retry-life', name: '急救技能合成活动', activityCategory: '生命中心',
+      status: '报名中', campus: '仙林', remaining: 3,
+    }] } })
+    : route.fulfill({ status: 503, json: { ok: false, code: 'unavailable' } }));
+
+  await page.goto('/events?kind=生命中心&q=急救');
+  await expect(page.getByRole('heading', { name: '活动列表无法加载' })).toBeVisible();
+  await expect(page.locator('.events-skeleton')).toHaveCount(0);
+  await page.getByRole('button', { name: '探索活动' }).click();
+  await expect(page.getByRole('heading', { name: '活动列表', exact: true })).toBeFocused();
+  recover = true;
+  await page.getByRole('button', { name: '重新加载' }).click();
+  await expect(page.getByRole('heading', { name: '急救技能合成活动' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '生命中心', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('searchbox')).toHaveValue('急救');
+  await expect(page).toHaveURL(/kind=.*q=/);
+});

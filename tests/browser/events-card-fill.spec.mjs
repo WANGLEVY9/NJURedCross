@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-test('uncategorized activity date panels fill the left column @visual',async({page})=>{
+test('uncategorized activity uses the full card width @visual',async({page})=>{
  let count=2;
  const events=[
   {eventId:'uncategorized-fill',name:'合成未分类活动'},
@@ -11,14 +11,15 @@ test('uncategorized activity date panels fill the left column @visual',async({pa
   await page.goto('/events');
   await expect(page.locator('.event-row')).toHaveCount(count+1);
   const card=page.locator('.event-row[data-category="未分类"]');
-  await expect(card.locator('.activity-emblem')).toHaveCount(0);
+  await expect(card.locator('.event-row__category')).toHaveText('公益活动');
+  await expect(card.locator('[data-fact="date"]')).toContainText('2026-10-25 09:00–12:00');
   const bounds=await card.evaluate(node=>{
-   const card=node.getBoundingClientRect(),panel=node.querySelector('.event-row__date').getBoundingClientRect();
-   return {left:panel.left-card.left,top:panel.top-card.top,bottom:card.bottom-panel.bottom,width:panel.width,column:parseFloat(getComputedStyle(node).gridTemplateColumns)};
+   const card=node.getBoundingClientRect();
+   const body=node.querySelector('.event-row__body').getBoundingClientRect();
+   const footer=node.querySelector('.event-row__footer').getBoundingClientRect();
+   return {body:body.width,footer:footer.width,card:card.width};
   });
-  expect(Math.abs(bounds.left-1)).toBeLessThan(1);
-  expect(Math.abs(bounds.top-1)).toBeLessThan(1);
-  expect(Math.abs(bounds.bottom-1)).toBeLessThan(1);
-  expect(Math.abs(bounds.width-bounds.column)).toBeLessThan(1);
+  expect(bounds.body).toBeGreaterThan(bounds.card-50);
+  expect(bounds.body).toBe(bounds.footer);
  }
 });

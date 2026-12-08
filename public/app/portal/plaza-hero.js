@@ -1,4 +1,5 @@
 import { h, icon } from '../core/dom.js';
+import { prefersReducedMotion } from '../core/motion.js';
 import { lightField } from '../ui/light-field.js';
 import { managedImage, imageReady, mayPrefetch } from './image-source.js';
 
@@ -11,7 +12,8 @@ import { managedImage, imageReady, mayPrefetch } from './image-source.js';
  * 影像走托管媒体的 srcset，桌面约 960w、窄屏 480w，不直接下载原图。
  */
 const HERO_SIZES = '(max-width: 640px) 100vw, (max-width: 1280px) 70vw, 960px';
-// 工作区横幅只有 150px 高、宽度约六成页面：按更小的展示宽度声明，避免取过大变体。
+const EDITORIAL_SIZES = '(max-width: 680px) 100vw, (max-width: 1439px) 58vw, 800px';
+// 工作区横幅只有 150px 高、宽度约六成页面，避免选择过大的变体。
 const BANNER_SIZES = '(max-width: 640px) 100vw, (max-width: 1280px) 60vw, 960px';
 const CROSSFADE_MS = 420;
 
@@ -25,19 +27,36 @@ export function plazaHero({
   variant = 'plaza',
 } = {}) {
   // 'plaza' 是广场大图（带文案区）；'banner' 是管理端工作区的紧凑横幅（只有影像与控件）。
+  const editorial = variant === 'editorial';
   const base = variant === 'banner' ? 'workspace-hero' : 'events-hero';
   const part = name => `${base}__${name}`;
   const items = slides.length ? slides : [{ alt: '' }];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduceMotion = editorial ? prefersReducedMotion : () => reduced.matches;
   const prefetched = new Map();
-  let current = 0, paused = false, hovered = false, timer, fadeTimer, request = 0;
+  let current = 0, paused = editorial && reduceMotion(), hovered = false, timer, fadeTimer, request = 0;
+  let enteringFrame;
 
   const art = h('div', { class: part('art') });
-  const dots = h('div', { class: part('dots'), aria: { label: '选择轮播页' } });
+  const dots = h('div', { class: part('dots'), role: 'group', aria: { label: '选择轮播页' } });
+  const caption = editorial ? h('span', { class: part('caption') }) : null;
+  const counter = editorial ? h('span', { class: part('counter'), aria: { hidden: 'true' } }) : null;
   const pause = h('button', {
-    type: 'button', class: part('pause'), text: '暂停轮播',
-    on: { click: () => { paused = !paused; pause.textContent = paused ? '播放轮播' : '暂停轮播'; schedule(); } },
+    type: 'button', class: part('pause'),
+    on: { click: () => { setPaused(!paused); schedule(); } },
   });
+  function setPaused(value) {
+    paused = value;
+    const label = paused ? '播放轮播' : '暂停轮播';
+    if (editorial) {
+      pause.setAttribute('aria-label', label);
+      pause.title = label;
+      pause.replaceChildren(icon(paused ? 'play' : 'pause', 'ico ico--sm'));
+    } else {
+      pause.textContent = label;
+    }
+  }
+  setPaused(paused);
   // 横幅嵌在「活动操作工作区」内部：播报改用 log 角色，避免与页面自己的
   // role=status（保存状态等）在同一区域里重名。
   const liveRole = variant === 'banner' ? 'log' : 'status';
@@ -45,39 +64,53 @@ export function plazaHero({
   const placeholder = () => h('div', { class: part('placeholder') },
     h('img', { src: '/assets/nju-red-cross-emblem-128.webp', alt: '', width: 96, height: 96 }),
     h('span', { class: part('placeholder-title'), text: copy.placeholderTitle || '校园里的每一份善意' }),
-    h('small', { text: '活动影像 · 客照待传' }));
+    h('small', { text: editorial ? '活动影像' : '活动影像 · 客照待传' }));
   const missing = h('p', { class: part('missing'), role: liveRole, text: '这张影像暂未加载' });
 
   function buildSlide(slide, { priority = false, prefetch = false } = {}) {
     const image = managedImage(slide.image, {
       alt: slide.alt, priority,
-      loading: prefetch ? 'eager' : undefined,
+      loading: prefetch || editorial ? 'eager' : undefined,
       fetchpriority: prefetch ? 'low' : undefined,
-      sizes: variant === 'banner' ? BANNER_SIZES : HERO_SIZES,
+      sizes: variant === 'banner' ? BANNER_SIZES : editorial ? EDITORIAL_SIZES : HERO_SIZES,
       vars: { 'hero-position': slide.position || 'center' },
+      onFailure: () => {
+        if (!editorial || art.firstElementChild !== image || art.childElementCount !== 1) return;
+        commit(placeholder());
+        art.append(missing);
+      },
     });
     if (!image.width) { image.width = 1920; image.height = 1280; }
     return image;
   }
   function commit(next, animate = false) {
+    clearTimeout(fadeTimer);
+    if (enteringFrame) {
+      art.replaceChildren(enteringFrame);
+      enteringFrame.classList.remove('is-visible');
+      delete enteringFrame.dataset.heroEntering;
+      enteringFrame = null;
+    }
+    if (caption) caption.textContent = next.alt || '活动影像';
     missing.remove();
     art.removeAttribute('aria-busy');
     const previous = [...art.children];
-    if (!animate || !previous.length || reduced.matches || variant === 'banner') {
+    if (!animate || !previous.length || reduceMotion() || variant === 'banner') {
       art.replaceChildren(next);
       return;
     }
     // Overlap the two frames for one --dur-crossfade, then drop the old one.
     // Both frames stay in the art container, so a missing image never blanks it.
+    enteringFrame = next;
     next.dataset.heroEntering = '';
     art.append(next);
-    requestAnimationFrame(() => next.classList.add('is-visible'));
-    clearTimeout(fadeTimer);
+    requestAnimationFrame(() => { if (enteringFrame === next) next.classList.add('is-visible'); });
     fadeTimer = setTimeout(() => {
       previous.forEach(child => child.remove());
       next.classList.remove('is-visible');
       delete next.dataset.heroEntering;
-    }, CROSSFADE_MS);
+      enteringFrame = null;
+    }, editorial ? 220 : CROSSFADE_MS);
   }
   function prefetchNext() {
     if (items.length < 2 || !mayPrefetch()) return;
@@ -108,6 +141,7 @@ export function plazaHero({
           });
       }
     }
+    if (counter) counter.textContent = `${current + 1} / ${items.length}`;
     [...dots.children].forEach((dot, i) => dot.setAttribute('aria-current', String(i === current)));
     if (manual) {
       announce.textContent = `第 ${current + 1} 张，共 ${items.length} 张${slide.alt ? `：${slide.alt}` : ''}`;
@@ -117,13 +151,20 @@ export function plazaHero({
   }
   function schedule() {
     clearInterval(timer);
-    if (!paused && !hovered && !document.hidden && !node.contains(document.activeElement)
-      && !reduced.matches && items.length > 1) {
+    if (!paused && !hovered && !document.hidden && items.length > 1
+      && (editorial || (!node.contains(document.activeElement) && !reduced.matches))) {
       timer = setInterval(() => show(current + 1), intervalMs);
     }
   }
   const onVisibility = () => { if (document.hidden) clearInterval(timer); else schedule(); };
+  const onMotionChange = () => {
+    if (editorial && reduceMotion()) setPaused(true);
+    schedule();
+  };
   document.addEventListener('visibilitychange', onVisibility);
+  reduced.addEventListener('change', onMotionChange);
+  const motionObserver = editorial ? new MutationObserver(onMotionChange) : null;
+  motionObserver?.observe(document.documentElement, { attributeFilter: ['data-motion'] });
 
   dots.append(...items.map((_, i) => h('button', {
     type: 'button', aria: { label: `切换到第 ${i + 1} 张` }, on: { click: () => show(i, true) },
@@ -131,35 +172,48 @@ export function plazaHero({
 
   const copyChildren = [
     label ? h('p', { class: part('eyebrow'), text: label }) : null,
-    h('h1', { text: copy.title || '' }),
+    h('h1', {}, ...(copy.titleLines ? copy.titleLines.map(line => h('span', { text: line })) : [copy.title || ''])),
     copy.motto ? h('p', { class: part('motto'), text: copy.motto }) : null,
     copy.description ? h('p', { class: part('description'), text: copy.description }) : null,
     actions.length ? h('div', { class: 'events-hero__actions' }, ...actions) : null,
   ].filter(Boolean);
 
+  const arrow = (direction, label, step) => h('button', {
+    type: 'button', class: `${part('arrow')} ${part('arrow')}--${direction}`, aria: { label },
+    on: { click: () => show(current + step, true) },
+  }, icon(step < 0 ? 'chevronLeft' : 'chevronRight', 'ico'));
+  const prev = arrow('prev', '上一张', -1), next = arrow('next', '下一张', 1);
+  const controls = editorial
+    ? h('div', { class: part('controls'), role: 'group', aria: { label: '轮播控制' } },
+      h('div', { class: part('caption-line') }, caption, counter),
+      h('div', { class: part('control-buttons') }, pause, prev, dots, next))
+    : h('div', { class: part('controls') }, pause, dots);
+
   const node = h('section', {
-    class: variant === 'banner' ? base : `${base} plaza-hero`,
+    class: variant === 'banner' ? base : `${base} plaza-hero${editorial ? ' events-hero--editorial' : ''}`,
     aria: { label: ariaLabel || (label ? `${label}精选` : '工作区影像'), roledescription: '轮播' },
     data: { plazaHero: '' },
     on: {
       mouseenter: () => { hovered = true; clearInterval(timer); },
       mouseleave: () => { hovered = false; schedule(); },
-      focusin: () => clearInterval(timer),
+      focusin: event => {
+        if (editorial && (event.target !== pause || pause.matches(':focus-visible'))) setPaused(true);
+        clearInterval(timer);
+      },
       focusout: event => { if (!node.contains(event.relatedTarget)) schedule(); },
       keydown: event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
         show(current + (event.key === 'ArrowLeft' ? -1 : 1), true);
+        if (editorial) setPaused(true);
         clearInterval(timer);
       },
     },
   }, art,
-  variant === 'banner' ? null : h('div', { class: `${part('light-field-layer')}`, aria: { hidden: 'true' } }, lightField({ className: `${part('light-field')}`, quiet: true })),
+  variant === 'plaza' ? h('div', { class: `${part('light-field-layer')}`, aria: { hidden: 'true' } }, lightField({ className: `${part('light-field')}`, quiet: true })) : null,
   // 横幅模式不渲染文案区：工作区标题已经由页面自己给出。
   variant === 'banner' ? null : h('div', { class: part('copy') }, ...copyChildren),
-  h('button', { type: 'button', class: `${part('arrow')} ${part('arrow')}--prev`, aria: { label: '上一张' }, on: { click: () => show(current - 1, true) } }, icon('chevronLeft', 'ico')),
-  h('button', { type: 'button', class: `${part('arrow')} ${part('arrow')}--next`, aria: { label: '下一张' }, on: { click: () => show(current + 1, true) } }, icon('chevronRight', 'ico')),
-  h('div', { class: part('controls') }, pause, dots), announce);
+  editorial ? null : prev, editorial ? null : next, controls, announce);
 
   show(0);
   schedule();
@@ -167,6 +221,8 @@ export function plazaHero({
     clearInterval(timer);
     clearTimeout(fadeTimer);
     document.removeEventListener('visibilitychange', onVisibility);
+    reduced.removeEventListener('change', onMotionChange);
+    motionObserver?.disconnect();
     prefetched.clear();
   } };
 }

@@ -242,6 +242,7 @@ export function createShell() {
     scroller: () => window,
     beginNavigation(context) {
       setMenu(false);
+      node.toggleAttribute('data-events-directory', context.path === '/events');
       markActive(context.path);
     },
     async showPage(result) {

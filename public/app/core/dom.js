@@ -195,6 +195,8 @@ const ICONS = {
   chevronUp: ['M5.6 14.4 12 8l6.4 6.4'],
   arrowRight: ['M4 12h15', 'M13.4 6.6 19.8 12l-6.4 5.4'],
   arrowUp: ['M12 20V4.6', 'M6.6 10 12 4.6 17.4 10'],
+  pause: ['M9 5v14', 'M15 5v14'],
+  play: ['M8 5l11 7-11 7z'],
   arrowDown: ['M12 4v15.4', 'M6.6 14 12 19.4 17.4 14'],
   plus: ['M12 5v14', 'M5 12h14'],
   minus: ['M5 12h14'],

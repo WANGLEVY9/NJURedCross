@@ -8,7 +8,7 @@
  *
  * alt 已按照片实际内容逐张校对；替换图片时请同步更新。
  */
-const ACTIVITY = (index, alt) => ({ image: `/assets/events-carousel/activity-0${index}.webp`, alt });
+const ACTIVITY = (index, alt, position) => ({ image: `/assets/events-carousel/activity-0${index}.webp`, alt, position });
 const PLAZA = (slug, index, alt) => ({ image: `/assets/plaza/${slug}-${index}.webp`, alt });
 
 /** 活动广场（与 events-showcase 的 EVENT_SLIDES 保持一致）。 */
@@ -16,9 +16,9 @@ export const EVENTS_SLIDES = [
   ACTIVITY(1, '南京大学红十字会青春风采展志愿者合影'),
   ACTIVITY(2, '红十字会成员手持会旗与项目奖牌合影'),
   ACTIVITY(3, '红十字志愿者在教室内手持会旗合影'),
-  ACTIVITY(4, '生命的信任宣讲会南京大学篇现场合影'),
-  ACTIVITY(5, '南京大学博爱青春服务队活动合影'),
-  ACTIVITY(6, '红十字青年交流活动现场合影'),
+  ACTIVITY(4, '生命的信任宣讲会南京大学篇现场合影', '50% 74%'),
+  ACTIVITY(5, '南京大学博爱青春服务队活动合影', '50% 74%'),
+  ACTIVITY(6, '红十字青年交流活动现场合影', '50% 74%'),
 ];
 
 /** 宣传广场：原创插画、宣传摊位与桌游文创。 */
