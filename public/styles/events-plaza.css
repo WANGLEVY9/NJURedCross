@@ -17,7 +17,7 @@
 /* The outlet reserves a full viewport so short pages keep the footer at the
    bottom. Materials and outreach are a hero plus one row of cards, so the
    reservation surfaces as a dead band above the footer; the events plaza
-   already opts out through `.event-browser--aligned`. */
+   uses the route-scoped shell layout below. */
 .portal__outlet:has(:is(.materials-page, .outreach-page)) { min-height: 0; }
 .events-page .btn--primary {background:var(--action-primary);color:white;border:0;border-radius:9px;box-shadow:0 3px 8px #990f2110;}
 .events-page .btn--primary:hover {background:var(--action-primary-hover);}
