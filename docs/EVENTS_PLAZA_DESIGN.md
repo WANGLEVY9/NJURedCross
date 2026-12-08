@@ -11,13 +11,15 @@ Kaiti，Windows 使用 Microsoft YaHei / SimSun / KaiTi，Linux 回退到 Noto�
 合计约 2.54MB 的 WOFF2 文件，并显著拖慢活动广场和管理端的首次加载。
 `public/assets/fonts/roles` 仅保留为可选离线资产，不进入页面启动链。
 
-六类图标沿用 `activityEmblem()`，不另行生成。
-轮播支持上一张、下一张、圆点、方向键和暂停，鼠标停留、键盘焦点期间停止自动切换；
+七类图标沿用 `activityEmblem()`，不另行生成。
+轮播支持上一张、下一张、方向键和暂停，鼠标停留、键盘焦点期间停止自动切换；
 系统减少动态效果偏好会停用自动播放。切换路由时清理定时器。
+活动广场通过 `framed` 使用 35% / 65% 分栏、照片标题底栏和 `01 / 06` 页码；
+其他广场保留圆点与原有布局。主视觉与七分类、筛选器共用页面左右边界。
 
-轮播照片尚待 Owner 提供，当前明确显示占位。收到后只需修改
-`public/app/portal/events-showcase.js` 的 `EVENT_SLIDES`，填写照片 URL 与替代文本。
-生产照片放独立照片存储，不提交进源码仓库。
+活动轮播使用六张已授权公开活动照，照片 URL、替代文本与逐张焦点位于
+`public/app/portal/plaza-slides.js` 的 `EVENTS_SLIDES`。原始活动照按仓库豁免入库，
+优化变体仍放独立照片存储，不进入源码发布包。
 
 本地验证：分别以端口 3137 启动 `scripts/preview-site.mjs`，以端口 3138 启动
 `scripts/preview-workflow.mjs`；运行 `node scripts/verify-events-plaza.mjs`。

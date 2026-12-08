@@ -5,12 +5,13 @@ import { managedImage, imageReady, mayPrefetch } from './image-source.js';
 /**
  * 广场通用主视觉轮播（活动 / 宣传 / 内建 / 物资共用一套结构与动效）。
  *
- * 四个广场只在文案与影像上不同：结构、键盘可达性、暂停与自动轮播、
- * 低优先级预取、交叉淡入与失败提示都由这里统一，避免各广场风格漂移。
+ * 默认广场共用结构；活动广场可通过 framed 使用分栏、标题底栏与页码。
+ * 键盘可达性、暂停与自动轮播、低优先级预取、交叉淡入与失败提示统一实现。
  * 只有首帧使用 eager/high；其余帧在展示或预取时 eager/low，不抢首屏带宽。
- * 影像走托管媒体的 srcset，桌面约 960w、窄屏 480w，不直接下载原图。
+ * 影像走托管媒体的 srcset，按实际照片轨宽度选择变体，不直接下载原图。
  */
 const HERO_SIZES = '(max-width: 640px) 100vw, (max-width: 1280px) 70vw, 960px';
+const FRAMED_HERO_SIZES = '(max-width: 640px) calc(100vw - 34px), (max-width: 1199px) 62vw, (max-width: 1699px) 884px, 1040px';
 // 工作区横幅只有 150px 高、宽度约六成页面：按更小的展示宽度声明，避免取过大变体。
 const BANNER_SIZES = '(max-width: 640px) 100vw, (max-width: 1280px) 60vw, 960px';
 const CROSSFADE_MS = 420;
@@ -23,6 +24,7 @@ export function plazaHero({
   actions = [],
   intervalMs = 6500,
   variant = 'plaza',
+  framed = false,
 } = {}) {
   // 'plaza' 是广场大图（带文案区）；'banner' 是管理端工作区的紧凑横幅（只有影像与控件）。
   const base = variant === 'banner' ? 'workspace-hero' : 'events-hero';
@@ -33,11 +35,19 @@ export function plazaHero({
   let current = 0, paused = false, hovered = false, timer, fadeTimer, request = 0;
 
   const art = h('div', { class: part('art') });
-  const dots = h('div', { class: part('dots'), aria: { label: '选择轮播页' } });
+  const dots = framed ? null : h('div', { class: part('dots'), aria: { label: '选择轮播页' } });
   const pause = h('button', {
     type: 'button', class: part('pause'), text: '暂停轮播',
     on: { click: () => { paused = !paused; pause.textContent = paused ? '播放轮播' : '暂停轮播'; schedule(); } },
   });
+  const previous = h('button', { type: 'button', class: `${part('arrow')} ${part('arrow')}--prev`, aria: { label: '上一张' }, on: { click: () => show(current - 1, true) } }, icon('chevronLeft', 'ico'));
+  const next = h('button', { type: 'button', class: `${part('arrow')} ${part('arrow')}--next`, aria: { label: '下一张' }, on: { click: () => show(current + 1, true) } }, icon('chevronRight', 'ico'));
+  const caption = h('span', { class: part('caption-text') });
+  const counter = h('span', { class: part('counter') });
+  const controls = framed
+    ? h('div', { class: part('controls') }, previous, counter, next, h('span', { class: part('control-divider'), aria: { hidden: 'true' } }), pause)
+    : h('div', { class: part('controls') }, pause, dots);
+  const captionBar = framed ? h('div', { class: part('caption-bar') }, h('p', { class: part('caption') }, caption), controls) : null;
   // 横幅嵌在「活动操作工作区」内部：播报改用 log 角色，避免与页面自己的
   // role=status（保存状态等）在同一区域里重名。
   const liveRole = variant === 'banner' ? 'log' : 'status';
@@ -53,15 +63,21 @@ export function plazaHero({
       alt: slide.alt, priority,
       loading: prefetch ? 'eager' : undefined,
       fetchpriority: prefetch ? 'low' : undefined,
-      sizes: variant === 'banner' ? BANNER_SIZES : HERO_SIZES,
+      sizes: variant === 'banner' ? BANNER_SIZES : framed ? FRAMED_HERO_SIZES : HERO_SIZES,
       vars: { 'hero-position': slide.position || 'center' },
     });
     if (!image.width) { image.width = 1920; image.height = 1280; }
     return image;
   }
-  function commit(next, animate = false) {
+  function commit(next, animate = false, slide = null) {
     missing.remove();
     art.removeAttribute('aria-busy');
+    if (framed && slide) {
+      caption.textContent = slide.alt || copy.placeholderTitle || '活动影像';
+      caption.parentElement.title = caption.textContent;
+      counter.textContent = `${String(current + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}`;
+      counter.setAttribute('aria-label', `第 ${current + 1} 张，共 ${items.length} 张`);
+    }
     const previous = [...art.children];
     if (!animate || !previous.length || reduced.matches || variant === 'banner') {
       art.replaceChildren(next);
@@ -91,15 +107,15 @@ export function plazaHero({
     current = (index + items.length) % items.length;
     const ticket = ++request;
     const slide = items[current];
-    if (!slide.image) commit(placeholder(), true);
+    if (!slide.image) commit(placeholder(), true, slide);
     else {
       const next = prefetched.get(current) || buildSlide(slide, { priority: !art.childElementCount });
       prefetched.delete(current);
-      if (!art.childElementCount) commit(next);
+      if (!art.childElementCount) commit(next, false, slide);
       else {
         // 下一张到达前保留当前影像；不再等待 decode()，避免慢链路换帧停顿。
         art.setAttribute('aria-busy', 'true');
-        imageReady(next).then(() => { if (node.isConnected && ticket === request) commit(next, true); })
+        imageReady(next).then(() => { if (node.isConnected && ticket === request) commit(next, true, slide); })
           .catch(() => {
             if (!node.isConnected || ticket !== request) return;
             // 加载失败：保留当前影像，只给出可感知的提示。
@@ -108,7 +124,7 @@ export function plazaHero({
           });
       }
     }
-    [...dots.children].forEach((dot, i) => dot.setAttribute('aria-current', String(i === current)));
+    if (dots) [...dots.children].forEach((dot, i) => dot.setAttribute('aria-current', String(i === current)));
     if (manual) {
       announce.textContent = `第 ${current + 1} 张，共 ${items.length} 张${slide.alt ? `：${slide.alt}` : ''}`;
       schedule();
@@ -125,20 +141,24 @@ export function plazaHero({
   const onVisibility = () => { if (document.hidden) clearInterval(timer); else schedule(); };
   document.addEventListener('visibilitychange', onVisibility);
 
-  dots.append(...items.map((_, i) => h('button', {
+  if (dots) dots.append(...items.map((_, i) => h('button', {
     type: 'button', aria: { label: `切换到第 ${i + 1} 张` }, on: { click: () => show(i, true) },
   })));
 
+  const description = copy.description ? h('p', { class: part('description'), text: copy.description }) : null;
+  const actionGroup = actions.length ? h('div', { class: 'events-hero__actions' }, ...actions) : null;
   const copyChildren = [
     label ? h('p', { class: part('eyebrow'), text: label }) : null,
     h('h1', { text: copy.title || '' }),
     copy.motto ? h('p', { class: part('motto'), text: copy.motto }) : null,
-    copy.description ? h('p', { class: part('description'), text: copy.description }) : null,
-    actions.length ? h('div', { class: 'events-hero__actions' }, ...actions) : null,
+    framed ? null : description,
+    framed ? null : actionGroup,
   ].filter(Boolean);
+  const copyFooter = framed ? h('div', { class: part('copy-footer') }, description, actionGroup) : null;
+  const copyNode = variant === 'banner' ? null : h('div', { class: part('copy') }, ...copyChildren);
 
   const node = h('section', {
-    class: variant === 'banner' ? base : `${base} plaza-hero`,
+    class: variant === 'banner' ? base : `${base} plaza-hero${framed ? ` ${base}--framed` : ''}`,
     aria: { label: ariaLabel || (label ? `${label}精选` : '工作区影像'), roledescription: '轮播' },
     data: { plazaHero: '' },
     on: {
@@ -156,10 +176,9 @@ export function plazaHero({
   }, art,
   variant === 'banner' ? null : h('div', { class: `${part('light-field-layer')}`, aria: { hidden: 'true' } }, lightField({ className: `${part('light-field')}`, quiet: true })),
   // 横幅模式不渲染文案区：工作区标题已经由页面自己给出。
-  variant === 'banner' ? null : h('div', { class: part('copy') }, ...copyChildren),
-  h('button', { type: 'button', class: `${part('arrow')} ${part('arrow')}--prev`, aria: { label: '上一张' }, on: { click: () => show(current - 1, true) } }, icon('chevronLeft', 'ico')),
-  h('button', { type: 'button', class: `${part('arrow')} ${part('arrow')}--next`, aria: { label: '下一张' }, on: { click: () => show(current + 1, true) } }, icon('chevronRight', 'ico')),
-  h('div', { class: part('controls') }, pause, dots), announce);
+  copyNode,
+  copyFooter,
+  ...(framed ? [captionBar] : [previous, next, controls]), announce);
 
   show(0);
   schedule();

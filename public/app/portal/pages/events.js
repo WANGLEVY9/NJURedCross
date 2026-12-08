@@ -31,7 +31,7 @@ export default async function eventsPage(context) {
     q: context.query.get('q') || '',
   };
 
-  const listSlot = h('div', { class: 'stack-4 discovery-results' }, skeletonBlock('120px'), skeletonBlock('120px'), skeletonBlock('120px'));
+  const listSlot = h('div', { id: 'activity-results', class: 'stack-4 discovery-results' }, skeletonBlock('120px'), skeletonBlock('120px'), skeletonBlock('120px'));
   const countNode = h('p', { class: 't-caption',role:'status',aria:{live:'polite',atomic:'true'} });
   const activeFilters=h('div',{class:'active-filters',role:'group',aria:{label:'当前筛选'},hidden:true});
   let keyboardInput=false;

@@ -33,16 +33,24 @@ test('activity carousel retains its decoded photograph during a slow or failed s
     // 因此只等导航提交，影像就绪由下面的轮询判定。
     await page.goto('/events', { waitUntil: 'commit' });
     const art = page.locator('.events-hero__art');
+    const counter = page.locator('.events-hero__counter');
+    const caption = page.locator('.events-hero__caption-text');
     await expect.poll(() => art.locator('img').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
     const first = await art.locator('img').getAttribute('src');
     await page.getByRole('button', { name: '下一张', exact: true }).click();
     await expect(art).toHaveAttribute('aria-busy', 'true');
     await expect(art.locator('img')).toHaveAttribute('src', first);
+    await expect(counter).toHaveText('01 / 06');
+    await expect(caption).toHaveText('南京大学红十字会青春风采展志愿者合影');
     release();
     await expect(art.locator('img')).toHaveAttribute('alt', '红十字会成员手持会旗与项目奖牌合影');
+    await expect(counter).toHaveText('02 / 06');
+    await expect(caption).toHaveText('红十字会成员手持会旗与项目奖牌合影');
     await page.getByRole('button', { name: '下一张', exact: true }).click();
     await expect(art).not.toHaveAttribute('aria-busy', 'true');
     await expect(art.locator('img')).toHaveAttribute('alt', '红十字会成员手持会旗与项目奖牌合影');
+    await expect(counter).toHaveText('02 / 06');
+    await expect(caption).toHaveText('红十字会成员手持会旗与项目奖牌合影');
     await expect(page.getByRole('status').filter({ hasText: '这张影像暂未加载' })).toBeAttached();
   } finally { release(); }
 });
