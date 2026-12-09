@@ -60,7 +60,7 @@ test('five themes retain bounded homepage composition and readable article contr
    await next.click();await expect(next).toBeFocused();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   }
-  await expect(page.locator('.home-cranes h1')).toBeVisible();
+  await expect(page.locator('.home-cranes h2')).toBeVisible();
  }
  await page.emulateMedia({forcedColors:'active'});await expect(page.locator('.home-banner')).toBeVisible();
 });

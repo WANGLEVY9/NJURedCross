@@ -21,7 +21,7 @@ export function homeCranes() {
   const field = h('div', { class: 'home-cranes__sky', aria: { label: '纸鹤寄语，悬停、聚焦或轻触纸鹤阅读' } });
   const write = button({ label: '写下寄语', variant: 'secondary', onClick: openComposer });
   const node = h('section', { class: 'home-cranes', aria: { labelledby: 'home-cranes-title' } },
-    h('div', { class: 'home-cranes__head' }, h('div', null, h('h1', { id: 'home-cranes-title', text: '让善意，乘风而行' }), h('p', { text: '把想说的话，折进一只纸鹤。' })), write), field, hint);
+    h('div', { class: 'home-cranes__head' }, h('div', null, h('h2', { id: 'home-cranes-title', text: '让善意，乘风而行' }), h('p', { text: '把想说的话，折进一只纸鹤。' })), write), field, hint);
   function openComposer() {
     if (!getSessionState().authenticated) { navigate('/login?next=%2F'); return; }
     const content = h('textarea', { id: 'crane-content', name: 'content', maxlength: '200', required: true, rows: '5', placeholder: '写下你对红会的寄语，或一次志愿行动中的感想……' });

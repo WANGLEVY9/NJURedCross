@@ -21,7 +21,7 @@ test('homepage only downloads its own route bundle', async ({ page }) => {
   const seen = await collectRouteRequests(page, async () => {
     await page.goto('/');
     await expect(page.locator('#boot-screen')).toHaveCount(0);
-    await expect(page.locator('.home-cranes h1')).toBeVisible();
+    await expect(page.locator('.home-cranes h2')).toBeVisible();
   });
   expect(seen).toEqual(['app-route-home.css']);
   await expect(page.locator('link[href^="/styles/app-route-home.css"]')).toHaveAttribute('data-deferred-style', 'loaded');

@@ -23,7 +23,7 @@ test('homepage is usable while its session request is still pending', async ({ p
   try {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await started.ready;
-    await expect(page.locator('.home-cranes h1')).toBeVisible();
+    await expect(page.locator('.home-cranes h2')).toBeVisible();
     await expect(page.getByRole('button', { name: '写下寄语', exact: true })).toBeVisible();
     await expect(page.locator('.home-impact__item b')).toHaveText(['0', '7', '20', '3']);
   } finally {
@@ -83,7 +83,7 @@ test('navigation reuses the delivered shared bundle without extra specialised re
   await emptyEvents(page);
   await page.route('**/api/public/overview', route => route.fulfill({ json: overview }));
   await page.goto('/');
-  await expect(page.locator('.home-cranes h1')).toBeVisible();
+  await expect(page.locator('.home-cranes h2')).toBeVisible();
   expect(requests).toEqual([]);
   const before = await page.locator('head link[rel="stylesheet"]').evaluateAll(links =>
     links.map(link => link.getAttribute('href') || link.dataset.pageStyle));
@@ -98,6 +98,6 @@ test('navigation reuses the delivered shared bundle without extra specialised re
     links.map(link => link.getAttribute('href') || link.dataset.pageStyle));
   expect(after).toEqual(before);
   await page.getByRole('link', { name: '南京大学红十字会首页', exact: true }).first().click();
-  await expect(page.locator('.home-cranes h1')).toBeVisible();
+  await expect(page.locator('.home-cranes h2')).toBeVisible();
   expect(requests).toHaveLength(0);
 });
