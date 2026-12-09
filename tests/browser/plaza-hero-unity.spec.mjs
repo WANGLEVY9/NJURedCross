@@ -19,6 +19,7 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
     await page.goto(path);
     const hero = page.locator('.plaza-hero');
     const total = slideTotal(path);
+    const objectFit = page.viewportSize().width <= 640 ? 'contain' : 'cover';
     await expect(hero).toHaveClass(/events-hero--framed/);
     await expect(hero).toBeVisible();
     await expect(hero).toBeVisible();
@@ -31,7 +32,7 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
     if (path === '/events') {
       await expect(page.locator('[data-art-scene="directory"] .page-art__plane')).toBeHidden();
     }
-    await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-fit', 'cover');
+    await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-fit', objectFit);
     await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-position', path === '/events' ? '50% 48%' : HERO_OBJECT_POSITION);
     if (page.viewportSize().width > 900) {
       const geometry = await hero.evaluate(node => {
@@ -83,12 +84,12 @@ test('every plaza shares the same hero carousel shell', async ({ page }) => {
     // 交叉淡入期间新旧两帧短暂共存，取最后一帧（新图），并在过渡结束后核对只保留一帧。
     const alt = await hero.locator('.events-hero__art img').last().getAttribute('alt');
     expect(alt, path).toBeTruthy();
-    await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-fit', 'cover');
+    await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-fit', objectFit);
     await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-position', path === '/events' ? '50% 45%' : HERO_OBJECT_POSITION);
     await expect.poll(() => hero.locator('.events-hero__art img').count()).toBe(1);
     if (path === '/materials') {
       await hero.getByRole('button', { name: '下一张', exact: true }).click();
-      await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-fit', 'cover');
+      await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-fit', objectFit);
       await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-position', HERO_OBJECT_POSITION);
       await expect(counter).toHaveText('03 / 03');
       await expect(hero.locator('.events-hero__art img').last()).toHaveAttribute('alt', /校红会文创周边/);
@@ -112,7 +113,7 @@ test('every framed hero aligns with its content and keeps controls inside the fr
       const geometry = await page.evaluate(selectors => {
         const box = selector => {
           const rect = document.querySelector(selector).getBoundingClientRect();
-          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width };
+          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
         };
         return {
           hero: box('.events-hero--framed'),
@@ -131,6 +132,14 @@ test('every framed hero aligns with its content and keeps controls inside the fr
         }
       }
       expect(geometry.title.bottom, `${path} title clear of copy footer @ ${width}`).toBeLessThanOrEqual(geometry.copyFooter.top + 1);
+      if (width > 900) {
+        const expectedHeight = Math.min(520, Math.max(360, width * 0.34));
+        expect(Math.abs(geometry.art.height - expectedHeight), `${path} desktop photo height @ ${width}`).toBeLessThanOrEqual(1);
+      }
+      if (width <= 640) {
+        expect(Math.abs(geometry.art.width / geometry.art.height - 1.5), `${path} mobile photo ratio @ ${width}`).toBeLessThan(0.02);
+        await expect(hero.locator('.events-hero__art img').last()).toHaveCSS('object-fit', 'contain');
+      }
       expect(geometry.bar.top, `${path} caption below photo @ ${width}`).toBeGreaterThanOrEqual(geometry.art.bottom - 1);
       expect(geometry.controls.left, `${path} controls left @ ${width}`).toBeGreaterThanOrEqual(geometry.bar.left);
       expect(geometry.controls.right, `${path} controls right @ ${width}`).toBeLessThanOrEqual(geometry.bar.right + 1);
