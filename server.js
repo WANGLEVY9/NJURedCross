@@ -174,9 +174,9 @@ import { createMaterialsService, applicationProgress as materialApplicationProgr
 import { openMaterialWorkflowStore } from './lib/materials/workflow-store.js';
 import { createProductionMaterialWorkflow } from './lib/materials/production-workflow.js';
 import { materialManagementRoutes } from './lib/materials/management-api.js';
-import { reimbursementConfiguration, reimbursementConnection, reimbursementReviewerBindings } from './lib/reimbursements/config.js';
+import { reimbursementAdditionalFinalReviewerBindings, reimbursementConfiguration, reimbursementConnection, reimbursementReviewerBindings } from './lib/reimbursements/config.js';
 import { createReimbursementNotifier } from './lib/reimbursements/notifications.js';
-import { FINANCE_REVIEWERS, resolveFinanceReviewerBindings } from './lib/reimbursements/review-routing.js';
+import { FINANCE_REVIEWERS, resolveAdditionalFinanceFinalReviewers, resolveFinanceReviewerBindings } from './lib/reimbursements/review-routing.js';
 import { findReimbursementReviewer, findReimbursementApplicant } from './lib/reimbursements/reviewer-source.js';
 import { createReimbursementTableStore } from './lib/reimbursements/table-store.js';
 import { createReimbursementWriteFence } from './lib/reimbursements/write-fence.js';
@@ -393,6 +393,7 @@ const mainAccess = createSeaTableAccess(base);
 // Construction does no network or file writes.
 const reimbursementConfig = reimbursementConfiguration();
 const currentFinanceBindings = () => resolveFinanceReviewerBindings(accountsByUsername.values(), reimbursementReviewerBindings());
+const currentAdditionalFinalReviewers = () => resolveAdditionalFinanceFinalReviewers(accountsByUsername.values(), reimbursementAdditionalFinalReviewerBindings());
 const reimbursementStore = createReimbursementTableStore({ getClient: reimbursementConnection(reimbursementConfig.table),
   allowWrites: reimbursementConfig.allowWrites,
   fence: createReimbursementWriteFence(join(writeStateDir, 'reimbursement-write-fence.json')) });
@@ -405,7 +406,7 @@ const reimbursementService = createTableReimbursementService({ store: reimbursem
   } });
 const reimbursementApi = createProductionReimbursementApi({ config: reimbursementConfig, store: reimbursementStore, service: reimbursementService,
   requirePortalSession, requirePortalWrite, enforceLimit: enforcePublicLimit,
-  actorFor: session => { const account = accountsByUsername.get(session.username); return isAccountActive(account) ? productionReimbursementActor(account, currentFinanceBindings()) : null; } });
+  actorFor: session => { const account = accountsByUsername.get(session.username); return isAccountActive(account) ? productionReimbursementActor(account, currentFinanceBindings(), currentAdditionalFinalReviewers()) : null; } });
 const reimbursementNotifier = createReimbursementNotifier({ service: reimbursementService,
   origin: process.env.PUBLIC_BASE_URL || 'https://njuredcross.cn',
   enabled: () => process.env.PLATFORM_REIMBURSEMENTS_MAIL_ENABLED === 'true' && reimbursementFeatureEnabled(reimbursementConfig) && mailerStatus().configured,
@@ -4330,7 +4331,7 @@ function sessionPayload(session) {
       surfaces: role?.surfaces || [],
       consoleAccess: consoleRoles.has(session.role),
       reimbursementsEnabled: reimbursementFeatureEnabled(reimbursementConfig),
-      financePermissions: productionFinancePermissions(account, currentFinanceBindings()),
+      financePermissions: productionFinancePermissions(account, currentFinanceBindings(), currentAdditionalFinalReviewers()),
       activityWorkspaceV2: true,
       permissions: normalizePermissions(account?.permissions, session.role, account),
       memberCode: account?.memberCode || session.memberCode || null,

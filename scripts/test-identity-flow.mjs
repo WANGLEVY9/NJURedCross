@@ -11,7 +11,7 @@ import { verifyPasswordAsync } from '../lib/identity/password-async.js';
 
 import { reimbursementConfiguration } from '../lib/reimbursements/config.js';
 import { reimbursementFeatureEnabled, productionFinancePermissions } from '../lib/reimbursements/production-api.js';
-import { resolveFinanceReviewerBindings } from '../lib/reimbursements/review-routing.js';
+import { resolveAdditionalFinanceFinalReviewers, resolveFinanceReviewerBindings } from '../lib/reimbursements/review-routing.js';
 
 let checks=0;
 function check(name,condition){assert.ok(condition,name);checks++;console.log(`PASS ${name}`);}
@@ -135,6 +135,7 @@ const box={createHash,createHmac,randomBytes,timingSafeEqual,sessionSecret:'test
   accountsByUsername:new Map([[runtime.username,runtime]]),
   reimbursementConfig:reimbursementConfiguration({}),reimbursementFeatureEnabled,productionFinancePermissions,
   currentFinanceBindings:()=>resolveFinanceReviewerBindings(box.accountsByUsername.values()),
+  currentAdditionalFinalReviewers:()=>resolveAdditionalFinanceFinalReviewers(box.accountsByUsername.values()),
   revokedSessions:{
     entries:new Map(),
     has(key){return this.entries.has(key);},
