@@ -36,7 +36,7 @@ test('manual article carousel retains focus and respects reduced motion',async({
  const next=page.getByRole('button',{name:'下一张图片',exact:true});
  await next.focus();await page.keyboard.press('Enter');
  await expect(next).toBeFocused();
- await expect(page.locator('.home-banner__dots [aria-pressed=true]')).toHaveCount(1);
+ await expect(page.locator('.home-banner__counter')).toHaveText('02 / 03');
  const centre=page.locator('.home-banner__frame[data-offset="0"] a');
  await expect(centre).toHaveAttribute('href','https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
  await expect(centre).toHaveAttribute('rel','noopener noreferrer');

@@ -1,34 +1,34 @@
 /* Homepage content only. Shared navigation, footer and activity pages are untouched. */
-.home-redesign { --home-wine: #aa1536; --home-ink: #472c33; width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 36px 38px; color: var(--home-ink); }
+.home-redesign { --home-wine: #aa1536; --home-ink: #472c33; width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 40px 38px; color: var(--home-ink); }
 .home-redesign [hidden] { display: none !important; }
-/* Three slides share the stage instead of one photograph stretching across all of
-   it: the selected cover keeps a width close to its 900px source and its
-   neighbours flank it, so nothing has to be blown up to fill a full-bleed band.
-   The step is a share of a slide's own width, because that is what a translateX
-   percentage resolves against; at 96% the scaled neighbour clears the selected
-   cover instead of sliding underneath it. */
-.home-redesign .home-banner { position: relative; overflow: hidden; margin-inline: 0; border-radius: 3px 3px 0 0; background: var(--bg-base); --home-slide-w: 82%; --home-slide-step: 96%; --home-slide-scale: .88; }
-.home-redesign .home-banner__stage { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 2.4 / 1; background: var(--bg-base); -webkit-mask-image: linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%); mask-image: linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%); }
-.home-redesign .home-banner__frame { position: absolute; inset-block: 0; inset-inline: 0; width: var(--home-slide-w); margin-inline: auto; overflow: hidden; border-radius: 12px; opacity: 0; pointer-events: none; transform: translateX(calc(var(--home-slide-step) * 2)) scale(var(--home-slide-scale)); transition: transform 720ms var(--ease-out),opacity 720ms var(--ease-out); }
-.home-redesign .home-banner__frame[data-offset="0"] { opacity: 1; pointer-events: auto; z-index: 2; transform: translateX(0) scale(1); box-shadow: 0 22px 44px -28px #472c3366; }
-.home-redesign .home-banner__frame[data-offset="1"] { opacity: .62; z-index: 1; transform: translateX(var(--home-slide-step)) scale(var(--home-slide-scale)); }
-.home-redesign .home-banner__frame[data-offset="-1"] { opacity: .62; z-index: 1; transform: translateX(calc(var(--home-slide-step) * -1)) scale(var(--home-slide-scale)); }
-.home-redesign .home-banner__frame[data-offset="2"],.home-redesign .home-banner__frame[data-offset="-2"] { z-index: 0; }
+.home-redesign .home-banner { display: grid; grid-template-columns: minmax(0,35%) minmax(0,65%); grid-template-rows: auto 52px; overflow: hidden; border: 1px solid #e5dbd0; border-radius: 12px; background: #fffdf9; }
+.home-redesign .home-banner__copy { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 26px 32px 24px; background: #fcf9f5; }
+.home-redesign .home-banner__eyebrow { margin: 0 0 9px; color: #a12a40; font-size: 11px; letter-spacing: .1em; }
+.home-redesign .home-banner__copy h1 { margin: 0; color: #920825; font-family: var(--font-serif,serif); font-size: clamp(32px,3vw,44px); font-weight: 700; line-height: 1.24; }
+.home-redesign .home-banner__motto { margin: 7px 0 12px; color: #7f3a43; font-family: var(--font-serif,serif); font-size: 16px; letter-spacing: .12em; }
+.home-redesign .home-banner__description { max-width: 29em; margin: 0 0 14px; color: #74675e; font-size: 13px; line-height: 1.7; }
+.home-redesign .home-banner__actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.home-redesign .home-banner__actions .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 15px; border-radius: 9px; font-size: 13px; }
+.home-redesign .home-banner__actions .btn--secondary { padding-inline: 0; border-color: transparent; background: transparent; color: #6b5c53; }
+.home-redesign .home-banner__stage { grid-column: 2; grid-row: 1; position: relative; isolation: isolate; min-width: 0; overflow: hidden; aspect-ratio: 900 / 342; background: #f1e9e1; }
+.home-redesign .home-banner__frame { position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; transition: opacity 420ms var(--ease-out); }
+.home-redesign .home-banner__frame[data-offset="0"] { z-index: 1; opacity: 1; pointer-events: auto; }
 .home-redesign .home-banner__frame > a, .home-redesign .home-banner__frame > .home-photo, .home-redesign .home-banner__frame > a > .home-photo { display: block; height: 100%; }
 .home-redesign .home-photo { position: relative; min-width: 0; overflow: hidden; background: linear-gradient(135deg,#f4e9e2,#eee2da); height: 100%; }
 .home-redesign .home-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .home-redesign .home-photo__empty { display: grid; place-items: center; height: 100%; min-height: 150px; color: #907a72; font-size: 16px; letter-spacing: .12em; }
-.home-redesign .home-banner__arrow { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid #ffffff80; border-radius: 50%; background: #25212536; color: white; cursor: pointer; }
-.home-redesign .home-banner__arrow svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* The stage fades to paper at both ends, so the controls move in onto the selected
-   cover: over the paper they would have no photograph behind them to read against. */
-.home-redesign .home-banner__arrow--prev { left: calc((100% - var(--home-slide-w)) / 2 + 18px); }
-.home-redesign .home-banner__arrow--next { right: calc((100% - var(--home-slide-w)) / 2 + 18px); }
-.home-redesign .home-banner__dots { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 0 6px; border-radius: 24px; background: #0003; }
-.home-redesign .home-banner__dots button { width: 26px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.home-redesign .home-banner__dots button::after { content: ''; display: block; width: 7px; height: 7px; margin: auto; background: #fff9; border-radius: 100%; }
-.home-redesign .home-banner__dots button[aria-pressed=true]::after { background: #bc1539; box-shadow: 0 0 0 2px #fff9; }
-.home-redesign .home-banner__pause { position: absolute; right: calc((100% - var(--home-slide-w)) / 2 + 18px); bottom: 14px; padding: 5px 10px; background: #251c246b; color: white; border: 1px solid #ffffff70; border-radius: 20px; cursor: pointer; font-size: 12px; }
+.home-redesign .home-banner__caption-bar { grid-column: 1/-1; grid-row: 2; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; padding: 0 11px 0 19px; border-top: 1px solid #e5dbd0; background: #fffdf9; }
+.home-redesign .home-banner__caption { display: flex; align-items: center; flex: 1; gap: 10px; min-width: 0; color: #62574f; text-decoration: none; }
+.home-redesign .home-banner__caption-label { flex-shrink: 0; color: #a12a40; font-size: 10px; letter-spacing: .1em; }
+.home-redesign .home-banner__caption-text { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.home-redesign .home-banner__caption .ico { flex: 0 0 13px; width: 13px; height: 13px; color: #a89688; }
+.home-redesign .home-banner__controls { display: flex; align-items: center; flex-shrink: 0; gap: 3px; }
+.home-redesign .home-banner__arrow { display: grid; place-items: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #5e5148; cursor: pointer; }
+.home-redesign .home-banner__arrow:hover, .home-redesign .home-banner__pause:hover { background: #f8eae7; color: var(--home-wine); }
+.home-redesign .home-banner__arrow .ico { width: 18px; height: 18px; }
+.home-redesign .home-banner__counter { min-width: 64px; color: #594d45; font: 12px/1 Georgia,serif; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.home-redesign .home-banner__control-divider { width: 1px; height: 16px; margin: 0 6px; background: #ddd1c6; }
+.home-redesign .home-banner__pause { min-height: 36px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: #6b5c53; cursor: pointer; font-size: 11px; }
 .home-redesign :is(button,a,input,textarea):focus-visible { outline: 3px solid #9b294d; outline-offset: 4px; }
 .home-redesign .home-impact { display: grid; grid-template-columns: repeat(4,1fr); padding: 30px 12px; }
 .home-redesign .home-impact__item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 12px; text-align: center; }
@@ -109,9 +109,28 @@
   .home-redesign .home-crane svg { transition: none; }
   .home-redesign .home-banner__frame { transition: none; }
 }
-@media (min-width: 641px) {
-  .home-redesign .home-banner { --home-slide-w: 62%; --home-slide-scale: .86; }
-  .home-redesign .home-banner__stage { aspect-ratio: 3.4 / 1; }
+@media (max-width: 900px) {
+  .home-redesign .home-banner { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto auto; }
+  .home-redesign .home-banner__copy { display: contents; }
+  .home-redesign .home-banner__copy-main { grid-column: 1; grid-row: 1; padding: 20px 20px 17px; background: #fcf9f5; }
+  .home-redesign .home-banner__copy h1 { font-size: clamp(27px,4vw,32px); }
+  .home-redesign .home-banner__copy h1 br { display: none; }
+  .home-redesign .home-banner__motto { margin-bottom: 0; font-size: 15px; }
+  .home-redesign .home-banner__stage { grid-column: 1; grid-row: 2; }
+  .home-redesign .home-banner__caption-bar { grid-column: 1; grid-row: 3; min-height: 56px; padding: 0 8px 0 13px; gap: 7px; }
+  .home-redesign .home-banner__caption-label { display: none; }
+  .home-redesign .home-banner__caption-text { font-size: 11px; }
+  .home-redesign .home-banner__arrow { width: 44px; height: 44px; min-height: 44px; }
+  .home-redesign .home-banner__counter { min-width: 54px; }
+  .home-redesign .home-banner__control-divider { margin-inline: 2px; }
+  .home-redesign .home-banner__pause { min-height: 44px; padding-inline: 6px; }
+  .home-redesign .home-banner__copy-footer { grid-column: 1; grid-row: 4; padding: 16px 20px 19px; background: #fcf9f5; }
+  .home-redesign .home-banner__description { max-width: none; margin-bottom: 12px; }
+}
+@media (max-width: 360px) {
+  .home-redesign .home-banner__caption-bar { align-items: stretch; flex-direction: column; gap: 0; padding: 5px 10px 7px; }
+  .home-redesign .home-banner__caption { flex: none; min-height: 34px; }
+  .home-redesign .home-banner__controls { justify-content: flex-end; }
 }
 @media (max-width: 720px) {
   .home-redesign .home-impact { padding: 22px 0; }
@@ -143,60 +162,11 @@
   .home-redesign { padding-inline: 16px; }
 }
 
-/* Wide-screen composition shared with the four plazas: the frame becomes a
-   full-width band, the reading column is capped on the children and the banner
-   bleeds to the viewport edges, so the homepage no longer renders as a narrow
-   column in the middle of a wide display. The cap matches the portal header's
-   own content width, keeping the nav and the reading edge aligned. */
+/* The framed hero and every lower section share the same page container. */
 @media (min-width: 1200px) {
-  .home-redesign { max-width: none; padding-inline: 40px; }
-  .home-redesign > :not(.home-banner):not(.light-field) {
-    width: 100%;
-    max-width: 1360px;
-    margin-inline: auto;
-  }
-  .home-redesign .home-banner { margin-inline: -40px; border-radius: 0; --home-slide-w: 50%; --home-slide-scale: .86; }
-  .home-redesign .home-banner__stage { aspect-ratio: 4.8 / 1; max-height: 420px; }
   .portal:has(.home-page) .phead__inner { max-width: 1440px; padding-inline: 40px; }
 }
 @media (min-width: 1700px) {
-  .home-redesign > :not(.home-banner):not(.light-field) { max-width: 1600px; }
+  .home-redesign { max-width: 1680px; }
   .portal:has(.home-page) .phead__inner { max-width: 1680px; }
-}
-
-/* Final cascade: route bundle owns the composition, so the legibility and
-   touch-target floor must also live here. */
-.home-redesign .home-banner__dots { gap: 0; padding: 0; }
-.home-redesign .home-banner__dots button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  touch-action: manipulation;
-}
-.home-redesign .home-banner__dots button::after { width: 7px; height: 7px; margin: 0; }
-.home-redesign .home-banner__dots button[aria-pressed=true]::after { background: #bc1539; box-shadow: 0 0 0 2px #fff9; }
-.home-redesign .home-banner__arrow { width: 44px; height: 44px; }
-.home-redesign .home-banner__pause { min-height: 44px; font-size: var(--fs-caption); padding-inline: var(--s3); }
-@media (min-width: 961px) and (hover: hover) and (pointer: fine) {
-  .home-redesign .home-banner__dots button { width: 32px; height: 32px; }
-  .home-redesign .home-banner__arrow { width: 40px; height: 40px; }
-  .home-redesign .home-banner__pause { min-height: 32px; }
-}
-
-/* On a phone the stage is only about 150px tall, so the dots and the pause
-   control sit under the photograph instead of on top of it, and the arrows move
-   out to the stage edges where they no longer cover a third of the card. */
-@media (max-width: 640px) {
-  .home-redesign .home-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
-  .home-redesign .home-banner__stage { flex: 0 0 100%; }
-  .home-redesign .home-banner__arrow--prev { left: 0; }
-  .home-redesign .home-banner__arrow--next { right: 0; }
-  .home-redesign .home-banner__dots { position: static; transform: none; order: 2; background: transparent; }
-  .home-redesign .home-banner__dots button::after { background: #472c3338; }
-  .home-redesign .home-banner__dots button[aria-pressed=true]::after { background: #bc1539; box-shadow: none; }
-  .home-redesign .home-banner__pause { position: static; order: 3; margin: 0 0 0 4px; background: transparent; color: var(--home-ink); border-color: #d9c7be; }
 }

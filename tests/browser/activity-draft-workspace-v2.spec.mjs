@@ -141,7 +141,7 @@ test('running preview retains uncertain submission and reconciles without a seco
 });
 
 test('real running page saves first review, imports all participants and requires complete preview before submission',async({page},info)=>{
- const f=await createPendingWorkspace(page,'进行中-'+info.project.name),base=`/api/volunteer/workflow/events/${f.event._id}`;
+ const f=await createPendingWorkspace(page,'进行中-'+info.project.name,info.project.name==='webkit'?{date:'2030-02-01',endDate:'2030-02-03',deadline:'2030-01-31T18:00'}:{}),base=`/api/volunteer/workflow/events/${f.event._id}`;
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  const content=(await (await page.request.get(`${base}/workspace-content`)).json()).result;
  expect((await page.request.post(`${base}/approve`,{headers:f.headers,data:{token:content.token}})).ok()).toBe(true);
@@ -684,9 +684,9 @@ test('saved grouped draft submits once retaining all jobs creator and collaborat
 });
 
 
-async function createPendingWorkspace(page,suffix){
+async function createPendingWorkspace(page,suffix,schedule={}){
  await page.request.post('/api/auth/login',{data:{username:'synthetic-organizer'}});const root='/api/volunteer/workflow/workspace-drafts',headers={'x-csrf-token':'synthetic-ui'};
- const content={qqGroup:'123456789',name:'合成待审批-'+suffix,region:'nanjing',category:'生命中心',responsibleId:'synthetic-organizer',bookingMode:'unified',date:'2030-01-01',endDate:'2030-01-03',start:'09:15',end:'11:45',deadline:'2029-12-31T18:00',location:'合成场地',capacity:'4',serviceHours:'2.5',trainingHours:'0.5',travelHours:'1',work:'合成服务',notice:'合成待审批通知'};
+ const content={qqGroup:'123456789',name:'合成待审批-'+suffix,region:'nanjing',category:'生命中心',responsibleId:'synthetic-organizer',bookingMode:'unified',date:'2030-01-01',endDate:'2030-01-03',start:'09:15',end:'11:45',deadline:'2029-12-31T18:00',location:'合成场地',capacity:'4',serviceHours:'2.5',trainingHours:'0.5',travelHours:'1',work:'合成服务',notice:'合成待审批通知',...schedule};
  const draft=(await (await page.request.post(root,{headers,data:{requestId:crypto.randomUUID(),content}})).json()).result;
  const preview=(await (await page.request.post(`${root}/${draft.id}/preview`,{headers,data:{expectedVersion:1}})).json()).result;
  expect((await page.request.post(`${root}/${draft.id}/confirm-preview`,{headers,data:{expectedVersion:1,digest:preview.digest}})).ok()).toBe(true);

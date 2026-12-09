@@ -83,12 +83,11 @@ test('homepage keeps a slide and its article link usable when its photograph fai
   await expect(centre.locator('a')).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
 });
 
-test('homepage covers still fill their frame when the optimized variant is missing', async ({ page }) => {
+test('homepage fallback removes only the original cover header without exposing the frame', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // 优化变体缺失时浏览器会退回原始外链图，而原始图的尺寸与裁剪区域并不一致：
-  // 舞台必须靠 object-fit 自己裁满，不能留下露底的色带。
+  const original = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="382"><rect width="900" height="382" fill="#eeddd0"/></svg>';
   await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({ status: 404, body: '' }));
-  await page.route('https://mmbiz.qpic.cn/**', route => route.fulfill({ contentType: 'image/svg+xml', body: picture }));
+  await page.route('https://mmbiz.qpic.cn/**', route => route.fulfill({ contentType: 'image/svg+xml', body: original }));
   await page.goto('/');
   const stage = page.locator('.home-banner__stage');
   await expect.poll(() => stage.locator('.home-banner__frame[data-offset="0"] img').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
@@ -102,7 +101,7 @@ test('homepage covers still fill their frame when the optimized variant is missi
       bottom: Math.round(stageBox.bottom - imageBox.bottom),
     };
   });
-  expect(fills.cropped).toBe(false);
-  expect(fills.top).toBe(0);
-  expect(fills.bottom).toBe(0);
+  expect(fills.cropped).toBe(true);
+  expect(fills.top).toBeLessThan(0);
+  expect(Math.abs(fills.bottom)).toBeLessThanOrEqual(1);
 });

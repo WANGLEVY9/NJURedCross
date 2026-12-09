@@ -25,7 +25,7 @@ test('console shared chrome and carousel controls meet legibility and touch floo
   assert.match(css, /\.console \.nav__workspace-text small,[\s\S]*font-size: var\(--fs-caption\)/);
   const brand=await read('public/styles/brand-lockup.css');
   assert.match(brand, /\.brand-lockup__en \{[\s\S]*font-family: Georgia/);
-  assert.match(shared, /\.home-redesign \.home-banner__dots button,[\s\S]*width: 44px;[\s\S]*height: 44px/);
+  assert.match(shared, /\.home-redesign \.home-banner__arrow,[\s\S]*width: 44px;[\s\S]*height: 44px/);
   assert.match(shared, /\.events-hero__dots button::after/);
   assert.match(shared, /@media \(max-width: 960px\) \{[\s\S]*width: 44px;[\s\S]*height: 44px/);
   assert.match(shared, /@media \(min-width: 961px\) and \(hover: hover\) and \(pointer: fine\)/);

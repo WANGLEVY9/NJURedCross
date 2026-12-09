@@ -16,62 +16,95 @@ test('carousel changes image and opens the corresponding supplied article', asyn
   await expect(banner.getByRole('button', { name: '播放轮播' })).toBeVisible();
 });
 
-test('home carousel shows three slides at once and fades the strip into the paper', async ({ page }) => {
+test('home carousel shows one clear cover with framed caption controls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.route('**/mmbiz.qpic.cn/**', route => route.fulfill({
+  await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="342"><rect width="900" height="342" fill="#d8b4a0"/></svg>',
   }));
   await page.goto('/');
   const banner = page.locator('.home-banner');
   const stage = banner.locator('.home-banner__stage');
-  // 三张真实封面加上两端各两张克隆，克隆让轮播可以一直朝一个方向转下去。
-  await expect(stage.locator('.home-banner__frame')).toHaveCount(7);
+  const counter = banner.locator('.home-banner__counter');
+  await expect(banner.getByRole('heading', { name: /让善意，\s*在南大发生/ })).toBeVisible();
+  await expect(stage.locator('.home-banner__frame')).toHaveCount(3);
   await expect(stage.locator('.home-banner__frame[data-offset="0"]')).toHaveCount(1);
-  await expect(stage.locator('.home-banner__frame[data-offset="1"]')).toHaveCount(1);
-  await expect(stage.locator('.home-banner__frame[data-offset="-1"]')).toHaveCount(1);
+  await expect(banner.locator('.home-banner__dots')).toHaveCount(0);
+  await expect(counter).toHaveText('01 / 03');
+  await expect(banner.locator('.home-banner__caption')).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/c5LPrlYEmRNtbpblDvED7w');
 
-  // 舞台不再叠一层向页面底色淡出的遮罩：那层遮罩会把照片的上下缘洗成纸色，
-  // 正是「图片顶部被遮蔽」的来源。中间那张必须自己撑满舞台的上下缘。
   const edge = await stage.evaluate(node => {
-    const style = getComputedStyle(node, '::after');
     const image = node.querySelector('.home-banner__frame[data-offset="0"] img');
     const stageBox = node.getBoundingClientRect();
-    const imageBox = image ? image.getBoundingClientRect() : null;
+    const imageBox = image?.getBoundingClientRect();
     return {
-      background: style.backgroundImage,
-      shadow: style.boxShadow,
       fills: imageBox ? Math.round(stageBox.top) === Math.round(imageBox.top) && Math.round(stageBox.bottom) === Math.round(imageBox.bottom) : false,
       mask: getComputedStyle(node).maskImage,
     };
   });
-  expect(edge.background).toBe('none');
-  expect(edge.shadow).toBe('none');
   expect(edge.fills).toBe(true);
-  expect(edge.mask).toContain('linear-gradient');
-
-  // 两侧只是陪衬：不可聚焦、不可点击，也不该被读屏念出来。
-  const peek = stage.locator('.home-banner__frame[data-offset="1"]');
-  await expect(peek).toHaveAttribute('aria-hidden', 'true');
-  expect(await peek.evaluate(node => node.inert)).toBe(true);
-
+  expect(edge.mask).toBe('none');
+  const inactive = stage.locator('.home-banner__frame[data-offset="1"]').first();
+  await expect(inactive).toHaveAttribute('aria-hidden', 'true');
+  expect(await inactive.evaluate(node => node.inert)).toBe(true);
   const transition = await stage.locator('.home-banner__frame[data-offset="0"]').evaluate(node => {
     const style = getComputedStyle(node);
     return { property: style.transitionProperty, duration: style.transitionDuration };
   });
-  expect(transition.property).toContain('transform');
   expect(transition.property).toContain('opacity');
+  expect(transition.property).not.toContain('transform');
   expect(Number.parseFloat(transition.duration)).toBeGreaterThan(0);
 
-  // 转满一圈回到第一张，中途经过克隆区再静默换回真身。
   const centre = stage.locator('.home-banner__frame[data-offset="0"] a');
-  await banner.getByRole('button', { name: '下一张图片' }).click();
+  const next = banner.getByRole('button', { name: '下一张图片' });
+  await next.click();
+  await expect(counter).toHaveText('02 / 03');
   await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
-  await banner.getByRole('button', { name: '下一张图片' }).click();
-  await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/WZ5kcdhNIJnHe1kSSeFB6A');
-  await banner.getByRole('button', { name: '下一张图片' }).click();
+  await expect(centre.locator('img')).toHaveAttribute('sizes', /65vw/);
+  await expect(banner.locator('.home-banner__caption')).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/skdvg_VPFqt2D0GaoCoFzQ');
+  await next.click();
+  await expect(counter).toHaveText('03 / 03');
+  await next.click();
+  await expect(counter).toHaveText('01 / 03');
   await expect(centre).toHaveAttribute('href', 'https://mp.weixin.qq.com/s/c5LPrlYEmRNtbpblDvED7w');
-  await expect(stage.locator('.home-banner__frame')).toHaveCount(7);
+  await banner.getByRole('button', { name: '上一张图片' }).click();
+  await expect(counter).toHaveText('03 / 03');
+  await next.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(counter).toHaveText('02 / 03');
+  await expect(banner.getByRole('status').filter({ hasText: '第 2 张' })).toBeAttached();
+});
+
+test('home hero and lower content share edges at every responsive width', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium');
+  await page.goto('/');
+  for (const width of [2000, 1440, 1280, 901, 900, 768, 641, 390, 320]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const geometry = await page.evaluate(() => {
+      const box = selector => {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
+      };
+      return {
+        hero: box('.home-banner'), impact: box('.home-impact'), cranes: box('.home-cranes'),
+        copy: box('.home-banner__copy-main'), stage: box('.home-banner__stage'), bar: box('.home-banner__caption-bar'),
+        footer: box('.home-banner__copy-footer'), controls: box('.home-banner__controls'),
+        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+      };
+    });
+    for (const section of [geometry.impact, geometry.cranes]) {
+      expect(Math.abs(geometry.hero.left - section.left), `left @ ${width}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(geometry.hero.right - section.right), `right @ ${width}`).toBeLessThanOrEqual(1);
+    }
+    expect(Math.abs(geometry.stage.width / geometry.stage.height - 900 / 342), `cover ratio @ ${width}`).toBeLessThan(0.02);
+    expect(geometry.bar.top, `caption below cover @ ${width}`).toBeGreaterThanOrEqual(geometry.stage.bottom - 1);
+    expect(geometry.controls.right, `controls inside bar @ ${width}`).toBeLessThanOrEqual(geometry.bar.right + 1);
+    if (width <= 900) {
+      expect(geometry.copy.bottom, `copy before cover @ ${width}`).toBeLessThanOrEqual(geometry.stage.top + 1);
+      expect(geometry.footer.top, `copy footer after controls @ ${width}`).toBeGreaterThanOrEqual(geometry.bar.bottom - 1);
+    }
+    expect(geometry.overflow, `viewport overflow @ ${width}`).toBe(false);
+  }
 });
 
 test('homepage content keeps the shared shell and exposes crane messages', async ({ page }) => {
