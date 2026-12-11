@@ -27,6 +27,8 @@ export interface FieldHandle {
 
 export interface FieldProps {
   label?: string;
+  /** Keeps the label for assistive tech but hides it visually, as filter bars do. */
+  labelHidden?: boolean;
   name: string;
   type?: string;
   value?: string;
@@ -60,6 +62,7 @@ const CONTROL =
 export const Field = forwardRef<FieldHandle, FieldProps>(function Field(
   {
     label,
+    labelHidden = false,
     name,
     type = 'text',
     value,
@@ -197,7 +200,7 @@ export const Field = forwardRef<FieldHandle, FieldProps>(function Field(
   return (
     <div className={cn('flex flex-col gap-1.5', className)} data-field-name={name} data-slot="field">
       {label ? (
-        <label htmlFor={options ? `${controlId}-trigger` : controlId} className="t-label flex items-center gap-1.5 text-ink-secondary">
+        <label htmlFor={options ? `${controlId}-trigger` : controlId} className={cn('t-label flex items-center gap-1.5 text-ink-secondary', labelHidden && 'sr-only')}>
           <span>{label}</span>
           {required ? <span className="text-caption font-normal text-error">必填</span> : null}
         </label>

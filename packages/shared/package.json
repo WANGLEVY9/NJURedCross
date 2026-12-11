@@ -64,6 +64,10 @@
     "./activity-status": {
       "types": "./types/activity-status.d.ts",
       "default": "./src/activity-status.js"
+    },
+    "./activity-row-labels": {
+      "types": "./types/activity-row-labels.d.ts",
+      "default": "./src/activity-row-labels.js"
     }
   },
   "files": [

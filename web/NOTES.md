@@ -82,6 +82,14 @@ bundler 因此会保留 barrel 里每个模块。首页/广场的内容与派生
 | `@njuredcross/shared/activity-emblem` | `ACTIVITY_EMBLEM_MOTIFS / ACTIVITY_EMBLEM_PATHS` | 纯数据 |
 | `@njuredcross/shared/special-activity` | `DUTY_CAPACITY / DUTY_NAME / dutyPerSessionCapacity / registryOpenStatus` | 纯函数 |
 | `@njuredcross/shared/activity-status` | `isClosedActivity` | 纯函数 |
+| `@njuredcross/shared/activity-row-labels` | `activityBadgeLabel / activityStatusView / activityActionLabel / activityDateTile / activityFactText` | 纯函数 |
+
+**活动行的每一个字都走 `activity-row-labels`，不要在 TSX 里重写分支**：
+`未分类` 对外显示 `公益活动`；满员时按有无 `workflowId` 区分 `名额已满` 与
+`名额已满 · 可候补`；弹性报名是 `需求 N 人 · 可报名`；动作标签的优先级是
+**登记类型 > 已结束/进行中 > 满员 > 默认**，显式 `actionLabel` 不能覆盖前三个分支。
+`activityStatusView` 返回 `{label,tone,live}`，直接喂 `StatusIndicator`——
+原生 `statusIndicator` 的 `live` 默认 **false**，只有「报名中」那一支是 true。
 
 **两条分类轴不要混**：`event-category` 是 4 项地区/献血轴（`''`/nanjing/suzhou/blood）；
 `activity-taxonomy` 是 **7 项组织类别**轴，也是七个分类图标的来源。
