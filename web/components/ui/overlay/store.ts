@@ -145,6 +145,20 @@ export async function requestClose(id: string): Promise<boolean> {
 }
 
 /**
+ * Drop an entry whose owner has unmounted. Deliberately bypasses guards and
+ * `onClose`: a declarative surface that swaps type at a breakpoint
+ * (`narrow ? Sheet : Drawer`) unmounts while still open, and running teardown
+ * here would call `onOpenChange(false)` and close the surface that replaced it.
+ */
+export function detachOverlay(id: string): void {
+  const entry = find(id);
+  if (!entry || entry.closed) return;
+  entry.closed = true;
+  entries = entries.filter((candidate) => candidate.id !== id);
+  notify();
+}
+
+/**
  * Native `trapFocus` restores the element that was focused when the overlay
  * mounted (public/app/core/dom.js). Radix restores to a Dialog.Trigger, which
  * imperatively opened overlays do not have — so without this, cancelling a

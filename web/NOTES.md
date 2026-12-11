@@ -913,3 +913,103 @@ outreach §9.2 悬置的最后一条是「board inspector 的 subtitle 与定义
 
 **悬置项结案前必须先对照实现，不要默认它是待办。** 否则会重复劳动，
 更糟的是可能「照规格重写」反而破坏已经正确的实现。
+
+### 11.41 CSP 噪声过滤必须按 `msg.location().url`，不能按消息文本
+
+第二波基线探针一度报 **每页 35 条 CSP 违规、13 页共 455 条**，且每页数字完全相同。
+取证（`/tmp/csp-source-probe.mjs`，打印 `msg.location()`）后确认：
+**35 条全部来自 `…/_next/static/chunks/0aq__next_dist_compiled_next-devtools_index_*.js`**
+（34 条 :3159 + 1 条 :3208），应用代码 **0 条**。
+devtools 自己注入一个无 nonce 的 `<style>`（`@font-face '__nextjs-Geist'`，1364 字节）
+并给 `nextjs-portal` / `next-route-announcer` 写内联 style。
+
+**CSP 违规消息的文本里不含来源 URL**，所以 `/next-devtools/.test(msg.text())` 永远不命中。
+正确写法：
+
+```js
+const isDevtools = (msg) => /next-devtools/.test(msg.location()?.url ?? '');
+page.on('console', (msg) => { if (isDevtools(msg)) return; … });
+```
+
+「每页违规数完全相同」是**单一全局来源**的指纹，不是页面缺陷的指纹 —— 见到这个形状先查来源再查代码。
+另：`style-src-elem` 里同时出现 nonce 与 `'unsafe-inline'` 时浏览器会忽略后者，这是规范行为，不是配置错误。
+
+### 11.42 活动详情分支的合成 fixture 映射（已取证，可直接用于验收）
+
+`/tmp/classify-branches.mjs` 只用 shared 纯转发（`activity-projects` / `activity-stage` /
+`activity-workspace` / `schedule-board-layout`）复刻 `activityBranch()`，对 3123 的
+catalog（143 events → 36 projects）分类，产出 `/tmp/branch-fixtures.json`：
+
+| 分支 | 数量 | 可用深链 |
+|---|---|---|
+| registry（分支 1） | 2 | `synthetic-253`（province-service）、`synthetic-254`（component-donation） |
+| final-hours | 4 | `synthetic-160/167/174/181` |
+| legacy（分支 7） | 30 | 见下三种名单内形 |
+
+legacy 的三种名单内形都有 fixture：
+- **parallel（scheduled）**：`synthetic-195`（4 场次）、`199`（2）、`209`（12）、`221`、`227`、`233`
+- **ordinary / blood**：`BS-a7effac80e0f0af4d09fdeb7`（报名中）、`BS-392fe6aaf4f045ecbdbed9cd`（进行中）、
+  `BS-76399cff3a6a6d0089e607c3`（时长审核）、`BS-7e2c0587feb9361b96692754`（已结束）
+- **rosterPanel**：`synthetic-1`、`synthetic-8`、`synthetic-191`、`synthetic-192`、`synthetic-207`
+
+⇒ 第二波两个新分支（1 与 7）**都能在合成后端上真机验收**，不需要补 fixture。
+验收探针 `/tmp/smoke-activity-wave2.mjs` 覆盖 **14** 个深链（含 `rosterView=list`、
+`scheduleTask=hours|checkins` 与 `/console/workflow` 别名）。
+
+**fixture 修正**：`synthetic-193` 是**草稿行**，`?event=synthetic-193` 会被选择解析重定向成
+`?draft=218c8115-…`，到不了 legacy 分支（`detail.tsx:74` 的 `if (row.draft)` 在 legacy 之前）。
+单班次板改用**子班次 id** `synthetic-196`；另加 `synthetic-247`（进行中排班）。
+实测**没有任何 scheduled project 的 `sessionCount===1`**，单班次只能由子班次 id 到达。
+
+## 11.43 活动域 CSS 缺口：8 个 REAL 候选的逐条裁定（全部假阳性，已结案，勿再重推）
+
+`/tmp/css-gap-activity.mjs` + `/tmp/classify-gaps.mjs` 在第二波落地中途复跑，仍是
+**REAL 8 / HOOKS 34 / NOISE 18**，与第一波结案时一致 ⇒ 新落地的叶子没有引入新的结构性缺口。
+8 个 REAL 候选在 `web/app/styles/**` 与 served CSS 里**都查不到定义**，但逐条看用法后全部是假阳性：
+
+| 类 | 原生规则 | web 用法 | 裁定 |
+| --- | --- | --- | --- |
+| `position-editor__list` | `grid; gap:24px; min-width:0` | `positions-drawer.tsx:475` `+ stack-6` | ④ utility 完整表达 |
+| `position-editor__item-head` | `flex wrap center between; gap12; pb16; mb20; border-bottom` | `:478` `+ row-3 row-wrap row-between mb-5 border-b border-line pb-4` | ④ 完整表达 |
+| `position-editor__actions` | `flex wrap; gap8` | `:480` `+ row-2 row-wrap` | ④ 完整表达 |
+| `position-editor__error` | `color:var(--error)` | `:450/:472` `+ t-caption text-error` | ④ 完整表达 |
+| `position-editor__work` | `grid-column:1/-1` | `:579` `+ sm:col-span-2`（父栅格 sm 两列） | ④ 等价表达 |
+| `success-mail-mode` | 单选卡片整套皮肤 | `success-mail-drawer.tsx:660` 是 **`name="success-mail-mode"`** | ①② 根本不是类名 |
+| `blood-attendance-dialog` | `.…form-workspace{width:min(880px,100vw)}` | `service-records.tsx:1120` `openDrawer({width:880, workspace:true, className:'field-edit-dialog blood-attendance-dialog'})` | ⑤ 标记类；宽度由 `width` prop 表达，`field-edit-dialog` 已在 `console-activity.css:4532/4644` 有规则 |
+| `blood-batch-entry` | `[hidden]{display:none!important}` | `blood-registration-board.tsx:518` **条件渲染** `batchEditing ? null : (<div …>)` | ④ 原生该规则只为压过 display 声明；web 不用 `hidden`，规则无对象 |
+
+**方法论补充**：`blood-batch-entry` 这一类是「原生规则存在但 web 换了实现手段」——
+检测器只比对「类有没有定义」，无法识别「规则的前提在 web 不成立」。
+判定必须回到**用法**：`hidden` 属性 → 条件渲染、固定宽度 → overlay `width` prop、
+布局声明 → utility。另：`success-mail-mode` 说明检测器仍会把 `name=` 的值收进来，
+**看到 REAL 先确认它真的是 className 而不是同名字符串**。
+
+## 11.44 声明式浮层断点换型泄漏（已修，双路径实证）
+
+**缺陷**：`narrow ? Sheet : Drawer`（全库 **23** 个调用点）在跨断点时卸载旧组件、挂载新组件。
+`declarative.tsx` 的卸载 cleanup 原先只 `setCloseGuard(null)`，**不摘 store entry**；
+而 `mountOverlay` 是 `entries = [...entries, entry]` —— 无条件追加、无去重、无上限。
+于是每次旋转/resize 都堆一层浮层 + 一层 scrim。
+
+**为什么卸载不能走 `close()`**：`teardown()` 会调 `entry.onClose?.()`，
+声明式桥把它映射成 `onOpenChange(false)` —— 会把**刚挂上的替代 surface 一起关掉**。
+所以必须「静默摘除」：`detachOverlay(id)` 置 `entry.closed = true`（与正常 close 互斥，
+`teardown` 首行 `if (entry.closed) return`）后直接过滤出数组，不跑守卫、不调 `onClose`、不做退场动画。
+
+**实证（3102 + 3123，`/console/community/birthday` → 我的参与 → 加入项目）**：
+- 修复前：overlays **1 → 2 → 3**，scrims 1 → 2 → 3，kinds `drawer → drawer,sheet → drawer,sheet,drawer`，标题全是「加入项目」。
+- 修复后：每步 overlays=1 / scrims=1，kind 正确 `drawer → sheet → drawer`，0 应用错误。
+- 正常关闭路径回归（`/tmp/overlay-close-probe.mjs`）：填脏 → 关闭 → **drawer+modal 两层**（「放弃未保存的修改？」）
+  → 取消 → **仍是 1 层 drawer** → 再关闭 → 放弃修改 → **0 层** → 重开 → **1 层**。0 应用错误。
+
+**探针方法论（四条，都踩过）**：
+1. **Segmented 的项是 `role="radio"`**（radiogroup），`getByRole('button'|'tab', {name})` 返回 0 匹配。
+2. **`IconButton label="关闭"` 只有 aria-label、没有文本**，`locator('button', {hasText})` 必然 0 匹配。
+   两者兼得的写法：`page.locator('button:is(:has-text("X"), [aria-label*="X"])')`（role-agnostic）。
+3. **CSS 逗号优先级**：`'.a, .b, .c input'` 只有最后一段带后代关系。必须 `:is(.a, .b, .c) input`。
+4. **`/tmp` 在 macOS 是符号链接**，`find /tmp -maxdepth 1` **不下降**，会误判「子代理没写 handoff」。
+   用 `/private/tmp` 或 `find /tmp/ …`（尾斜杠）。
+5. 守卫确认浮层是 **Modal**，而抽屉 footer 也有「取消」—— 断言必须 scope 到 `.overlay-modal`，
+   否则 `.last()` 的 DOM 顺序假设一旦变化就点错按钮。
+6. **表单可能没有 text input**：JoinDrawer 全是 SelectMenu combobox + Radix checkbox（渲染成 `button[role=checkbox]`）。
+   arm 草稿守卫要走 combobox 选项，不能假设有 textarea。

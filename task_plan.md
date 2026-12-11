@@ -1348,3 +1348,105 @@ E 的依赖已全部就位（A 的 hook 31KB、C 的 `roster-api.ts:386`、两�
 subtitle、四行同序、divider、摘要、无 review 的 notice 文案、publication 七行全部与原生一致。
 **缺的只是规格文本，不是实现。** 教训入 NOTES §11.40：
 悬置项结案前先对照实现，否则可能「照规格重写」反而破坏已正确的代码。
+
+---
+
+## 迭代日志 · 2026-12-12（活动域第二波 fan-out：契约先冻结，四切片并行）
+
+### 上面两处已过时，作废
+- :1141-1144「materials 入册推迟」——materials 全系已入册，`CONSOLE_MIGRATED_ROUTES` 现 23 条。
+- :1146-1154「在途四切片」——outreach / community / materials-css / portal-rb-form 均已交付结案。
+- :1325-1328「dispatcher.tsx:111 换 showcase 待接线、/console/showcase 暂不入册」——**已完成并入册**，
+  连同报销三条一起浏览器验收通过（200 / 0 应用控制台错误 / 0 CSP 违规）。
+
+### 串行冻结门（fan-out 前，已绿并已提交 `52b7af89`）
+研究 Agent 交付 `/tmp/native-legacy-map.md`：**1391 行 / 111085 字节 / §0–§10**，
+含 §9 八条阻塞歧义与 §10 六节已复核附录（rosterPanel 初始 state 链、canReviewActivity 逐字、
+legacyRosterState 默认、名单面板构造序、processBoard/repeatNotifications 精确行锚、类型名注）。
+
+主代理独占落地（四片只读）：
+- `workspace-legacy-model.ts`：D1↔D2 + D1↔D1-aux 契约，**八条裁定 D-1…D-8 写进文件尾注释**。
+- `legacy-api.ts`：13 个读写 + 8 个 payload 类型，**每条路径逐字取证自原生行号**，
+  只补 roster/registry/draft-api 没有的。两个陷阱刻意独立成读者：
+  per-event `events/{id}/mail-status`（不是全局 `/mail-status`）、`decision:'reset'`
+  （不放宽切片 C 已冻结的 `'confirm'|'reject'` union）。
+- `workspace-actor.ts`：会话账号读取下沉，detail 与后续切片共用。
+- **五个叶桩**（legacy-roster-management / publication-panel / hours-submission-panel /
+  schedule-total-drawer / schedule-source-drawer），签名与冻结契约一致，
+  publication-panel 用 forwardRef 对齐 hours-embed/service-records 房屋模式。
+  建桩的目的是让四片都能独立 tsc，不必等别人的文件出现。
+- 门禁：`tsc --noEmit` = 0（冻结后、建桩后各一次），八个新/改文件 `eslint` = 0。
+
+### 八条裁定（binding，已写进契约注释）
+| # | 裁定 |
+|---|---|
+| D-1 | `PublicationMutate` 冻结成四参，**必须 honored acknowledge**；另在 `event['通知草稿']` 变化且字段不 dirty 时重播 baseline。原生 branch-7 丢第四参是被「onChanged 重挂整壳」掩盖的真 bug |
+| D-2 | `refreshDirectory()` 是 **catalog-only**（use-activity-workspace.ts:742），不重挂详情；ended-week 自动脱落已由 A 的选择 effect（:656-673）复现 ⇒ 写操作后**分支自己 fresh 重载详情 + `onDirectorySync()`**，不加第二个回调（§6.6 #8） |
+| D-3 | 三个 aux 叶归 D1-aux；`canReviewActivity`/`returnActivityApproval` **不重移植**，复用 `approvalAccessOf`(roster-api:485) + `mutateApproval`(draft-api:258) |
+| D-4 | 新增 URL 参数 `hoursView`，默认 `scheduledSession(event)?'board':'list'`；服务/时长切换器写 hoursView，报名切换器写 rosterView，一律 replaceState 口径 |
+| D-5 | `!parallel()` 逐字渲染 actionsNode；`parallel()` 改建 legacy 工作区菜单（`blood-more-actions`）——是工作区菜单不是行菜单，§6.6 #4 仍成立 |
+| D-6 | scroll-clamp 改 `--roster-min-height` 自定义属性 + `setCssVars`，类名走 CSS handoff |
+| D-7 | 登记总表时长 tab **直接挂 `ActivityHoursEmbed initialFilter="all"`**；`service-records.tsx` 冻结不改（它 kind='hours' 时不转发 initialFilter） |
+| D-8 | `onNavigate` 收 **task 字符串**（`'hours'`）不是 registration id；service-contract 的参数名只是命名错 |
+
+### 在途四切片（文件域互斥，主代理只动 console-activity.css）
+| Agent | 独占文件 | 原生 ground truth |
+|---|---|---|
+| e-registry | `registry-detail.tsx` | `special-registry-workspace.js` 84 行；map §1 |
+| d1-core | `legacy-detail.tsx` + 新建 `blood-week-picker.tsx` | `legacy-activity-workspace.js` 488 行 + picker 28 行；map §2/§4/§10.3-10.5 |
+| d1-aux | `hours-submission-panel.tsx` / `schedule-total-drawer.tsx` / `schedule-source-drawer.tsx` / 新建 `schedule-source-api.ts` | 44 / 15 / 124 行；map §5.2 |
+| d2-inner | `legacy-roster-management.tsx` / `publication-panel.tsx` | `pages/activity-management.js` :85-449 与 :463-561；map §3/§10.1 |
+
+CSS handoff：`/tmp/activity-css-{e,d1,d1aux,d2}.md`；交付报告 `/tmp/handoff-{e,d1,d1aux,d2}.md`。
+**`/console/events` 与 `/console/workflow` 仍不入册**——详情分支 1/7 落地并浏览器验收通过后由主代理添加。
+
+### 本波已确证、可直接复用的事实（省掉重复推导）
+- 真实 tsc 探针六组全绿：`ServiceEvent extends CatalogEvent`、`ServiceRegistrationRow extends RegistrationRow`、
+  `ServiceLedgerRow extends LedgerRow` **新增成员全部可选** ⇒ 基类型可直接赋给子类型；
+  `BloodBoard` 可直接赋给 `BloodBoardInjection`。不需要 cast。
+- `source-intake-drawer.tsx`（340 行，`useSourceIntakeDrawer`）对应 `activity-source-intake.js`（来源活动纳入），
+  **不是** `activity-schedule-source.js`（献血车排班来源与模板）。两者不同，必须新建。
+- `hoursLocked`/`hoursReadiness`/`supportsHoursSubmission` **已转发进 shared**，不要重实现。
+- 原生 `special-schedule-total.js` 用 **Drawer width 1100**，不是 Modal。
+
+### 已识别未修（不在本波 blast radius 内）
+- `ui/overlay/declarative.tsx:84-89` 卸载 cleanup 只 `setCloseGuard(null)`、**不 close overlay**
+  ⇒ 跨断点 `narrow ? Sheet : Drawer` 组件类型切换时理论上泄漏一层浮层，影响 **23** 个调用点（本波 grep 实测，前记 24 作废）。
+  修法必须是**静默 detach**（摘掉 store entry 但不触发 `onOpenChange(false)`），否则断点切换会把新挂的 Sheet 一起关掉。
+  body 由 OverlayHost 渲染，卸载 Drawer 不会卸载 body。**刻意推迟到第二波落地后**——四个子代理正在写抽屉，
+  此刻移动共享原语等于在他们脚下改地面。
+- `draft-api.ts:209/223` 第四份 `eventBase`/`readActivityDetail`（§6.6 #10 已记技术债）。
+
+### 第二波验收基线（桩态，已取证）
+
+探针 `/tmp/smoke-activity-wave2.mjs`，**14 个深链**，`SMOKE_EXIT=0`。
+CSP 过滤已改为 location-based（见 NOTES §11.41），五项计数里四项恒 0。
+
+**fixture 修正（重要，前表作废一条）**：`synthetic-193` **是草稿行**，`?event=synthetic-193` 会被选择解析
+重定向成 `?draft=218c8115-…`，永远到不了 legacy 分支。分类器 `branchOf(project, stage, false)` 恒传
+`hasDraft=false`，而 `detail.tsx:74` 的 `if (row.draft) return 'draft'` 在 legacy 之前 ⇒ 分类器无法识别草稿。
+改用**子班次 id**：`legacy-scheduled-single` = `synthetic-196`（synthetic-195 的子班次），
+新增 `legacy-scheduled-running` = `synthetic-247`（进行中排班）。
+另实测：**没有任何 scheduled project 的 sessionCount===1**，单班次板只能由子班次 id 到达。
+
+桩态 census 已存 `/tmp/wave2-baseline-census.json`。要点：
+- `directory` / `workflow-alias`：`[data-slot="panel"]`=5，其余业务 marker 全 0。
+- `registry-*`：panel=0，只有「正在加载登记总表…」。
+- `legacy-*`（除 scheduled-single 旧 fixture）：panel=0，只有「正在加载历史活动工作区…」。
+- ⇒ **落地后必须看到 marker 从 0 变正**，「clean」本身只证明无错误、不证明功能存在。
+
+**已抓到的真实缺陷（E 切片在途，不代改）**：`registry-component`（synthetic-254）报
+`In HTML, <div> cannot be a child of <tbody>` —— `registry-detail.tsx` 的
+`.activity-registration-table.registry-table > table > tbody` 里塞了 `<div>`。
+`registry-province` 干净 ⇒ 只在 component-donation 分支触发（疑似空态/提示行直接放进 tbody）。
+E 的进度行正是「Check React validateDOMNesting rules for tbody parent」，已在自查。落地后复跑探针核对。
+
+### 已结案的原生 quirk 复核
+
+`compact:true` 名单内形 —— **web 已完整复现，无需修改**：
+- 原生 `activity-legacy-roster.js:27` 就地清空 `position/session/campus/leave` 并锁 `order:'asc'`；
+  `:177` 筛选条在 compact 下只留 `[search,date,status]`（**连 reset 一起丢掉**）。
+- web `legacy-roster.tsx:454` 改为**派生 view**（不反写父级，符合 §6.6 #7），
+  `:464` `matches(row, view)`、`:544-545` 排序、`:582-597` 控件值全部读 `view`；
+  `:586/:593` 两个 `compact ? null : (<>…</>)` 把 position/session 与 campus/leave/order/**reset** 一起隐藏。
+  ⇒ 语义与原生一致，且避免了原生「就地改父级 state」的副作用。

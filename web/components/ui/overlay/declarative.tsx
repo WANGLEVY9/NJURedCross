@@ -9,7 +9,7 @@
  * `onOpenChange` is the source of truth for the parent's `open` state.
  */
 import { useEffect, useRef, type ReactNode } from 'react';
-import { mountOverlay, type CloseGuard, type OverlayController, type OverlayKind, type OverlayTone } from './store';
+import { detachOverlay, mountOverlay, type CloseGuard, type OverlayController, type OverlayKind, type OverlayTone } from './store';
 
 export interface OverlayProps {
   open: boolean;
@@ -83,7 +83,9 @@ function useOverlayBridge(kind: OverlayKind, props: OverlayProps) {
 
   useEffect(
     () => () => {
-      controllerRef.current?.setCloseGuard(null);
+      const controller = controllerRef.current;
+      controllerRef.current = null;
+      if (controller) detachOverlay(controller.id);
     },
     [],
   );
