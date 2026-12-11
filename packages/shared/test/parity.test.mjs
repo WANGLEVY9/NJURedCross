@@ -89,7 +89,8 @@ test('five themes per surface, with stable defaults and fallbacks', () => {
 
 test('statusFor keeps the generic vocabulary distinct from stage tones', () => {
   assert.equal(statusTone('已通过'), 'success');
-  assert.deepEqual(statusFor('待审核', { live: true }), { label: '待审核', tone: 'info', live: true });
+  assert.deepEqual(statusFor('待审核', { live: true }), { label: '待审核', tone: 'warning', live: true });
+  assert.deepEqual(statusFor('进行中', { live: true }), { label: '进行中', tone: 'info', live: true });
   assert.equal(statusFor('').label, '未标注');
   assert.equal(statusFor('', { live: true }).live, false);
 });

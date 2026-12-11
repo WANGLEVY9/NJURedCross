@@ -28,6 +28,26 @@
     "./status-tone": {
       "types": "./types/status-tone.d.ts",
       "default": "./src/status-tone.js"
+    },
+    "./home-content": {
+      "types": "./types/home-content.d.ts",
+      "default": "./src/home-content.js"
+    },
+    "./media-manifest": {
+      "types": "./types/media-manifest.d.ts",
+      "default": "./src/media-manifest.js"
+    },
+    "./image-source": {
+      "types": "./types/image-source.d.ts",
+      "default": "./src/image-source.js"
+    },
+    "./activity-presentation": {
+      "types": "./types/activity-presentation.d.ts",
+      "default": "./src/activity-presentation.js"
+    },
+    "./event-category": {
+      "types": "./types/event-category.d.ts",
+      "default": "./src/event-category.js"
     }
   },
   "files": [

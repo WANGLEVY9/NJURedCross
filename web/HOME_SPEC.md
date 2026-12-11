@@ -15,10 +15,21 @@
 `packages/shared/**`、原生 `public/app/**`、根 `scripts/**`。
 需要地基变更（例如 shared 转发新模块）→ 交回主代理串行处理。
 
-`packages/shared` 目前**只转发** `activity-stage / telemetry / themes / status-tone`。
-首页需要的 `HOME_CONTENT / MEDIA / image-source / activityPresentation / publicApi`
-尚未转发；**不要自己复制这些常量**，把转发需求交回主代理，或在页面内以
-相对路径 import 原生纯模块（`allowJs: true` 已开，`profile-reminder.tsx` 就是这么做的）。
+`packages/shared` 已转发首页所需的纯模块，**按 subpath import，不要走 barrel**
+（barrel 只含 `activity-stage / telemetry / themes / status-tone`，理由见 `NOTES.md` §4）：
+
+| import | 拿到 |
+| --- | --- |
+| `@njuredcross/shared/home-content` | `HOME_CONTENT` |
+| `@njuredcross/shared/media-manifest` | `MEDIA` |
+| `@njuredcross/shared/image-source` | `heroSizes / photoSizes / mediaFor` |
+| `@njuredcross/shared/activity-presentation` | `activityPresentation / bloodRegistrationWeek` |
+| `@njuredcross/shared/event-category` | `EVENT_CATEGORIES / eventCategory` |
+
+`managedImage / imageReady / mayPrefetch` 依赖 DOM，**没有**转发：在 JSX 里渲染同样的
+属性，并兑现同样的两级回退与 4000ms readiness 预算。网络请求走 `@/lib/api` 的
+`request<T>(path)`（它已带 trace id / CSRF / 遥测 / `ApiError`），没有 `publicApi` 命名空间。
+仍然**不要复制这些常量**；缺新的转发 → 交回主代理。
 
 ## 1. 证据源（原生，只读）
 

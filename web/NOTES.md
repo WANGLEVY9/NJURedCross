@@ -67,6 +67,26 @@ strangler 逐路由迁移：原生壳继续服务未迁移路由，`/api/*`、`/
 - 遥测 phase 是闭合白名单：`api navigation session module render paint resource binary upload image`。
   新增 phase 必须先登记，不能就地发明字符串。
 
+**barrel 与 subpath 的分工**：`src/index.js` 只导出 `activity-stage / telemetry / themes /
+status-tone`——root layout 会 import barrel，而 `package.json` 没有 `sideEffects` 字段，
+bundler 因此会保留 barrel 里每个模块。首页/广场的内容与派生逻辑一律走 **subpath-only**：
+
+| subpath | 导出 | 纯度 |
+| --- | --- | --- |
+| `@njuredcross/shared/home-content` | `HOME_CONTENT` | 纯数据（3 slides / 4 volunteers / 9 footprints） |
+| `@njuredcross/shared/media-manifest` | `MEDIA` | 纯数据 |
+| `@njuredcross/shared/image-source` | `heroSizes / photoSizes / mediaFor` | 纯函数 |
+| `@njuredcross/shared/activity-presentation` | `activityPresentation / bloodRegistrationWeek` | 纯函数 |
+| `@njuredcross/shared/event-category` | `EVENT_CATEGORIES / eventCategory` | 纯函数 |
+
+`image-source` **只转发 DOM-free 的三员**：原生 `managedImage` 用 `h()` 造 `<img>`，
+`imageReady`/`mayPrefetch` 量测活元素，它们留在原生；React 端在 JSX 里渲染同样的属性，
+并兑现同样的两级回退（变体 404 → 原图）与 4000ms readiness 预算。
+把 `managedImage` 拖进 barrel 会连带 `core/dom.js` 与 ICONS 进首屏 bundle。
+
+这些转发的 parity 测试在 `packages/shared/test/`，由 `npm run check:web` **第一步**执行
+（原生 `test:node` 的 glob 不覆盖 `packages/`）。契约漂移必须在这里红，不能等到页面渲染。
+
 ## 5. 数据与遥测
 
 - 一律走 `lib/api.ts` 的 `request<T>()`：它铸 `clientTrace`、带 `X-Client-Trace-ID`、

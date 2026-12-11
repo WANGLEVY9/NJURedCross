@@ -81,6 +81,7 @@ export function stageIsLive(stage) {
 
 /** Ready-to-render props for StatusIndicator/Badge, colour + text, never colour alone. */
 export function stageStatus(stage) {
-  const meta = STAGE_META[stage] || STAGE_META.draft;
-  return { label: meta.label, tone: meta.tone, live: stageIsLive(stage), stage };
+  const id = STAGE_META[stage] ? stage : 'draft';
+  const meta = STAGE_META[id];
+  return { label: meta.label, tone: meta.tone, live: stageIsLive(id), stage: id };
 }

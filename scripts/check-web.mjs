@@ -5,10 +5,15 @@
  * check-esm-links, check-names, check-security, root eslint) filter by
  * .js/.mjs and explicitly EXCLUDE web/. This script is web/'s own gate and is
  * wired into the CI `web` job, which the Quality gate requires. It runs:
- *   1. npm ci in web/ (reproducible install from web/package-lock.json)
- *   2. tsc --noEmit (typecheck, using web/'s own TypeScript)
- *   3. npm run lint (web/'s own eslint config)
- *   4. npm run build (next build) and verifies the standalone release contract
+ *   1. packages/shared parity tests (the contract both surfaces read)
+ *   2. npm ci in web/ (reproducible install from web/package-lock.json)
+ *   3. tsc --noEmit (typecheck, using web/'s own TypeScript)
+ *   4. npm run lint (web/'s own eslint config)
+ *   5. npm run build (next build) and verifies the standalone release contract
+ *
+ * The shared tests run here rather than in the native `test:node` glob because
+ * they import web-facing forwards; without this step a drifted forward would
+ * pass every gate.
  *
  * Inert until web/package.json exists. Once web/ exists, missing scripts,
  * missing lockfile or a non-standalone build are HARD failures — never skips.
@@ -42,15 +47,16 @@ if (problems.length) {
 }
 
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1' };
-function run(command, args, label) {
+function run(command, args, label, cwd = web) {
   console.log(`\n[check:web] ${label}`);
-  const result = spawnSync(command, args, { cwd: web, env, stdio: 'inherit', shell: process.platform === 'win32' });
+  const result = spawnSync(command, args, { cwd, env, stdio: 'inherit', shell: process.platform === 'win32' });
   if (result.status !== 0) {
     console.error(`[check:web] FAILED: ${label}`);
     process.exit(result.status ?? 1);
   }
 }
 
+run('npm', ['test'], 'packages/shared parity tests', resolve(root, 'packages', 'shared'));
 run('npm', ['ci', '--no-audit', '--no-fund'], 'npm ci (web)');
 const tsc = resolve(web, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
 run(tsc, ['--noEmit'], 'tsc --noEmit');
