@@ -1,0 +1,493 @@
+/* Plaza surface: the four paper plazas (events / outreach / community / materials).
+   Ported from public/styles/events-plaza.css:3-14 and :341-416.
+
+   Two deliberate divergences from the native cascade:
+
+   1. The native framed hero caps itself at 1360/1600 and bleeds through a
+      full-width `.plaza-frame`. Here the page root is already `.shell-container`,
+      which carries exactly those caps, so the hero is width:100% and needs no
+      negative margins. Alignment with the reading column below is then true by
+      construction rather than by two caps agreeing.
+   2. The native `--framed` rules keep the hero's feathered `__art::after` and
+      light-field layer in the DOM and hide them. Both are omitted here. */
+
+/* The four plazas keep their native page class; `.plaza-surface` is the shared
+   alias for any new plaza. Native defines these tokens once, unthemed
+   (events-plaza.css:4), so the paper palette does not follow the five themes.
+
+   Native only reaches the licensed faces on /events: events-fonts.js injects the
+   stylesheet and sets html[data-events-typography], and events-plaza.css:184
+   then remaps the other three plazas back to the installed-font role stacks.
+   Here all four carry the same faces, so the paper reads identically across the
+   plazas instead of changing voice with the route. */
+:is(.plaza-surface, .events-page, .outreach-page, .community-view, .materials-page) {
+  --plaza-paper: #fcf9f5;
+  --plaza-red: #b50b30;
+  --plaza-deep: #920825;
+  --plaza-ink: #10243b;
+  --plaza-muted: #657082;
+  --plaza-line: #eee6df;
+  --plaza-sans: var(--font-brand-sans);
+  --plaza-serif: var(--font-brand-serif);
+
+  font-family: var(--plaza-sans);
+  color: var(--plaza-ink);
+  background: var(--plaza-paper);
+  --accent: var(--plaza-red);
+  --accent-soft: #fbedeb;
+  overflow-x: clip;
+}
+
+/* One ring for all four plazas. Native splits it — 3px on .events-page
+   (events-plaza.css:24), 2px on .plaza-frame (portal-discovery.css:217) — so the
+   ring changed weight with the route; the thicker one is kept everywhere.
+   The selector carries native's full coverage, including summary and tabpanels. */
+:is(.plaza-surface, .events-page, .outreach-page, .community-view, .materials-page)
+  :is(button, a, summary, [role='tabpanel']):focus-visible {
+  outline: 3px solid var(--plaza-red);
+  outline-offset: 4px;
+}
+
+/* --- framed hero -------------------------------------------------------- */
+
+.events-hero--framed {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: minmax(0, 35%) minmax(0, 65%);
+  grid-template-rows: clamp(360px, 34vw, 520px) 50px;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--plaza-line);
+  border-radius: 12px;
+  background: #fff9;
+}
+
+.events-hero--framed .events-hero__copy {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  padding: 24px 34px 100px;
+  pointer-events: none;
+  background: var(--plaza-paper);
+}
+
+.events-hero--framed .events-hero__copy-footer {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  position: relative;
+  z-index: 2;
+  padding: 0 34px 28px;
+  pointer-events: none;
+  background: var(--plaza-paper);
+}
+
+.events-hero--framed :is(.events-hero__copy, .events-hero__copy-footer) a {
+  pointer-events: auto;
+}
+
+.events-hero--framed .events-hero__eyebrow {
+  margin: 0 0 9px;
+  color: var(--plaza-red);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+}
+
+.events-hero--framed h1 {
+  margin: 0;
+  color: var(--plaza-deep);
+  font-family: var(--plaza-serif);
+  font-size: clamp(32px, 3vw, 44px);
+  font-weight: 750;
+  line-height: 1.24;
+  letter-spacing: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* Weight, tracking and leading come from the unscoped typography override at
+   events-plaza.css:195; the framed block only restates size and margin. */
+.events-hero--framed .events-hero__motto {
+  margin: 5px 0 10px;
+  color: var(--plaza-deep);
+  font-family: var(--plaza-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+}
+
+.events-hero--framed .events-hero__description {
+  margin: 0 0 14px;
+  color: #4d5965;
+  font-family: var(--plaza-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.events-hero--framed .events-hero__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.events-hero--framed .events-hero__actions [data-slot='button'] {
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.events-hero--framed .events-hero__actions .ico {
+  width: 16px;
+  height: 16px;
+}
+
+.events-hero--framed .events-hero__me {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  color: #6b5c53;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.events-hero--framed .events-hero__me:hover {
+  color: var(--plaza-red);
+}
+
+.events-hero--framed .events-hero__art {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--plaza-paper);
+}
+
+.events-hero--framed .events-hero__art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--hero-position, center);
+  background: var(--plaza-paper);
+}
+
+.events-hero--framed .events-hero__missing {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 1;
+  margin: 0;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(23, 18, 14, 0.62);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.events-hero--framed .events-hero__placeholder {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 68% 22%, #fbe4d2 0%, #f5d6c1 42%, #eccdba 74%, #e3c3ae 100%);
+}
+
+.events-hero--framed .events-hero__placeholder::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 16% 84%, #ffffff59, transparent 40%),
+    radial-gradient(circle at 86% 10%, #ffffff6b, transparent 36%),
+    repeating-linear-gradient(45deg, #b50b300d 0 16px, transparent 16px 32px);
+}
+
+.events-hero--framed .events-hero__placeholder img {
+  position: relative;
+  z-index: 1;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  box-shadow: 0 12px 32px #92082526;
+}
+
+.events-hero--framed .events-hero__placeholder-title {
+  position: relative;
+  z-index: 1;
+  color: #8f4a33;
+  font-family: var(--plaza-serif);
+  font-size: 26px;
+  letter-spacing: 0.2em;
+}
+
+.events-hero--framed .events-hero__placeholder small {
+  position: relative;
+  z-index: 1;
+  color: #a26a52;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+}
+
+.events-hero--framed .events-hero__caption-bar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 0 12px 0 20px;
+  border-top: 1px solid var(--plaza-line);
+  background: #fffdf9;
+}
+
+.events-hero--framed .events-hero__caption {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  color: #62574f;
+  font-size: 12px;
+}
+
+.events-hero--framed .events-hero__caption-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.events-hero--framed .events-hero__controls {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.events-hero--framed .events-hero__arrow {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #5e5148;
+  cursor: pointer;
+}
+
+.events-hero--framed .events-hero__arrow:hover {
+  background: #f8eae7;
+  color: var(--plaza-red);
+}
+
+/* Native framed never overrides `.ico`, so the arrows inherit the house 15px
+   glyph (components.css:217) rather than the 18px large size. */
+.events-hero--framed .events-hero__arrow .ico {
+  width: 15px;
+  height: 15px;
+}
+
+.events-hero--framed .events-hero__counter {
+  min-width: 64px;
+  color: #594d45;
+  font: 12px/1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.events-hero--framed .events-hero__control-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: #ddd1c6;
+}
+
+.events-hero--framed .events-hero__pause {
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #6b5c53;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.events-hero--framed .events-hero__pause:hover {
+  background: #f8eae7;
+  color: var(--plaza-red);
+}
+
+/* The incoming frame overlaps the current one inside the art container, so a
+   swap never blanks the picture. Ported from public/styles/components.css:72-81. */
+[data-plaza-hero] img.is-entering {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--hero-position, center);
+  background: var(--plaza-paper, #fcf9f5);
+  opacity: 0;
+  transition: opacity var(--dur-crossfade) var(--ease-out);
+}
+
+[data-plaza-hero] img.is-entering.is-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-plaza-hero] img.is-entering {
+    transition: none;
+    opacity: 1;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 900px) {
+  .events-hero--framed {
+    grid-template-columns: minmax(0, 38%) minmax(0, 62%);
+    grid-template-rows: 340px 50px;
+  }
+  .events-hero--framed .events-hero__copy {
+    justify-content: flex-start;
+    padding: 24px 20px 108px;
+  }
+  .events-hero--framed .events-hero__copy-footer {
+    padding: 0 20px 24px;
+  }
+  .events-hero--framed h1 {
+    font-size: clamp(24px, 3.6vw, 28px);
+  }
+  .events-hero--framed .events-hero__description {
+    font-size: 13px;
+  }
+  .events-hero--framed .events-hero__actions {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .events-hero--framed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 56px auto;
+  }
+  .events-hero--framed .events-hero__copy {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 19px 18px 17px;
+  }
+  .events-hero--framed .events-hero__eyebrow {
+    margin-bottom: 8px;
+    font-size: 10px;
+  }
+  .events-hero--framed h1 {
+    font-size: 29px;
+    line-height: 1.25;
+  }
+  .events-hero--framed .events-hero__motto {
+    margin: 5px 0 0;
+    font-size: 15px;
+  }
+  .events-hero--framed .events-hero__description {
+    margin: 0 0 12px;
+    font-size: 13px;
+  }
+  .events-hero--framed .events-hero__art {
+    grid-column: 1;
+    grid-row: 2;
+    aspect-ratio: 3 / 2;
+  }
+  /* contain, not cover: a portrait phone frame must not crop the photograph's
+     top edge, which is the regression the Owner asked to have fixed. */
+  .events-hero--framed .events-hero__art > img {
+    object-fit: contain;
+  }
+  .events-hero--framed .events-hero__caption-bar {
+    grid-column: 1;
+    grid-row: 3;
+    height: 56px;
+    gap: 6px;
+    padding: 0 7px 0 12px;
+  }
+  .events-hero--framed .events-hero__caption {
+    max-width: 46%;
+    font-size: 10px;
+  }
+  .events-hero--framed .events-hero__arrow {
+    width: 40px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .events-hero--framed .events-hero__counter {
+    min-width: 51px;
+    font-size: 11px;
+  }
+  .events-hero--framed .events-hero__control-divider {
+    margin: 0 2px;
+  }
+  .events-hero--framed .events-hero__pause {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px;
+    font-size: 10px;
+  }
+  .events-hero--framed .events-hero__copy-footer {
+    grid-column: 1;
+    grid-row: 4;
+    padding: 15px 18px 18px;
+  }
+  .events-hero--framed .events-hero__actions {
+    gap: 14px;
+  }
+  .events-hero--framed .events-hero__placeholder {
+    justify-content: flex-start;
+    gap: 10px;
+    padding-top: 25px;
+  }
+  .events-hero--framed .events-hero__placeholder img {
+    width: 50px;
+    height: 50px;
+  }
+  .events-hero--framed .events-hero__placeholder-title {
+    font-size: 20px;
+  }
+}

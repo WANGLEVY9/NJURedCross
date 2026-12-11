@@ -7,7 +7,7 @@ import { ArrowRight, Search, X } from 'lucide-react';
 import { IconButton } from '@/components/ui/button';
 import type { SessionState } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { PORTAL_NAV, isMigrated } from '@/lib/navigation';
+import { PORTAL_NAV, isMigrated, leaveTo } from '@/lib/navigation';
 import { readPref, writePref } from '@/lib/preferences';
 import { timeBrowserPhase } from '@/lib/telemetry';
 import { shellIcon } from './icons';
@@ -135,7 +135,7 @@ export function CommandPalette({ session }: { session: SessionState }) {
       void timeBrowserPhase(item.path, 'navigation', () => {
         // Unmigrated targets must leave the Next router entirely.
         if (isMigrated(item.path)) router.push(item.path);
-        else window.location.assign(item.path);
+        else leaveTo(item.path);
       });
     },
     [router],

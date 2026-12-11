@@ -208,6 +208,14 @@
      `@theme inline` above so they never collide with these raw variables. */
   --font-display-editorial: var(--font-role-editorial);
 
+  /* Licensed portal faces, self-hosted via public/styles/events-fonts.css.
+     `Events Serif` is variable 200–900 with no unicode-range; `NJU Heading`
+     ships 400/700 over a CJK subset, so characters outside it fall through to
+     the role stack. One declaration for every portal surface — home and the
+     four plazas must not be able to drift into different voices. */
+  --font-brand-serif: 'Events Serif', var(--font-role-editorial);
+  --font-brand-sans: 'NJU Heading', var(--font-role-ui);
+
   /* ---- Fluid type: auxiliary text never below 12px --------------------- */
   --fs-display: clamp(2.75rem, 1.6vw + 1.9rem, 4rem);
   --fs-h1: clamp(1.9rem, 0.95vw + 1.35rem, 2.5rem);

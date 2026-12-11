@@ -26,6 +26,15 @@ const config = [
     },
   },
   {
+    // The managed media manifest already serves pre-built webp variants through
+    // explicit srcset/sizes, with a two-level fallback to the original source —
+    // which is often WeChat-hosted and must be requested with no-referrer.
+    // next/image would rewrite those URLs and re-optimize them, breaking both
+    // the variant contract and the referrer policy the originals depend on.
+    files: ['components/media/**/*.tsx', 'components/portal/*hero*.tsx'],
+    rules: { '@next/next/no-img-element': 'off' },
+  },
+  {
     files: ['**/*.mjs'],
     languageOptions: {
       globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly', URL: 'readonly' },

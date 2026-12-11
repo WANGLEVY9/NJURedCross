@@ -2,6 +2,10 @@ import { h } from '../core/dom.js';
 import { MEDIA } from './media-manifest.js';
 
 export const heroSizes = '(max-width: 900px) calc(100vw - 34px), (max-width: 1699px) 65vw, 1040px';
+// The framed plaza hero gives 65% of the capped frame to the photograph, so its
+// breakpoints differ from the home banner's: both must pick the same variant the
+// track actually displays, or a 4K original gets downloaded for a 884px slot.
+export const framedHeroSizes = '(max-width: 640px) calc(100vw - 34px), (max-width: 1199px) 62vw, (max-width: 1699px) 884px, 1040px';
 export const photoSizes = '(max-width: 640px) 45vw, (max-width: 1280px) 23vw, 300px';
 export const mediaFor = source => MEDIA[source];
 

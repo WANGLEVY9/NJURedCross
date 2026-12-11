@@ -44,6 +44,16 @@ export function isMigrated(href: string): boolean {
   return MIGRATED_ROUTES.has(href.split('?')[0].split('#')[0]);
 }
 
+/**
+ * Leave the Next app for a route nginx still serves from the native shell.
+ * The only place that hands a relative href to location.assign: Next's lint rule
+ * matches literal destinations only, so a variable href passes it silently and
+ * this boundary has to be kept by convention, not by the linter.
+ */
+export function leaveTo(href: string): void {
+  window.location.assign(href);
+}
+
 export interface FooterLink {
   path: string;
   label: string;

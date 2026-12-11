@@ -9,4 +9,4 @@
  * Forwarded rather than copied so the sizes strings and the variant lookup can
  * never drift between the two surfaces.
  */
-export { heroSizes, mediaFor, photoSizes } from '../../../public/app/portal/image-source.js';
+export { heroSizes, framedHeroSizes, mediaFor, photoSizes } from '../../../public/app/portal/image-source.js';

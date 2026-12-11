@@ -8,18 +8,30 @@
    ========================================================================== */
 
 /* ---- Shared bounds: every shell container and every migrated page aligns
-   to the same 1360 / 1600 cap and the same gutter. ---------------------- */
+   to the same 1360 / 1600 cap and the same gutter.
+
+   The cap names the *content column*, so the gutter is added to it: native
+   caps the framed hero at 1360 / 1600 outside the frame's own 40px padding
+   (events-plaza.css:232, 384, 388). A border-box cap of 1360 would render the
+   hero 80px narrower than production and break the seam between a migrated
+   route and the native one next to it.
+
+   Native's own gutters disagree — the header keeps 32px (portal.css:89) while
+   the plaza frame moves to 40px at ≥1200 — so one gutter is used for both. */
 .shell-container {
   width: 100%;
-  max-width: var(--content-max);
+  max-width: calc(var(--content-max) + 2 * var(--content-gutter));
   margin-inline: auto;
   padding-inline: var(--content-gutter);
 }
 @media (min-width: 1700px) {
-  .shell-container { max-width: var(--content-max-wide); }
+  .shell-container { max-width: calc(var(--content-max-wide) + 2 * var(--content-gutter)); }
 }
 @media (max-width: 768px) {
-  .shell-container { padding-inline: var(--content-gutter-compact); }
+  .shell-container {
+    max-width: calc(var(--content-max) + 2 * var(--content-gutter-compact));
+    padding-inline: var(--content-gutter-compact);
+  }
 }
 
 /* ---- Layout utilities the shell markup shares with the native app ----- */

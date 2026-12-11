@@ -1,6 +1,6 @@
 import { h, icon } from '../core/dom.js';
 import { lightField } from '../ui/light-field.js';
-import { managedImage, imageReady, mayPrefetch } from './image-source.js';
+import { managedImage, imageReady, mayPrefetch, framedHeroSizes } from './image-source.js';
 
 /**
  * 广场通用主视觉轮播（活动 / 宣传 / 内建 / 物资共用一套结构与动效）。
@@ -11,7 +11,6 @@ import { managedImage, imageReady, mayPrefetch } from './image-source.js';
  * 影像走托管媒体的 srcset，按实际照片轨宽度选择变体，不直接下载原图。
  */
 const HERO_SIZES = '(max-width: 640px) 100vw, (max-width: 1280px) 70vw, 960px';
-const FRAMED_HERO_SIZES = '(max-width: 640px) calc(100vw - 34px), (max-width: 1199px) 62vw, (max-width: 1699px) 884px, 1040px';
 // 工作区横幅只有 150px 高、宽度约六成页面：按更小的展示宽度声明，避免取过大变体。
 const BANNER_SIZES = '(max-width: 640px) 100vw, (max-width: 1280px) 60vw, 960px';
 const CROSSFADE_MS = 420;
@@ -63,7 +62,7 @@ export function plazaHero({
       alt: slide.alt, priority,
       loading: prefetch ? 'eager' : undefined,
       fetchpriority: prefetch ? 'low' : undefined,
-      sizes: variant === 'banner' ? BANNER_SIZES : framed ? FRAMED_HERO_SIZES : HERO_SIZES,
+      sizes: variant === 'banner' ? BANNER_SIZES : framed ? framedHeroSizes : HERO_SIZES,
       vars: { 'hero-position': slide.position || 'center' },
     });
     if (!image.width) { image.width = 1920; image.height = 1280; }

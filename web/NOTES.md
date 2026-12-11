@@ -11,6 +11,8 @@ strangler 逐路由迁移：原生壳继续服务未迁移路由，`/api/*`、`/
 
 - `web/proxy.ts`、`web/next.config.ts`、`web/app/layout.tsx`、`web/app/globals.css`、`web/app/styles/**`
 - `web/components/ui/**`、`web/lib/**`
+- `web/components/portal/**`、`web/components/media/**`、`web/components/shell/**`
+- `web/app/(portal)/_home/**`（首页试点已验收，是其他页的参照实现）
 - `packages/shared/**`
 - 仓库根的 `scripts/**`、`ops/**`、`.github/**`、`eslint.config.js`、`tests/**`、原生 `public/app/**`
 
@@ -218,3 +220,101 @@ compile/runtime errors 与 Insights 面板仍会渲染；也没有别的 config 
 排除前先确认生产产物零命中——否则就是把真 bug 当噪声放过去了。
 `curl` 不带 `Origin` 头，所以它拿到 101 不能证明浏览器能 upgrade；
 这类跨源判定必须看 dev server 日志里的显式告警。
+
+## 11. 主代理已裁定的地基决定（页面 Agent 直接采用，不要再自行偏离）
+
+### 11.1 两个主视觉组件，不可互换
+
+| | 首页 | 四个广场 |
+|---|---|---|
+| React | `web/app/(portal)/_home/home-banner.tsx` → `HomeBanner` | `web/components/portal/plaza-hero.tsx` → `PlazaHero` |
+| native 源 | `public/app/portal/home-carousel.js` | `public/app/portal/plaza-hero.js` |
+| 类名 | `home-banner home-banner--framed` | `events-hero plaza-hero events-hero--framed` |
+| caption | `<a target=_blank>` + 「红会影像」label + external 图标 | 纯文本，无链接 |
+| 帧 | 全部常驻 + `data-offset` + `inert` | 单帧，`imageReady` 门控的 420ms 交叉淡入 |
+| 单张时控件 | `hidden={!multiple}` | 不隐藏 |
+| 定时器 | `setTimeout` 重排，6500ms | `setInterval` |
+| 样式 | `web/app/styles/home.css` | `web/app/styles/plaza.css` |
+
+广场页**直接复用 `PlazaHero`**，不要自建 chrome，也不要把 `HomeBanner` 改成广场变体。
+native `plazaHero` 的 `variant:'banner'` 与 `framed:false` 分支全仓库零调用方，React 只实现 framed。
+
+### 11.2 图标：渲染原生路径，不翻译成图标库
+
+native 图标是**手绘 stroke 集**（`public/app/core/dom.js` 的 `ICONS`，注释明写
+「a single stroke-based geometric set, no emoji anywhere」），不是 lucide。
+`packages/shared/icon-paths` 转发 `ICONS` 路径数据；`web/components/shell/icons.tsx` 的
+`shellIcon(name)` 用 JSX 渲染同一批 `d`，**返回 `LucideIcon` 形状的组件**，
+所以 `Button.icon`/`Badge.icon`/`Field.icon` 等冻结原语零改动即可接收。
+未知名字回退 `ICONS.info`（与 native 一致，**不是** arrowRight）。
+组件身份按 name 缓存——每次 render 造新类型会重挂 `<svg>` 而不是 reconcile。
+`.ico` 权威尺寸 15px / stroke 1.6（`public/styles/components.css:217`），`.ico--sm` 13px。
+
+### 11.3 字体：四广场统一授权字体（与生产有意不同）
+
+`web/app/globals.css` 直接 `@import '../../public/styles/events-fonts.css'`，
+不复制文件，重建子集能同时到达两端；**在路由样式表里静态声明**，不在运行时注入 `<link>`
+（native `events-fonts.js` dispose 后把 `<link>` 留在 head，是缺陷 D15，这里结构性修掉）。
+
+生产只有 **/events** 用授权字体：`events-fonts.js` 设 `html[data-events-typography]`，
+而 `events-plaza.css:184` 又把另外三个广场改回「已装字体」role 栈。
+迁移后**四个广场统一** NJU Heading / Events Serif，纸面质感不再随路由换声音。
+字体全部自托管，URL 保持 `/assets/fonts/events/*.woff2?v=<hash>` 原样，`font-src 'self'` 放行。
+
+**首页也并入同一对字体。** 授权字族的单源是 `tokens.css` 的
+`--font-brand-serif: 'Events Serif', var(--font-role-editorial)` 与
+`--font-brand-sans: 'NJU Heading', var(--font-role-ui)`；`plaza.css` 的
+`--plaza-serif/--plaza-sans` 只是别名，`home.css` 直接消费 brand 令牌。
+native 首页 h1/motto/纸鹤 h2/纸鹤注记走 `var(--font-serif,serif)`
+（`home-experience.css:7,8,42,57` → `tokens.css:29` 的已装字体栈），**整条路由不加载任何 webfont**；
+迁移后首页与广场共用授权字族，满足 Owner「首页整体风格和其他几个广场相似」的要求。
+`Events Serif` 是 200–900 可变字重、无 unicode-range；`NJU Heading` 只有 400/700 且带 CJK 子集，
+子集外字符落回 role 栈。浏览器实证：`/` 的 `document.fonts` loaded 含
+`NJU Heading 400` 与 `Events Serif 200 900`，h1 computed family 以 Events Serif 开头。
+
+### 11.4 容器：cap 说的是内容列，不是 border-box
+
+`.shell-container` 的 max-width = `--content-max + 2 * gutter`（1360+80 / 1600+80）。
+native 在 ≥1200 把 framed hero caps 在 1360、≥1700 caps 在 1600，**都在 frame 自己的
+40px padding 之外**（`events-plaza.css:232, 384, 388`）。若照抄 border-box 1360，
+hero 会比生产窄 80px，strangler 期间迁移路由与相邻原生路由之间出现可见接缝。
+native 自己的 gutter 不一致（header 32px vs frame ≥1200 的 40px），这里**统一 40px**，
+compact ≤768 用 16px。这是有意收敛，不是遗漏。
+
+### 11.5 其他已裁定的 parity 项
+
+- **focus ring**：四广场统一 `3px solid var(--plaza-red)` / offset 4px。native 分裂成
+  events 3px（`events-plaza.css:24`）与 plaza-frame 2px（`portal-discovery.css:217`），
+  取较粗的一个；选择器带上 native 的完整覆盖 `button, a, summary, [role=tabpanel]`。
+- **arrow glyph 15px**：native framed 不覆盖 `.ico`，所以继承 15px，不是 18px。
+  actions 里的 `.ico` 是 16px（`events-plaza.css:365`），两者不同，别统一。
+  **首页 banner 的 arrow 是 18px**（`home-experience.css:28` 显式覆盖），caption 13px（`:24`）。
+  那是另一个组件自己的规则，不是全屋尺寸——别把首页 arrow「修」成 15px。
+- **`__art::after` 与 light-field 层**：native framed 显式 `background:none` / `display:none`
+  把它们压掉（`:369-370`）。React 直接不渲染，视觉等价，**不是缺失**。
+- **motto**：`.16em` / 600 / 1.5（`events-plaza.css:195` 覆盖 `:37` 的 `.2em`）。
+
+### 11.6 strangler 逃逸口只有一个
+
+未迁移路由必须整页跳出。`web/lib/navigation.ts` 的 `leaveTo(href)` 是**唯一**允许
+`window.location.assign(相对 href)` 的地方；其余一律 `ShellLink`/`ButtonLink`/`isMigrated` 判定。
+
+**坑**：`@next/next/no-location-assign-relative-destination` **只匹配字面量相对字符串**，
+传变量会静默通过。所以这条边界靠约定 + grep 守，不靠 linter；别以为 lint 绿就等于没有违规跳转。
+（曾因此在 `command-palette.tsx` 出现意外 false-green。）
+
+### 11.7 门禁与工具坑（都真实踩过）
+
+- `web/package.json` 的 lint 是 `eslint . --max-warnings=0`：**任何 warning 即失败**。
+  多余的 `eslint-disable` 也算 warning（unused directive）。
+- `no-img-element` 只在 `components/media/**/*.tsx` 与 `components/portal/*hero*.tsx` 关闭：
+  托管变体要自己拼 srcset/sizes + 两级回退 + 微信外链需 `no-referrer`，
+  `next/image` 会重写 URL 并再优化一次。范围外保持开启。
+- **后台门禁的 exit code 不可信**：`npm run check:web; echo EXIT=$?` 这种包装，
+  任务通知报的是整条命令（含 echo）的 0。必须读输出文件里的真实门禁行。
+- **绝不对门禁命令加管道**（`| tail` 会用 tail 的退出码掩盖失败）。
+- **zsh 裸 glob 会中断整条命令**：`grep --include=*.ts` 无匹配时报 `no matches found`，
+  后面的 `|| echo NO_STALE` 照样打印 → 假绿。用 Grep/Glob 工具或 node 脚本。
+- 增删路由后必须 `rm -rf web/.next`；**不要同时跑两个 `next build`/`next dev`**。
+- Turbopack 把 CSS 放在 `web/.next/static/chunks/*.css`，**没有** `static/css/` 目录。
+- React 端用于测量/预热的 detached 图片必须 `loading="eager"`：`lazy` 的离屏图片根本不会加载。

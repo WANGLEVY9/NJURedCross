@@ -8,7 +8,7 @@
 ## 0. 文件所有权
 
 **只写**：`web/app/(portal)/page.tsx`（替换现有临时占位）、`web/app/(portal)/_home/**`、
-`web/components/media/**`、`web/components/portal/framed-hero.tsx`、`web/app/styles/home.css`。
+`web/components/media/**`、`web/app/(portal)/_home/home-banner.tsx`、`web/app/styles/home.css`。
 
 **不要改**：`web/components/shell/**`、`web/components/ui/**`、`web/lib/**`、
 `web/app/styles/{tokens,themes,base,globals}.css`、`web/proxy.ts`、`web/next.config.ts`、
@@ -314,3 +314,17 @@ class 与 points/d **逐字照抄** `home-cranes.js:9-15`（`crane__wing-back / 
 - [ ] 未登录点「写下寄语」→ `/login?next=%2F`；登录后提交成功**不立即出现在列表**
 - [ ] 五主题切换后对比度与 framed chrome 均正常
 - [ ] 草稿守卫：填写中关闭抽屉要确认；提交中禁止关闭
+
+---
+
+## 附：首页主视觉组件已改名并移位（主代理）
+
+本文撰写时引用的 `web/components/portal/framed-hero.tsx`（271 行）已移动为
+`web/app/(portal)/_home/home-banner.tsx`，导出名 `FramedHero` → `HomeBanner`。
+文中所有 `framed-hero.tsx:NN` 行号仍指**移动前**的 271 行版本，请按符号名定位。
+
+它是**首页专用**端口（native `public/app/portal/home-carousel.js`）。
+四个广场的 framed 主视觉是另一个组件：`web/components/portal/plaza-hero.tsx`
+（native `public/app/portal/plaza-hero.js`），chrome 样式在 `web/app/styles/plaza.css`。
+**两者不可互换**：首页 caption 是链接、所有帧常驻 + `inert`；广场 caption 是纯文本、
+单帧 + `imageReady` 门控的 420ms 交叉淡入。广场页请直接复用 `PlazaHero`，不要自建。
