@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { ObjectMenu } from '@/components/ui/object-menu';
 import { confirmAction, type MenuItem } from '@/components/ui/overlay';
-import { getSessionState } from '@/lib/api';
+import { currentActor } from './workspace-actor';
 import { ActivityReadOnlyDetail, ActivityConfigurationNotice, ActivityRelationshipNotice } from './information-detail';
 import { ApprovalDetail } from './approval-detail';
 import { DraftDetail } from './draft-detail';
@@ -80,12 +80,6 @@ export function activityBranch(row: ActivityRow, recycling: boolean): Branch {
   if (row.stage === '进行中' && config.workspaceSubmission && !scheduled) return 'running';
   if (['时长审核', '已结束'].includes(row.stage) && config.workspaceSubmission && !scheduled) return 'final-hours';
   return 'legacy';
-}
-
-/** 原生 currentActor：会话账号 id，缺省退回用户名。 */
-function currentActor(): string {
-  const user = getSessionState().user as { accountId?: string; username?: string } | null;
-  return user?.accountId || user?.username || '';
 }
 
 export function ActivityDetail(props: ActivityDetailProps): ReactElement {
