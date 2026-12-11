@@ -48,6 +48,22 @@
     "./event-category": {
       "types": "./types/event-category.d.ts",
       "default": "./src/event-category.js"
+    },
+    "./activity-taxonomy": {
+      "types": "./types/activity-taxonomy.d.ts",
+      "default": "./src/activity-taxonomy.js"
+    },
+    "./activity-emblem": {
+      "types": "./types/activity-emblem.d.ts",
+      "default": "./src/activity-emblem.js"
+    },
+    "./special-activity": {
+      "types": "./types/special-activity.d.ts",
+      "default": "./src/special-activity.js"
+    },
+    "./activity-status": {
+      "types": "./types/activity-status.d.ts",
+      "default": "./src/activity-status.js"
     }
   },
   "files": [

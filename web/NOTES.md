@@ -78,6 +78,22 @@ bundler 因此会保留 barrel 里每个模块。首页/广场的内容与派生
 | `@njuredcross/shared/image-source` | `heroSizes / photoSizes / mediaFor` | 纯函数 |
 | `@njuredcross/shared/activity-presentation` | `activityPresentation / bloodRegistrationWeek` | 纯函数 |
 | `@njuredcross/shared/event-category` | `EVENT_CATEGORIES / eventCategory` | 纯函数 |
+| `@njuredcross/shared/activity-taxonomy` | `ACTIVITY_CATEGORY_OPTIONS / canonicalActivityCategory / activityKind / activityRegion / categoryFacets` | 纯函数 |
+| `@njuredcross/shared/activity-emblem` | `ACTIVITY_EMBLEM_MOTIFS / ACTIVITY_EMBLEM_PATHS` | 纯数据 |
+| `@njuredcross/shared/special-activity` | `DUTY_CAPACITY / DUTY_NAME / dutyPerSessionCapacity / registryOpenStatus` | 纯函数 |
+| `@njuredcross/shared/activity-status` | `isClosedActivity` | 纯函数 |
+
+**两条分类轴不要混**：`event-category` 是 4 项地区/献血轴（`''`/nanjing/suzhou/blood）；
+`activity-taxonomy` 是 **7 项组织类别**轴，也是七个分类图标的来源。
+`activityEmblem(category)` 的 SVG 几何走 `activity-emblem` 转发，React 端在 JSX 里画同样的
+paths，并保持同样属性：`viewBox 0 0 64 64`、`stroke-width 2.3`、round cap/join、`aria-hidden`，
+只有 presidium 第 3 条与 life 第 2 条 path 填 `currentColor`。
+
+**转发前必须验证 Node 可 import**：`portal/closed-activity.js` 里的 `isClosedActivity` 本身是纯的，
+但同文件的 `closedActivityPage` 会连带 `ui/primitives.js` → `ui/select.js`，后者在**模块顶层**
+执行 `window.addEventListener`。直接转发会让 `node --test` 与 SSR 一起炸。纯谓词因此移到
+`shared/activity-status.js`，`portal/closed-activity.js` 再 re-export，三个原生调用方不受影响。
+新增转发时先跑 `node -e "import('./packages/shared/src/<name>.js')"`，别等页面渲染才发现。
 
 `image-source` **只转发 DOM-free 的三员**：原生 `managedImage` 用 `h()` 造 `<img>`，
 `imageReady`/`mayPrefetch` 量测活元素，它们留在原生；React 端在 JSX 里渲染同样的属性，
@@ -138,6 +154,13 @@ standalone 镜像工作区布局：**入口是 `web/.next/standalone/web/server.
 按此布局组装，systemd 以 `current/web/server.js` 启动。
 `generateBuildId` 是 web/ + packages/shared 源码树的内容哈希，
 保证「只改原生」的发布产出逐字节相同的 blob，不无谓重启 Next。
+
+**转发的原生模块会被打包进 chunk，不是以源码形式复制**（已取证）：
+`find .next/standalone -path '*packages/shared*' -o -path '*public/app*'` 零命中，
+但 `grep -rl porcelain .next/standalone/web/.next/server` 与 `.next/static/chunks`
+都命中——SSR 与客户端两侧都把逻辑内联了。所以运行包只需
+`standalone/` + `static/` + `public/`，**不要**往发布白名单里加
+`packages/shared/` 或 `public/app/` 源码目录，那是多余的。
 
 ## 9. 壳层与 strangler 链接契约
 

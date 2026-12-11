@@ -1,8 +1,9 @@
 import {h,icon} from '../core/dom.js';
 import {activityFacts,badge,statusIndicator} from '../ui/primitives.js';
 import * as fmt from '../core/format.js';
+import {isClosedActivity} from '../shared/activity-status.js';
 
-export const isClosedActivity = event => ['进行中','已结束'].includes(event?.status);
+export {isClosedActivity};
 
 /** Public information only: no participant identity, booking controls or records. */
 export function closedActivityPage(event) {
