@@ -6,10 +6,15 @@
  * `aria-describedby` to a `role="alert"` slot; clearing it removes both.
  * React equivalent: `ref.current.control` / `ref.current.setError(...)`, plus a
  * declarative `error` prop for form libraries.
+ *
+ * Choice fields render a SelectMenu combobox over a hidden native select, so
+ * `.control` stays the select (value + validity) while `.focus()` lands on the
+ * visible trigger.
  */
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { AlertCircle, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { SelectMenu } from './select-menu';
 
 export type FieldOption = string | { value: string; label: string; disabled?: boolean; description?: string };
 
@@ -32,6 +37,8 @@ export interface FieldProps {
   multiline?: boolean;
   rows?: number;
   options?: FieldOption[] | null;
+  /** Choice fields are comboboxes; omit to let the option count decide (>7). */
+  searchable?: boolean | null;
   disabled?: boolean;
   readOnly?: boolean;
   icon?: LucideIcon;
@@ -63,6 +70,7 @@ export const Field = forwardRef<FieldHandle, FieldProps>(function Field(
     multiline = false,
     rows = 4,
     options = null,
+    searchable = null,
     disabled = false,
     readOnly = false,
     icon: Icon,
@@ -83,6 +91,7 @@ export const Field = forwardRef<FieldHandle, FieldProps>(function Field(
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const controlRef = useRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [message, setMessage] = useState<string | null>(error);
 
   useEffect(() => setMessage(error), [error]);
@@ -97,7 +106,8 @@ export const Field = forwardRef<FieldHandle, FieldProps>(function Field(
         setMessage(next || null);
       },
       focus() {
-        controlRef.current?.focus();
+        // A choice field hides its select, so focus must land on the trigger.
+        (triggerRef.current ?? controlRef.current)?.focus();
       },
       get value() {
         return controlRef.current?.value ?? '';
@@ -121,25 +131,26 @@ export const Field = forwardRef<FieldHandle, FieldProps>(function Field(
   let control: ReactNode;
   if (options) {
     control = (
-      <select
-        {...shared}
+      <SelectMenu
         ref={(node) => {
           controlRef.current = node;
         }}
+        triggerRef={triggerRef}
+        id={controlId}
+        name={name}
+        label={label || name}
+        options={options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option))}
+        searchable={searchable}
+        required={required}
+        disabled={disabled}
+        invalid={invalid}
+        describedBy={describedBy}
+        placeholder={placeholder}
         value={value}
         defaultValue={value === undefined ? defaultValue : undefined}
         onChange={onInput}
-        data-slot="field-control"
-      >
-        {options.map((option) => {
-          const item = typeof option === 'string' ? { value: option, label: option } : option;
-          return (
-            <option key={item.value} value={item.value} disabled={item.disabled}>
-              {item.label}
-            </option>
-          );
-        })}
-      </select>
+        className={cn(CONTROL, 'h-10', invalid && 'border-error')}
+      />
     );
   } else if (multiline) {
     control = (
@@ -186,7 +197,7 @@ export const Field = forwardRef<FieldHandle, FieldProps>(function Field(
   return (
     <div className={cn('flex flex-col gap-1.5', className)} data-field-name={name} data-slot="field">
       {label ? (
-        <label htmlFor={controlId} className="t-label flex items-center gap-1.5 text-ink-secondary">
+        <label htmlFor={options ? `${controlId}-trigger` : controlId} className="t-label flex items-center gap-1.5 text-ink-secondary">
           <span>{label}</span>
           {required ? <span className="text-caption font-normal text-error">必填</span> : null}
         </label>

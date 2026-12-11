@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   },
   description: '南京大学红十字会志愿服务平台 · 前端现代化基座',
   applicationName: 'NJU Red Cross',
+  // Same mark as the native shell (public/index.html); /assets/* stays native.
+  icons: { icon: [{ url: '/assets/mark.svg', type: 'image/svg+xml' }] },
   robots: { index: false, follow: false },
 };
 

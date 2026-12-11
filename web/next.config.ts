@@ -49,9 +49,34 @@ function stableBuildId(): string {
   return hash.digest('hex').slice(0, 24);
 }
 
+/**
+ * Local development only. In production nginx serves `/api/*` and `/assets/*`
+ * from the native origin, so the Next app must not proxy them.
+ *
+ * The two origins are deliberately separate: API reads come from the synthetic
+ * workflow backend, while assets come from a plain static server rooted at the
+ * real `public/`. Pointing assets at the synthetic backend would synthesise the
+ * managed media that production is missing and hide the real fallback chain.
+ */
+const devOrigins =
+  process.env.NODE_ENV === 'development'
+    ? {
+        api: process.env.NATIVE_ORIGIN ?? 'http://127.0.0.1:3121',
+        assets: process.env.NATIVE_ASSET_ORIGIN ?? 'http://127.0.0.1:3122',
+      }
+    : null;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Next blocks dev resources (the HMR upgrade) from hosts other than the one it
+  // advertises. Local verification browses 127.0.0.1 while dev advertises
+  // localhost, so without this the HMR handshake fails in the browser only.
+  allowedDevOrigins: ['127.0.0.1'],
+  // Hides the idle dev badge so it cannot obstruct browser automation. It does
+  // not remove the devtools panel, which injects its own non-nonced <style> and
+  // therefore logs CSP violations in dev only — see web/NOTES.md §10.
+  devIndicators: false,
   // The production receiver deploys .next/standalone (release packaging contract).
   output: 'standalone',
   generateBuildId: async () => stableBuildId(),
@@ -65,6 +90,16 @@ const nextConfig: NextConfig = {
   },
   // Native ESM modules under public/app are plain JavaScript; let Next compile them.
   transpilePackages: ['@njuredcross/shared'],
+  ...(devOrigins
+    ? {
+        async rewrites() {
+          return [
+            { source: '/api/:path*', destination: `${devOrigins.api}/api/:path*` },
+            { source: '/assets/:path*', destination: `${devOrigins.assets}/assets/:path*` },
+          ];
+        },
+      }
+    : {}),
 };
 
 export default nextConfig;

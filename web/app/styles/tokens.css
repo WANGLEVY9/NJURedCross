@@ -81,7 +81,9 @@
   --font-reading: var(--font-role-editorial);
   --font-annotation: var(--font-role-editorial);
   --font-data: var(--font-role-numeric);
+  --font-data--font-feature-settings: 'tnum';
   --font-numeric: var(--font-role-numeric);
+  --font-numeric--font-feature-settings: 'tnum';
   --font-mono: var(--font-mono-stack);
 
   /* ---- Typography: fluid scale ---------------------------------------- */
@@ -164,7 +166,13 @@
 
   /* ---- Layout ---------------------------------------------------------- */
   --container-content: var(--content-max);
+  --container-content-wide: var(--content-max-wide);
   --container-prose: var(--prose-max);
+
+  /* ---- Framed hero chrome (home + four plazas share one frame) --------- */
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-tint: var(--hero-tint);
+  --radius-hero: var(--hero-radius);
 }
 
 /* Tailwind v4 has no z-index theme namespace; expose the native stacking
@@ -190,10 +198,10 @@
   --action-primary-ring: rgba(163, 19, 42, 0.24);
 
   /* ---- Typography stacks ---------------------------------------------- */
-  --font-role-ui: 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-role-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
   --font-role-editorial: 'Times New Roman', 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'STSong', 'SimSun', serif;
   --font-role-annotation: 'Times New Roman', 'Kaiti SC', 'KaiTi', 'STKaiti', 'Noto Serif CJK SC', serif;
-  --font-role-numeric: 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-role-numeric: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   --font-mono-stack: 'SFMono-Regular', 'SF Mono', Consolas, 'Liberation Mono', monospace;
   /* Role aliases. The Tailwind-facing names (--font-heading, --font-ui,
      --font-reading, --font-numeric, --font-annotation) are declared in
@@ -258,8 +266,20 @@
   --inspector-w: 384px;
   --topbar-h: 52px;
   --content-max: 1360px;
+  --content-max-wide: 1600px;
+  --content-gutter: 40px;
+  --content-gutter-compact: 16px;
   --prose-max: 68ch;
   --row-h: 42px;
+
+  /* Framed hero: the chrome is shared by every page; the art row height is
+     content-driven (home shows a complete 900/342 cover band, plazas show a
+     clamp() photo row). Forcing equal heights would crop one of the two. */
+  --hero-bar: 52px;
+  --hero-radius: 12px;
+  --hero-copy: 35%;
+  --hero-row: clamp(360px, 34vw, 520px);
+  --hero-cover-ratio: 900 / 342;
 
   /* ---- Motion --------------------------------------------------------- */
   --dur-instant: 90ms;

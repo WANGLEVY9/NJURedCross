@@ -21,6 +21,7 @@ import {
   getOverlaySnapshot,
   getServerOverlaySnapshot,
   requestClose,
+  restoreOverlayFocus,
   subscribeOverlays,
   type MenuItem,
   type OverlayEntry,
@@ -65,6 +66,12 @@ function DialogSurface({ entry }: { entry: OverlayEntry }) {
           inert={entry.closing || undefined}
           aria-labelledby={entry.titleId}
           aria-describedby={entry.description ? `${entry.titleId}-desc` : undefined}
+          aria-modal="true"
+          onCloseAutoFocus={(event) => {
+            // Radix would restore to a Dialog.Trigger; these overlays have none.
+            event.preventDefault();
+            restoreOverlayFocus(entry);
+          }}
           onEscapeKeyDown={(event) => {
             if (locked) event.preventDefault();
           }}

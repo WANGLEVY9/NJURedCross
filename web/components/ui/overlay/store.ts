@@ -143,6 +143,22 @@ export async function requestClose(id: string): Promise<boolean> {
   }
 }
 
+/**
+ * Native `trapFocus` restores the element that was focused when the overlay
+ * mounted (public/app/core/dom.js). Radix restores to a Dialog.Trigger, which
+ * imperatively opened overlays do not have — so without this, cancelling a
+ * nested confirm drops focus on <body> while its parent drawer is still open.
+ */
+export function restoreOverlayFocus(entry: OverlayEntry): void {
+  if (entry.trigger?.isConnected) {
+    entry.trigger.focus({ preventScroll: true });
+    return;
+  }
+  const beneath = [...entries].reverse().find((candidate) => candidate.kind !== 'menu' && !candidate.closing);
+  if (!beneath) return;
+  document.getElementById(beneath.id)?.focus({ preventScroll: true });
+}
+
 export function mountOverlay(config: OverlayConfig & { kind?: OverlayKind }): OverlayController {
   closeMenu();
   const id = crypto.randomUUID();
@@ -166,6 +182,7 @@ export function mountOverlay(config: OverlayConfig & { kind?: OverlayKind }): Ov
     closed: false,
     closing: false,
     closePending: false,
+    trigger: typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null,
   };
   entries = [...entries, entry];
   notify();

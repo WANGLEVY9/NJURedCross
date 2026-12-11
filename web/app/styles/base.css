@@ -183,6 +183,102 @@
     transform-origin: var(--origin, top left);
   }
 
+  /* Combobox over a hidden native select: the select keeps form validity and
+     the stable values, the trigger keeps the visible label. Radix owns
+     positioning and dismissal; these classes own the chrome. */
+  .select-menu { position: relative; display: flex; flex-direction: column; }
+  .select-menu__native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+    clip-path: inset(50%);
+  }
+  .select-menu__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .select-menu__trigger[aria-expanded='true'] { border-color: var(--accent); }
+  .select-menu__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .select-menu__popup {
+    z-index: var(--z-toast);
+    display: flex;
+    flex-direction: column;
+    width: var(--radix-popover-trigger-width);
+    min-width: 180px;
+    max-width: calc(100vw - 16px);
+    max-height: min(320px, var(--radix-popover-content-available-height));
+    padding: 6px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--e3);
+    overflow: hidden;
+    animation: menu-in var(--dur-1) var(--ease-out-expo) both;
+    transform-origin: var(--radix-popover-content-transform-origin);
+  }
+  .select-menu__search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    padding: 6px 8px 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  /* 16px keeps iOS from zooming the page when the search box takes focus. */
+  .select-menu__search {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
+    color: var(--text-primary);
+    background: transparent;
+    border: 0;
+    outline: none;
+  }
+  .select-menu__list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .select-menu__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-secondary);
+    line-height: 1.5;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .select-menu__option > span:first-child { flex: 1 1 auto; min-width: 0; }
+  .select-menu__description {
+    flex: 0 1 38%;
+    max-width: 38%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    color: var(--text-muted);
+    font-size: var(--fs-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  .select-menu__option[aria-selected='true'] { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .select-menu__option[data-highlighted='true'] { outline: 1px solid var(--accent); outline-offset: -1px; }
+  .select-menu__option[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+  .select-menu__empty { padding: 16px 12px; color: var(--text-muted); font-size: var(--fs-secondary); }
+  @media (hover: hover) and (pointer: fine) {
+    .select-menu__option:not([aria-disabled='true']):hover { background: var(--accent-soft); }
+  }
+
   /* A drawer becomes a bottom sheet on narrow screens without a remount, so
      the flow keeps its state when the viewport crosses the 720px threshold. */
   @media (max-width: 720px) {
