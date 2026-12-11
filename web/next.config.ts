@@ -27,7 +27,9 @@ function collectInputs(dir: string, files: string[]): void {
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (!IGNORED_DIRS.has(entry.name)) collectInputs(full, files);
+      // Any .next* directory is build output, including the alternate distDir a
+      // second dev instance uses; hashing it would feed the build id its own output.
+      if (!entry.name.startsWith('.next') && !IGNORED_DIRS.has(entry.name)) collectInputs(full, files);
     } else if (entry.isFile() && !IGNORED_FILES.has(entry.name)) {
       files.push(full);
     }
@@ -69,6 +71,11 @@ const devOrigins =
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The materials domain has its own synthetic backend with its own session and
+  // CSRF token, so it cannot share a dev proxy with the workflow backend. A second
+  // dev instance therefore needs its own build directory; the release contract
+  // still reads the default .next.
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   // Next blocks dev resources (the HMR upgrade) from hosts other than the one it
   // advertises. Local verification browses 127.0.0.1 while dev advertises
   // localhost, so without this the HMR handshake fails in the browser only.
@@ -93,7 +100,20 @@ const nextConfig: NextConfig = {
   ...(devOrigins
     ? {
         async rewrites() {
+          // Opt-in: with MORNING_ORIGIN unset the dev proxy is byte-for-byte unchanged.
+          const morning = process.env.MORNING_ORIGIN;
           return [
+            ...(morning
+              ? [
+                  { source: '/api/morning/:path*', destination: `${morning}/api/morning/:path*` },
+                  { source: '/api/public/warmth/:path*', destination: `${morning}/api/public/warmth/:path*` },
+                  {
+                    source: '/api/portal/me',
+                    has: [{ type: 'query' as const, key: 'view', value: 'warmth' }],
+                    destination: `${morning}/api/portal/me?view=warmth`,
+                  },
+                ]
+              : []),
             { source: '/api/:path*', destination: `${devOrigins.api}/api/:path*` },
             { source: '/assets/:path*', destination: `${devOrigins.assets}/assets/:path*` },
           ];

@@ -1,0 +1,377 @@
+/* Portal 宣传展示 (`/showcase`), ported from public/app/portal/pages/showcase.js
+   and showcase-board.js.
+
+   Owned by the tasks implementer. The import in globals.css is pre-wired.
+   The page root is `.shell-container` so the header and everything below it share
+   one cap and one gutter; plaza framing lives in plaza.css and shared primitives
+   in components/ui already carry focus, overlay and table behaviour. Every colour
+   is a theme token so all five portal palettes work.
+
+   Card geometry is ported from public/styles/portal.css:743-757. Like /tasks,
+   this is NOT a paper plaza (no PlazaHero, absent from plaza.css's
+   `.plaza-surface` list), so it follows the five themes and only borrows the
+   licensed heading face and the annotation caption role from its neighbours.
+
+   Unlayered on purpose: only base.css uses @layer. */
+
+.portal__outlet:has(.showcase-page) {
+  min-height: 0;
+}
+
+.showcase-page {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  min-width: 0;
+  padding-block: 8px 48px;
+}
+
+.showcase-page :is(h1, h2, h3, h4, h5, h6, .t-h1, .t-h2, .t-h3) {
+  font-family: var(--font-brand-serif);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.showcase-page :is(small, figcaption, .t-caption) {
+  font-family: var(--font-role-annotation);
+}
+/* shell.css defines .ico (15px) and .ico--sm (13px) but not the large size. */
+.showcase-page .ico--lg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---- header ------------------------------------------------------------- */
+
+.showcase-head {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.showcase-head p {
+  margin: 0;
+}
+.showcase-head__label {
+  color: var(--text-muted);
+}
+.showcase-head__title {
+  margin: 0;
+  color: var(--text-primary);
+}
+/* Native `.t-prose` (public/styles/base.css:235-239) has no web counterpart. */
+.showcase-prose {
+  max-width: var(--prose-max);
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed);
+  color: var(--text-secondary);
+}
+
+/* ---- feed --------------------------------------------------------------- */
+
+.showcase-feed,
+.showcase-boards {
+  min-width: 0;
+}
+.showcase-skeleton {
+  min-height: 220px;
+}
+.showcase-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ---- boards ------------------------------------------------------------- */
+
+.showcase-board {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding-top: 16px;
+}
+.showcase-board + .showcase-board {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.showcase-board__head,
+.showcase-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  min-width: 0;
+}
+.showcase-board__head h2,
+.showcase-group__head h3 {
+  margin: 0;
+}
+.showcase-group {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+  min-width: 0;
+}
+
+/* ---- cards (portal.css:744-757) ----------------------------------------- */
+
+.showcase-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+.showcase-card:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .showcase-card:hover {
+    border-color: var(--accent-ring);
+    box-shadow: var(--e2);
+    transform: translateY(-2px);
+  }
+}
+
+.showcase-card__cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--bg-sunken);
+}
+.showcase-card__cover--empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-faint);
+}
+/* Deliberate scale-up: native's 18px glyph reads as a stray mark inside a
+   240×150 cover. At 28px the empty cover is a designed placeholder. */
+.showcase-card__cover--empty .ico--lg {
+  width: 28px;
+  height: 28px;
+  opacity: 0.85;
+}
+
+.showcase-card__body {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px 0;
+}
+.showcase-card__body p {
+  margin: 0;
+}
+.showcase-card__source {
+  font-family: var(--font-role-ui);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-snug);
+  color: var(--accent);
+}
+.showcase-card__title {
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.showcase-card__pen {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+
+.showcase-card__action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding: 16px 20px 20px;
+  font-family: var(--font-role-ui);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-snug);
+  color: var(--accent);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+}
+button.showcase-card__action {
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+button.showcase-card__action:hover {
+  background: var(--accent-soft);
+}
+/* The card clips its overflow, so the action's ring must sit inside it. */
+button.showcase-card__action:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: -3px;
+}
+
+/* ---- lightbox (NOTES §11.12) --------------------------------------------
+   The frozen modal kind, full-bleed geometry. Two classes beat the global
+   `.lightbox` block in console-support.css, which is imported after this file,
+   so this page never depends on another route's stylesheet. */
+
+@keyframes showcase-lightbox-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes showcase-lightbox-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.overlay-modal.showcase-lightbox {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s3);
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: var(--s5);
+  background: var(--surface-inverse);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: showcase-lightbox-in var(--dur-2) ease-out both;
+}
+.overlay-modal.showcase-lightbox[data-closing='true'] {
+  animation: showcase-lightbox-out var(--dur-2) ease-in both;
+}
+.showcase-lightbox > header {
+  align-items: center;
+  gap: var(--s2);
+  padding: 0;
+  background: transparent;
+  border-bottom: 0;
+  color: var(--text-on-inverse);
+}
+.showcase-lightbox > header h2 {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  line-height: 1.6;
+  color: var(--text-on-inverse);
+  overflow-wrap: anywhere;
+}
+.showcase-lightbox > header .t-label {
+  color: var(--text-on-inverse);
+  opacity: 0.72;
+}
+.showcase-lightbox > header button[aria-label='关闭'] {
+  flex: none;
+  color: var(--text-on-inverse);
+  background: color-mix(in srgb, var(--text-on-inverse) 14%, transparent);
+  border-radius: var(--r-full);
+}
+.showcase-lightbox > header button[aria-label='关闭']:hover {
+  background: color-mix(in srgb, var(--text-on-inverse) 26%, transparent);
+}
+.showcase-lightbox > div {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.showcase-lightbox > footer {
+  justify-content: flex-end;
+  padding: 0;
+  background: transparent;
+  border-top: 0;
+}
+.showcase-lightbox .lightbox__stage {
+  position: absolute;
+  inset: 0;
+}
+/* Absolute + inset:0 + margin:auto is the native geometry (components.css:1130).
+   An in-flow grid item would resolve max-height:100% against an auto-sized
+   implicit row, i.e. as `none`, and a wide photo would overflow the stage. */
+.showcase-lightbox .lightbox__img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  object-fit: contain;
+  border-radius: var(--r-md);
+}
+.showcase-lightbox .lightbox__missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s6);
+  color: var(--text-on-inverse);
+  font-size: var(--fs-secondary);
+  text-align: center;
+}
+.showcase-lightbox .lightbox__missing-icon {
+  width: 28px;
+  height: 28px;
+  opacity: 0.7;
+}
+
+/* ---- motion + narrow screens -------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase-card,
+  .overlay-modal.showcase-lightbox {
+    transition: none;
+    animation: none;
+  }
+}
+[data-motion='reduced'] .showcase-card,
+[data-motion='reduced'] .overlay-modal.showcase-lightbox {
+  transition: none;
+  animation: none;
+}
+
+@media (max-width: 768px) {
+  .showcase-page {
+    gap: 20px;
+    padding-block: 4px 32px;
+  }
+  .showcase-grid {
+    gap: 16px;
+  }
+  .showcase-card__body {
+    padding: 14px 16px 0;
+  }
+  .showcase-card__action {
+    padding: 14px 16px 16px;
+  }
+  .overlay-modal.showcase-lightbox {
+    padding: var(--s4);
+  }
+}
+@media (max-width: 540px) {
+  .showcase-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -76,6 +76,7 @@ __pycache__/
 # Next sibling app (web/) build outputs and generated files. The release
 # packager builds web/release/web-runtime.tar.gz on demand; it is never source.
 web/.next/
+web/.next-*/
 web/out/
 web/release/
 web/.turbo/

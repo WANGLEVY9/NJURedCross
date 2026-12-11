@@ -1,0 +1,507 @@
+/* Console materials domain: shell, overview, stock ledger and the borrowing queue.
+
+   S1 (shell-stock) owns this file and writes its own rules here. The two sibling
+   sheets below belong to S2 (applications) and S3 (flows-subroutes); they are
+   imported here so globals.css stays untouched and every slice keeps disjoint
+   ownership. The public materials plaza is styles/materials.css and is not owned
+   here. Shell geometry lives in console.css. */
+@import './console-materials-applications.css';
+@import './console-materials-flows.css';
+
+/* --------------------------------------------------------------------------
+   壳 + tab 容器 —— materials-preview.js:620-678、:1269-1302
+   -------------------------------------------------------------------------- */
+
+/* 原生 .material-services 的 margin-bottom 由这里的 grid gap 承担，
+   两者相加会翻倍；nav 只保留 padding-bottom 与分隔线。 */
+.mt-shell {
+  display: grid;
+  align-content: start;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.mt-body {
+  min-width: 0;
+}
+
+.mt-panels {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.mt-panel {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   物资服务导航 —— material-services.css:2-8
+   -------------------------------------------------------------------------- */
+
+.mt-services {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+
+.mt-services__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+  text-decoration: none;
+  transition: background-color var(--dur-1), color var(--dur-1);
+}
+
+a.mt-services__item:hover {
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+
+.mt-services__item.is-active,
+a.mt-services__item.is-active:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: var(--fw-semibold);
+}
+
+.mt-services__item.is-disabled {
+  color: var(--text-muted);
+}
+
+.mt-services__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.mt-services__hint {
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-size: var(--fs-caption);
+}
+
+/* --------------------------------------------------------------------------
+   概览 —— material-services.css:221-237
+   双命名（mt-* 与 material-*）写在同一条选择器组里，值只有一份。
+   -------------------------------------------------------------------------- */
+
+.mt-summary,
+.material-dashboard-summary {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.mt-action-card {
+  display: grid;
+  min-width: 0;
+}
+
+.material-action-card {
+  gap: var(--s2);
+  min-height: 110px;
+  padding: 14px 18px;
+  border-top: 3px solid var(--accent);
+  border-radius: 14px;
+}
+
+.material-action-card [data-slot='metric-value'] {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.material-action-card.is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mt-stock-summary,
+.material-stock-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.mt-stock-data,
+.material-stock-data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 0;
+}
+
+.mt-stock-data > div,
+.material-stock-data > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.mt-stock-data dt,
+.material-stock-data dt {
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+}
+
+.mt-stock-data dd,
+.material-stock-data dd {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.mt-stock-data b,
+.material-stock-data b {
+  font-size: 1.25rem;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-stock-meta,
+.material-stock-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.mt-low-stock,
+.material-low-stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--warning);
+  border-radius: 10px;
+  background: var(--warning-soft);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mt-low-stock__value,
+.material-low-stock__value {
+  font-weight: var(--fw-semibold);
+  color: var(--warning);
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-low-stock.is-active,
+.material-low-stock.is-active {
+  outline: 2px solid var(--warning);
+  outline-offset: 2px;
+}
+
+.mt-low-stock:focus-visible,
+.material-low-stock:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   域内小件 —— primitives.js:794-880（barTrack / impact / receipt / copyableCode）
+   -------------------------------------------------------------------------- */
+
+.mt-bar {
+  display: flex;
+  height: 6px;
+  border-radius: var(--r-full);
+  overflow: hidden;
+  background: var(--skeleton-base);
+}
+
+.mt-bar__piece {
+  width: var(--w, 0%);
+  height: 100%;
+  background: var(--c, var(--accent));
+  transition: width var(--dur-4) var(--ease-out);
+}
+
+.mt-impact {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--fs-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-impact__from,
+.mt-impact__to {
+  font-family: var(--font-mono);
+}
+
+.mt-impact__from {
+  color: var(--text-muted);
+}
+
+.mt-impact__to {
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+
+.mt-impact__arrow {
+  flex: none;
+  color: var(--accent);
+}
+
+.mt-code-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.mt-code {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mt-code > code {
+  overflow-wrap: anywhere;
+}
+
+.mt-code:hover > code {
+  color: var(--accent);
+}
+
+.mt-code:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+
+.mt-receipt {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s5);
+  border: 1px solid color-mix(in srgb, var(--success) 26%, transparent);
+  border-radius: var(--r-lg);
+  background: var(--success-soft);
+}
+
+.mt-receipt__rows {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.mt-receipt__row {
+  display: flex;
+  gap: var(--s4);
+  font-size: var(--fs-secondary);
+}
+
+.mt-receipt__row dt {
+  flex: none;
+  width: 88px;
+  color: var(--text-muted);
+}
+
+.mt-receipt__row dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+/* --------------------------------------------------------------------------
+   库存台账 —— material-services.css:251-257、materials-preview.js:939-989
+   -------------------------------------------------------------------------- */
+
+.mt-stock {
+  min-width: 0;
+}
+
+/* 原生 .material-list-head 的 18px 20px 0 内边距是面板内衬；React 的 DataTable
+   自带边框容器、外面没有 panel，保留内衬会让标题与表格左缘错位。 */
+.mt-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mt-stock [data-slot='table-toolbar'] {
+  align-items: flex-end;
+}
+
+.mt-stock [data-slot='table-toolbar'] > [data-slot='field'] {
+  min-width: 155px;
+}
+
+/* --------------------------------------------------------------------------
+   资产 inspector —— materials-preview.js:685-773
+   -------------------------------------------------------------------------- */
+
+.mt-inspector {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* console.css 的 .inspector__foot 是 flex 行（原生是 grid），
+   不占满整行时 block 按钮无法撑开。 */
+.mt-inspector-foot {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.mt-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.mt-qr {
+  width: 168px;
+  height: 168px;
+  padding: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+}
+
+.mt-qr--sm {
+  flex: none;
+  width: 116px;
+  height: 116px;
+}
+
+/* --------------------------------------------------------------------------
+   抽屉 —— 宽度由 TSX 的 width prop 经 OverlayHost 写成内联 --drawer-w，
+   内联自定义属性优先于样式表，所以这里只约束内容、不声明宽度，
+   也不触碰 ≤720px 时 base.css 的底部 sheet 几何。
+   -------------------------------------------------------------------------- */
+
+.mt-stock-drawer {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   响应式 —— material-services.css:263-284
+   -------------------------------------------------------------------------- */
+
+/* 原生 1000px：这一档由条带自身内容宽度决定（导航仍占位），与壳层断点无关。 */
+@media (max-width: 1000px) {
+  .mt-stock-meta,
+  .material-stock-meta {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .mt-low-stock,
+  .material-low-stock {
+    margin-left: auto;
+  }
+}
+
+/* 720px 是 MetricRow 自带 max-sheet:grid-cols-1 的阈值；原生在手机上排两列，
+   所以在同一阈值上把冻结原语的单列改回两列。 */
+@media (max-width: 720px) {
+  .mt-summary [data-slot='metric-row'],
+  .material-dashboard-summary [data-slot='metric-row'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .material-action-card {
+    min-height: 92px;
+    padding: 12px 14px;
+  }
+
+  .material-action-card > div:has([data-slot='status']) {
+    display: none;
+  }
+
+  .mt-stock-summary,
+  .material-stock-summary {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .mt-stock-data,
+  .material-stock-data {
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .mt-stock-data > div,
+  .material-stock-data > div {
+    gap: 6px;
+  }
+
+  .mt-low-stock,
+  .material-low-stock {
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    margin-left: 0;
+  }
+
+  .mt-stock-meta,
+  .material-stock-meta {
+    order: 0;
+  }
+}
+
+/* 原生 600px：四个服务项在窄屏排成 2×2，而不是继续 flex 换行。 */
+@media (max-width: 600px) {
+  .mt-services {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s1);
+  }
+
+  .mt-services__item {
+    gap: 6px;
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--s2);
+    font-size: var(--fs-secondary);
+  }
+
+  .mt-services__hint {
+    padding: 2px var(--s1);
+    font-size: var(--fs-caption);
+  }
+}
+
+@media (max-width: 400px) {
+  .mt-summary [data-slot='metric-row'],
+  .material-dashboard-summary [data-slot='metric-row'] {
+    gap: var(--s2);
+  }
+
+  .material-action-card {
+    min-height: 86px;
+    padding: 10px 14px;
+  }
+
+  .material-action-card [data-slot='metric-value'] {
+    font-size: 1.75rem;
+  }
+}

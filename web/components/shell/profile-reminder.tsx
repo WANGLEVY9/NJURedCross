@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { missingProfileFields } from '../../../public/app/shared/profile-completeness.js';
+import { missingProfileFields } from '@njuredcross/shared/profile-completeness';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { getSessionState, onSessionChange, request } from '@/lib/api';
@@ -36,7 +36,7 @@ export function ProfileReminder() {
       const readonly = payload.profileMapping?.readonly;
       const source = payload.account ?? {};
       const account = readonly && Object.hasOwn(readonly, 'firstAid') ? { ...source, certificate: readonly.firstAid } : source;
-      const missing = missingProfileFields(account) as string[];
+      const missing = missingProfileFields(account);
       setReminder(missing.length ? { kind: 'missing', missing } : null);
     } catch {
       if (ticket === sequence.current && getSessionState().authenticated) setReminder({ kind: 'failed' });

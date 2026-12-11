@@ -22,9 +22,7 @@ import {
 import { donutChart } from '../../ui/chart.js';
 import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
-
-const PROGRAM_LABEL = { birthday: '生日祝福', morning: '早安晚安' };
-const FREQUENCY_LABEL = { once: '只参加一次', weekly: '按周期接收' };
+import { FREQUENCY_LABEL, PROGRAM_LABEL } from '../../shared/warmth-console.js';
 
 function openInterestDrawer(interest, { onDone }) {
   const drawer = openDrawer({

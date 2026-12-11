@@ -36,12 +36,29 @@ export function portalSection(path: string): string | null {
   return null;
 }
 
-export const MIGRATED_ROUTES: ReadonlySet<string> = new Set(['/']);
+export const MIGRATED_ROUTES: ReadonlySet<string> = new Set([
+  '/',
+  '/events',
+  '/outreach',
+  '/materials',
+  '/community',
+  '/warmth',
+  '/morning',
+  '/morning/plaza',
+  '/morning/invite-feedback',
+  '/tasks',
+  '/showcase',
+  '/reimbursements',
+]);
+
+/** `/morning/plaza/[cardId]` is the only dynamic portal route, and it has no children. */
+const MIGRATED_DYNAMIC = /^\/morning\/plaza\/[^/]+$/;
 
 /** Accepts a full href: query and hash never decide whether a route migrated. */
 export function isMigrated(href: string): boolean {
   if (!href.startsWith('/')) return false;
-  return MIGRATED_ROUTES.has(href.split('?')[0].split('#')[0]);
+  const path = href.split('?')[0].split('#')[0];
+  return MIGRATED_ROUTES.has(path) || MIGRATED_DYNAMIC.test(path);
 }
 
 /**
@@ -103,13 +120,20 @@ export const PORTAL_BRAND = {
  * Read projections warmed on pointerenter/focus. Module warming is Next's own
  * <Link> prefetch for migrated routes; unmigrated routes are skipped because the
  * native shell warms its modules after the full document load.
+ *
+ * The native table (public/app/portal/shell.js:27-34) warms three endpoints the
+ * pages never read: /community asked for the console-only community overview,
+ * and the outreach and materials hubs are compile-time constants with no request
+ * at all. Warming them costs a round trip and, for /community, a 403 for signed
+ * out visitors. Each entry here is the request that route actually makes first.
  */
 export const PORTAL_PREFETCH: Readonly<Record<string, readonly string[]>> = {
   '/': ['/api/public/overview'],
   '/events': ['/api/public/events'],
-  '/outreach': ['/api/public/showcase'],
-  '/community': ['/api/community/overview'],
-  '/materials': ['/api/public/materials/catalog'],
+  '/outreach': [],
+  '/community': ['/api/public/warmth/capabilities'],
+  '/warmth': ['/api/public/warmth/capabilities'],
+  '/materials': [],
   '/me': ['/api/portal/workflow/me', '/api/auth/account'],
 };
 

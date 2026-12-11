@@ -24,38 +24,19 @@ import { donutChart } from '../../ui/chart.js';
 import { BIRTHDAY_MONTH_OPTIONS, birthdayDayOptions, bindBirthdayMonthDay, BIRTHDAY_CAMPUS_CHOICES, BIRTHDAY_CALENDAR_OPTIONS, BIRTHDAY_CALENDAR_HINT, birthdayLabel } from '../../portal/warmth-options.js';
 import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
+import {
+  ACTIVE_ENROLLMENT_STATUSES,
+  FREQUENCY_LABEL,
+  PROGRAM_LABEL,
+  SUBMISSION_REVIEW_ORDER,
+  SUBMISSION_STATS_FIELD_BY_VIEW,
+  SUBMISSION_VIEW_BY_STATUS,
+  adjustSubmissionStats,
+  submissionReviewRank,
+  submissionViewOf,
+} from '../../shared/warmth-console.js';
 
-const PROGRAM_LABEL = { birthday: '生日祝福', morning: '早安晚安' };
-const FREQUENCY_LABEL = { once: '只参加一次', weekly: '按周期接收' };
-/** 仍然生效的登记状态（与公众端 isActiveEnrollmentStatus 一致）。 */
-const ACTIVE_ENROLLMENT_STATUSES = ['待人工确认', '已确认'];
 const SUBMISSION_STATUS_APPROVED = '已通过';
-
-/** Review-queue order: items that still need a human decision come first, closed ones sink. */
-const SUBMISSION_REVIEW_ORDER = { 待审核: 0, 需修改: 1, 已拒绝: 2 };
-function submissionReviewRank(status) {
-  return SUBMISSION_REVIEW_ORDER[status] ?? 4;
-}
-
-/** 每份稿件只能落在一个视图：按状态唯一映射；未识别的历史状态归入「待处理」。 */
-const SUBMISSION_VIEW_BY_STATUS = { 待审核: 'active', 需修改: 'revision', 已通过: 'approved', 已拒绝: 'rejected' };
-function submissionViewOf(row) {
-  return SUBMISSION_VIEW_BY_STATUS[String(row?.status || '')] || 'active';
-}
-const SUBMISSION_STATS_FIELD_BY_VIEW = {
-  active: 'pending',
-  revision: 'returned',
-  approved: 'approved',
-  rejected: 'rejected',
-};
-function adjustSubmissionStats(stats, previousStatus, nextStatus) {
-  const next = { ...(stats || {}) };
-  const previousField = SUBMISSION_STATS_FIELD_BY_VIEW[SUBMISSION_VIEW_BY_STATUS[previousStatus]];
-  const nextField = SUBMISSION_STATS_FIELD_BY_VIEW[SUBMISSION_VIEW_BY_STATUS[nextStatus]];
-  if (previousField) next[previousField] = Math.max(0, Number(next[previousField] || 0) - 1);
-  if (nextField) next[nextField] = Number(next[nextField] || 0) + 1;
-  return next;
-}
 
 function openMemberDrawer(ref, { onDone } = {}) {
   let submitting = false;

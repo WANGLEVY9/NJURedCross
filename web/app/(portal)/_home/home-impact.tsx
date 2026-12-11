@@ -10,7 +10,6 @@
  */
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { request } from '@/lib/api';
-import { timeBrowserPhase } from '@/lib/telemetry';
 import { activityPresentation, type PublicEvent } from '@njuredcross/shared/activity-presentation';
 
 const LABELS = ['正在开放报名的活动', '剩余名额', '累计报名人次', '可借用物资品类'];
@@ -35,21 +34,19 @@ function figureText(value: unknown): string {
 
 export function HomeImpact() {
   const catalog = useAsyncRegion<number>({
-    load: () =>
-      timeBrowserPhase('/', 'api', async () => {
-        const payload = await request<EventsPayload>('/api/public/events');
-        const { blood, ordinary } = activityPresentation(payload.events.filter((event) => event.status === '报名中'));
-        // Every blood shift collapses into one entry, however many are open.
-        return ordinary.length + (blood.length ? 1 : 0);
-      }),
+    load: async () => {
+      const payload = await request<EventsPayload>('/api/public/events');
+      const { blood, ordinary } = activityPresentation(payload.events.filter((event) => event.status === '报名中'));
+      // Every blood shift collapses into one entry, however many are open.
+      return ordinary.length + (blood.length ? 1 : 0);
+    },
   });
   const overview = useAsyncRegion<OverviewStats>({
-    load: () =>
-      timeBrowserPhase('/', 'api', async () => {
-        const payload = await request<OverviewPayload>('/api/public/overview');
-        if (!payload?.stats) throw new Error('参与概览响应缺少统计数据');
-        return payload.stats;
-      }),
+    load: async () => {
+      const payload = await request<OverviewPayload>('/api/public/overview');
+      if (!payload?.stats) throw new Error('参与概览响应缺少统计数据');
+      return payload.stats;
+    },
   });
 
   const catalogDone = catalog.started && !catalog.loading;

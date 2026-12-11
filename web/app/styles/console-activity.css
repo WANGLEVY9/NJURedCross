@@ -1,0 +1,374 @@
+/* Console activity domain: the activity list, the unified registration workspace,
+   the calendar, hours review and the special-activity registries.
+
+   Owned by the activity implementer. The import in globals.css is pre-wired, so
+   this file never requires an edit to that shared stylesheet. Shell geometry
+   (rail, topbar, canvas) lives in console.css; shared primitives in components/ui
+   already carry focus, overlay and table behaviour — do not redeclare them.
+
+   First wave landed here: /console/calendar and /console/volunteers.
+   Rules are deliberately NOT wrapped in @layer (page CSS must win over the
+   layered component utilities), and every colour/length comes from tokens.css or
+   themes.css so all five console themes (porcelain, blueprint, botanic, atelier,
+   archive) stay correct. No inline style attributes are produced by these pages:
+   dynamic geometry travels as CSS custom properties written through CSSOM. */
+
+/* Native admin.css:329. Missing from the shared console layer; only the activity
+   pages use it today, so it is declared here rather than in console.css. */
+.wspad--wide { max-width: none; }
+
+/* ==========================================================================
+   Activity calendar — port of admin.css:3006-3074
+   ========================================================================== */
+
+.activity-calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  flex-wrap: wrap;
+  padding: var(--s4) var(--s5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+}
+.activity-calendar-title { margin: 0; font-size: var(--fs-h2); font-weight: var(--fw-semibold); }
+.activity-calendar-toolbar [aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  border-color: var(--accent);
+}
+.activity-calendar-filters { align-items: center; gap: var(--s4); }
+.activity-calendar-filters [data-slot='field'] { min-width: 210px; max-width: 300px; margin: 0; }
+
+.activity-calendar-board {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  overflow: hidden;
+}
+.activity-calendar-scroll { overflow: auto; }
+.activity-calendar-weekdays,
+.activity-calendar-dates { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.activity-calendar-weekdays,
+.activity-calendar-grid { min-width: 770px; }
+.activity-calendar-grid--spanning { display: block; }
+.activity-calendar-weekdays { background: var(--surface-muted); border-bottom: 1px solid var(--border); }
+.activity-calendar-weekdays span {
+  padding: var(--s3) var(--s3);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+}
+/* Weekend columns carry the accent, as native does (native hardcoded #a34846). */
+.activity-calendar-weekdays span:nth-last-child(-n + 2) { color: var(--accent); }
+
+.activity-calendar-week {
+  border-bottom: 1px solid var(--border);
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(100% / 7 - 1px),
+    var(--border) calc(100% / 7 - 1px),
+    var(--border) calc(100% / 7)
+  );
+}
+.activity-calendar-week:last-child { border-bottom: 0; }
+
+.activity-calendar-date-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s2) var(--s2) var(--s1);
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+.activity-calendar-date-heading time {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-weight: var(--fw-semibold);
+}
+.calendar-date-today time { background: var(--accent); color: var(--text-on-accent); border-radius: var(--r-full); }
+.calendar-date-outside { opacity: 0.5; }
+
+/* 1px implicit rows + 4px row gap: an item's height is expressed as a row span,
+   which is what useCalendarPacking measures (rows = min(32, ceil((h + 4) / 5))). */
+.activity-calendar-events {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: 1px;
+  grid-auto-flow: row dense;
+  gap: 4px 0;
+  align-content: start;
+  min-height: 100px;
+  padding: 3px 0 var(--s2);
+}
+.activity-calendar-events .activity-calendar-single-days,
+.activity-calendar-events .activity-calendar-day { display: contents; }
+.activity-calendar-events .activity-calendar-card,
+.activity-calendar-events .activity-calendar-more,
+.activity-calendar-events .activity-calendar-day__empty {
+  align-self: start;
+  grid-row-end: span 24;
+  margin: 0 var(--s2);
+}
+
+.activity-calendar-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 52px;
+  min-height: 52px;
+  padding: 7px 9px;
+  gap: 3px;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--category-label-bg, var(--surface-muted));
+  color: var(--category-label-ink, var(--text-secondary));
+  border-radius: var(--r-md);
+  border-left: 3px solid var(--category-label-ink, var(--text-secondary));
+  text-decoration: none;
+  transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+.activity-calendar-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-e2); }
+.activity-calendar-card:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.activity-calendar-card strong {
+  display: block;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-bold);
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.activity-calendar-card__meta {
+  display: block;
+  font-size: var(--fs-caption);
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  opacity: 0.85;
+}
+.activity-calendar-day__empty {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  padding: var(--s5) 0;
+  text-align: center;
+}
+
+.activity-calendar-legend { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.activity-calendar-legend__item {
+  border-radius: var(--r-sm);
+  padding: 5px var(--s2);
+  font-size: var(--fs-caption);
+  background: var(--category-label-bg, var(--surface-muted));
+  color: var(--category-label-ink, var(--text-secondary));
+}
+.activity-calendar-skeleton { min-height: 420px; }
+
+/* Column placement. `display: contents` on the day section means each child must
+   carry its own start column (native copies the class onto every child). */
+.calendar-start-1 { grid-column-start: 1; }
+.calendar-start-2 { grid-column-start: 2; }
+.calendar-start-3 { grid-column-start: 3; }
+.calendar-start-4 { grid-column-start: 4; }
+.calendar-start-5 { grid-column-start: 5; }
+.calendar-start-6 { grid-column-start: 6; }
+.calendar-start-7 { grid-column-start: 7; }
+.calendar-length-1 { grid-column-end: span 1; }
+.calendar-length-2 { grid-column-end: span 2; }
+.calendar-length-3 { grid-column-end: span 3; }
+.calendar-length-4 { grid-column-end: span 4; }
+.calendar-length-5 { grid-column-end: span 5; }
+.calendar-length-6 { grid-column-end: span 6; }
+.calendar-length-7 { grid-column-end: span 7; }
+
+/* Measured row spans — written by useCalendarPacking, never inline. */
+.activity-calendar-events .calendar-rows-1 { grid-row-end: span 1; }
+.activity-calendar-events .calendar-rows-2 { grid-row-end: span 2; }
+.activity-calendar-events .calendar-rows-3 { grid-row-end: span 3; }
+.activity-calendar-events .calendar-rows-4 { grid-row-end: span 4; }
+.activity-calendar-events .calendar-rows-5 { grid-row-end: span 5; }
+.activity-calendar-events .calendar-rows-6 { grid-row-end: span 6; }
+.activity-calendar-events .calendar-rows-7 { grid-row-end: span 7; }
+.activity-calendar-events .calendar-rows-8 { grid-row-end: span 8; }
+.activity-calendar-events .calendar-rows-9 { grid-row-end: span 9; }
+.activity-calendar-events .calendar-rows-10 { grid-row-end: span 10; }
+.activity-calendar-events .calendar-rows-11 { grid-row-end: span 11; }
+.activity-calendar-events .calendar-rows-12 { grid-row-end: span 12; }
+.activity-calendar-events .calendar-rows-13 { grid-row-end: span 13; }
+.activity-calendar-events .calendar-rows-14 { grid-row-end: span 14; }
+.activity-calendar-events .calendar-rows-15 { grid-row-end: span 15; }
+.activity-calendar-events .calendar-rows-16 { grid-row-end: span 16; }
+.activity-calendar-events .calendar-rows-17 { grid-row-end: span 17; }
+.activity-calendar-events .calendar-rows-18 { grid-row-end: span 18; }
+.activity-calendar-events .calendar-rows-19 { grid-row-end: span 19; }
+.activity-calendar-events .calendar-rows-20 { grid-row-end: span 20; }
+.activity-calendar-events .calendar-rows-21 { grid-row-end: span 21; }
+.activity-calendar-events .calendar-rows-22 { grid-row-end: span 22; }
+.activity-calendar-events .calendar-rows-23 { grid-row-end: span 23; }
+.activity-calendar-events .calendar-rows-24 { grid-row-end: span 24; }
+.activity-calendar-events .calendar-rows-25 { grid-row-end: span 25; }
+.activity-calendar-events .calendar-rows-26 { grid-row-end: span 26; }
+.activity-calendar-events .calendar-rows-27 { grid-row-end: span 27; }
+.activity-calendar-events .calendar-rows-28 { grid-row-end: span 28; }
+.activity-calendar-events .calendar-rows-29 { grid-row-end: span 29; }
+.activity-calendar-events .calendar-rows-30 { grid-row-end: span 30; }
+.activity-calendar-events .calendar-rows-31 { grid-row-end: span 31; }
+.activity-calendar-events .calendar-rows-32 { grid-row-end: span 32; }
+
+/* ==========================================================================
+   Service-record board — port of admin.css:346-364, 515-521, 558-578, 1135-1136
+   and components.css:1412, 1430-1460, 1482-1484
+   ========================================================================== */
+
+.console-project-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding-bottom: var(--s4);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--s5);
+}
+.console-project-tabs a[aria-current='page'] { color: var(--accent); background: var(--accent-soft); }
+
+/* Workspace regions: structure by typography and a rule, not nested cards. */
+.wsregion { display: grid; gap: var(--s4); min-width: 0; }
+.wsregion__head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s4);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+.wsregion__heading { flex: 1 1 auto; min-width: 0; display: grid; gap: var(--s1); }
+.wsregion__body { min-width: 0; }
+.wsregion--dense { gap: var(--s3); }
+
+.wscols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--s8);
+  align-items: start;
+  min-width: 0;
+}
+
+.activity-approval-row { padding-bottom: var(--s3); border-bottom: 1px solid var(--border); }
+.activity-approval-row:last-child { padding-bottom: 0; border-bottom: 0; }
+
+/* Chain / funnel view for the volunteer pipeline. */
+.chain { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--s1); align-items: stretch; }
+.chain__node {
+  position: relative;
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  transition: border-color var(--dur-2) var(--ease-out);
+}
+.chain__node:hover { border-color: var(--border-hover); }
+.chain__node[data-gap='true'] {
+  border-color: color-mix(in srgb, var(--warning) 38%, transparent);
+  background: var(--warning-soft);
+}
+.chain__arrow {
+  position: absolute;
+  right: -11px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  color: var(--text-faint);
+  background: var(--bg-base);
+  padding: 2px 0;
+}
+
+/* Definition list — label / value pairs. */
+.dl { display: grid; gap: var(--s3); }
+.dl__row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.dl__row dd { margin: 0; min-width: 0; word-break: break-word; }
+
+/* Ranked bars. --w / --c are written through CSSOM (useCssVars), never inline. */
+.rank { display: grid; gap: var(--s1); }
+.rank__row {
+  display: grid;
+  grid-template-columns: minmax(80px, 150px) minmax(0, 1fr) 56px;
+  gap: var(--s3);
+  align-items: center;
+  padding: var(--s2);
+  border-radius: var(--r-sm);
+  text-align: left;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.rank__row:hover { background: var(--surface-raised); }
+.rank__label { min-width: 0; }
+.rank__track { height: 8px; border-radius: var(--r-full); background: var(--skeleton-base); overflow: hidden; }
+.rank__fill {
+  display: block;
+  height: 100%;
+  width: var(--w, 0%);
+  border-radius: var(--r-full);
+  background: var(--c, var(--accent));
+  transition: width var(--dur-5) var(--ease-out);
+}
+.rank__value { text-align: right; color: var(--text-primary); }
+.rank__row:hover .rank__fill { filter: brightness(1.12); }
+
+/* Donut. Geometry is SVG presentation attributes, so no style attribute exists. */
+.donut { display: flex; align-items: center; gap: var(--s6); flex-wrap: wrap; }
+.donut__figure { position: relative; display: grid; place-items: center; flex: none; }
+.donut__center {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.donut__legend { display: grid; gap: var(--s2); min-width: 160px; flex: 1; }
+.donut circle { transition: stroke-width var(--dur-2) var(--ease-out), stroke-dasharray var(--dur-5) var(--ease-out); cursor: pointer; }
+.activity-legend-swatch { width: 8px; height: 8px; border-radius: 2px; background: var(--swatch, var(--accent)); flex: none; }
+
+/* ==========================================================================
+   Responsive — console breakpoints only (960px MOBILE_QUERY, 1240px INSPECTOR_QUERY)
+   ========================================================================== */
+
+@media (max-width: 1240px) {
+  .wscols { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 960px) {
+  .activity-calendar-toolbar { padding: var(--s3); gap: var(--s3); }
+  .activity-calendar-title { order: -1; width: 100%; font-size: var(--fs-h3); }
+  .activity-calendar-filters { align-items: flex-start; gap: var(--s3); }
+  .activity-calendar-filters [data-slot='field'] { max-width: none; }
+  /* The chain reads top-to-bottom once the five columns stop fitting. */
+  .chain { grid-auto-flow: row; }
+  .chain__arrow { right: 50%; top: auto; bottom: -11px; transform: translate(50%, 0) rotate(90deg); }
+  .donut { gap: var(--s4); }
+  .rank__row { grid-template-columns: minmax(72px, 110px) minmax(0, 1fr) 52px; gap: var(--s2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-calendar-card,
+  .chain__node,
+  .rank__row,
+  .rank__fill,
+  .donut circle { transition: none; }
+  .activity-calendar-card:hover { transform: none; }
+}
+
+@media (forced-colors: active) {
+  .activity-calendar-card,
+  .activity-calendar-legend__item,
+  .chain__node,
+  .activity-calendar-board,
+  .activity-calendar-toolbar { border: 1px solid CanvasText; }
+  .activity-calendar-card { border-left-width: 3px; }
+  .calendar-date-today time { border: 1px solid CanvasText; }
+  .rank__track { border: 1px solid CanvasText; }
+}

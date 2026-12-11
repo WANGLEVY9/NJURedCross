@@ -22,8 +22,7 @@ export function HomeView() {
   // The showcase service is independent of the participation statistics and
   // fails silently: the configured homepage stays usable without it.
   const showcase = useAsyncRegion<ShowcaseItem[]>({
-    load: () =>
-      timeBrowserPhase('/', 'api', async () => flattenShowcase(await request<ShowcasePayload>('/api/public/showcase'))),
+    load: async () => flattenShowcase(await request<ShowcasePayload>('/api/public/showcase')),
   });
   const [model, setModel] = useState(() => deriveHomeModel([]));
 

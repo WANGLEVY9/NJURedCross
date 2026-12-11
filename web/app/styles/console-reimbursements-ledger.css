@@ -1,0 +1,155 @@
+/* Console 报销台账 (`/console/reimbursements/ledger`), ported from
+   public/app/console/pages/reimbursement-ledger.js.
+
+   Owned by the ledger implementer. The import in globals.css is pre-wired.
+   Selectors are namespaced `.rb-ledger` so the queue, finance and summary
+   stylesheets cannot collide. Every colour is a theme token so all five console
+   palettes work. Not wrapped in @layer. */
+
+.rb-ledger {
+  min-width: 0;
+}
+
+/* ---- Tab strip (shared FINANCE_TABS, native financeNavigation('records')) -- */
+
+.rb-ledger .rb-ledger__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--border);
+}
+
+.rb-ledger .rb-ledger__tab {
+  padding: var(--s2) var(--s3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rb-ledger .rb-ledger__tab:hover {
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+
+.rb-ledger .rb-ledger__tab[data-active='true'] {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.rb-ledger .rb-ledger__tab:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Filter panel (native formgrid + 刷新台账) ---------------------------- */
+
+.rb-ledger .rb-ledger__panel {
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__filters > * {
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__search {
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+/* ---- Audit table --------------------------------------------------------- */
+
+.rb-ledger .rb-ledger__table {
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__table [data-label='操作'] {
+  min-width: 9rem;
+}
+
+.rb-ledger .rb-ledger__action {
+  display: grid;
+  justify-items: end;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__retain {
+  white-space: nowrap;
+}
+
+/* ---- Export panel (native material-ledger-columns + archive) ------------- */
+
+.rb-ledger .rb-ledger__export {
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__mode {
+  max-width: 22rem;
+}
+
+.rb-ledger .rb-ledger__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--s2) var(--s4);
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__caption {
+  margin: 0;
+  max-width: 72ch;
+}
+
+.rb-ledger .rb-ledger__export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.rb-ledger .rb-ledger__feedback:empty {
+  display: none;
+}
+
+.rb-ledger .rb-ledger__archive {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+
+.rb-ledger .rb-ledger__month {
+  max-width: 16rem;
+}
+
+@media (max-width: 720px) {
+  .rb-ledger .rb-ledger__filters,
+  .rb-ledger .rb-ledger__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rb-ledger .rb-ledger__mode,
+  .rb-ledger .rb-ledger__month {
+    max-width: none;
+  }
+}

@@ -389,9 +389,11 @@
   --accent-soft: rgba(195, 31, 53, 0.09);
   --accent-ring: rgba(195, 31, 53, 0.22);
 
-  --success: hsl(var(--hue-success) 62% 32%);
+  /* Lightness is set by the AA floor against the matching -soft fill: caption
+     text on success-soft needs L<=30, on warning-soft L<=31. */
+  --success: hsl(var(--hue-success) 62% 30%);
   --success-soft: hsl(var(--hue-success) 58% 94%);
-  --warning: hsl(var(--hue-warning) 88% 34%);
+  --warning: hsl(var(--hue-warning) 88% 31%);
   --warning-soft: hsl(var(--hue-warning) 90% 94%);
   --error: hsl(var(--hue-error) 74% 43%);
   --error-soft: hsl(var(--hue-error) 84% 96%);
@@ -447,9 +449,11 @@
   --accent-soft: rgba(195, 31, 53, 0.09);
   --accent-ring: rgba(195, 31, 53, 0.22);
 
-  --success: hsl(var(--hue-success) 62% 32%);
+  /* Lightness is set by the AA floor against the matching -soft fill: caption
+     text on success-soft needs L<=30, on warning-soft L<=31. */
+  --success: hsl(var(--hue-success) 62% 30%);
   --success-soft: hsl(var(--hue-success) 58% 94%);
-  --warning: hsl(var(--hue-warning) 88% 34%);
+  --warning: hsl(var(--hue-warning) 88% 31%);
   --warning-soft: hsl(var(--hue-warning) 90% 94%);
   --error: hsl(var(--hue-error) 74% 43%);
   --error-soft: hsl(var(--hue-error) 84% 96%);
@@ -621,4 +625,11 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  .t-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .t-accent { color: var(--accent); }
 }

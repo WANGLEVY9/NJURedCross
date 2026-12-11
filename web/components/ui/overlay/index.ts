@@ -1,4 +1,5 @@
 export {
+  OVERLAY_EXIT_MS,
   attachContextMenu,
   closeMenu,
   dismissMenuEntry,

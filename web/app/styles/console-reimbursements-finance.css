@@ -1,0 +1,313 @@
+/* Console 终审财务工作台 (bare `/console/reimbursements`), ported from
+   public/app/console/pages/reimbursement-finance.js.
+
+   Owned by the finance implementer. The import in globals.css is pre-wired.
+   Selectors are namespaced `.rb-finance`. Every colour is a theme token so all
+   five console palettes work. Not wrapped in @layer. */
+
+.rb-finance {
+  min-width: 0;
+}
+
+/* ---- Tab strip (native reimbursement-finance-nav.js:3-7) ---------------- */
+
+.rb-finance .rb-finance__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--border);
+}
+
+.rb-finance .rb-finance__tab {
+  padding: var(--s2) var(--s3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__tab:hover {
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+
+.rb-finance .rb-finance__tab[data-active='true'] {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.rb-finance .rb-finance__tab:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Filters and toolbar ------------------------------------------------ */
+
+.rb-finance .rb-finance__panel {
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__filters > * {
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__toolbar {
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__totals {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-finance .rb-finance__actions {
+  align-items: center;
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+
+.rb-finance .rb-finance__selectall {
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+}
+
+.rb-finance .rb-finance__pick {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.rb-finance .rb-finance__pick:disabled {
+  cursor: not-allowed;
+}
+
+/* ---- Item / payment grid (native financeTable scroll wrapper) ----------- */
+
+.rb-finance .rb-finance__table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+}
+
+.rb-finance .rb-finance__table-scroll:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: -3px;
+}
+
+.rb-finance .rb-finance__table {
+  width: 100%;
+  min-width: 52rem;
+  border-collapse: collapse;
+  font-size: var(--fs-secondary);
+}
+
+.rb-finance .rb-finance__table th,
+.rb-finance .rb-finance__table td {
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.rb-finance .rb-finance__table thead th {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rb-finance .rb-finance__table tbody tr[data-selected='true'] td {
+  background: var(--surface-accent-soft);
+}
+
+.rb-finance .rb-finance__group th {
+  border-top: 1px solid var(--border);
+  background: var(--surface-muted);
+  text-align: left;
+}
+
+.rb-finance .rb-finance__group-label {
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+
+.rb-finance .rb-finance__pick-col {
+  width: 2.75rem;
+  text-align: center;
+}
+
+.rb-finance .rb-finance__money {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__grid {
+  min-width: 0;
+}
+
+/* ---- Activity records --------------------------------------------------- */
+
+.rb-finance .rb-finance__batches {
+  min-width: 14rem;
+}
+
+.rb-finance .rb-finance__batches > summary {
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.rb-finance .rb-finance__batch-list {
+  min-width: 0;
+  padding-top: var(--s2);
+}
+
+/* ---- Materials and request source --------------------------------------- */
+
+.rb-finance .rb-finance__source {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__files {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rb-finance .rb-finance__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__file-name {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  overflow-wrap: anywhere;
+}
+
+.rb-finance .rb-finance__history {
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__history > summary {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+
+.rb-finance .rb-finance__preview {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__preview-image {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.rb-finance.rb-finance-preview .rb-finance__preview-image {
+  max-height: 70vh;
+  object-fit: contain;
+}
+
+/* ---- Write surfaces ----------------------------------------------------- */
+
+.rb-finance .rb-finance__editor {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__expense {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.rb-finance .rb-finance__formgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__formgrid > * {
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__allocation {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+
+@media (max-width: 720px) {
+  .rb-finance .rb-finance__filters,
+  .rb-finance .rb-finance__formgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rb-finance .rb-finance__toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .rb-finance .rb-finance__table th,
+  .rb-finance .rb-finance__table td {
+    padding: var(--s2);
+  }
+}

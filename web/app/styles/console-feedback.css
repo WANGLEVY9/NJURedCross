@@ -1,0 +1,202 @@
+/* Console 问题反馈 (`/console/feedback`), ported from
+   public/app/console/pages/feedback.js.
+
+   Owned by the feedback implementer. The import in globals.css is pre-wired.
+   Shell geometry lives in console.css; shared primitives in components/ui already
+   carry focus, overlay and table behaviour — do not redeclare them. Every colour
+   is a theme token so all five console palettes and both densities work.
+   Breakpoints are the shell's two only: 1240px (inspector) and 960px (mobile). */
+
+.feedback-module {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---- Inbox toolbar (native refinement.css:124-125) ---------------------- */
+
+.feedback-inbox__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+
+.feedback-filter-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.feedback-inbox__toolbar > .t-caption {
+  margin: 0;
+}
+
+/* ---- Letter list (native refinement.css:126-142) ------------------------ */
+
+.feedback-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.feedback-item {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s4);
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+}
+
+.feedback-item:last-child {
+  border-bottom: 0;
+}
+
+.feedback-item[data-resolved='true'] {
+  border-left-color: var(--success);
+  background: color-mix(in srgb, var(--success-soft) 34%, var(--surface));
+}
+
+.feedback-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.feedback-item__head time {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.feedback-item__content {
+  margin: 0;
+  max-width: 78ch;
+  font-size: var(--fs-body);
+  line-height: 1.8;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feedback-item__activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+.feedback-item__activity > .row-2 {
+  min-width: 0;
+}
+
+.feedback-item__activity > .row-2 span:last-child {
+  overflow-wrap: anywhere;
+}
+
+.feedback-item__solution {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--success-soft);
+  color: var(--text-secondary);
+}
+
+.feedback-item__solution p {
+  margin: 0;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feedback-item__solution--original {
+  background: var(--bg-sunken);
+}
+
+.feedback-item__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+
+.feedback-item__foot > .t-caption {
+  margin: 0;
+}
+
+.feedback-item__resolve {
+  flex: none;
+}
+
+/* ---- Narrow screens (native refinement.css:144-152) ---------------------
+   Six category tabs cannot stay on one inline row at 375px, and the sliding
+   thumb is positioned from offsetLeft, so it cannot survive a wrap. Native's
+   answer is a three-column grid with the thumb suppressed and the selected tab
+   painted in accent; the same geometry keeps both filter groups legible. */
+
+@media (max-width: 960px) {
+  .feedback-metrics [data-slot='metric-row'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .feedback-metrics [data-slot='metric-row'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .feedback-inbox__toolbar {
+    align-items: flex-start;
+  }
+
+  .feedback-filter-groups {
+    display: grid;
+    width: 100%;
+    gap: var(--s2);
+  }
+
+  .feedback-filter-groups [data-slot='segmented'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .feedback-filter-groups [data-slot='segmented-thumb'] {
+    display: none;
+  }
+
+  .feedback-filter-groups [data-slot='segmented'] button[aria-selected='true'] {
+    background: var(--accent);
+    color: var(--text-on-accent);
+  }
+
+  .feedback-item {
+    padding: var(--s3);
+  }
+
+  .feedback-item__head time {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .feedback-item__foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

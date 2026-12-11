@@ -32,7 +32,7 @@ export function Badge({
       data-slot="badge"
       data-tone={tone}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-ui text-caption font-medium',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 font-ui text-caption font-medium',
         count && 'min-w-5 justify-center px-1.5 font-data tabular-nums',
         TONE[tone],
         className,
@@ -67,7 +67,7 @@ export function Chip({
       onClick={onClick}
       data-slot="chip"
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-ui text-caption transition-colors duration-150 ease-out',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 font-ui text-caption transition-colors duration-150 ease-out',
         selected ? 'border-line-accent bg-accent-soft text-accent' : 'border-line bg-surface-raised text-ink-secondary hover:border-line-hover hover:text-ink',
         className,
       )}

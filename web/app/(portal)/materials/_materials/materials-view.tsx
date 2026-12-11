@@ -1,0 +1,73 @@
+'use client';
+
+/**
+ * Materials plaza hub — port of public/app/portal/pages/materials-preview.js.
+ *
+ * The route is public and unguarded (main.js:147 carries no guard), renders a
+ * framed hero plus one row of four service cards, and issues no page-level
+ * request: the copy and the cards are compile-time constants. Session, module
+ * and resource telemetry belong to the shell, so this page only times its own
+ * derivation and first paint.
+ *
+ * The hero is the shared PlazaHero, never the home banner: it keeps one frame,
+ * gates the swap on the bytes arriving and cleans up its interval and
+ * visibilitychange listener on unmount (native drops `dispose`, defect P1).
+ */
+import { useEffect, useState } from 'react';
+import { MATERIALS_SLIDES } from '@njuredcross/shared/plaza-slides';
+import { PlazaHero } from '@/components/portal/plaza-hero';
+import { ButtonLink } from '@/components/ui/button';
+import { shellIcon } from '@/components/shell/icons';
+import { timeBrowserPhase } from '@/lib/telemetry';
+import { ServiceCards } from './service-cards';
+import { deriveServiceCards, type ServiceCard } from './services';
+
+const PlusIcon = shellIcon('plus');
+const FileIcon = shellIcon('file');
+
+export function MaterialsView() {
+  // Derived synchronously so the cards are in the very first paint — they never
+  // wait on a session or a fetch, and a missing photograph cannot hide them.
+  const [cards, setCards] = useState<ServiceCard[]>(() => deriveServiceCards());
+
+  useEffect(() => {
+    void timeBrowserPhase('/materials', 'render', () => {
+      setCards(deriveServiceCards());
+    });
+  }, []);
+
+  useEffect(() => {
+    void timeBrowserPhase(
+      '/materials',
+      'paint',
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+  }, []);
+
+  return (
+    <div className="view materials-page plaza-page plaza-surface shell-container">
+      <PlazaHero
+        slides={MATERIALS_SLIDES}
+        eyebrow="NJU RED CROSS · 物资广场"
+        ariaLabel="物资广场精选"
+        title="每一件物资，都服务一场公益"
+        motto="借用 · 归还 · 报销"
+        description={'借用和归还物资、登记活动报销，\n在这里办理活动所需的后勤事务。'}
+        actions={
+          <>
+            <ButtonLink href="/materials/borrow" variant="primary" icon={PlusIcon}>
+              申请借用
+            </ButtonLink>
+            <ButtonLink href="/materials/reimburse" variant="secondary" icon={FileIcon}>
+              办理报销
+            </ButtonLink>
+          </>
+        }
+      />
+      <ServiceCards cards={cards} />
+    </div>
+  );
+}

@@ -9,7 +9,6 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { Button } from '@/components/ui/button';
 import { Drawer, useDrawerDraft, type DraftGuard, type OverlayController } from '@/components/ui/overlay';
 import { request } from '@/lib/api';
-import { timeBrowserPhase } from '@/lib/telemetry';
 
 const SUCCESS_FALLBACK = '您的寄言已提交，正在审核中，审核通过后将在主页进行展示。';
 
@@ -76,16 +75,14 @@ function CraneForm({
     setBusy(true);
     setStatus('正在提交寄语……');
     try {
-      const payload = await timeBrowserPhase('/', 'api', () =>
-        request<{ message?: string }>('/api/public/cranes', {
-          method: 'POST',
-          body: {
-            content: contentRef.current?.value.trim() ?? '',
-            author: authorRef.current?.value.trim() ?? '',
-            consent: consentRef.current?.checked ?? false,
-          },
-        }),
-      );
+      const payload = await request<{ message?: string }>('/api/public/cranes', {
+        method: 'POST',
+        body: {
+          content: contentRef.current?.value.trim() ?? '',
+          author: authorRef.current?.value.trim() ?? '',
+          consent: consentRef.current?.checked ?? false,
+        },
+      });
       if (!mounted.current) return;
       // Moderation comes first: the message never enters the sky optimistically.
       setResult(payload.message || SUCCESS_FALLBACK);

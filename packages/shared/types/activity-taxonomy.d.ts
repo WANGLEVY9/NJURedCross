@@ -11,7 +11,6 @@ export interface ActivityLike {
   campus?: string;
   location?: string;
   region?: string;
-  [key: string]: unknown;
 }
 
 /** Falls back to '未分类' rather than inventing a category. */
@@ -21,3 +20,17 @@ export declare function categoryFacets(
   events: ActivityLike[],
   options?: readonly string[],
 ): string[];
+
+export interface ActivityFeedbackFormSchema {
+  label: string;
+  /** [fieldKey, questionLabel] pairs, in render order. */
+  fields: string[][];
+}
+
+/** Keyed by template id: 'simple-rating' | 'short-summary' | 'ihl'. */
+export declare const ACTIVITY_FEEDBACK_FORMS: Readonly<
+  Record<string, ActivityFeedbackFormSchema>
+>;
+
+/** Per-answer character ceiling, shared by the counter and the validation. */
+export declare const ACTIVITY_FEEDBACK_ANSWER_LIMIT: number;

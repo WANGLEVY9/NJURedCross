@@ -29,6 +29,10 @@
       "types": "./types/status-tone.d.ts",
       "default": "./src/status-tone.js"
     },
+    "./format": {
+      "types": "./types/format.d.ts",
+      "default": "./src/format.js"
+    },
     "./home-content": {
       "types": "./types/home-content.d.ts",
       "default": "./src/home-content.js"
@@ -76,6 +80,162 @@
     "./icon-paths": {
       "types": "./types/icon-paths.d.ts",
       "default": "./src/icon-paths.js"
+    },
+    "./warmth-options": {
+      "types": "./types/warmth-options.d.ts",
+      "default": "./src/warmth-options.js"
+    },
+    "./console-sections": {
+      "types": "./types/console-sections.d.ts",
+      "default": "./src/console-sections.js"
+    },
+    "./task-route": {
+      "types": "./types/task-route.d.ts",
+      "default": "./src/task-route.js"
+    },
+    "./profile-completeness": {
+      "types": "./types/profile-completeness.d.ts",
+      "default": "./src/profile-completeness.js"
+    },
+    "./upload-retry": {
+      "types": "./types/upload-retry.d.ts",
+      "default": "./src/upload-retry.js"
+    },
+    "./materials-model": {
+      "types": "./types/materials-model.d.ts",
+      "default": "./src/materials-model.js"
+    },
+    "./activity-workspace": {
+      "types": "./types/activity-workspace.d.ts",
+      "default": "./src/activity-workspace.js"
+    },
+    "./registration-capabilities": {
+      "types": "./types/registration-capabilities.d.ts",
+      "default": "./src/registration-capabilities.js"
+    },
+    "./activity-window": {
+      "types": "./types/activity-window.d.ts",
+      "default": "./src/activity-window.js"
+    },
+    "./hours-submission": {
+      "types": "./types/hours-submission.d.ts",
+      "default": "./src/hours-submission.js"
+    },
+    "./schedule-board-layout": {
+      "types": "./types/schedule-board-layout.d.ts",
+      "default": "./src/schedule-board-layout.js"
+    },
+    "./activity-management": {
+      "types": "./types/activity-management.d.ts",
+      "default": "./src/activity-management.js"
+    },
+    "./activity-running": {
+      "types": "./types/activity-running.d.ts",
+      "default": "./src/activity-running.js"
+    },
+    "./activity-projects": {
+      "types": "./types/activity-projects.d.ts",
+      "default": "./src/activity-projects.js"
+    },
+    "./activity-capacity": {
+      "types": "./types/activity-capacity.d.ts",
+      "default": "./src/activity-capacity.js"
+    },
+    "./activity-registration": {
+      "types": "./types/activity-registration.d.ts",
+      "default": "./src/activity-registration.js"
+    },
+    "./activity-responsibility": {
+      "types": "./types/activity-responsibility.d.ts",
+      "default": "./src/activity-responsibility.js"
+    },
+    "./activity-leave-attention": {
+      "types": "./types/activity-leave-attention.d.ts",
+      "default": "./src/activity-leave-attention.js"
+    },
+    "./activity-final-hours": {
+      "types": "./types/activity-final-hours.d.ts",
+      "default": "./src/activity-final-hours.js"
+    },
+    "./activity-change": {
+      "types": "./types/activity-change.d.ts",
+      "default": "./src/activity-change.js"
+    },
+    "./blood-lifecycle": {
+      "types": "./types/blood-lifecycle.d.ts",
+      "default": "./src/blood-lifecycle.js"
+    },
+    "./roster-review": {
+      "types": "./types/roster-review.d.ts",
+      "default": "./src/roster-review.js"
+    },
+    "./registration-profile": {
+      "types": "./types/registration-profile.d.ts",
+      "default": "./src/registration-profile.js"
+    },
+    "./position-labels": {
+      "types": "./types/position-labels.d.ts",
+      "default": "./src/position-labels.js"
+    },
+    "./activity-calendar": {
+      "types": "./types/activity-calendar.d.ts",
+      "default": "./src/activity-calendar.js"
+    },
+    "./reimbursement-limits": {
+      "types": "./types/reimbursement-limits.d.ts",
+      "default": "./src/reimbursement-limits.js"
+    },
+    "./reimbursement-activities": {
+      "types": "./types/reimbursement-activities.d.ts",
+      "default": "./src/reimbursement-activities.js"
+    },
+    "./reimbursement-files": {
+      "types": "./types/reimbursement-files.d.ts",
+      "default": "./src/reimbursement-files.js"
+    },
+    "./reimbursement-material-rules": {
+      "types": "./types/reimbursement-material-rules.d.ts",
+      "default": "./src/reimbursement-material-rules.js"
+    },
+    "./reimbursement-finance-contract": {
+      "types": "./types/reimbursement-finance-contract.d.ts",
+      "default": "./src/reimbursement-finance-contract.js"
+    },
+    "./reimbursement-groups": {
+      "types": "./types/reimbursement-groups.d.ts",
+      "default": "./src/reimbursement-groups.js"
+    },
+    "./reimbursement-cross-checks": {
+      "types": "./types/reimbursement-cross-checks.d.ts",
+      "default": "./src/reimbursement-cross-checks.js"
+    },
+    "./invoice-checks": {
+      "types": "./types/invoice-checks.d.ts",
+      "default": "./src/invoice-checks.js"
+    },
+    "./reimbursement-ledger-fields": {
+      "types": "./types/reimbursement-ledger-fields.d.ts",
+      "default": "./src/reimbursement-ledger-fields.js"
+    },
+    "./reimbursement-form": {
+      "types": "./types/reimbursement-form.d.ts",
+      "default": "./src/reimbursement-form.js"
+    },
+    "./upload-limits": {
+      "types": "./types/upload-limits.d.ts",
+      "default": "./src/upload-limits.js"
+    },
+    "./image-thumb": {
+      "types": "./types/image-thumb.d.ts",
+      "default": "./src/image-thumb.js"
+    },
+    "./member-lookup": {
+      "types": "./types/member-lookup.d.ts",
+      "default": "./src/member-lookup.js"
+    },
+    "./warmth-console": {
+      "types": "./types/warmth-console.d.ts",
+      "default": "./src/warmth-console.js"
     }
   },
   "files": [

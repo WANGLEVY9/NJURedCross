@@ -1,0 +1,58 @@
+/* Owned by materials S2 (applications): task queue, borrowing applications,
+   the application inspector and the approve/checkout/return drawers.
+   Namespace: .mt-app. Imported by console-materials.css. */
+
+/* --------------------------------------------------------------------------
+   任务队列 —— material-services.css:239-250、materials-preview.js:908-937
+   -------------------------------------------------------------------------- */
+
+.mt-app-tasks {
+  min-width: 0;
+}
+
+/* 原生 .material-task-group：16px 圆角 + overflow:hidden，让 queue-row 的
+   hover 底色不越过圆角；align-self:start 使四组按各自内容高度排列。 */
+.mt-app-task-group {
+  align-self: start;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+/* 原生 .material-task-list 的 padding-inline:18px 是面板内衬；这里的 Queue
+   已经在 Panel 的 p-5 里，再加一次会双重缩进。 */
+.mt-app-task-list {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   借用申请 —— material-services.css:254-257、materials-preview.js:991-1036
+   -------------------------------------------------------------------------- */
+
+.mt-app-list {
+  min-width: 0;
+  scroll-margin-top: 16px;
+}
+
+.mt-app-list [data-slot='table-toolbar'] {
+  align-items: flex-end;
+}
+
+.mt-app-list [data-slot='table-toolbar'] > [data-slot='field'] {
+  min-width: 155px;
+}
+
+/* --------------------------------------------------------------------------
+   申请 inspector + 抽屉
+   -------------------------------------------------------------------------- */
+
+.mt-app-inspector {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 宽度由 TSX 的 width prop 经 OverlayHost 写成内联 --drawer-w；窄屏 Surface
+   还会换成 overlay-sheet。这里只约束内容，不声明宽度或任何 sheet 几何。 */
+.mt-app-drawer {
+  min-width: 0;
+}

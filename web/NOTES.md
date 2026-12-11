@@ -85,6 +85,11 @@ bundler 因此会保留 barrel 里每个模块。首页/广场的内容与派生
 | `@njuredcross/shared/special-activity` | `DUTY_CAPACITY / DUTY_NAME / dutyPerSessionCapacity / registryOpenStatus` | 纯函数 |
 | `@njuredcross/shared/activity-status` | `isClosedActivity` | 纯函数 |
 | `@njuredcross/shared/activity-row-labels` | `activityBadgeLabel / activityStatusView / activityActionLabel / activityDateTile / activityFactText` | 纯函数 |
+| `@njuredcross/shared/warmth-options` | `BIRTHDAY_CAMPUS_OPTIONS / BIRTHDAY_CAMPUS_CHOICES / BIRTHDAY_MONTH_OPTIONS / BIRTHDAY_CALENDAR_OPTIONS / BIRTHDAY_CALENDAR_HINT / birthdayMonthOptions / birthdayDayOptions / birthdayLabel` | 纯数据 + 纯函数 |
+
+`warmth-options` **不转发 `bindBirthdayMonthDay`**：它驱动原生 `<select>`
+（`.options` / `replaceChildren` / `addEventListener`），React 用声明式 state 取代。
+校区闭集是 4 项含浦口，与服务端 `WARMTH_CAMPUS_OPTIONS` 同一份；阳历 2 月 29 天、阴历恒 30 天。
 
 **活动行的每一个字都走 `activity-row-labels`，不要在 TSX 里重写分支**：
 `未分类` 对外显示 `公益活动`；满员时按有无 `workflowId` 区分 `名额已满` 与
@@ -318,3 +323,593 @@ compact ≤768 用 16px。这是有意收敛，不是遗漏。
 - 增删路由后必须 `rm -rf web/.next`；**不要同时跑两个 `next build`/`next dev`**。
 - Turbopack 把 CSS 放在 `web/.next/static/chunks/*.css`，**没有** `static/css/` 目录。
 - React 端用于测量/预热的 detached 图片必须 `loading="eager"`：`lazy` 的离屏图片根本不会加载。
+
+### 11.8 共享祝福层（`/community` 与 `/me` 共用）
+
+原生四个模块是**命令式**的（`openBlessingDrawer()` / `openBlessingLetterModal()` /
+`buildWrittenBlessingsPanel()` 返回 DOM）。React 端改成声明式组件 + 冻结契约的命令式确认：
+
+| 原生 | React | 裁定 |
+| --- | --- | --- |
+| `blessing-letter.js:26 renderBlessingLetter` | `<BlessingLetter>` | 纯展示组件，可在 overlay 内或行内复用 |
+| `blessing-letter.js:52 openBlessingLetterModal` | **Drawer**（不是 Modal） | §3 规定 Modal 只用于不可逆确认；读信是内容展示 → Drawer。**有意偏离原生** |
+| `blessing-letter.js:71 openBlessingReportDialog` | **Drawer** + 表单 + 草稿守卫 | 举报是写操作 |
+| `blessing-drawer.js:24 openBlessingDrawer` | **Drawer** + `useDrawerDraft` | 创建/编辑，提交中禁关 |
+| `blessing-actions.js:11 deleteWrittenBlessing` | `confirmAction(...) → Promise<boolean>` | 不可逆，parity |
+| `warmth-panels.js:126/188 build*Panel` | `<WrittenBlessingsPanel>` / `<ReceivedBlessingsPanel>` | keyed 增量行，**不整面板重挂** |
+
+**不要复刻 `.queue__row` / `.queue__action`**：`base.css:343-348` 已用
+`[data-slot='row']` / `[data-slot='row-action']` 解决同一件事，且补上了原生缺失的
+`:focus-within`（原生 `components.css:886` 只有 hover，键盘用户看不到行操作）。
+同理 `.drawer` / `.sheet` / `.panel__head` / `.section-head__text` / `.spacer` 在 React
+设计系统里**不存在**（原语用 Tailwind + `data-slot`），不要为它们写 CSS；
+用原语的 props 与 `className` 表达同一意图。
+
+`warmth.css` 的归属切分：**`:10-38` 的信件/对话框块 → `app/styles/blessing.css`**（共享层独占）；
+`:2-9` 的 `.warmth-report-banner*` 与 `:40` 起的 `.community-page` → `app/styles/community.css`（页内独占）。
+`globals.css` 已预接 `blessing.css`（在 `community.css` 之前），**谁都不要改 `globals.css`**。
+### 11.9 `cn()` 必须认识自定义字号scale（已修，不要再退回 `twMerge`）
+
+`tokens.css` 的 `@theme` 用 `--text-display … --text-data` 定义字号，其中
+`--text-secondary` **同时**是调色板里的一个颜色名。tailwind-merge 不认识这套 scale，
+就把 `text-secondary` 当成**颜色**，于是 `cn(buttonVariants({variant,size}))` 里
+`text-ink` / `text-on-accent` / `text-ink-secondary` 被当作同类冲突**删掉**：
+
+- `secondary` 按钮丢失 `text-ink` → 继承环境色。在深色 `.community-program--morning`
+  上就是 `#fffaf5` 文字压在 `#fffaf5` 底上，**两个按钮完全看不见**。
+- `ghost` 只剩 `hover:text-ink`，静态色整个消失。
+- `primary` / `danger` 丢失 `text-on-accent`，对比度靠运气。
+
+`lib/cn.ts` 已改用 `extendTailwindMerge` 把这 10 个名字注册进 `font-size` 组。
+**新增字号 token 时同步那份列表**，否则同一个 bug 会在新 token 上复发。
+验收口径：按钮文字对比度 ≥3:1（`/tmp/accept-portal.mjs`、`/tmp/accept-console.mjs` 会逐元素算）。
+
+### 11.10 对比度探针的已知假阳性：兄弟 thumb
+
+`bgOf()` 沿**祖先链**找背景，看不见**兄弟**定位元素。`Segmented` 的选中态是
+`[data-slot='segmented-thumb']` 兄弟滑块，`events.css` 把它刷成 accent 深红，
+所以白字 chip 实际是「白字 / 深红底」，探针却按浅色祖先算出 1.25:1。
+`/events` 的「全部 / 报名中」两条命中**已用截图证伪**，不是缺陷。
+判定这类命中前先看渲染像素，不要直接改 CSS。
+
+### 11.11 计算几何用 CSS 自定义属性是合法的
+
+`style-src-attr 'unsafe-inline'` 在 CSP 里是开着的，所以 SSR 可见标记里的
+`style="--hero-position: center"` 这类**自定义属性**不触发违规（实测 0 条）。
+`plaza-hero.tsx` 的 `cssVars` 属于这一类，**不是**「禁 `style={{}}`」要禁的对象——
+那条规则针对的是写死可见样式（颜色/间距/字号），它们必须走 CSS 与令牌。
+页面 Agent 不必再为此上报。
+
+### 11.12 图片灯箱走 modal kind，不新增原语
+
+原生 `openLightbox`（`public/app/ui/overlay.js:200`）用裸 `mountOverlay({surface})`
+挂一张全幅图。React 侧 `mountOverlay` 的 `kind` 只有 `drawer|sheet|modal|menu`
+（`store.ts:23`），host 恒渲染 header/body/footer（`host.tsx:85-117`）。
+裁定：**灯箱 = `mountOverlay({ kind: 'modal', title: caption, className: 'lightbox', … })`**，
+「打开原图」放 `footer`，图片放 `body`，全幅留白与内边距在页面自己的
+stylesheet 里用 `.lightbox` 覆盖。这样焦点陷阱、Esc 层级、滚动锁、
+`restoreOverlayFocus` 全部复用冻结实现，不另造一套 modality。
+
+§3 的「Modal 只用于不可逆确认」约束的是**工作流**界面（表单、草稿、批量写），
+灯箱是没有表单也没有草稿的瞬时查看面，不在此列。不要为它新增 `OverlayKind`，
+也不要绕过 store 直接用 Radix。
+
+### 11.13 草稿守卫装在 effect 里，`markSaved()` 之后不要 `release()`
+
+`useDrawerDraft` 曾经把 `protectDrawerDraft` 放在 `useMemo` 里。那是渲染期副作用：
+StrictMode 的模拟卸载会跑 cleanup 把守卫摘掉，而 `useMemo` 不会因重挂载再跑一次，
+于是抽屉**彻底没有守卫**，脏草稿静默丢弃。已改为在 effect 里安装、cleanup 对称摘除
+（`components/ui/overlay/draft.ts`），选项用 ref 在每次 commit 后刷新，
+这样内联闭包保持最新又不会每次渲染重建基线。
+
+两个管理端抽屉曾各自加过 `guard?.markSaved(); guard?.release();` 来绕开
+「保存后仍提示未保存」。那等于永久解除守卫：保存一次之后再编辑，关闭时不再确认。
+**两处 workaround 已删除，不要再加回来。** 保存后只需要 `markSaved()`。
+
+回归探针 `/tmp/probe-draft-guard.mjs`（8/8）覆盖：脏抽屉拦截 Esc、取消保留内容、
+放弃后关闭、干净抽屉静默关闭、保存后关闭、**保存后再次编辑仍然拦截**、0 应用控制台错误。
+
+### 11.14 对比度探针必须解析 `color(srgb …)`，否则全部比值塌成 1.00
+
+主题令牌是 `hsl()`，但 Chromium 的 `getComputedStyle` 把它们序列化成
+`color(srgb 0.390588 0.305098 0.328314)`——**分量是 0..1，不是 0..255**。
+按 255 归一化会让前景和背景都趋近黑，任何组合都算出 ≈1.00，
+于是把正常文字误报成「不可见」。解析时按前缀判断量纲：
+`c.startsWith('color(')` 才乘 255。`rgb()/rgba()` 仍是 0..255。
+
+### 11.15 三条已证伪的验收断言（不要据此改代码）
+
+1. **`.morning-view` 宽 1200 不是违反 D4。** `.morning-view.shell-container`
+   的 max-width 是 `1120px + 2*gutter`，`getBoundingClientRect().width` 量到的是
+   **含 padding 的 border box**。阅读栏要量 `clientWidth - paddingLeft - paddingRight`，
+   居中要比较 `rect.left + padL` 与 `cw - rect.right + padR`（右侧是 **加** padR）。
+2. **≤720 仍是 `.overlay-drawer` 不是缺陷。** `app/styles/base.css:327` 用媒体查询
+   把 drawer 变成底部 sheet，**故意不重挂载**，这样跨越阈值时表单状态不丢。
+   断言要量几何：`bottom ≈ innerHeight`、`width ≈ clientWidth`、`top > 0`。
+3. **`aria-label` 为空不代表抽屉没标题。** 冻结 overlay 的标题在 header 的
+   `h1/h2/h3` 里。另外 header 的 X 与 footer 的「关闭」**同名**，
+   `getByRole('button', { name: '关闭' })` 会 strict-mode 冲突，要限定到 footer。
+
+### 11.16 两个共享令牌低于 AA，已改（全站生效）
+
+`--success` 与 `--warning` 作为 caption 文字压在各自的 `-soft` 底色上时
+只有 4.26 / 4.10，低于 4.5。已把亮度从 32%→30%、34%→31%
+（`app/styles/tokens.css`，portal 与 console 两块都改），得到 4.73 / 4.78。
+色相与饱和度不动，视觉语言不变。**新增语义色时按同样的下限校验**：
+success-soft 上 L≤30，warning-soft 上 L≤31。error/info/accent 本来就达标。
+
+### 11.17 `/api/auth/account` 是真实端点，合成服务器过去只在特殊活动开关下才应答
+
+`lib/identity/api.js:174` 提供 GET/PATCH。壳层 `components/shell/profile-reminder.tsx:33`
+在**每个公众页**都会读它，所以合成服务器漏应答会让所有公众路由多出一条 404
+控制台错误，并渲染「个人资料暂时无法读取」横幅。
+`scripts/preview-workflow.mjs` 已改为无条件应答（保留特殊活动开关下的原形状），
+并加 `PREVIEW_PROFILE_INCOMPLETE=1` 用来验「资料缺失」分支。
+合成账号本身资料齐全，因此默认不再出现横幅。
+
+### 11.18 共享 `.d.ts` 的入参类型不要带索引签名（已中央修复）
+
+两个互不通信的 console Agent 各自撞同一类
+`TS2345 … Index signature for type 'string' is missing`，
+这按「两个独立实现需要同一 workaround ⇒ 缺陷在共享层」判定为冻结层的问题，不是它们的问题。
+
+`[key: string]: unknown` 加在**函数入参** interface 上，会让任何具体 interface 都不可赋值
+（具体类型没有索引签名）。已从 6 处删除：
+`reimbursement-files.d.ts` 的 `ReimbursementExpenseItem` / `ReimbursementMaterialFile` /
+`ReimbursementRequestLike` / `MaterialBundleSource` / `MaterialBundle`，
+以及 `activity-taxonomy.d.ts` 的 `ActivityLike`。
+**服务端响应**类型（如 `ConsoleReimbursementRequest`）保留索引签名是对的——线上确实会多带字段。
+
+删索引签名会暴露原本被它掩盖的真实缺字段，这次暴露出两个，都已按原生实现补齐：
+
+- `ReimbursementExpenseItem.note?: string` —— 逐条「用途」，与申请级 `purpose` 不同。
+  原生读写见 `public/app/shared/reimbursement-details.js:187,203`、
+  `public/app/console/reimbursement-initial-editor.js:25,39`、`lib/reimbursements/finance-workspace.js:44`。
+- `ReimbursementBundle.originalUrls` 是**数组不是 `Record<string,string>`**。
+  线上元素形状见 `lib/reimbursements/local-service.js:89-92`：
+  `{ name, originalName, size, kind, expenseItemId, materialType, url }`。
+  已改为 `ReimbursementOriginalFile[]`（`components/console/_reimbursements/api.ts`）。
+
+以后遇到「具体类型不可赋值给共享入参类型」，先查共享声明，不要在使用侧加 `as`。
+
+### 11.19 二进制下载走 `requestBlob`；`ApiError` 确实有 `code`
+
+两条更正，之前的 brief 里说错过：
+
+- `ApiError` **有** public `code` 字段（`lib/api.ts:28`）与 `isConflict`，
+  不是只有 message/status/isAuth/isForbidden/isRateLimited/isOffline。
+  判 `csrf_failed`、`incomplete_response` 这类分支可以直接读 `error.code`。
+- `request<T>` 在 content-type 不是 JSON 时**本来就返回原始 `Response`**（`lib/api.ts:132-133`），
+  所以 `request<Response>(url)` 运行时是对的。两个 Agent 报的
+  `TS2349 … has no call signatures` 是**变量名遮蔽**：它们的 prop 叫 `request`
+  （报销申请），把导入的 `request` 函数盖掉了。域名词和网络原语同名是这个仓库的固有坑。
+
+新增 `requestBlob(path, options): Promise<BlobPayload>`（`lib/api.ts:282`，
+`BlobPayload = { blob, disposition }`，:221）作为下载唯一入口：
+复用同一套 session/CSRF/401/错误边界，遥测 phase 记 `binary`，
+把「传体慢」和「响应头慢」分开（`headersMs` vs `durationMs`）。
+在此之前 `binary` phase 在白名单里但**全 web 零发射**。
+材料下载、账本导出、汇总 docx 都用它，不要再各自 `request<Response>` + 手搓 blob。
+
+### 11.20 `<details>` 探针坑：程序化 `open = true` 之后再点 `summary` 会把它关掉
+
+finance 验收探针先对全部 `.rb-finance__batches` 设 `details.open = true` 收集链接，
+随后又 `.locator('summary').click()` 想「展开」第一个——那一下是** toggle 成关闭**，
+于是里面的按钮 `element is not visible`，30s 超时。
+**这是探针错，不是应用缺陷。** 要展开就 `evaluate(node => { node.open = true })`，
+不要对已知状态的 `<details>` 盲点 summary。
+
+### 11.21 财务工作台（finance）已验收 + 跨域符号已收敛
+
+主代理实测（finance Agent 撞 150 回合上限后接管）：
+`tsc --noEmit` exit 0、scoped eslint exit 0；
+`/tmp/fin-a.mjs` **19/19**（tab href、四个 filter、状态六项、全选、bogus view 回落）；
+`/tmp/fin-b.mjs` 五主题 × {375,768,1280,1920,375/sheet,1280/drawer} **30 项溢出全 0**，
+0 应用控制台错误、0 应用 CSP 违规、0 内联样式、0 字面色值，
+五主题 accent 实测 rgb(185,28,55)/(23,95,157)/(23,104,79)/(103,68,165)/(130,87,11)；
+`/tmp/fin-d.mjs` **6/6**（条目来源抽屉、原件预览新标签、关闭恢复、记录页批次控件、
+抽屉标题带主语、只读不改共享 fixture）。
+`/tmp/fin-c-readonly.mjs` **12/12**（把 fin-c 在写操作前截断得到的只读版）：
+stale-response 守卫（首个响应延迟 4s，第二个先到；4.5s 后仍是 FRESH，STALE 不回灌）、
+到账／活动／终审改单／打款四个抽屉的必填校验都**不发 POST**、
+四个草稿守卫「继续编辑」保留输入、「放弃修改」真正关闭，
+末条 `no-shared-write` 逐字节比对 before/after payload 且业务 POST 为 0
+（全程只有 3 条 `/api/telemetry/client`）。0 应用控制台错误、0 应用 CSP。
+`/tmp/fin-c.mjs` 的写半段（activity-save、re-edit save、payment-confirm-and-save）
+**仍会改合成 fixture，必须等 summary/ledger/form 三个 Agent 落地后再跑**。
+
+收敛已做（`finance/model.ts`、`finance/finance-api.ts`）：
+`FINANCE_TABS` / `financeRowKey` / `financeSelection` 改为从
+`@njuredcross/shared/reimbursement-finance-contract` re-export，
+`FINANCE_VIEWS` 由 tabs 派生；`moveItems` / `registerFunding` / `payItems` /
+`operationKey` 上移到冻结 `_reimbursements/api.ts`，finance-api 只保留
+finance 投影自己的带类型读端点。收敛后 tsc/eslint 仍 exit 0。
+**尚未收敛**（等在途 Agent 落地，避免打断它们的 import）：
+`queue/checks.ts` 的 `createInvoiceChecks`/`invoiceCheckSummary`、
+`queue/model.ts` 的 `evidenceAmountCents`、`queue/payment-drawer.tsx` 的直连 `request()`。
+
+### 11.22 报销域三条最容易静默错的契约（详见 CONSOLE_REIMBURSEMENTS_SPEC §4）
+
+- `SummarySettlement.amount` 是**元字符串**（≤2 位小数），服务端转分
+  （`lib/reimbursements/local-summary.js:87-89`）。发分会被正则拒绝。
+- `/console/reimbursements/summary` **也是 dispatcher**：无 `?activity=` 且
+  `financeWorkspace===true` 时原生渲染 finance 的 activities tab。
+  验收必须用 `?activity=RB-ACT-03`；web 侧批准偏离为 `router.replace('?view=activities')`。
+- 两个同名 `PaymentDrawer`：`queue/payment-drawer.tsx:28` 是**单笔**登记（ledger 行内用），
+  `finance/payment-drawer.tsx:31` 是**批量**对话框，签名不同，别拿错。
+
+### 11.23 `telemetryRoute` 词表原先不含报销域，整个域的 route 维度是塌的（已修）
+
+`public/app/shared/telemetry-route.js` 是**封闭词表**：不在表里的段一律变 `:id`。
+词表早于报销域，所以第一次拿到 `binary` 实证时 route 是
+`/api/:id/:id/:id/:id/:id` —— 慢导出和慢审核在 route 维度上无法区分。
+这是**原生既有缺口**，不是迁移引入的。
+
+已按 `public/app/shared/reimbursements-api.js` 的权威端点清单补入 19 个静态段
+（`reimbursements config finance move summaries funding payments mine bundles
+analyze requests resubmit edit payment ledger material-packets activities
+original export`；`review/preview/archive/submit` 本来就在表内）。
+`packages/shared/src/telemetry.js:14` 直接 import 同一个文件再 re-export，
+**没有第二份副本要同步**。
+
+验证：`test:node` / `check:browser-contracts` / `lint` / shared `npm test` 四门 exit 0
+（`tests/observability.test.mjs:13,57` 与 `attendance-reminder.test.mjs:37` 的掩码断言不受影响）；
+`/tmp/bin-a.mjs` 重跑 **4/4**，route 变成
+`/api/reimbursements/bundles/:id/original/:id`，`binary/success`(1207.8ms) 与
+`binary/http`(500) 各一条，key 白名单不变、0 条 PII。
+
+**加词表只能加静态路径常量。** 任何来自记录 ID、文件名、用户文本的段都必须继续落 `:id`。
+
+### 11.24 ledger 的 8 个状态与 queue 的 7 个**不是重复**，不要合并
+
+`ledger/model.ts:70` 的 `LEDGER_STATUS_OPTIONS` 与 `api.ts:245` 的
+`REVIEW_STATUS_OPTIONS` 看起来像同一份枚举的两个副本，实际是**两套词表**：
+
+| | ledger（8 项） | queue（7 项） |
+|---|---|---|
+| `approved` 文案 | `待打款` | `复审通过／待打款` |
+| `legacy` | 有（`旧流程待核查`） | **无** |
+| 顺序 | 全部 → pending → final_pending → initial_returned → returned → approved → paid → legacy | pending → initial_returned → final_pending → returned → approved → paid → 全部 |
+
+ledger 那份逐字对齐原生 `public/app/console/pages/reimbursement-ledger.js:14-16`（含顺序）。
+**合并任何一边都会破坏 parity。** 这不是待收敛的漂移。
+
+### 11.25 上传契约（fan-out 前冻结）：`request()` 没有错，错的是 web 还没有上传原语
+
+`CONSOLE_OUTREACH_SPEC.md` 的 **D21 是误判，不要据此改 `lib/api.ts`**。
+它声称「`ok:false` 的部分成功在 web 会抛异常、原生却 resolve」。取证：
+`web/lib/api.ts:122` 与 `public/app/core/api.js:122` **逐字相同**
+（`if (!response.ok || payload?.ok === false) throw new ApiError(...)`），
+通用 `request()` 两侧都抛。部分成功 resolve **只存在于四个 XHR 上传助手**，
+而且四者语义互不相同：
+
+| 助手（`public/app/core/api.js`） | load 判定 | 语义 |
+|---|---|---|
+| `uploadAttachment` :781（load :803） | `2xx && payload?.ok` :806 | **单张严格**：`ok:false` 即 reject |
+| `mediaUpload` :831（load :871） | `2xx && payload` :875 | **部分成功 resolve**，`failed[]` 交调用方逐条回显 |
+| `mediaUploadDirect` :902（load :923） | `2xx` :926，**完全不看 payload** | 跨源 seafhttp，成功固定 `resolve({ok:true})`；非 2xx → code `njubox_upload_failed` |
+| `showcaseBatchUpload` :944（load :967） | `2xx && payload` :971 | 同 `mediaUpload` 的部分成功 resolve |
+
+**移植时不能用一个通用上传器覆盖这四种判定。** 尤其 `mediaUploadDirect`：
+`withCredentials=false`、不带 CSRF、不带 cookie（:900、:907），
+`traceUpload(xhr, '/api/public/media/direct-upload', false)` :906 —— 上报的 route 是
+**领票据的本源路径常量**，不是跨源 `uploadUrl`；`sameOrigin=false` 时**不铸 clientTrace、
+不发 `X-Client-Trace-ID`**（跨源带自定义头会触发预检）。
+
+其余必须逐字保留的点：
+
+- **进度是百分比整数**：`onProgress(Math.min(100, Math.round(loaded/total*100)))`
+  （:795、:857、:915、:958）。`mediaUpload` 另有不可计算长度时的逐文件累计分支 :858-861。
+  web 现有 `RequestOptions.onProgress?: () => void`（`lib/api.ts:109`）**无参、只在响应头到达时调一次**，
+  语义完全不同，上传原语必须自带 `(percent: number) => void`，不要复用它。
+- **`traceUpload`（:766-780）**：phase **`upload`**（不是 `api`）、method `POST`、
+  outcomes `{load:'success', error:'network', abort:'aborted', timeout:'timeout'}`，
+  `status>=400` 覆写为 `'http'`；`durationMs` 钳到 30 分钟；`requestId` 取响应头 `X-Request-ID`；
+  监听全部 `{once:true}`。
+- **三种失败各有 code**：`aborted`（用户取消）/ `offline`（连接中断）/ `timeout`（浏览器层超时），
+  status 一律 0。`isRetryableUploadError` 正是靠 code 把 `aborted` 从「status 0 可重试」里摘出来。
+- **幂等**：`clientUploadId` 随 form 走（:843-844），网关 504 后重试同一张服务端返回上次结果。
+  重试逻辑必须复用同一个 key，否则重传会多出一张。
+- **401 要 `setSession(null)`**（:810、:879、:975），与 `request()` 一致。
+
+重试判定已转发冻结：`@njuredcross/shared/upload-retry`
+（源 `public/app/core/upload-retry.js`，6 个导出，纯函数）。
+`UPLOAD_AUTO_RETRIES=2`、`UPLOAD_RETRY_DELAYS=[2000,5000]`、
+**`UPLOAD_TIMEOUT_MS = 30*60*1000`（30 分钟）** —— 源文件 :22 的注释「给到 120 秒」是**过期文案**，
+导出值与 `traceUpload` 的钳位都是 30 分钟，以值为准。
+`isMetadataOnlyFailure` 为真时 UI 必须从「重试」切到「等管理员补录」：
+字节已存住，重传只会把同一份几十 MB 再发一遍再失败一次。
+
+### 11.26 web 已不再直连 `public/`：显示层四个模块全部走 shared 转发
+
+13 处 import（12 个文件）从 `../../../public/app/...` 改为 `@njuredcross/shared/*`。
+新增三个四件套 + 扩展一个：
+
+| 转发 | 源 | 备注 |
+|---|---|---|
+| `shared/format` | `core/format.js` | 30 个导出，**故意不含 `statusTone`** |
+| `shared/task-route` | `console/task-route.js` | 命令面板／通知抽屉／总览「下一步」共用同一深链接解析 |
+| `shared/profile-completeness` | `shared/profile-completeness.js` | 仅报名身份；会员资格与权限绝不从这些字段推导 |
+| `shared/activity-taxonomy`（扩展） | 同名源 | 补 `ACTIVITY_FEEDBACK_FORMS`、`ACTIVITY_FEEDBACK_ANSWER_LIMIT` |
+
+`statusTone` 缺席是**有意的**：它经 `shared/status-tone` 转发，那里把它与 `statusFor` 配成一对。
+一个映射两个入口会让 tone 词表漂移。`test/display-forwards.test.mjs` 断言
+`format` 的导出表面 === 原生表面减 `statusTone`，且**每个函数是同一引用**。
+
+顺带删掉两处只因原 import 无类型才需要的 cast
+（`shell/profile-reminder.tsx` 的 `as string[]`、`shell/feedback-drawer.tsx` 的本地
+`FeedbackFormSchema` interface 与 cast）。
+
+**`missingProfileFields` 的 admin 回落不要想当然**：已验证的 platform/super admin 缺 `studentId`
+时可用邮箱 local part 顶替，但**仍须过 `/^\d{6,20}$/`** —— `staff@nju.edu.cn` 依旧缺「学号」，
+只有 `20260001@nju.edu.cn` 这类数字邮箱才免填。第一版测试按「verified admin 一律免学号」写，
+105/106 失败，是**测试前提错**，不是转发缺陷。
+
+验证：shared `npm test` **111/111 exit 0**；web `tsc --noEmit` exit 0；
+root 与 web scoped eslint exit 0；`/tmp/fwd-smoke.mjs` 7 条路由全 200、0 CSP、0 pageerror。
+
+### 11.27 报销 cross-checks 已单源化：本地 port 删除，五个类型改 alias
+
+`queue/model.ts` 曾自带一份 130 行 `crossChecks` + `normalizeName` + `verdict` +
+`evidenceAmountCents`，而 `summary/model.ts` 早已走 shared，且
+`CONSOLE_REIMBURSEMENTS_SPEC.md:265` 明确要求走 shared。已删除本地实现（474 → 309 行），
+`bundle-details.tsx` 改调 `reimbursementCrossChecks(request, bundle, analyses)`；
+`review-drawer.tsx` / `initial-editor.tsx` 改从 shared import `evidenceAmountCents`。
+五个类型全部改 alias，不再各自声明：
+
+```ts
+export type FieldReading = RecognizedField;          // shared/invoice-checks
+export type PageAnalysis = SharedPageAnalysis;
+export type CheckState = SharedInvoiceCheckState;
+export type Verdict = CrossCheckVerdict;             // shared/reimbursement-cross-checks
+export type CrossCheckGroup = SharedCrossCheckGroup;
+```
+
+**alias 之后 tsc 暴露 11 个被双 cast 掩盖的真实漂移**，处置原则是取证生产端而不是加 cast：
+`lib/reimbursements/invoice-fields.js:165-172` 的字段工厂**恒发 `state`**
+（`conflict` / `unknown` / `extracted`），所以 shared 的 `RecognizedField.state: string`
+必填是对的，本地 `state?: string` 才是错的。`confidence` / `candidates` 虽然真实存在，
+但 web 报销域无任何消费方（Grep 证实），**故意不写进 d.ts**。
+`summary/checks.ts` 的 `toQueueState` 随之成为恒等函数并删除（73 → 52 行），
+`api.ts` 收紧 `analyze → { analysis: PageAnalysis }`、`sources?: MaterialBundleSource[]`、
+`analyses?: PageAnalysis[]`，两处 `as unknown as` 一并消除。
+
+**`materialGroups` 有意保留本地 port**：shared `MaterialGroupFile extends
+ReimbursementMaterialFile` **不含 `url`**，而 queue 的 `originalRow(file)`／预览／下载都依赖
+`file.url: string`。收敛需要给 d.ts 加 `url?` 再在消费端 `?? ''` 兜底（为不可能场景加防御）
+或重新引入 cast，两者都比 20 行分组逻辑的重复更糟。`finance/materials.tsx:80` 还有第二份，
+待同一决定一并处理。
+
+`sharedPaymentTotalCents` / `shareExceedsTotal`（本地 port 缺、shared 有）**只被服务端
+`lib/reimbursements/*` 消费**，原生 UI 与 web 都不渲染，因此不是 parity 缺口。
+
+验证：`tsc --noEmit` exit 0；10 个改动文件 scoped eslint exit 0；
+`/tmp/rb-crosschecks.mjs` **10/10、0 应用控制台错误、0 应用 CSP**。
+该探针在 Node 侧用 shared 函数对「stored + live analyze 合并」的 analyses 独立算 expected，
+再与浏览器 badge 的 state/title 逐组比对——**不信任 UI 自报**。
+注意合成分析器恒返回「未可靠识别」，所以合成数据下 verdict 全是 `unknown`；
+这不影响结论，因为 `packages/shared/src/reimbursement-cross-checks.js` 是
+`public/app/shared/reimbursement-cross-checks.js` 的**纯 re-export**，
+判定逻辑与原生是同一份代码，探针要验的是接线（调用点／badge 顺序／label／message）。
+
+### 11.28 Turbopack 会按内容哈希缓存 PostCSS 的 `@import` resolve 失败
+
+新增嵌套 `@import` 时若目标文件尚不存在，resolve 失败会被缓存；**之后把目标文件补建出来，
+`touch` 改 mtime 也不失效**——`/` 持续 11ms 返回 500，日志仍报
+`Can't resolve './console-materials-applications.css'`，而 `ls` 证明文件就在那里。
+唯一解法是**重启 dev 进程**。所以：新增 CSS 分片后先建齐全部 `@import` 目标，
+再启动／重启 dev；遇到「文件存在却 500」不要怀疑路径，直接重启。
+
+### 11.29 overlay 标题现在会同步（原先只有 body/footer 会）
+
+`mountOverlay` 在 mount 时捕获 title/eyebrow/description，控制器只有 `setBody`/`setFooter`，
+所以声明式 `<Drawer title={…}>` 的标题若依赖**打开之后才到达的数据**就会永久 stale。
+受影响的不止一处：`review-drawer` / `payment-drawer` / `record-drawer` / `funding-drawer`
+都用 `subject ? … : 回落` 的写法绕开它。
+
+已修：`OverlayController` 增加 `setHeader({ title, eyebrow?, description? })`，
+`useOverlayBridge` 增加一个依赖 `[props.title, props.eyebrow, props.description]` 的 effect。
+原生 `public/app/ui/overlay.js` 只有 `setBody`/`setFooter`——它是命令式的，
+调用方在数据到位后才 `openDrawer`，所以这个缺口是**声明式桥接引入的**，不是 parity 问题。
+
+随之删掉 `finance.tsx` 的 `sourceCode` state 与 `RequestSourceDrawer` 的 `code` prop
+（它们存在的唯一理由就是让标题在 mount 时已知），标题改为只依赖 `ready`。
+
+验证：`/tmp/overlay-title.mjs` **5/5、0 应用控制台错误、0 应用 CSP**。
+探针把 `requestDetails` 响应**扣住 2 秒**，先断言标题是回落值 `条目来源`，
+再断言数据到达后变成 `条目来源 · BX-12A08845`，并确认 eyebrow 未被 header 同步冲掉。
+
+**顺带取证（不是缺陷，不要改）**：`dispatcher.tsx:45` 的 `params.has('request')` 会把
+`?request=<id>` 判给初审队列，因此持有 `initial` 权限的账号永远到不了
+`finance.tsx` 的 `?request=` 深链接。原生 `reimbursements.js:20` 与
+`reimbursement-finance.js:43` 是**同样的重叠**，web 是忠实移植。
+该深链接只对没有 `initial` 权限的账号可达。
+
+### 11.30 成功分支里 `close()` 必须先落 `busyRef`，否则浮层永久卡住
+
+`protectDrawerDraft` 的 `canLeave` 第一行就是 `if (isBusy()) return false`
+（`components/ui/overlay/draft.ts:70`，契约注释在 `:8`）。
+在 `try` 里 `await` 成功后立刻 `close()`，`busyRef.current` 还是 `true`
+（`finally` 尚未执行），于是**写入已经落库、flash 也弹了，抽屉却永远关不掉**。
+
+已修两处：`_materials/stock/edit-drawer.tsx`、`_materials/applications/reject-drawer.tsx`
+——成功分支改为 `markSaved()` → `busyRef.current = false; setBusy(false)` → `close()` → `onDone()`。
+
+**不要改守卫去放行 busy**：那条规则是刻意的，防止提交在途时被关掉。
+其余三个物资抽屉（transaction / availability / fulfilment）与 create-drawer
+成功后 `setReceipt(...)` **故意留在打开状态**展示回执，它们不调用 `close()`，不是缺陷。
+
+发现方式：浏览器探针「填理由 → 提交 → 等 `[role="dialog"]` detached」超时，
+但后端 overview 显示该申请已变成 `审批不通过`。**先查后端状态再归因**，
+否则会把「关不掉」误判成「写入失败」。
+
+### 11.31 物资合成后端两处与生产不一致（已修，附生产出处）
+
+1. **遥测 beacon 缺失**：`scripts/preview-materials.mjs` 原先没有 `/api/telemetry/client`，
+   于是 beacon 落到会话/CSRF 门上返回 403。生产在通用 API 管线**之前**分派它，
+   无会话、无 CSRF，只限流（`lib/http/request-middleware.js:103-106`）。
+   已在 CSRF 门之前补 `204`，与 `preview-workflow.mjs:383` 同一行写法。
+2. **Origin 白名单过窄**：原先只接受**本进程端口**的 Origin。strangler 预览里浏览器
+   打到 Next dev 端口（3101），由它转发到合成后端（3124），Origin 带的是 dev 端口，
+   于是**所有浏览器 POST 一律 403**（curl 不带 Origin 所以测不出来）。
+   已改为只校验「是否本机」不校验端口：`/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/`。
+   外部 Origin 仍然 403（已实测 `https://evil.example` → 403）。
+
+**探针教训**：GET 不带 Origin，所以「curl 全绿」不能证明浏览器写入可用；
+写路径必须用真实浏览器验收。
+
+### 11.32 物资域切片所有权与已验收范围
+
+CSS 早已按切片分好，**不要再以为 `styles/**` 是禁区**：
+`globals.css:42` → `console-materials.css` → 再 `@import`
+`console-materials-applications.css`（S2）与 `console-materials-flows.css`（S3）。
+公众端物资广场是另一个文件 `styles/materials.css`，不属于管理端。
+`.mt-*` **不是**「语义钩子、版式由原语承担」——见 §11.33，42 个类真的没有规则。
+S2 用到的 `stack-*` / `row-*` / `t-*` 工具类均已存在（逐个核实过）。
+
+已验收（`/tmp/materials-shell.mjs` **9/9**、`/tmp/materials-applications.mjs` **20/20**，
+两者均 0 应用控制台错误、0 应用 CSP）：四区域常驻 + URL 可寻址、库存台账真实行、
+扫码抽屉开→关→再开不泄漏 owner、任务队列四组真实计数（1/1/1/2）、
+申请表格 5 行、`?filter=pending|overdue|checkout`、行点击进 inspector 侧栏（非 modal）、
+不通过理由必填、成功后关闭 + 状态回写、出库单元格 `stopPropagation` 不连带打开 inspector。
+
+**写探针会改合成状态**：`synthetic-pending` 一旦被不通过就不再属于 pending 组，
+依赖它的断言下一轮会空。复跑前重启 3124 复位（纯内存）。
+
+### 11.33 缺失 className 怎么测：对**产出 CSS**，不对源码 CSS
+
+物资域三个切片写完后，S1/S2 的两份 sheet
+（`console-materials.css` 544B、`console-materials-applications.css` 207B）
+**都只有注释、零规则**；只有 S3 的 `console-materials-flows.css`（305 行）真有规则。
+于是 `.mt-*` 与 `material-*` 共 **42 个类**在页面上完全没有版式。
+
+测法（两轮，第一轮是错的）：
+1. ❌ 扫源码 `app/styles/**/*.css` 找字面选择器 → 把 Tailwind 工具类
+   （`flex-1` `size-4` `sr-only` `text-accent` `border-line` `rounded-control`）
+   全报成缺失，因为它们是构建期生成的，源码里没有字面选择器。
+2. ✅ 读 **dev 实际产出的** CSS，对每个类做边界匹配
+   `new RegExp('\\.' + name + '(?![a-zA-Z0-9_-])')`。
+   Turbopack 的产物路径是 **`.next-materials/dev/static/chunks/*.css`**
+   （不是 `static/chunks/`，也不是 `static/css/`），本波实测两个文件：
+   `web_app_globals_*.css`（318106B）与 `web_components_shell_shell_*.css`。
+   结果收敛到 PRESENT(7) / MISSING(42)。
+
+顺带证实两件事：
+- `.t-h4` **已定义**（子 Agent 报告说未定义是错的，不要为它造重复规则）。
+- `.t-num` **不存在**；数字角色是 `.t-data`（tokens.css:608，带 `tabular-nums`）。
+  已把 `_materials/stock/inventory-inspector.tsx:66` 的 `t-h1 t-num` 改成 `t-h1 t-data`。
+
+**纪律**：子 Agent 报的缺口数量是「它注意到的」，不是「实际有的」。
+它报 5 个，实测 42 个；决定修复范围前必须自己量。
+
+### 11.34 outreach 字典没有 shared 转发，parity 测试是唯一防线
+
+`public/app/shared/` 没有 outreach 模块 ⇒ `_outreach/model.ts` 是**手写副本**
+（CONSOLE_OUTREACH_SPEC §7.4），不能像别的域那样靠转发保证一致。
+`packages/shared/test/outreach-contracts.test.mjs`（11 test）按权威分两类比对：
+
+| 类别 | 权威 | 比法 |
+|---|---|---|
+| 服务端拥有 | `lib/attachment/{store,tasks,review}.js` | 直接 import，逐值 deepEqual |
+| 前端专属 | `public/app/console/pages/{outreach,showcase}.js` 的字面量 | 括号深度扫描抽出 → `new Function` 求值 |
+
+三个可复用的技巧：
+1. **原生页 import 期就摸 `window`**，Node 里 import 会炸 ⇒ 只能读源码字面量。
+   扫描器要处理引号与转义，并在锚点消失时 `assert.fail`，
+   否则「声明改名」会让守卫静默变成 no-op。
+2. **行为级比对**：board 的 `match` 是谓词，比 label 文本没意义。
+   用 17 条 fixture（v3 chain 各分支 + legacy `planning:`/`creative:` 各分支）
+   过六列，比对整个布尔向量。
+3. **key 集合从服务端函数派生**：
+   `[...deliverySummary.toString().matchAll(/case '([a-z_]+)':/g)]` ∪ `{'no_recipient'}`
+   （第九个是 default 分支）⇒ 服务端增删状态时测试自动失败。
+   tone 只允许 `danger` → `error` 一处翻译，并反向断言原生仍是 `danger`。
+
+环境前提（都已核实，不要凭印象）：
+- `model.ts` 可被 Node **类型剥离**直接 import（≥22.18；本机 22.23.3 实测 14 个导出全在）。
+  `import type` 与 `as const` 被擦除；`@njuredcross/shared/*` 按**被导入文件自身**位置解析。
+- CI 的 shared 测试只在 **`web` job / Node 24** 跑（`scripts/check-web.mjs` 第①步），
+  不在 verify matrix 的 22/24/26 ⇒ 类型剥离假设安全。
+- root `eslint.config.js` 只有 `js.configs.recommended` + TS/react-hooks，
+  **没有** no-new-func / no-eval ⇒ 测试里 `new Function` 合法。
+- 唯一副作用是 stderr 一条 `MODULE_TYPELESS_PACKAGE_JSON`（web/package.json 无 `"type"`）。
+  **不要为消除它去加 `"type":"module"`**，那会牵动 next.config / eslint 的加载方式。
+
+### 11.35 fan-out 期间**不要重启 dev**（会给别的 Agent 注入假 tsc 失败）
+
+`next dev` 会自动改写 `web/tsconfig.json`，把 alternate dist 的类型目录追加进 `include`
+（实测追加 `.next-console4c/types/**/*.ts`、`.next-console4c/dev/types/**/*.ts`、
+`.next-materials/types/**/*.ts`、`.next-materials/dev/types/**/*.ts`）。
+后果：**dev 进程一边编译半成品路由，一边把路由类型写进这些目录，而所有 Agent 的 `tsc --noEmit` 都读它们。**
+在别的切片正在新建 `app/(console)/console/<route>/page.tsx` 时重启 dev，
+会让三个无关 Agent 同时看到不属于自己的类型错误，白烧回合。
+
+纪律：
+- 波次在途时只做**只读**核验（scoped eslint、读盘、curl 合成后端）。浏览器验收与截图排在波次落地后。
+- 补 CSS 后确实需要重启才能吃进（§11.28），但**重启时机要选在没有 Agent 写路由文件的窗口**。
+- 提交前把 `include` 的 alternate-dist 追加项**还原**（`exclude` 两项可保留），否则把本地 dist 名写进源码。
+- 增删路由后必须 `rm -rf web/.next web/.next-materials web/.next-console4c`；**不要同时跑两个 `next build`**。
+
+### 11.36 CSS 缺口检测器的**三类**假阳性（判定缺口前必须读组件与原语源码）
+
+`/tmp/css-gap-detector.mjs` 比对「域内 TSX 用到的类名」与「web/native 产出 CSS 里的类名」。
+三类命中**不是**缺口：
+1. **类名挂在共享原语上**：如 `.feedback-inbox` 挂在 `Panel`，原语已提供 border/radius/surface/overflow。
+2. **Tailwind 核心工具类**：`.sr-only`、`.truncate`、`flex`、`flex-1`、`gap-1.5`、`size-2.5`、
+   `hidden`、`items-center`、`text-error`、`text-ink-secondary` 等。
+3. **`cn()` 正则把 import 字符串当类名**：检测器的 `'([a-z][a-z0-9_-]*…)'` 会命中
+   `from 'lucide-react'` ⇒ 报出一个叫 `lucide-react` 的「类」。
+
+2026-12-12 复跑 `_outreach`：109 个 token，PORTING GAPS 只剩 `.sr-only`，
+NOT IN EITHER 11 项全是第 2/3 类 ⇒ **真实缺口 0**（console-outreach.css 926 行已补齐）。
+另：`.lightbox*` 的几何在 **`console-support.css`**（与 `showcase.css`），不在 outreach 域表里。
+
+### 11.37 跨切片 import 用**契约桩**串行预落，提交前 grep 零残留
+
+多个切片互相 import 时，先启动的切片会因对方文件不存在而 tsc 失败。解法（活动域已用）：
+- 主代理**串行预落**带 `// CONTRACT STUB — slice X replaces this file` 标记的最小桩，
+  签名冻结、返回可见占位（不是 null），让所有切片从第一回合就能 typecheck。
+- 共用 hook（如 `_activity/uncertain-action.ts`）**所有权收归主代理**，
+  交给任一切片都会让其它切片无法 import。
+- 用 props 传能力（`ActivityDetailProps.capabilities?`）**切断对别切片 hook 的依赖**。
+- owning 切片**整文件替换**并删标记；主代理提交前 `grep CONTRACT STUB`，**残留即不收**。
+- 相关路由**不入册** `CONSOLE_MIGRATED_ROUTES`，所以占位永远不会到达用户。
+
+### 11.38 注册表接线归主代理（`routes.ts` 与 `dispatcher.tsx` 同一条纪律）
+
+`OUTREACH_REGIONS`（`_outreach/dispatcher.tsx:100-112`）与 `CONSOLE_MIGRATED_ROUTES`
+（`console/routes.ts`）都是**多切片共同需要的单点**。若允许每个切片自己改，
+并行时必然争同一文件。裁定：切片只导出组件 + 在报告里给**逐行替换清单**，主代理串行落地。
+（本文 §1.1 原把 `dispatcher.tsx` 判给 pipeline，与 `:89` 的「后续切片自己换」注释矛盾，已更正。）
+
+配套两条小教训：
+- **`useCssVars<T>` 的泛型要与实际挂载元素一致**。`useCssVars<HTMLSpanElement>` 挂在 `<i>` 上
+  tsc **不报**（`RefObject` 的 `current` 协变可赋值），属类型谎言而非运行时缺陷；已改 `HTMLElement`。
+- **改合成 ctx 的能力门有风险外溢**。给 ctx 补 `getEventAuthority` 会改变**其它域**的能力返回值，
+  可能让已通过的验收（物资 47/47 等）失效。这类地基改动要放到独立端口 + env 开关下做，
+  不碰 3121/3123/3124 的现有语义。
+
+### 11.39 反驳子代理前把可达性链走完（2026-12-12，我错了一次）
+
+研究 Agent 判 `pages/activity-management.js` 的唯一活 importer 是 `legacy-activity-workspace.js:19`。
+我 grep 到 `activity-create-wizard.js:7` 也 import 它，就宣称 Agent 错了。
+**再走一层**：create-wizard 的唯一 importer 是 `activity-center.js:17`，而
+`activity-management-entry.js:4` 的 flag（`shared/registration-capabilities.js:2`
+= `Object.freeze({unifiedWorkspace:true})`）恒真 ⇒ activity-center 不可达
+⇒ create-wizard / create-steps **整条链死**。**Agent 原判正确，我的纠正错误。**
+
+- **只看一层 importer 会把死代码认成活代码。** 判「活」要一直回溯到入口，且入口自身也要判活。
+- **flag 门控的 fallback 不是「无人 import」**。activity-center 有人 import（entry 的 false 分支），
+  它死在**常量 flag 恒真**。写裁定理由时要写对因由，否则下一个人会以为改个 import 就能复活它。
+- **连带后果**：我给切片 B 的原生参照清单里混进了这两个死模块。
+  **brief 里的参照清单也要过可达性链**，否则子代理会照着移植死代码。B 落地后须盘点。
+
+### 11.40 「规格没抄」不等于「实现有缺陷」
+
+outreach §9.2 悬置的最后一条是「board inspector 的 subtitle 与定义列表行序未逐字抄录」。
+按字面读像是实现待补；实际逐行对照 `outreach.js:1066-1112` vs `board.tsx:116-180`
+——**subtitle、四行定义列表同序、divider、摘要、无 review 的 notice 文案、publication 七行全部已一致**。
+缺的只是规格文本，实现者当时已照原生落地。
+
+**悬置项结案前必须先对照实现，不要默认它是待办。** 否则会重复劳动，
+更糟的是可能「照规格重写」反而破坏已经正确的实现。

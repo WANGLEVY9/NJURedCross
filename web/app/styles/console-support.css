@@ -1,0 +1,596 @@
+/* Console 运营支持: 红会照片墙 (`/console/gallery`) and 红会留言墙
+   (`/console/messages`), ported from public/app/console/pages/gallery.js and
+   messages.js.
+
+   Owned by the support implementer. The import in globals.css is pre-wired.
+   Shell geometry lives in console.css; shared primitives in components/ui already
+   carry focus, overlay and table behaviour — do not redeclare them. Every colour
+   is a theme token so all five console palettes and both densities work.
+   Breakpoints are the shell's two only: 1240px (inspector) and 960px (mobile). */
+
+/* ==========================================================================
+   红会照片墙 — gallery.js + admin.css:2585-2633
+   ========================================================================== */
+
+.console-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  min-width: 0;
+}
+
+.gallery-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.gallery-section__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+.gallery-section__intro {
+  min-width: 0;
+}
+
+.gallery-section__title {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+.gallery-section__note {
+  margin: 2px 0 0;
+  font-size: var(--fs-caption);
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.gallery-section__count {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: var(--r-full);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+  line-height: 1.8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The wall is a pinboard, not a card grid: multi-column masonry keeps every
+   print at its own height so nothing is cropped to a uniform tile. */
+.gallery-wall {
+  column-count: 3;
+  column-gap: 22px;
+  min-width: 0;
+  padding: 26px 24px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background-color: var(--bg-sunken);
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 70%, var(--bg-sunken)), var(--bg-sunken)),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--text-primary) 3%, transparent) 0 2px,
+      transparent 2px 46px
+    );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--surface) 55%, transparent),
+    inset 0 0 60px color-mix(in srgb, var(--text-primary) 9%, transparent);
+}
+
+.gallery-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  break-inside: avoid;
+  margin: 0 0 24px;
+  padding: 10px 10px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--surface-raised);
+  box-shadow: var(--e3);
+  font: inherit;
+  text-align: left;
+  cursor: zoom-in;
+  transform: rotate(var(--tilt, 0deg)) translateY(var(--lift, 0px));
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+.gallery-photo:nth-child(4n + 1) { --tilt: -2.2deg; --lift: 0px; }
+.gallery-photo:nth-child(4n + 2) { --tilt: 1.5deg; --lift: 6px; }
+.gallery-photo:nth-child(4n + 3) { --tilt: -1.1deg; --lift: 2px; }
+.gallery-photo:nth-child(4n) { --tilt: 2deg; --lift: 8px; }
+
+/* Pin head. */
+.gallery-photo::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border-radius: var(--r-full);
+  background: radial-gradient(circle at 34% 30%, var(--text-on-accent), var(--accent) 55%, var(--accent-hover));
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--text-primary) 25%, transparent);
+}
+
+.gallery-photo__print {
+  position: relative;
+  display: block;
+}
+
+/* 3:2 and uncropped: `contain` letterboxes the two 4:3 plaza originals instead
+   of cutting them, and is identical to the natural ratio for every 3:2 photo. */
+.gallery-photo__print img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  border-radius: 2px;
+  background: var(--bg-sunken);
+}
+
+.gallery-photo__missing {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s2);
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 2px;
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  text-align: center;
+}
+
+.gallery-photo__missing-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--text-faint);
+}
+
+.gallery-photo__label {
+  display: block;
+  padding: 8px 2px 2px;
+  font-size: var(--fs-caption);
+  line-height: 1.65;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.gallery-photo__zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--surface-inverse) 70%, transparent);
+  color: var(--text-on-inverse);
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-out);
+  pointer-events: none;
+}
+
+.gallery-photo__zoom-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.gallery-photo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.gallery-photo:focus-visible .gallery-photo__zoom {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gallery-photo:hover {
+    z-index: 2;
+    transform: rotate(0deg) translateY(-4px) scale(1.015);
+    box-shadow: var(--e4);
+  }
+
+  .gallery-photo:hover .gallery-photo__zoom {
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   Lightbox — NOTES §11.12: the frozen modal surface, full-bleed geometry.
+   Unlayered, so these beat `.overlay-modal` and the host's utility classes.
+   ========================================================================== */
+
+@keyframes lightbox-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lightbox-out { from { opacity: 1; } to { opacity: 0; } }
+
+.lightbox {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s3);
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: var(--s5);
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-inverse);
+  box-shadow: none;
+  animation: lightbox-in var(--dur-2) ease-out both;
+}
+
+.lightbox[data-closing='true'] {
+  animation: lightbox-out var(--dur-2) ease-in both;
+}
+
+.lightbox > header {
+  align-items: center;
+  gap: var(--s2);
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--text-on-inverse);
+}
+
+.lightbox > header h2 {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  line-height: 1.6;
+  color: var(--text-on-inverse);
+  overflow-wrap: anywhere;
+}
+
+.lightbox > header button[aria-label='关闭'] {
+  flex: none;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--text-on-inverse) 14%, transparent);
+  color: var(--text-on-inverse);
+}
+
+.lightbox > header button[aria-label='关闭']:hover {
+  background: color-mix(in srgb, var(--text-on-inverse) 26%, transparent);
+  color: var(--text-on-inverse);
+}
+
+.lightbox > div {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.lightbox > footer {
+  padding: 0;
+  border-top: 0;
+  background: transparent;
+}
+
+.lightbox__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-out;
+}
+
+.lightbox__backdrop:focus-visible {
+  outline: 2px solid var(--text-on-inverse);
+  outline-offset: -4px;
+}
+
+.lightbox__figure {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Absolute + inset:0 + margin:auto is the native geometry (components.css:1130).
+   An in-flow grid item would resolve `max-height:100%` against an auto-sized
+   implicit row, i.e. as `none`, and a wide photo would overflow the stage. */
+.lightbox__img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  object-fit: contain;
+  border-radius: var(--r-md);
+}
+
+.lightbox__missing {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s6);
+  color: var(--text-on-inverse);
+  font-size: var(--fs-secondary);
+  text-align: center;
+}
+
+.lightbox__missing-icon {
+  width: 28px;
+  height: 28px;
+  opacity: 0.7;
+}
+
+/* ==========================================================================
+   红会留言墙 — messages.js + admin.css:1142-1180
+   ========================================================================== */
+
+.console-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  min-width: 0;
+  max-width: none;
+}
+
+.console-messages__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  min-width: 0;
+}
+
+.message-wall__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.message-wall__summary {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* DOM order stays the source order so keyboard and screen-reader order match
+   the reading order; only the visual flow fills columns. */
+.message-wall {
+  columns: 3;
+  column-gap: var(--s5);
+  min-width: 0;
+}
+
+.message-wall__empty {
+  margin-top: var(--s4);
+}
+
+.message-wall__item {
+  break-inside: avoid;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: 0 0 var(--s5);
+  padding: var(--s6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+.message-wall__item:hover {
+  border-color: var(--accent-ring);
+  transform: translateY(-2px);
+}
+
+.message-wall__item[data-status='草稿'] {
+  background: var(--bg-sunken);
+}
+
+.message-wall__item[data-status='已下架'] {
+  opacity: 0.72;
+}
+
+.message-wall__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.message-wall__mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--accent-soft);
+}
+
+.message-wall__content {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.0625rem, 1.4vw, 1.375rem);
+  font-weight: var(--fw-semibold);
+  line-height: 1.85;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.message-wall__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  margin-top: auto;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+
+.message-wall__byline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.message-wall__author {
+  color: var(--text-primary);
+  font-weight: var(--fw-bold);
+  overflow-wrap: anywhere;
+}
+
+.message-wall__source {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.message-wall__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+}
+
+.message-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+/* ==========================================================================
+   Responsive — the shell's two breakpoints only.
+   ========================================================================== */
+
+@media (max-width: 1240px) {
+  .gallery-wall {
+    column-count: 2;
+  }
+
+  .message-wall {
+    columns: 2;
+  }
+}
+
+@media (max-width: 960px) {
+  .console-gallery {
+    gap: var(--s6);
+  }
+
+  .gallery-wall {
+    column-count: 1;
+    padding: 18px 16px 4px;
+    border-radius: var(--r-lg);
+  }
+
+  .gallery-photo {
+    margin-bottom: 18px;
+    padding: 8px 8px 4px;
+  }
+
+  .gallery-photo:nth-child(n) { --tilt: -0.9deg; --lift: 0px; }
+  .gallery-photo:nth-child(2n) { --tilt: 0.9deg; }
+
+  .gallery-section__head {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .lightbox {
+    padding: var(--s4);
+    gap: var(--s2);
+  }
+
+  .message-wall {
+    columns: 1;
+  }
+
+  .message-wall__item {
+    padding: var(--s4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-photo,
+  .gallery-photo__zoom {
+    transition: none;
+  }
+
+  .gallery-photo:hover {
+    transform: none;
+  }
+
+  .message-wall__item {
+    transition: none;
+  }
+
+  .message-wall__item:hover {
+    transform: none;
+  }
+
+  .lightbox,
+  .lightbox[data-closing='true'] {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .gallery-photo {
+    border: 1px solid CanvasText;
+  }
+
+  .gallery-photo::before {
+    background: CanvasText;
+  }
+
+  .gallery-photo__zoom {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+
+  .lightbox {
+    background: Canvas;
+  }
+
+  .lightbox > header,
+  .lightbox > header h2 {
+    color: CanvasText;
+  }
+
+  .message-wall__item {
+    border-color: CanvasText;
+  }
+
+  .message-wall__mark {
+    color: CanvasText;
+  }
+}

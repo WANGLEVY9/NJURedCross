@@ -169,11 +169,16 @@ export async function createPreviewServer({
       if (!['127.0.0.1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) || !allowedHosts.has(req.headers.host)) {
         throw failure(403, '本地合成预览只接受本机地址访问', 'preview_loopback_only');
       }
-      if (req.headers.origin && ![...allowedHosts].some((host) => req.headers.origin === `http://${host}`)) {
+      // Origin 只校验「是否本机」，不校验端口：strangler 预览里浏览器打到 Next dev
+      // 端口，再由它转发到本合成后端，Origin 因此带着 dev 的端口而不是这里的端口。
+      if (req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin)) {
         throw failure(403, '本地合成预览拒绝外部来源', 'preview_origin_rejected');
       }
       const url = new URL(req.url, `http://127.0.0.1:${port}`);
       if (url.pathname.startsWith('/api/')) {
+        // 生产在通用 API 管线之前分派遥测 beacon：无会话、无 CSRF，只限流
+        // （lib/http/request-middleware.js:103）。这里同样先于下面的会话/CSRF 门。
+        if (url.pathname === '/api/telemetry/client') { req.resume(); res.writeHead(204); res.end(); return; }
         const session = getSession(req, res);
         if (req.method === 'GET' && url.pathname === '/api/auth/session') return json(res, 200, sessionPayload(session));
         if (req.method === 'GET' && url.pathname === '/api/public/materials/catalog') return json(res, 200, await portal.catalog());

@@ -1,0 +1,90 @@
+/* Shared birthday-letter surface: the letter itself, its preview dialog and the
+   two blessing panels. Owned by the shared blessing implementer and consumed by
+   both `/community` and `/me`, so neither page may redeclare these rules.
+   The import in globals.css is pre-wired.
+
+   Native source is public/styles/warmth.css:10-38 (the letter/dialog block).
+   Two native selectors have no React counterpart and must not be redefined here:
+   `.drawer` / `.sheet` belong to components/ui/overlay, and `.queue__row` /
+   `.queue__action` are already solved by base.css as `[data-slot='row']` /
+   `[data-slot='row-action']` (keyboard-reachable, unlike native's hover-only
+   affordance). Use those slots instead.
+
+   The report banner (warmth.css:2-9) and `.warmth-letter-panel__*` (:10-11) stay
+   out of this file: only warmth-birthday.js renders them, so they belong to
+   community.css. `.warmth-letter-panel` itself has no consumer at all. */
+
+/* ---- Preview block (warmth.css:29) -------------------------------------- */
+.blessing-preview__content {
+  margin: 0;
+  padding: var(--s4);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.blessing-delivery-hint { min-width: 0; overflow-wrap: anywhere; line-break: strict; }
+
+/* ---- The letter (warmth.css:14-19) -------------------------------------- */
+.warmth-letter {
+  display: grid;
+  gap: var(--s5);
+  padding: var(--s6);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+}
+/* Inside the letter the preview block drops its sunken card: the letter is
+   already the card, and the reading face takes over from the UI face. */
+.warmth-letter .blessing-preview__content {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-reading);
+  font-size: var(--fs-title);
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.warmth-letter__seal {
+  justify-self: start;
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+}
+.warmth-letter__signature {
+  display: grid;
+  gap: var(--s1);
+  justify-self: end;
+  max-width: 100%;
+  text-align: right;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.warmth-letter__signature span { overflow-wrap: anywhere; }
+.warmth-letter__signature-name { color: var(--text-primary); font-weight: var(--fw-semibold); }
+
+/* ---- Panel head (warmth.css:20, 33-38) ----------------------------------
+   Panel renders header > div (text) + div (actions); the text column takes the
+   slack so the count badge and toggle keep their intrinsic width. */
+.warmth-member-blessings > header > div:first-child { flex: 1 1 260px; min-width: 0; }
+.warmth-member-blessings > header > div:last-child { flex: 0 0 auto; }
+
+/* A long delivery hint would otherwise push the footer buttons off a narrow
+   sheet, so that one footer wraps (warmth.css:31). The grid-template half of
+   :30 does not apply: the React drawer is a flex column, not a grid. */
+.overlay-drawer:has(.blessing-delivery-hint) > footer { flex-wrap: wrap; }
+
+@media (max-width: 720px) {
+  .warmth-letter { padding: var(--s4); }
+  .warmth-member-blessings > header > div:first-child { flex-basis: 100%; }
+  /* Native wrapped the flex row (warmth.css:24-25). The React row is a grid, so
+     the actions drop to their own track under the body instead. */
+  .warmth-member-blessings .queue-row { grid-template-columns: 3px minmax(0, 1fr); }
+  .warmth-member-blessings .queue-row [data-slot='row-action'] { grid-column: 2; flex-wrap: wrap; }
+}

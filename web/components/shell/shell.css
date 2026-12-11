@@ -42,6 +42,10 @@
   min-height: 100dvh;
   background: var(--bg-base);
 }
+/* atmosphere.css:6 — these pages sit on the lighter workspace canvas. The paper
+   override (atmosphere.css:7) is deliberately not ported: --canvas-paper and
+   --bg-base both resolve to --canvas-base, so it would be a no-op. */
+.portal:has(.workflow-page, .member-page, .event-browser--aligned) { background: var(--canvas-workspace); }
 .portal :is(.phead, .pfoot, .mobile-dock) { font-family: var(--font-role-ui); }
 .portal__outlet { display: block; min-width: 0; min-height: calc(100svh - 76px); }
 .spacer { flex: 1 1 auto; min-width: 0; }

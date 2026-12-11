@@ -67,6 +67,8 @@ export interface SessionUser {
   username?: string;
   consoleAccess?: boolean;
   permissions?: string[];
+  financePermissions?: string[];
+  localPreview?: boolean;
   [key: string]: unknown;
 }
 
@@ -212,6 +214,107 @@ export async function request<T = unknown>(path: string, options: RequestOptions
       headersMs,
       durationMs: performance.now() - start,
       outcome: outcome === 'success' && status >= 400 ? 'http' : outcome,
+    });
+  }
+}
+
+export interface BlobPayload {
+  blob: Blob;
+  disposition: string;
+}
+
+async function executeBlob(
+  path: string,
+  options: RequestOptions & { clientTrace?: string },
+  onResponse: (response: Response) => void,
+): Promise<BlobPayload> {
+  const { method, body, headers = {}, signal, retryCsrf = true, clientTrace } = options;
+  const verb = method || (body === undefined ? 'GET' : 'POST');
+  const init: RequestInit = {
+    method: verb,
+    headers: { ...headers, ...(clientTrace ? { 'X-Client-Trace-ID': clientTrace } : {}) },
+    credentials: 'same-origin',
+    signal,
+  };
+  if (body !== undefined) {
+    (init.headers as Record<string, string>)['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  if (verb !== 'GET' && verb !== 'HEAD' && state.csrfToken) {
+    (init.headers as Record<string, string>)['X-CSRF-Token'] = state.csrfToken;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+    onResponse(response);
+  } catch (error) {
+    if (signal?.aborted || (error as Error)?.name === 'AbortError') throw error;
+    throw new ApiError('网络连接中断，请检查网络后重试。', { status: 0, path, code: 'offline' });
+  }
+  if (response.status === 403 && retryCsrf) {
+    const payload = (await response.clone().json().catch(() => null)) as { code?: string } | null;
+    if (payload?.code === 'csrf_failed') {
+      const refreshed = await refreshSession().catch(() => null);
+      if (refreshed?.authenticated) return requestBlob(path, { method, body, headers, retryCsrf: false, signal });
+    }
+  }
+  if (response.status === 401) setSession(null);
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { message?: string; code?: string } | null;
+    throw new ApiError(payload?.message || `请求失败（${response.status}）`, {
+      status: response.status,
+      path,
+      code: payload?.code || 'request_failed',
+      detail: payload,
+    });
+  }
+  const blob = await response.blob();
+  signal?.throwIfAborted();
+  return { blob, disposition: response.headers.get('Content-Disposition') || '' };
+}
+
+/**
+ * Binary transfer, mirroring `public/app/core/api.js:297`. Reported as `binary`
+ * so a slow body is distinguishable from a slow response; headers arriving but
+ * the body failing is `incomplete`, not `http`.
+ */
+export async function requestBlob(path: string, options: RequestOptions = {}): Promise<BlobPayload> {
+  const start = performance.now();
+  const clientTrace = globalThis.crypto?.randomUUID?.();
+  let status = 0;
+  let requestId: string | null = null;
+  let outcome: ClientOutcome = 'success';
+  try {
+    return await executeBlob(path, { ...options, clientTrace }, (response) => {
+      status = response.status;
+      requestId = response.headers.get('x-request-id');
+      options.onProgress?.();
+    });
+  } catch (error) {
+    const reason = (options.signal as AbortSignal & { reason?: Error })?.reason;
+    outcome = options.signal?.aborted
+      ? reason?.name === 'TimeoutError'
+        ? 'timeout'
+        : 'aborted'
+      : status >= 400
+        ? 'http'
+        : status
+          ? 'incomplete'
+          : (error as Error)?.name === 'AbortError'
+            ? 'aborted'
+            : 'network';
+    throw error;
+  } finally {
+    reportTiming({
+      route: path,
+      phase: 'binary',
+      method: options.method || (options.body === undefined ? 'GET' : 'POST'),
+      status,
+      requestId,
+      clientTrace,
+      durationMs: performance.now() - start,
+      outcome: status >= 400 ? 'http' : outcome,
     });
   }
 }

@@ -1,0 +1,970 @@
+/* Activity plaza (`/events`). Owned by the events implementer; the import in
+   globals.css is pre-wired so page work never touches the shared stylesheet.
+   Shared surface tokens, framed hero geometry and the focus ring live in
+   plaza.css — do not redeclare them here.
+
+   Ported from public/styles/{events-plaza,portal-discovery,discovery-art,
+   portal,components,base}.css for portal/pages/events.js. The bounds belong to
+   `.shell-container` (shell.css): nothing here redeclares its width or inline
+   padding, which is what keeps the hero edges aligned with the blocks below it.
+
+   Native addresses the vanilla primitives by class (`.btn--primary`, `.field`,
+   `.filter-segments`, `.badge`, `.status-indicator`). The React primitives emit
+   data-slots plus Tailwind utilities instead, so each rule is re-targeted at
+   what actually renders; the values are native's computed ones, measured at
+   1440 / 768 / 390 / 320. This sheet is unlayered, so it outranks both the
+   utilities and the `.t-*` / `.stack-*` / `.row-*` component layer. */
+
+/* ---- Outlet reservation -------------------------------------------------
+   discovery-art.css:167 exempts the aligned browser from the outlet's
+   full-viewport reservation; the plaza is tall enough to reach the footer on
+   its own. shell.css keeps the reservation for every route and is frozen, so
+   the exemption is restated from the route sheet, exactly where native puts it.
+   `:has()` lifts this to 0,2,0 over shell.css's 0,1,0. */
+.portal__outlet:has(.event-browser--aligned) {
+  min-height: 0;
+}
+
+/* ---- Page rhythm --------------------------------------------------------
+   Native `.plaza-frame` is a start-aligned grid: gap 24px, 22px at ≥1200,
+   16px at ≤640, with 40px (24px at ≤640) below the last block
+   (events-plaza.css:16, 233-237, 169). There is no frame element here — the
+   page root is the frame, and its inline padding is the shell container's. */
+.events-page {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  padding-block: 0 40px;
+  /* discovery-art.css:209 keys the filter reflow to the content box, not the
+     viewport, so browser/text zoom reflows the bar without a media query.
+     Native's container is the full-bleed page root; here the root is also the
+     shell container, so the query resolves against the reading column
+     (viewport − gutter). Every breakpoint below is native's own number. */
+  container-type: inline-size;
+  animation: events-view-in var(--dur-3) var(--ease-out);
+}
+
+/* Native `.view` entrance (components.css:1586). themes.css kills it under both
+   the system preference and the in-app motion switch. */
+@keyframes events-view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (min-width: 1200px) {
+  .events-page { gap: 22px; }
+}
+
+@media (max-width: 640px) {
+  .events-page {
+    gap: 16px;
+    padding-block-end: 24px;
+  }
+}
+
+/* ---- Plaza voice --------------------------------------------------------
+   events-plaza.css:184. The frozen controls carry `font-ui`, which resolves to
+   the system sans; the plaza reads in NJU Heading. `.event-row__meta` and
+   `.event-row__summary` from the native list are not rendered by ActivityRow
+   (showDescription:false), so they are not re-targeted. */
+.events-page :is(button, input, select, [data-slot='field'], [data-slot='badge'], [data-slot='status'], .event__fact) {
+  font-family: var(--plaza-sans);
+}
+
+/* events-plaza.css:22-23. Button emits no data-variant, so the primary skin is
+   selected through the frozen cva utility class it does emit. */
+.events-page .bg-action-primary {
+  background: var(--action-primary);
+  color: #fff;
+  border: 0;
+  border-radius: 9px;
+  box-shadow: 0 3px 8px #990f2110;
+}
+
+.events-page .bg-action-primary:hover {
+  background: var(--action-primary-hover);
+}
+
+/* portal-discovery.css:179 floors every button in the frame at 44px, which the
+   frozen ButtonLink's `h-10` does not reach. Same exemption materials.css uses;
+   min-height wins over the utility's height without editing button.tsx. */
+.events-page .events-hero__actions [data-slot='button'] {
+  min-height: 44px;
+}
+
+/* ---- Category marks -----------------------------------------------------
+   events-plaza.css:75-87, 190-196, 219-227. The seven tiles are the Owner's
+   preserve list: paper background, red emblem, pressed/hover red hairline.
+   #faefeb / #f9e5df / #6b665f are the plaza's deliberately unthemed paper
+   palette (plaza.css hard-codes its siblings the same way); the caption keeps
+   ≥4.5:1 on both the resting and the pressed paper in all five themes. */
+.events-categories {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.events-category {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: #faefeb;
+  color: var(--plaza-ink);
+  text-align: center;
+  cursor: pointer;
+}
+
+.events-category[aria-pressed='true'] {
+  border-color: var(--plaza-red);
+  background: #f9e5df;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .events-category:hover {
+    border-color: var(--plaza-red);
+    background: #f9e5df;
+  }
+}
+
+.events-category .activity-emblem {
+  display: block;
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  color: var(--plaza-red);
+  stroke-width: 2.6;
+}
+
+.events-category strong {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.events-category > span:last-child {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #6b665f;
+}
+
+/* Both lines ellipsis rather than wrap: the strip keeps one height at every
+   viewport, so the tiles below it never shift (events-plaza.css:192). */
+.events-categories .events-category > :is(strong, span:last-child) {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 641px) and (max-width: 1000px) {
+  .events-category strong {
+    font-size: clamp(10px, 1.3vw, 14px);
+    line-height: 22.4px;
+  }
+}
+
+/* Four over three: the first row spans 3 of 12 tracks, the second spans 4, so
+   seven marks stay on two rows without a horizontal scroller. */
+@media (max-width: 640px) {
+  .events-categories {
+    gap: 8px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .events-category {
+    grid-column: span 4;
+    padding: 10px 2px 8px;
+  }
+
+  .events-category:nth-child(-n+4) {
+    grid-column: span 3;
+  }
+
+  .events-category strong {
+    font-size: clamp(10px, 3vw, 14px);
+    line-height: 19.6px;
+  }
+
+  .events-category > span:last-child {
+    font-size: 11px;
+  }
+
+  .events-category .activity-emblem {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* ---- Filter bar ---------------------------------------------------------
+   events-plaza.css:91-119 over discovery-art.css:70-73 over
+   portal-discovery.css:13-16. Five controls share one row: search, kind,
+   campus, region, status. The 44px field height and 12px control radius are
+   local to the bar (native scopes them the same way) so the page's own
+   --field-h / --control-radius are untouched. */
+.discovery-filters {
+  --field-h: 44px;
+  --control-radius: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1.25fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: none;
+}
+
+.discovery-filters__search,
+.discovery-filters__group {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Field renders `flex flex-col gap-1.5`; the hidden label is sr-only (out of
+   flow) and the error line is [hidden], so the gap only shows on validation. */
+.discovery-filters__group > [data-slot='field'] {
+  margin: 0;
+  gap: 10px;
+}
+
+.discovery-filters__kind > [data-slot='field'] {
+  gap: 0;
+}
+
+/* Native paints these two labels with ::before content; the React bar renders
+   a real span so the text stays selectable and translatable. */
+.discovery-filters__region,
+.discovery-filters__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.discovery-filters__label {
+  font-size: var(--fs-caption);
+  color: var(--plaza-muted);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ---- Search -------------------------------------------------------------
+   portal-discovery.css:91-99 over components.css:1654-1661. */
+.discovery-filters .search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  min-width: 160px;
+  height: var(--field-h);
+  min-height: var(--field-h);
+}
+
+.discovery-filters .search-field > .ico {
+  position: absolute;
+  left: 14px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.discovery-filters .search-field > .input {
+  width: 100%;
+  height: var(--field-h);
+  min-height: var(--field-h);
+  padding: 0 42px 0 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--control-radius);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+}
+
+.discovery-filters .search-field > .input:focus {
+  border-color: var(--accent);
+}
+
+.discovery-filters .search-field > .input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.discovery-filters .search-field__clear {
+  position: absolute;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.discovery-filters .search-field__clear[hidden] {
+  display: none;
+}
+
+/* ---- Dropdown triggers --------------------------------------------------
+   components.css:1622-1628. The selected kind becomes an accent pill through
+   the hidden native <select>, which SelectMenu keeps as the value source, so
+   native's `:has(option:checked)` selector still matches here. */
+.discovery-filters .select-menu__trigger {
+  height: var(--field-h);
+  min-height: var(--field-h);
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+}
+
+.discovery-filters .select-menu__trigger[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+.discovery-filters .select-menu__trigger > .ico {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.activity-category-field:has(option:checked:not([value=''])) .select-menu__value {
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .discovery-filters .select-menu__trigger:not(:disabled):hover {
+    border-color: var(--text-muted);
+  }
+}
+
+/* ---- Segmented groups ---------------------------------------------------
+   portal-discovery.css:17-21 + discovery-art.css:71-73. Re-targeted from
+   `.filter-segments` / `__indicator` onto the frozen Segmented's data-slots.
+   The track is `bg-surface-muted` in the primitive, which is the unthemed
+   readonly grey; native uses --canvas-muted, i.e. the themed sunken surface. */
+.discovery-filters [data-slot='segmented'] {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--field-h);
+  padding: 4px;
+  gap: 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--bg-sunken);
+  isolation: isolate;
+}
+
+/* The primitive positions the thumb with a translate utility and sizes it
+   `(100% - 4px) / choices`; native insets 4px on both sides, so the divisor is
+   the padding-box minus 8px. `translate:none` cancels the utility whichever
+   property Tailwind emitted it on, and the transform carries the motion. */
+.discovery-filters [data-slot='segmented-thumb'] {
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--choices, 2));
+  border-radius: 8px;
+  background: var(--accent);
+  box-shadow: 0 4px 8px -4px color-mix(in srgb, var(--accent) 60%, transparent);
+  translate: none;
+  transform: translateX(calc(var(--choice, 0) * 100%));
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.discovery-filters [data-slot='segmented'] button {
+  min-width: 0;
+  height: 40px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: var(--lh-normal);
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.discovery-filters [data-slot='segmented'] button[aria-checked='true'] {
+  color: #fff;
+  font-weight: 650;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .discovery-filters [data-slot='segmented'] button:hover {
+    color: var(--text-primary);
+  }
+
+  .discovery-filters [data-slot='segmented'] button[aria-checked='true']:hover {
+    color: #fff;
+  }
+}
+
+/* Below the desktop grid the segmented groups need real width, so the bar
+   becomes two rows instead of squeezing five controls into one. Keyed to the
+   container, not the viewport: browser and text zoom shrink the content box
+   without changing the viewport width, and the labels must not be clipped. */
+@container (max-width: 1199px) {
+  .discovery-filters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .discovery-filters__search { grid-column: span 3; }
+  .discovery-filters__kind { grid-column: span 2; }
+  .discovery-filters__campus { grid-column: span 1; }
+  .discovery-filters__region { grid-column: span 3; }
+  .discovery-filters__status { grid-column: span 3; }
+}
+
+@container (max-width: 1100px) {
+  .discovery-filters [data-slot='segmented'] button {
+    font-size: 13px;
+    padding-inline: 3px;
+  }
+}
+
+@container (max-width: 660px) {
+  .discovery-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .discovery-filters :is(.discovery-filters__search, .discovery-filters__kind, .discovery-filters__campus, .discovery-filters__region, .discovery-filters__status) {
+    grid-column: auto;
+  }
+}
+
+/* components.css:1661 — 16px keeps iOS from zooming the page on focus. */
+@media (max-width: 700px) {
+  .discovery-filters .search-field > .input,
+  .discovery-filters .select-menu__trigger {
+    font-size: 16px;
+  }
+}
+
+/* ---- Results head -------------------------------------------------------
+   events-plaza.css:123-127. Heading, live count and the applied-filter chips
+   share one row: the chips describe the results, so they belong with them
+   rather than with the controls. #352d29 is the plaza's unthemed heading ink
+   (plaza.css hard-codes its paper siblings the same way); it is not --plaza-ink,
+   which is the cool navy used for body copy. */
+.events-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.events-results-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.events-results-heading h2 {
+  font-family: var(--plaza-sans);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #352d29;
+  margin: 0;
+  padding: 0 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--plaza-red) 40%, transparent);
+}
+
+/* Native `.t-caption` is annotation serif at 1.45; the web `.t-caption` is UI
+   sans at --lh-normal, so the count keeps its own voice here. */
+.events-results-heading p {
+  margin: 0;
+  font-family: var(--font-role-editorial);
+  line-height: 1.45;
+}
+
+/* ---- Applied-filter chips -----------------------------------------------
+   discovery-art.css:76-80 + events-plaza.css:127. Button emits no data-variant,
+   so the clear chips are told apart from the ghost reset by the clear icon they
+   carry: a chip is label + icon, 「重置全部」 is label only. */
+.active-filters {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 0;
+}
+
+.active-filters[hidden] {
+  display: none;
+}
+
+.active-filters [data-slot='button'] {
+  height: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 12px;
+  gap: 8px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+}
+
+.active-filters [data-slot='button']:has(> svg) {
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.active-filters [data-slot='button']:has(> svg) > span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.active-filters [data-slot='button'] > svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* cube.css:18 rounds every native button at 12px, which the ghost reset keeps
+   even though the chips around it are 8px. */
+.active-filters [data-slot='button']:not(:has(> svg)) {
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+/* ---- Results list -------------------------------------------------------
+   events-plaza.css:128-129, 262, 276, 172. The column count is keyed to
+   [data-layout] exactly as native keys it, so the warm projection painted
+   before the loader resolves keeps the two-column reading grid. */
+.event-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 1200px) {
+  .discovery-results[data-layout] .event-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1700px) {
+  .discovery-results[data-layout] .event-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .event-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Activity row -------------------------------------------------------
+   events-plaza.css:130-152 over discovery-art.css:220-250 over
+   portal-discovery.css:64-70. The date bar spans both rows and deliberately
+   overhangs the row's 10px bottom padding; `overflow:hidden` clips it at the
+   border so the colour reaches the card's bottom edge. */
+.event-row.event-row--category {
+  position: relative;
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 4px 14px;
+  align-items: start;
+  min-height: 0;
+  padding: 0 14px 10px 0;
+  border: 1px solid var(--plaza-line);
+  border-radius: 12px;
+  background: #fff9;
+  box-shadow: none;
+  overflow: hidden;
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+/* discovery-art.css:118 cancels the lift the aligned browser adds elsewhere:
+   in the plaza only the hairline responds. */
+@media (hover: hover) and (pointer: fine) {
+  .event-row.event-row--category:hover {
+    border-color: var(--accent);
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+/* Category colour is a quiet identity cue only; strong colour is reserved for
+   availability/status so the two meanings never compete. tokens.css:532-539
+   already declares the seven-category palette on [data-category], so the row
+   and its badge inherit it; 未分类 has no entry and takes native's fallbacks. */
+.event-row--category .event-row__date {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  width: 68px;
+  height: calc(100% + 10px);
+  padding: 10px 4px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--category-label-bg, #eef0fb) 32%, var(--plaza-paper));
+  color: var(--category-label-ink, #42579b);
+}
+
+.event-row--category .event-row__date:not(:has(.activity-emblem)) {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  justify-self: stretch;
+  align-content: start;
+  text-align: center;
+}
+
+.event-row__date b {
+  font-family: var(--plaza-sans);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.event-row__date > span:last-child {
+  font-family: var(--plaza-sans);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.event-row__date .activity-emblem {
+  display: block;
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  margin: 0;
+  flex-shrink: 0;
+  stroke-width: 2.6;
+}
+
+.event-row__body {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  min-width: 0;
+}
+
+/* One reserved badge row, so titles and fact lists start on the same line
+   across every card whatever the status label happens to be.
+   `grid-row:auto` is load-bearing: Tailwind v4 reads the semantic class `row-2`
+   as its own row-placement utility and emits `grid-row:2`, which would push the
+   badge row below the title. Nothing in the frozen layers cancels it. */
+.event-row__body > .row-2 {
+  grid-row: auto;
+  min-height: 24px;
+  align-items: center;
+}
+
+.event-row [data-slot='badge'] {
+  height: 20px;
+  padding: 0 8px;
+  gap: 4px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-normal);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* No fallback on purpose: an unclassified activity has no palette entry, and
+   native lets the declaration fall back to transparent / inherited ink. */
+.event-row[data-category] [data-slot='badge'] {
+  background: var(--category-label-bg);
+  color: var(--category-label-ink);
+}
+
+/* discovery-art.css:243-249 tints the hairline for the six named categories
+   only — 排班类 / 排班专项 keep the accent border, as they do in production. */
+@media (forced-colors: none) {
+  .event-row:where([data-category='献血车专项'], [data-category='博爱中心'], [data-category='生命中心'], [data-category='综事中心'], [data-category='主席团专项'], [data-category='一加助残专项']) [data-slot='badge'] {
+    border-color: color-mix(in srgb, var(--category-label-bg) 45%, var(--category-label-ink));
+  }
+}
+
+/* The primitive carries no size utility, so it inherits the 15.36px body face;
+   native `.status` is caption-sized, and that 2px is what sets the badge row's
+   24px floor rather than letting the label stretch it. */
+.event-row [data-slot='status'] {
+  gap: 8px;
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.event-row [data-slot='status'] .status-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.event-row__body h3 {
+  font-family: var(--plaza-sans);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  /* refinement.css:5 — native tightens headings by .015em; the web token is 0. */
+  letter-spacing: -0.015em;
+  margin: 2px 0;
+  color: var(--plaza-ink);
+  white-space: normal;
+  -webkit-line-clamp: 2;
+}
+
+/* The Suzhou variant is a block, not a clamp box: the tag has to sit inline
+   after the last title character, including on wrapped titles. */
+.event-row__body > .event-row__heading {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Fixed native identity colour, not a theme accent: #8e1f66 on #f8e1f0 is
+   6.7:1, so the tag stays readable in all five themes. */
+.event-row__heading > .event-row__region {
+  display: inline-block;
+  white-space: nowrap;
+  margin-inline-start: 6px;
+  padding: 2px 5px;
+  border: 1px solid #cd83b0;
+  border-radius: 4px;
+  background: #f8e1f0;
+  color: #8e1f66;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+.event-row__facts {
+  display: grid;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--plaza-muted);
+}
+
+.event-row__facts .event__fact {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.event-row__facts .ico {
+  width: 18px;
+  height: 18px;
+  color: var(--plaza-red);
+  flex-shrink: 0;
+}
+
+.event-row__facts .event__fact .ico {
+  margin: 1px 0 0;
+  justify-self: center;
+}
+
+/* The label is rendered for assistive tech and folded away visually; the fact
+   text already names its own unit (events-plaza.css:143). */
+.event-row__fact-label {
+  display: none;
+}
+
+.event-row__facts .event__fact > span:last-child {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.event-row__action {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  align-self: end;
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.event-row__action [data-slot='button'] {
+  height: 36px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.event-row__action [data-slot='button'] > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* portal-discovery.css:10 — below 760 the action becomes a full-width footer
+   inside the card. events-plaza.css:148 keeps it in column 2, so only the
+   width, rule and padding carry over. */
+@media (max-width: 760px) {
+  .event-row__action {
+    width: 100%;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 640px) {
+  .event-row.event-row--category {
+    gap: 4px 12px;
+  }
+
+  .event-row__body h3 {
+    font-size: 17px;
+  }
+}
+
+/* ---- Loading ------------------------------------------------------------
+   events.js:34 asks for three 120px blocks; native passes that as an inline
+   min-height, which the CSP here forbids, so the height lives in the sheet. */
+.events-skeleton {
+  height: 120px;
+  min-height: 120px;
+}
+
+/* ---- Participation guide ------------------------------------------------
+   events-plaza.css:161-163, 167, 169. #faeeea / #b82940 / #6b665f are the same
+   unthemed paper palette as the category tiles; white on #b82940 is 6.3:1 and
+   #6b665f on #faeeea is 4.9:1. */
+.events-guide {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 20px;
+  border-radius: 12px;
+  background: #faeeea;
+  color: var(--plaza-red);
+  font-family: var(--plaza-sans);
+}
+
+.events-guide h2 {
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  margin: 0;
+}
+
+.events-guide ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+  padding: 0;
+  margin: 0;
+  flex: 1;
+}
+
+.events-guide li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.events-guide li > b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: #b82940;
+  color: #fff;
+  font: 20px/1 Arial, sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
+}
+
+.events-guide li strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.events-guide li span {
+  display: block;
+  font-size: 11px;
+  color: #6b665f;
+  margin-top: 4px;
+}
+
+@media (max-width: 900px) {
+  .events-guide {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .events-guide ol {
+    width: 100%;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .events-guide ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+/* ---- Accessibility fallbacks --------------------------------------------
+   themes.css already stops every animation and transition under both the
+   system preference and the in-app switch; native's own plaza rule only pins
+   scroll behaviour (events-plaza.css:170). */
+@media (prefers-reduced-motion: reduce) {
+  .events-page * {
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .event-row.event-row--category {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+
+  .event-row--category .event-row__date {
+    color: CanvasText;
+    background: Canvas;
+  }
+}

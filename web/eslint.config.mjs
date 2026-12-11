@@ -9,7 +9,9 @@ import nextTypeScript from 'eslint-config-next/typescript';
  */
 const config = [
   {
-    ignores: ['.next/**', 'out/**', 'node_modules/**', 'next-env.d.ts', '*.tsbuildinfo'],
+    // `.next*` covers the alternate dist dirs used to run several dev servers
+    // side by side (NEXT_DIST_DIR=.next-materials / .next-console4c).
+    ignores: ['.next*/**', 'out/**', 'node_modules/**', 'next-env.d.ts', '*.tsbuildinfo'],
   },
   js.configs.recommended,
   ...nextCoreWebVitals,

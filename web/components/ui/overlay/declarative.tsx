@@ -70,6 +70,10 @@ function useOverlayBridge(kind: OverlayKind, props: OverlayProps) {
   }, [props.open, kind]);
 
   useEffect(() => {
+    controllerRef.current?.setHeader({ title: props.title, eyebrow: props.eyebrow, description: props.description });
+  }, [props.title, props.eyebrow, props.description]);
+
+  useEffect(() => {
     controllerRef.current?.setBody(props.children);
   }, [props.children]);
 

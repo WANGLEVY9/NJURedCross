@@ -3,6 +3,7 @@ import { cn } from '@/lib/cn';
 
 /** Panel — the framed surface used by both portal and console. */
 export function Panel({
+  id,
   title,
   description,
   actions,
@@ -11,6 +12,7 @@ export function Panel({
   flush = false,
   className,
 }: {
+  id?: string;
   title?: string;
   description?: string;
   actions?: ReactNode;
@@ -20,7 +22,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section data-slot="panel" className={cn('rounded-xl border border-line bg-surface-raised shadow-e1', className)}>
+    <section id={id} data-slot="panel" className={cn('rounded-xl border border-line bg-surface-raised shadow-e1', className)}>
       {title || description || actions ? (
         <header className={cn('flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4', flush && 'px-0')}>
           <div className="flex flex-col gap-1">

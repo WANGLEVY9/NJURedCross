@@ -1,0 +1,446 @@
+/* Console 报销初审队列 (`/console/reimbursements?view=initial`), ported from
+   public/app/console/pages/reimbursements.js.
+
+   Owned by the queue implementer. The import in globals.css is pre-wired.
+   Selectors are namespaced `.rb-queue` so the finance, summary and ledger
+   stylesheets cannot collide. Every colour is a theme token so all five console
+   palettes work. Not wrapped in @layer. */
+
+.rb-queue {
+  min-width: 0;
+}
+
+/* ---- Queue toolbar (native material-services.css:145-150) ---------------- */
+
+.rb-queue .rb-queue__list {
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding-bottom: var(--s4);
+  margin-bottom: var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+
+.rb-queue .rb-queue__filter {
+  flex: 0 1 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__filter > label {
+  white-space: nowrap;
+}
+
+.rb-queue .rb-queue__filter .select-menu__trigger {
+  width: 150px;
+}
+
+.rb-queue .rb-queue__count {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__toolbar > button {
+  margin-left: auto;
+}
+
+/* ---- Grouped request rows (native material-services.css:120-126) --------- */
+
+.rb-queue .rb-queue__groups,
+.rb-queue .rb-queue__group {
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-width: 0;
+  padding: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__row-body {
+  display: grid;
+  flex: 1 1 220px;
+  gap: var(--s2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rb-queue .rb-queue__row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__row-head > b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rb-queue .rb-queue__amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rb-queue .rb-queue__row-action {
+  flex: 0 0 auto;
+}
+
+/* ---- Review drawer: evidence left, decision right (native :107-118) ------ */
+
+.rb-queue .rb-queue__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(270px, 1fr);
+  gap: var(--s6);
+  align-items: start;
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__layout > * {
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__sidebar {
+  padding: var(--s4);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__decision {
+  padding-top: var(--s5);
+  border-top: 1px solid var(--border);
+}
+
+/* The return warning floats above the footer button so a rejected return never
+   reflows the decision column (native .material-return-feedback). */
+.rb-queue .rb-queue__return-action {
+  position: relative;
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__return-action > [role='alert'] {
+  position: absolute;
+  bottom: calc(100% + var(--s3));
+  left: 0;
+  z-index: 1;
+  width: min(320px, calc(100vw - var(--s8)));
+}
+
+/* ---- Bundle header, merged PDF and original files ------------------------ */
+
+.rb-queue .rb-queue__bundle {
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__bundle-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.rb-queue .rb-queue__merged {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  min-width: 0;
+  padding: var(--s4);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__files {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.rb-queue .rb-queue__file {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s1) var(--s3);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rb-queue .rb-queue__file-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--s1);
+}
+
+.rb-queue .rb-queue__file-actions > * {
+  white-space: nowrap;
+}
+
+/* ---- Per-material verification (native material-services.css:96-105) ----- */
+
+.rb-queue .rb-queue__verify-item {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__verify-name {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.rb-queue .rb-queue__verify-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+
+.rb-queue .rb-queue__verify {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+}
+
+.rb-queue .rb-queue__verify-ico {
+  flex-shrink: 0;
+}
+
+.rb-queue .rb-queue__verify.is-matched {
+  color: var(--success);
+}
+
+.rb-queue .rb-queue__verify.is-different,
+.rb-queue .rb-queue__verify.is-unknown {
+  color: var(--error);
+}
+
+.rb-queue .rb-queue__verify.is-pending {
+  color: var(--text-muted);
+}
+
+.rb-queue .rb-queue__verify.is-not-applicable {
+  color: var(--text-secondary);
+}
+
+/* ---- Invoice readings, OCR text and disclosures -------------------------- */
+
+.rb-queue .rb-queue__invoice {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s4);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__ocr {
+  max-height: 240px;
+  padding: var(--s3);
+  margin: 0;
+  overflow: auto;
+  font-family: inherit;
+  font-size: var(--fs-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg-sunken);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__disclosure > summary {
+  padding-block: var(--s1);
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.rb-queue .rb-queue__disclosure[open] > summary {
+  margin-bottom: var(--s2);
+}
+
+.rb-queue .rb-queue__disclosure-body {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+/* Recognition detail can run to several pages; native scrolls it in place so
+   the decision column keeps its position while evidence is read. */
+.rb-queue .rb-queue__verify-item .rb-queue__disclosure-body {
+  max-height: 340px;
+  overflow: auto;
+}
+
+.rb-queue .rb-queue__dl {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0;
+}
+
+.rb-queue .rb-queue__dl-row {
+  display: grid;
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr);
+  gap: var(--s3);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__dl-row > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rb-queue .rb-queue__section-head {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__history {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+
+/* ---- Initial editor (native material-services.css:110-112) --------------- */
+
+.rb-queue .rb-queue__editor {
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__expense {
+  min-width: 0;
+  padding: var(--s3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: var(--s3);
+  align-items: start;
+  min-width: 0;
+}
+
+/* ---- Original preview modal and payment drawer --------------------------- */
+
+.rb-queue .rb-queue__preview-body {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  min-width: 0;
+}
+
+.rb-queue .rb-queue__preview-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.rb-queue .rb-queue__payment {
+  min-width: 0;
+}
+
+/* ---- Narrow screens ------------------------------------------------------
+   Below 960px the drawer is at most viewport-wide, so the 270px decision
+   column would squeeze the evidence to nothing; stack it instead. The shell
+   already turns the drawer into a bottom sheet at 720px. */
+
+@media (max-width: 960px) {
+  .rb-queue .rb-queue__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s5);
+  }
+}
+
+@media (max-width: 720px) {
+  .rb-queue .rb-queue__toolbar {
+    align-items: flex-start;
+  }
+
+  .rb-queue .rb-queue__filter {
+    width: 100%;
+  }
+
+  .rb-queue .rb-queue__filter .select-menu__trigger {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .rb-queue .rb-queue__count {
+    flex: 1 1 100%;
+  }
+
+  .rb-queue .rb-queue__toolbar > button {
+    margin-left: 0;
+  }
+
+  .rb-queue .rb-queue__row {
+    align-items: flex-start;
+    gap: var(--s3);
+    padding: var(--s3);
+  }
+
+  .rb-queue .rb-queue__row-action {
+    flex: 1 1 auto;
+  }
+
+  .rb-queue .rb-queue__file {
+    flex-wrap: wrap;
+    padding-inline: var(--s2);
+  }
+
+  .rb-queue .rb-queue__file-name {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .rb-queue .rb-queue__dl-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s1);
+  }
+}

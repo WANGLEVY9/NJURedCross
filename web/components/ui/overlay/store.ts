@@ -79,11 +79,12 @@ export interface OverlayController {
   readonly id: string;
   close: () => Promise<boolean>;
   setCloseGuard: (guard: CloseGuard | null) => void;
+  setHeader: (header: { title: string; eyebrow?: string; description?: string }) => void;
   setBody: (body: ReactNode) => void;
   setFooter: (footer: ReactNode) => void;
 }
 
-const EXIT_MS = 240;
+export const OVERLAY_EXIT_MS = 240;
 
 let entries: OverlayEntry[] = [];
 const listeners = new Set<() => void>();
@@ -123,7 +124,7 @@ function teardown(entry: OverlayEntry) {
     notify();
   };
   if (prefersReducedMotion()) remove();
-  else setTimeout(remove, EXIT_MS);
+  else setTimeout(remove, OVERLAY_EXIT_MS);
 }
 
 /** Runs the guard pipeline. Resolves true only when the overlay really closed. */
@@ -196,6 +197,14 @@ export function mountOverlay(config: OverlayConfig & { kind?: OverlayKind }): Ov
       }
       const target = find(id);
       if (target) target.closeGuard = guard;
+    },
+    setHeader({ title, eyebrow, description }) {
+      const target = find(id);
+      if (!target || target.closed) return;
+      target.title = title;
+      target.eyebrow = eyebrow ?? '';
+      target.description = description ?? '';
+      notify();
     },
     setBody(body) {
       const target = find(id);

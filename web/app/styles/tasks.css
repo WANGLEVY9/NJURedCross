@@ -1,0 +1,294 @@
+/* Portal 任务申领 (`/tasks`), ported from public/app/portal/pages/task-claim.js.
+
+   Owned by the tasks implementer. The import in globals.css is pre-wired.
+   The page root is `.shell-container` so the header and everything below it share
+   one cap and one gutter; plaza framing lives in plaza.css and shared primitives
+   in components/ui already carry focus, overlay and table behaviour. Every colour
+   is a theme token so all five portal palettes work.
+
+   This page is NOT a paper plaza: it has no PlazaHero and is absent from
+   plaza.css's `.plaza-surface` alias list, so it follows the five themes
+   (--surface / --border / --accent) rather than the fixed paper palette. The
+   licensed heading face and the annotation caption role are borrowed from the
+   neighbouring plazas so the 宣传广场 family reads in one voice.
+
+   Unlayered on purpose: only base.css uses @layer, and these rules must beat the
+   utility classes the primitives carry. */
+
+/* Native lifts the outlet's full-viewport reservation for the short pages
+   (events-plaza.css:21); without it a header plus one card list leaves a dead
+   band of empty paper above the footer. shell.css is shared, so the exemption
+   is scoped to this page. */
+.portal__outlet:has(.tasks-page) {
+  min-height: 0;
+}
+
+.tasks-page {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  min-width: 0;
+  padding-block: 8px 48px;
+}
+
+.tasks-page :is(h1, h2, h3, h4, h5, h6, .t-h1, .t-h2, .t-h3) {
+  font-family: var(--font-brand-serif);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.tasks-page :is(small, figcaption, .t-caption) {
+  font-family: var(--font-role-annotation);
+}
+
+/* ---- header ------------------------------------------------------------- */
+
+.tasks-head {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.tasks-head p {
+  margin: 0;
+}
+.tasks-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color var(--dur-1, 140ms) var(--ease-out, ease-out);
+}
+.tasks-back:hover {
+  color: var(--accent);
+}
+.tasks-head__label {
+  color: var(--text-muted);
+}
+/* Own flex row instead of base.css `.row-3`: Tailwind v4 also ships a `row-3`
+   utility (grid-row: 3) in the utilities layer, which would re-place this row
+   inside the header grid and push the eyebrow below the h1. */
+.tasks-head__eyebrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  min-width: 0;
+}
+.tasks-head__title {
+  margin: 0;
+  color: var(--text-primary);
+}
+/* Native `.t-prose` (public/styles/base.css:235-239) has no web counterpart;
+   the reading role is re-established here from the same three tokens. */
+.tasks-prose {
+  max-width: var(--prose-max, 68ch);
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed, 1.75);
+  color: var(--text-secondary);
+}
+
+/* ---- summary + body ----------------------------------------------------- */
+
+.tasks-body {
+  min-width: 0;
+}
+.tasks-skeleton {
+  min-height: 132px;
+}
+
+/* ---- task / claim card -------------------------------------------------- */
+
+.task-card {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px 20px 20px 24px;
+  overflow: hidden;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--e1);
+}
+/* The star tier drives a hairline rail, the same coloured-bar language the
+   activity rows use. Colour is never the only signal: the badge carries text. */
+.task-card::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 3px;
+  background: var(--task-rail, var(--border-strong));
+}
+.task-card[data-tier='accent'] {
+  --task-rail: var(--accent);
+}
+.task-card[data-tier='info'] {
+  --task-rail: var(--info);
+}
+.task-card[data-tier='neutral'] {
+  --task-rail: var(--border-strong);
+}
+.task-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.task-card__title {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.task-card__description {
+  margin: 0;
+}
+.task-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.task-card__published {
+  margin-left: auto;
+}
+.task-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.task-card p {
+  margin: 0;
+}
+
+/* Static chip (native `chip chip--static`): not a toggle, so not a button. */
+.task-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-family: var(--font-role-ui);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-snug);
+  color: var(--text-secondary);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+}
+
+/* A deleted task keeps its claim row: the title is muted and the frame dashed,
+   so the record is visibly orphaned rather than silently broken. */
+.task-card--claim[data-deleted='true'] {
+  border-style: dashed;
+  background: var(--surface);
+}
+.task-card--claim[data-deleted='true'] .task-card__title {
+  color: var(--text-muted);
+}
+
+/* ---- 已认领 / 已关闭 disclosure ---------------------------------------- */
+
+.tasks-done {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.tasks-done > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-top: 1px solid var(--border);
+}
+.tasks-done > summary:hover {
+  color: var(--accent);
+}
+
+/* ---- motion -------------------------------------------------------------
+   One entrance for the list, no per-card choreography: native has none, and the
+   page is a reading surface. Both the OS preference and the app-level switch
+   collapse it (tokens.css only covers the media query). */
+
+@keyframes tasks-list-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tasks-list {
+  animation: tasks-list-in var(--dur-3, 280ms) var(--ease-out, ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tasks-list,
+  .tasks-feedback {
+    animation: none;
+  }
+}
+[data-motion='reduced'] .tasks-list,
+[data-motion='reduced'] .tasks-feedback {
+  animation: none;
+}
+
+/* ---- feedback region (native toast; web has no toast primitive) --------- */
+
+@keyframes tasks-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tasks-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - var(--s6)));
+  animation: tasks-toast-in var(--dur-3, 280ms) var(--ease-out, ease-out);
+}
+.tasks-feedback > [data-slot='notice'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e3);
+}
+
+@media (max-width: 768px) {
+  .tasks-page {
+    gap: 20px;
+    padding-block: 4px 32px;
+  }
+  .task-card {
+    padding: 16px 16px 16px 20px;
+  }
+  .task-card__published {
+    margin-left: 0;
+  }
+  .tasks-feedback {
+    right: var(--s4);
+    bottom: var(--s4);
+    width: calc(100vw - 2 * var(--s4));
+  }
+}

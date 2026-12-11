@@ -154,8 +154,10 @@ status-tone`，理由见 `NOTES.md:70-73`）：
 - 原生读预算：12s 总预算 / 6s 无进展 / 仅对 status `0,502,504` 重试一次 / 超时抛
   `数据加载超时，请重试。`（`api.js:179-199`）。web 侧是否有等价实现未取证到 → §16 G4，
   **不要自己加超时**。
-- 遥测：`timeBrowserPhase('/events', 'render'|'paint'|'api', task)` + `observePageResources()`
-  （`NOTES.md:117-119`）；phase 只能用闭合白名单
+- 遥测：`timeBrowserPhase('/events', 'render'|'paint', task)` + `observePageResources()`
+  （`NOTES.md:117-119`）。**数据读不要包 `'api'`**——`request()` 已单源上报真实
+  status 与 outcome（`lib/api.ts:206-218`），再包会重复计数并把失败错标成 `network`。
+  phase 只能用闭合白名单
   `api navigation session module render paint resource binary upload image`（`NOTES.md:67-68`）。
 
 ## 3. 区块顺序与逐字文案
@@ -890,7 +892,8 @@ background:#faeeea; border-radius:12px; color:var(--plaza-red)`；
 - **动效**：`prefers-reduced-motion` 双降级（`tokens.css:516`、`portal-discovery.css:42-43`、
   `components.css:69-81`、`events-plaza.css:170` 的 `scroll-behavior:auto!important`）；
   FLIP 在 reduced 下 no-op（`motion.ts:66`）。
-- **遥测**：`timeBrowserPhase('/events','render'|'paint'|'api',task)`、`observePageResources()`；
+- **遥测**：`timeBrowserPhase('/events','render'|'paint',task)`、`observePageResources()`；
+  **数据读直接 `request()`，不包 `'api'`**（`request()` 已单源上报，见 §5）；
   phase 只能用闭合白名单（`NOTES.md:67-68, 117-119`）；上报 fire-and-forget，绝不影响业务结果。
 - **链接**：`/events/{id}`、`/workflow-events`、`/me`、`/warmth`、`/login` 全部未迁移 →
   `ShellLink`/`ButtonLink`（`NOTES.md:170-174`）。`#activity-results` 是**页内锚**，

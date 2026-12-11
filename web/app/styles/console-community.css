@@ -1,0 +1,21 @@
+/* Console community domain: morning-card administration, the blessing letter
+   review desk and member records.
+
+   Owned by the community implementer. The import in globals.css is pre-wired.
+   The public letter surface is styles/blessing.css and the public morning page is
+   styles/morning.css — neither is owned here and neither may be edited from this
+   domain. Shell geometry lives in console.css. */
+
+/* The dispatcher prepends this nav above either branch (native admin.css:2558).
+   Row layout comes from the shared row-3 row-wrap utilities on the element. */
+.community-module-nav {
+  margin-block: 4px 20px;
+}
+
+/* Native admin.css:525-531 — one compact card per pilot participation record. */
+.pilot-row {
+  padding: var(--s4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}

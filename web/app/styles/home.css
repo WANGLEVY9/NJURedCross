@@ -70,7 +70,9 @@
 }
 .home-redesign .home-banner__motto {
   margin: 7px 0 12px;
-  color: color-mix(in srgb, var(--art-accent) 74%, var(--canvas-raised));
+  /* Mix toward ink, not toward the paper: lightening the accent against
+     canvas-raised dropped 16px text to 3.49:1 on amber and 3.65:1 on garden. */
+  color: color-mix(in srgb, var(--art-accent) 74%, var(--text-secondary));
   font-family: var(--font-brand-serif);
   font-size: 16px;
   letter-spacing: 0.12em;

@@ -1,0 +1,589 @@
+/* Warmth side of 内建广场 (`/community`, `/warmth`). Owned by the community
+   implementer; the import in globals.css is pre-wired so page work never touches
+   the shared stylesheet. Shared surface tokens, framed hero geometry and the
+   focus ring live in plaza.css — do not redeclare them here. */
+
+/* §12 Q19: the two game entries keep a single source of truth. Native injects
+   these through a runtime <link data-uno-entry-style> / <link
+   data-climate-entry-style>, which `style-src 'self'` forbids; a build-time
+   @import resolves the same file with no runtime URL. Depth verified from
+   web/app/styles/ → repo root → public/styles/. */
+@import '../../../public/styles/uno-entry.css';
+@import '../../../public/styles/climate-entry.css';
+
+/* ==========================================================================
+   1. Page root — one frame for both branches (§12 Q7)
+   Native splits the geometry: birthday wraps the hero in `.plaza-frame` and
+   keeps `.community-page` as a sibling; legacy merges the two classes. Both are
+   replaced by the shared `.shell-container` cap + gutter, so the hero and every
+   section below share one content box and their edges align to 0px.
+   The root grid gap reproduces the native frame's `padding-bottom: 40px`
+   (events-plaza.css:16 / :232-240 keep 40px at every width; only `gap` between
+   frame children changes, and the frame has a single child here).
+   ========================================================================== */
+.community-view {
+  display: grid;
+  align-content: start;
+  gap: 40px;
+}
+
+/* warmth.css:42 minus width / max-width / margin — `.shell-container` owns the
+   cap and the gutter now, so only the vertical rhythm survives. */
+.community-page { padding: 48px 0 64px; }
+/* Native legacy merges `.plaza-frame` into `.community-page`, so its sections are
+   grid items separated by the frame's gap (events-plaza.css:16 → 24px, 22px at
+   ≥1200, 16px at ≤640). §12 Q7 removes the second frame but keeps that internal
+   rhythm; the birthday branch drives its own spacing with margins and padding,
+   exactly as native does. `:has()` detects the tile branch without a new class. */
+.community-page:has(> .community-programs > .program) { display: grid; align-content: start; gap: 24px; }
+
+/* Typography roles (events-plaza.css:185-187), same convention as outreach.css.
+   `.t-h2` / `.t-h3` live in a Tailwind layer; these page rules are unlayered and
+   therefore win, exactly as the native unlayered cascade does. */
+.community-view :is(h2, h3, h4, h5, h6, .t-h2, .t-h3) {
+  font-family: var(--plaza-serif);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.community-view :is(small, figcaption, .t-caption, .field__hint, .field__error, .help-text) {
+  font-family: var(--font-role-annotation);
+}
+.community-view :is(button, input, select, [data-slot='field'], [data-slot='badge'], [data-slot='status']) {
+  font-family: var(--plaza-sans);
+}
+/* shell.css defines `.ico` (15px) and `.ico--sm` (13px) but not `--lg`. */
+.community-view .ico--lg { width: 18px; height: 18px; }
+
+/* §12 Q8: the participation gate is `aria-disabled`, never `disabled`, so the
+   shared Button's `[disabled]` / `[data-busy]` visuals do not cover it. */
+.community-view [data-slot='button'][aria-disabled='true']:not([data-busy='true']) {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+/* ==========================================================================
+   2. Report banner + letter panel — warmth.css segment 1 (:2-11, :23)
+   blessing.css deliberately disclaims these selectors, so they are page-owned.
+   The 2px focus rings at warmth.css:7 and :66 are NOT ported: plaza.css:45
+   already gives every button / a / summary a 3px `--plaza-red` ring at offset
+   4px, and §10.5 forbids any 2px residue.
+   ========================================================================== */
+.warmth-report-banner { background: var(--warning-soft); }
+.warmth-report-banner[data-tone='success'] { background: var(--success-soft); }
+.warmth-report-banner[data-tone='neutral'] { background: var(--surface-raised); }
+.warmth-report-banner__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.warmth-report-banner__item:hover { background: var(--surface); }
+.warmth-report-banner__row { display: flex; align-items: center; gap: var(--s2); }
+.warmth-report-banner__row .warmth-report-banner__item { flex: 1; min-width: 0; }
+.warmth-letter-panel__intro { max-inline-size: 70ch; }
+.warmth-letter-panel__hint { color: var(--text-secondary); }
+.warmth-letter-panel :is(p, h2, h3) { min-width: 0; overflow-wrap: anywhere; line-break: strict; }
+.community-page > .warmth-report-banner { margin-top: 24px; }
+
+/* ==========================================================================
+   3. Programme cards — warmth.css:44-88
+   ========================================================================== */
+.community-eyebrow {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin: 0 0 20px;
+}
+
+/* components.css:130 is the first-paint baseline (2 equal columns, 24px gap);
+   warmth.css:49 is the deferred route rule and wins the tie on source order.
+   Both are kept in that order so the skeleton never jumps geometry. */
+.community-programs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.community-programs { grid-template-columns: 1.12fr 1fr; }
+/* portal-discovery.css:180 — in native the legacy grid sits inside `.plaza-frame`
+   and gets a 20px gap; the birthday grid does not. `:has()` keeps that difference
+   without reintroducing the second frame. */
+.community-programs:has(> .program) { gap: 20px; }
+
+.community-program {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 34px 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  color: var(--hero-ink);
+  background: var(--art-paper);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.community-program--morning {
+  color: var(--canvas-raised);
+  background: var(--art-accent);
+  border-color: var(--art-accent);
+}
+.community-program__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  position: relative;
+  z-index: 1;
+}
+.community-program__copy { position: relative; z-index: 1; margin: 62px 0 32px; }
+.community-program h2 {
+  margin: 0 0 18px;
+  font-size: clamp(28px, 2.4vw, 38px);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.community-program__copy > p {
+  font-size: 20px;
+  line-height: 1.7;
+  white-space: pre-line;
+  margin: 0;
+  max-inline-size: 25em;
+}
+.community-program__description { font-size: 14px; line-height: 1.8; margin-top: 22px; max-inline-size: 29em; }
+.community-program__participation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 24px;
+  margin-top: auto;
+  border-top: 1px solid var(--border-soft);
+  position: relative;
+  z-index: 1;
+}
+.community-program--morning .community-program__participation {
+  border-color: color-mix(in srgb, var(--canvas-raised) 40%, transparent);
+}
+.community-program__status { font-size: 13px; font-weight: 600; }
+.community-program__participation [data-slot='button'] { min-height: 46px; }
+.community-program__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+/* warmth.css:62-63 — the morning card inverts its primary action. The shared
+   Button emits a cva utility class, so the hook is `.bg-action-primary`
+   (same convention as events.css), not a `data-variant` attribute. */
+.community-program--morning .bg-action-primary {
+  background: var(--canvas-raised);
+  border-color: var(--canvas-raised);
+  color: var(--art-accent);
+}
+.community-program--morning .bg-action-primary:hover {
+  background: var(--canvas-muted);
+  border-color: var(--canvas-muted);
+}
+.community-program__privacy { position: relative; z-index: 1; margin-top: 20px; font-size: 13px; line-height: 1.8; }
+.community-program__privacy summary { cursor: pointer; width: fit-content; padding: 4px 0; }
+.community-program__privacy p { margin: 12px 0; }
+/* Native base.css:48-52 removes list markers globally and Tailwind preflight does
+   the same, so the indent is the only decoration — do not re-add discs. */
+.community-program__privacy ul { padding-left: 20px; }
+
+/* ---- paper ornaments (warmth.css:69-75) ---- */
+.community-art {
+  pointer-events: none;
+  position: absolute;
+  right: 30px;
+  top: 74px;
+  width: 152px;
+  height: 124px;
+  opacity: 0.55;
+}
+.community-art--birthday { transform: rotate(-12deg); border: 1px solid #b78e83; background: #f9efe5; border-radius: 2px; }
+.community-art--birthday::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #e9d1c3;
+  clip-path: polygon(0 0, 100% 0, 50% 62%);
+}
+.community-art--birthday .community-art__seal {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #aa4b55;
+  left: calc(50% - 12px);
+  top: 62%;
+}
+.community-art--morning { border-bottom: 1px solid #aeb0a4; }
+.community-art--morning::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 120px;
+  height: 60px;
+  border-radius: 120px 120px 0 0;
+  background: #dfb780;
+}
+.community-art--morning .community-art__seal {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  top: 0;
+  left: 0;
+  box-shadow: 8px 5px 0 0 #e9e1cf;
+}
+/* Owner red line: a 404 on the climate logo must not remove the card or leave a
+   broken-image glyph. The <img> is hidden and a labelled block takes its place;
+   the copy, status and action are untouched. */
+.community-art--climate[data-failed='true'] img { display: none; }
+.community-art__missing {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 84px;
+  border: 1px dashed color-mix(in srgb, var(--hero-ink) 35%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--art-paper) 70%, transparent);
+  color: var(--hero-ink);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+/* ==========================================================================
+   4. Mail desk, mailboxes, care footer — warmth.css:76-87
+   ========================================================================== */
+.community-maildesk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 40px;
+  padding: 36px 0 20px;
+  margin-top: 12px;
+}
+.community-maildesk h2 { margin: 8px 0 0; font-size: 26px; }
+.community-maildesk .community-eyebrow { margin: 0; }
+.community-maildesk > p { line-height: 1.8; color: var(--text-secondary); align-self: end; margin: 0; }
+.community-maildesk__rules { grid-column: 1 / -1; color: var(--text-secondary); font-size: 14px; line-height: 1.8; }
+.community-maildesk summary { cursor: pointer; width: fit-content; }
+.community-mailboxes { display: grid; gap: 16px; }
+.community-care {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-top: 1px solid var(--border);
+  margin-top: 40px;
+  padding-top: 26px;
+}
+.community-care > .ico { color: var(--accent); flex-shrink: 0; }
+.community-care > div { flex: 1; }
+.community-care h2 { font-size: 16px; margin: 0 0 8px; }
+.community-care p { font-size: 13px; color: var(--text-secondary); line-height: 1.8; margin: 0; max-inline-size: 70em; }
+
+/* ==========================================================================
+   5. Legacy branch — `.program` tiles, disclosure, bullets, timeline
+   Effective native cascade: cube.css:70 → portal-discovery.css:181 (the legacy
+   grid is inside `.plaza-frame`) → events-plaza.css:294 at ≥1200.
+   ========================================================================== */
+.community-view .program {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: none;
+  min-width: 0;
+}
+.community-view .program__icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  flex: none;
+}
+.community-view .program__body { display: grid; gap: 14px; width: 100%; min-width: 0; }
+.community-view .program__body > p { line-height: 1.85; margin: 0; }
+/* portal-discovery.css:186 + cube.css:145 — the action is pinned to the tile
+   floor and spans the full width, wrapping instead of truncating. */
+.community-view .program > [data-slot='button'] {
+  position: static;
+  margin-top: auto;
+  width: 100%;
+  min-height: 46px;
+  white-space: normal;
+}
+.community-view .program-details { margin-top: 6px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.community-view .program-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.community-view .program-details summary::-webkit-details-marker { display: none; }
+.community-view .program-details summary .ico { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.community-view .program-details[open] summary .ico { transform: rotate(180deg); }
+.community-view .warmth__facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 4px 0 20px;
+  margin-top: var(--s1);
+  border-top: 1px solid var(--border);
+}
+.community-view .bullets { display: grid; gap: var(--s2); }
+.community-view .bullets li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+  line-height: var(--lh-normal);
+}
+/* cube.css:212 wins over portal.css:467 inside `.community-page`. */
+.community-view .bullets .ico { width: 18px; height: 18px; flex-shrink: 0; margin-top: 3px; color: var(--success); }
+
+/* components.css:717-725 — the guide header is typography-led, no container. */
+.community-view .section-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s4);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+.community-view .section-head__text { display: grid; gap: 2px; min-width: 0; }
+
+/* components.css:891-925 */
+.community-view .timeline { display: grid; gap: 0; }
+.community-view .timeline__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: var(--s4);
+  padding-bottom: var(--s5);
+}
+.community-view .timeline__item:last-child { padding-bottom: 0; }
+.community-view .timeline__item::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 18px;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+.community-view .timeline__item:last-child::before { display: none; }
+.community-view .timeline__node {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  z-index: 1;
+}
+.community-view .timeline__node .ico { width: 10px; height: 10px; stroke-width: 2.2; }
+.community-view .timeline__item[data-state='done'] .timeline__node {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 34%, transparent);
+  color: var(--success);
+}
+.community-view .timeline__item[data-state='active'] .timeline__node {
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+  color: var(--accent);
+}
+.community-view .timeline__item[data-state='blocked'] .timeline__node {
+  background: var(--error-soft);
+  border-color: color-mix(in srgb, var(--error) 34%, transparent);
+  color: var(--error);
+}
+.community-view .timeline__body { display: grid; gap: 3px; padding-top: 1px; min-width: 0; }
+
+/* ==========================================================================
+   6. First paint — skeleton lines and the stagger entrance
+   components.css:134-138 + warmth.css:115-120. `.community-loading-line` uses
+   `currentColor` so it inherits the card's ink and stays legible on the dark
+   morning card; the sr-only role="status" text is the forced-colors fallback.
+   ========================================================================== */
+.community-loading-line { display: block; background: color-mix(in srgb, currentColor 13%, transparent); border-radius: 6px; }
+.community-loading-line--status { width: 76px; height: 13px; }
+.community-loading-line--button { width: 132px; height: 46px; border-radius: 9px; }
+.community-loading-line--privacy { width: 110px; height: 13px; margin: 4px 0; }
+.community-programs--loading .community-program__actions { min-height: 46px; }
+
+/* components.css:1592 + motion.js:191. Native's stagger() writes `--i` per child
+   from JS; under the nonce CSP the index is expressed as nth-child instead, so
+   no inline style and no CSSOM write is needed. Scoped to this grid so the
+   generic native class name cannot leak into another page's stylesheet. */
+.community-programs.stagger > * { animation: community-stagger-in var(--dur-4) var(--ease-out) backwards; }
+.community-programs.stagger > :nth-child(1) { animation-delay: 0ms; }
+.community-programs.stagger > :nth-child(2) { animation-delay: 34ms; }
+.community-programs.stagger > :nth-child(3) { animation-delay: 68ms; }
+.community-programs.stagger > :nth-child(4) { animation-delay: 102ms; }
+/* uno-entry.css exempts the stable UNO node; re-asserted at higher specificity
+   because the @import lands earlier in this file. */
+.community-programs.stagger > .community-program--uno { animation: none; }
+@keyframes community-stagger-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ==========================================================================
+   7. Page-local affordances with no shared primitive
+   ========================================================================== */
+/* primitives.js:872 copyableCode — a bare row-2 button, no chrome. */
+.community-copy-code {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  max-inline-size: 100%;
+}
+.community-copy-code:hover { background: var(--surface); }
+.community-copy-code code { font-size: var(--fs-secondary); overflow-wrap: anywhere; }
+.community-copy-code .ico { color: var(--text-faint); }
+
+/* toast.js / components.css:1305-1331 — web has no toast primitive, so the page
+   renders one fixed role="status" region with the same geometry and layer. */
+.community-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - var(--s6, 32px)));
+  animation: community-toast-in var(--dur-3) var(--ease-out);
+}
+.community-feedback > [data-slot='notice'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e3, 0 12px 32px -16px rgba(16, 36, 59, 0.32));
+}
+@keyframes community-toast-in {
+  from { opacity: 0; transform: translateX(18px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ==========================================================================
+   8. Responsive cascade
+   ========================================================================== */
+/* warmth.css:89-93 — the ornament only leans on a precise pointer with motion
+   allowed, and never under the user's reduced-motion preference. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .community-art { transition: transform 220ms ease-out; }
+  html:not([data-motion='reduced']) .community-program--birthday:hover .community-art { transform: rotate(-6deg) translateY(-4px); }
+  html:not([data-motion='reduced']) .community-program--morning:hover .community-art { transform: translateY(-4px); }
+}
+
+/* events-plaza.css:293-306 — this is the rule that actually wins the native
+   desktop cascade (spec §6.4's table omits it; §7.1 documents it). Four cards,
+   2×2 equal columns, compact copy. */
+@media (min-width: 1200px) {
+  .community-page:has(> .community-programs > .program) { gap: 22px; }
+  .community-view .community-programs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  .community-view .community-programs .program { padding: 22px; gap: 14px; }
+  .community-view .program__body { gap: 10px; }
+  .community-view .program__body > p { line-height: 1.65; }
+  .community-view .community-program { padding: 22px; }
+  .community-view .community-program__copy { margin: 38px 0 20px; }
+  .community-view .community-program h2 { font-size: 25px; margin-bottom: 12px; }
+  .community-view .community-program__copy > p { font-size: 16px; line-height: 1.6; }
+  .community-view .community-program__description { font-size: 13px; line-height: 1.65; margin-top: 14px; }
+  .community-view .community-art { width: 100px; height: 82px; top: 52px; right: 22px; opacity: 0.3; }
+  .community-view .community-program__participation { padding-top: 16px; flex-wrap: wrap; }
+  .community-view .community-program__privacy { margin-top: 12px; }
+}
+
+/* events-plaza.css:311-316 — wide enough for all four entries side by side. */
+@media (min-width: 1500px) {
+  .community-view .community-programs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .community-view .community-art { width: 78px; height: 64px; top: 46px; right: 16px; }
+  .community-view .community-program h2 { font-size: 22px; }
+}
+
+/* warmth.css:94-97 */
+@media (max-width: 1100px) {
+  .community-art { width: 100px; right: 20px; opacity: 0.3; }
+  .community-program { padding: 26px 24px 20px; }
+}
+
+/* §12 Q20 — the programme stacking breakpoint moves 720 → 768 so it aligns with
+   the `.shell-container` gutter breakpoint. components.css:139 already stacks at
+   768 for first paint; this makes the deferred route geometry agree. */
+@media (max-width: 768px) {
+  .community-programs { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+
+/* warmth.css:98-108 (the dead `.community-heading*` rules are not ported) and
+   the report banner's narrow-screen row from warmth.css:23. */
+@media (max-width: 720px) {
+  .community-page { padding-top: 28px; }
+  .community-maildesk { grid-template-columns: 1fr; gap: 24px; }
+  .community-program__copy { margin-top: 42px; }
+  .community-care { align-items: flex-start; flex-wrap: wrap; }
+  .community-care > div { flex-basis: 80%; }
+  .community-program__participation { flex-wrap: wrap; }
+  .community-program__actions { width: 100%; justify-content: flex-start; }
+  .warmth-report-banner__row { align-items: stretch; flex-direction: column; }
+}
+
+/* events-plaza.css:169 — the frame's bottom padding drops to 24px on phones. */
+@media (max-width: 640px) {
+  .community-view { gap: 24px; }
+  .community-page:has(> .community-programs > .program) { gap: 16px; }
+}
+
+/* mobile.css:6 — the dock reserves 66px + safe-area at the bottom of `.portal`,
+   so the toast has to clear it. */
+@media (max-width: 960px) {
+  .community-feedback { bottom: calc(var(--mobile-dock-h, 66px) + var(--s4, 16px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-programs.stagger > * { animation: none; }
+  .community-feedback { animation: none; }
+  .community-art { transition: none; }
+  .community-view .program-details summary .ico { transition: none; }
+}
+
+/* forced-colors: the skeleton bars are pure decoration and would vanish; the
+   sr-only role="status" text carries the state, so nothing is lost (§10.5). */
+@media (forced-colors: active) {
+  .community-loading-line { background: CanvasText; opacity: 0.25; }
+  .community-art { display: none; }
+}

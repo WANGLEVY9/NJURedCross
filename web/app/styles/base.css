@@ -104,6 +104,49 @@
    the enter/exit choreography (exit runs while data-closing="true").
    ========================================================================== */
 @layer components {
+  /* ---- Structure utilities (native base.css:258-298) --------------------
+     Each variant is self-sufficient so a page can use one without the other.
+     Modifiers carry no gap of their own, which is what lets "row-2 row-wrap"
+     keep its spacing. `.spacer` is deliberately not ported: Tailwind's flex-1
+     already expresses it, and the primitives use that instead. */
+  .stack,
+  .stack-1, .stack-2, .stack-3, .stack-4, .stack-5,
+  .stack-6, .stack-8, .stack-10, .stack-12 {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+  }
+  .stack { gap: var(--s4); }
+  .stack-1 { gap: var(--s1); }
+  .stack-2 { gap: var(--s2); }
+  .stack-3 { gap: var(--s3); }
+  .stack-4 { gap: var(--s4); }
+  .stack-5 { gap: var(--s5); }
+  .stack-6 { gap: var(--s6); }
+  .stack-8 { gap: var(--s8); }
+  .stack-10 { gap: var(--s10); }
+  .stack-12 { gap: var(--s12); }
+
+  .row,
+  .row-1, .row-2, .row-3, .row-4, .row-5, .row-6,
+  .row-top, .row-base, .row-wrap, .row-between, .row-end {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .row { gap: var(--s3); }
+  .row-1 { gap: var(--s1); }
+  .row-2 { gap: var(--s2); }
+  .row-3 { gap: var(--s3); }
+  .row-4 { gap: var(--s4); }
+  .row-5 { gap: var(--s5); }
+  .row-6 { gap: var(--s6); }
+  .row-top { align-items: flex-start; }
+  .row-base { align-items: baseline; }
+  .row-wrap { flex-wrap: wrap; }
+  .row-between { justify-content: space-between; }
+  .row-end { justify-content: flex-end; }
+
   /* Radix renders Overlay and Content as siblings inside one portal, so each
      surface positions itself and shares the overlay z-index; DOM order (mount
      order) decides stacking. The scrim never intercepts clicks meant for a
@@ -339,13 +382,45 @@
   /* ---- Typed-confirmation rejection ----------------------------------- */
   [data-shake='true'] { animation: shake 320ms var(--ease-in-out-quint) both; }
 
+  /* ---- Queue rows (components.css:866-886) ----------------------------- */
+  .queue-row {
+    display: grid;
+    grid-template-columns: 3px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s4);
+    width: 100%;
+    padding: var(--s3) var(--s5) var(--s3) 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    transition: background-color var(--dur-1) var(--ease-out);
+  }
+  .queue-row:last-child { border-bottom: 0; }
+  .queue-row:hover { background: var(--surface-raised); }
+  button.queue-row { cursor: pointer; }
+  .queue-row__rail {
+    align-self: stretch;
+    border-radius: 0 2px 2px 0;
+    background: var(--queue-color, var(--border-strong));
+  }
+  .queue-row[data-priority='high'] { --queue-color: var(--error); }
+  .queue-row[data-priority='medium'] { --queue-color: var(--warning); }
+  .queue-row[data-priority='low'] { --queue-color: var(--info); }
+  .queue-row__body { display: grid; gap: 3px; min-width: 0; padding-left: var(--s5); }
+
   /* ---- Row action affordance must be reachable by keyboard -------------
      Native gap: .queue__action was hover-only (components.css:886). */
   [data-slot='row-action'] { opacity: 0; transition: opacity var(--dur-1) var(--ease-out-expo); }
   [data-slot='row']:hover [data-slot='row-action'],
   [data-slot='row']:focus-within [data-slot='row-action'],
   [data-slot='row-action']:focus-visible { opacity: 1; }
+  [data-slot='row'][data-actions='true'] [data-slot='row-action'] { opacity: 1; }
   @media (hover: none) { [data-slot='row-action'] { opacity: 1; } }
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Tailwind v4 emits `.row-<number>` as `grid-row: <number>`, colliding with the
+   structure classes above. Left alone, a `.row-N` inside a grid is pinned to row
+   N and auto-placement scrambles its siblings. Unlayered so it outranks the
+   utilities layer regardless of import order. */
+.row-1, .row-2, .row-3, .row-4, .row-5, .row-6 { grid-row: auto; }

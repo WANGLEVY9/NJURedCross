@@ -9,6 +9,13 @@ import {MEDIA} from '../public/app/portal/media-manifest.js';
 import {workspaceNotificationItems} from '../lib/events/workspace-notifications.js';
 import {seedLeaveAttention} from './fixtures/leave-attention.mjs';
 import {adminModulePreview} from './fixtures/admin-modules.mjs';
+import {AUDIT_BOARDS,readAuditSnapshot,seedAuditRows} from './fixtures/audit-log.mjs';
+import {seedVolunteerBase,volunteerOverviewPayload} from './fixtures/volunteer-base.mjs';
+import {seedShowcaseRows,showcasePayload,SHOWCASE_PREVIEW_COVERS} from './fixtures/showcase-base.mjs';
+import {seedTaskRows,TASK_PREVIEW_TABLES,previewAccountStars} from './fixtures/tasks-base.mjs';
+import {publicTaskRoutes} from '../lib/attachment/tasks.js';
+import {seedReimbursements,REIMBURSEMENT_PREVIEW_ACTOR} from './fixtures/reimbursements-base.mjs';
+import {createReimbursementLocalHandler} from '../lib/reimbursements/local-http.js';
 import { createActivityChangeStore } from '../lib/events/activity-change-store.js';
 import {createWorkspaceSubmissions} from '../lib/events/workspace-submissions.js';
 import {createWorkspaceWorkflowBridge} from '../lib/events/workspace-workflow-bridge.js';
@@ -38,6 +45,12 @@ import {openWorkspaceDraftStore} from '../lib/events/workspace-draft-store.js';
 import {createWorkspaceDrafts} from '../lib/events/workspace-drafts.js';
 import {workspaceDraftAccess,workspaceDraftListScope,createWorkspaceDraftAuthorization} from '../lib/events/workspace-draft-access.js';
 import {assertWorkspaceResponsible} from '../lib/events/workspace-responsible.js';
+// 控制台三域（宣传 / 社区 / 活动）合成 fixture：只在 PREVIEW_CONSOLE_PHASE4C=1 时挂载。
+// 关闭时这些模块不被实例化，路由、payload 与 404 与改动前完全一致。
+import {createOutreachPreview,OUTREACH_PREVIEW_EMAIL} from './preview-outreach-fixtures.mjs';
+import {createCommunityPreview} from './preview-community-fixtures.mjs';
+import {createActivityPreview} from './preview-activity-fixtures.mjs';
+const consolePhase4c=process.env.PREVIEW_CONSOLE_PHASE4C==='1';
 const specialPreviewEnabled=process.env.PREVIEW_SPECIAL_ACTIVITIES==='1';
 if(specialPreviewEnabled){process.env.WORKFLOW_EVIDENCE_PROVIDER='local';process.env.WORKFLOW_EVIDENCE_DIR=await mkdtemp(join(tmpdir(),'special-preview-evidence-'));}
 const bloodAttendancePreview=process.env.PREVIEW_BLOOD_ATTENDANCE==='1';
@@ -298,6 +311,17 @@ let previewPermissions=[...ADMIN_PREVIEW_PERMISSIONS];
 if(!bloodAttendancePreview&&process.env.PREVIEW_ACCOUNT)applyPreviewAccount(process.env.PREVIEW_ACCOUNT,{signIn:signedIn});
 const hasConsolePreviewAccess=()=>signedIn&&(session.role==='platform_admin'||session.role==='super_admin');
 if(specialPreviewEnabled)rows[WISHLIST_SCHEMA.name]=[];
+// Timestamps are relative to boot so the console's default 近 7 天 range has rows.
+const auditRows=seedAuditRows();
+const volunteerBase=seedVolunteerBase();
+const showcaseBase=seedShowcaseRows();
+const taskBase=seedTaskRows();
+rows[TASK_PREVIEW_TABLES.task]=taskBase.tasks;
+rows[TASK_PREVIEW_TABLES.claim]=taskBase.claims;
+// 报销默认关闭：开启后会话多出财务权限，管理端导航会多出财务入口。
+const reimbursementPreview=process.env.PREVIEW_REIMBURSEMENTS==='1'?await seedReimbursements():null;
+const reimbursementHandler=reimbursementPreview?createReimbursementLocalHandler(reimbursementPreview.service,{root:'/api/reimbursements'}):null;
+const reimbursementActor=()=>({...(reimbursementPreview?REIMBURSEMENT_PREVIEW_ACTOR:{}),id:session.username,canReview:session.role!=='member',financePermissions:session.role==='member'?[]:['initial','final','view','payment']});
 const specialWishlist=specialPreviewEnabled?createWishlist(base,workflow,{now:()=>clock,sendMail:async()=>{}}):null;
 const specialPreview=specialPreviewEnabled?await seedSpecialActivities({workflow,rows,account,setTime:value=>{clock=Date.parse(value);}}):null;
 const sessionPayload=()=>{
@@ -305,11 +329,37 @@ const sessionPayload=()=>{
  const accountMeta=Object.values(PREVIEW_ACCOUNTS).find(item=>item.username===session.username);
  const consoleAccess=session.role==='platform_admin'||session.role==='super_admin';
  const label=bloodAttendancePreview?(session.username==='synthetic-blood-chair'?'模拟分管主席团':'模拟活动负责人'):accountMeta?.label||'合成测试审核人';
- return{ok:true,authenticated:true,csrfToken:session.csrf,user:{...session,roleLabel:session.role==='member'?'活动平台用户':session.role==='super_admin'?'超级管理员':'运营管理员',consoleAccess,activityWorkspaceV2:true,permissions:previewPermissions,label,displayName:label,surfaces:consoleAccess?['console','portal']:['portal']}};
+ return{ok:true,authenticated:true,csrfToken:session.csrf,user:{...session,roleLabel:session.role==='member'?'活动平台用户':session.role==='super_admin'?'超级管理员':'运营管理员',consoleAccess,activityWorkspaceV2:true,permissions:previewPermissions,label,displayName:label,surfaces:consoleAccess?['console','portal']:['portal'],...(reimbursementPreview?{reimbursementsEnabled:true,financePermissions:reimbursementActor().financePermissions}:{})}};
 };
 let overviewRequests=0;
 const previewMediaPaths=new Set(Object.values(MEDIA).flatMap(media=>[media.src,...media.srcset.split(',').map(candidate=>candidate.trim().split(/\s+/)[0])]).map(source=>new URL(source,'http://localhost').pathname));
 const previewMailSettings=await openMailSettings(fileURLToPath(new URL('../.write-state/preview-mail-'+process.pid+'.json',import.meta.url)));
+// 宣传域 fixture 在所有启动播种之后实例化：只新增表与行，不改动既有 workflow/报销 fixture。
+// 审核身份是刻意的合成放宽——对接人表邮箱与预览账号邮箱一致，任何控制台预览账号都能推进审核链，
+// 这样探针不必切换账号（切换会翻转全局 signedIn，影响其他正在跑的客户端）。
+const previewReadJson=async request=>{let body='';for await(const chunk of request)body+=chunk;return JSON.parse(body||'{}');};
+const previewRequireCsrf=(request,response)=>{if(request.headers['x-csrf-token']===session.csrf)return true;json(response,403,{ok:false,code:'csrf_failed'});return false;};
+const outreachPreview=consolePhase4c?createOutreachPreview({
+ base,rows,
+ getSession:()=>signedIn?session:null,
+ getAccount:()=>({...account,role:session.role,username:session.username,email:OUTREACH_PREVIEW_EMAIL}),
+ hasScope:scope=>previewPermissions.includes(scope),
+ json,readJson:previewReadJson,requireCsrf:previewRequireCsrf,audit:async()=>{},
+ realNameForRef:ref=>approvalAccounts.find(row=>row.accountId===ref||row.username===ref)?.realName||'',
+ tables:TASK_PREVIEW_TABLES,showcaseBase,
+ thumbBytes:async()=>readFile(fileURLToPath(new URL('./fixtures/demo-attendance.png',import.meta.url))),
+}):null;
+const communityPreview=consolePhase4c?createCommunityPreview({
+ base,rows,
+ getSession:()=>signedIn?session:null,
+ hasScope:scope=>previewPermissions.includes(scope),
+ json,readJson:previewReadJson,requireCsrf:previewRequireCsrf,audit:async()=>{},
+}):null;
+const activityPreview=consolePhase4c?await createActivityPreview({
+ workspaceRoster,drafts:previewWorkspaceDrafts,account,base,workflow,
+ getSession:()=>signedIn?session:null,
+ getPermissions:()=>previewPermissions,
+}):null;
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');
 const previewAccountRoute=url.pathname.match(/^\/preview\/account\/([^/]+)$/);
 if(req.method==='GET'&&previewAccountRoute){
@@ -318,6 +368,7 @@ if(req.method==='GET'&&previewAccountRoute){
  const next=requested.startsWith('/')&&!requested.startsWith('//')?requested:'/';
  res.writeHead(302,{Location:next,'Cache-Control':'no-store'});res.end();return;
 }
+if(consolePhase4c&&req.method==='GET'&&url.pathname==='/preview/phase4c'){return json(res,200,{ok:true,activity:activityPreview?.manifest??null});}
 if(bloodAttendancePreview&&req.method==='GET'&&url.pathname==='/preview/blood-attendance'){
  if(url.searchParams.get('role')){session.username=url.searchParams.get('role')==='reviewer'?'synthetic-blood-chair':'synthetic-organizer';session.role='platform_admin';signedIn=true;
   if(url.searchParams.get('time')==='week-ended')clock=Date.parse('2026-10-19T09:00:00+08:00');
@@ -348,7 +399,16 @@ if(req.method==='GET'&&demoPhoto&&signedIn&&rows[WF.registrations].some(r=>r._id
 if(req.method==='GET'&&url.pathname==='/api/volunteer/workflow'&&++overviewRequests===Number(process.env.PREVIEW_REFRESH_FAIL_AT))return json(res,503,{ok:false,message:'合成刷新故障'});
 // Optional latency injection is confined to this synthetic server.
 if(req.method==='GET'&&url.pathname==='/api/volunteer/workflow'&&process.env.PREVIEW_REFRESH_DELAY_MS)await new Promise(resolve=>setTimeout(resolve,Number(process.env.PREVIEW_REFRESH_DELAY_MS)));
-if(specialPreviewEnabled&&url.pathname==='/api/auth/account')return json(res,signedIn?200:401,{ok:signedIn,account:{...account,role:session.role,status:'启用'}});
+// The shell reads this on every portal page, so it must answer even without the
+// special-activities flag; a 404 here paints a profile banner on unrelated routes.
+if(url.pathname==='/api/auth/account'){
+ if(!signedIn)return json(res,401,{ok:false});
+ if(req.method!=='GET'&&req.method!=='PATCH')return json(res,405,{ok:false});
+ const profile={...account,role:session.role,username:session.username,displayName:session.username,accountId:'synthetic-ui',memberCode:'',registeredAt:'2026-01-01T00:00:00+08:00',lastLoginAt:'2026-12-01T00:00:00+08:00',notificationEmail:account.email};
+ if(process.env.PREVIEW_PROFILE_INCOMPLETE==='1'){profile.wechat='';profile.phone='';}
+ if(specialPreviewEnabled)return json(res,200,{ok:true,account:{...profile,status:'启用'}});
+ return json(res,200,{ok:true,account:profile,profileMapping:{state:'已同步',options:{},readonly:{}}});
+}
 if(url.pathname==='/api/auth/session')return json(res,200,sessionPayload());
 if(url.pathname==='/api/auth/login'){
  let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw||'{}');
@@ -356,7 +416,7 @@ if(url.pathname==='/api/auth/login'){
  return json(res,200,sessionPayload());
 }
 if(url.pathname==='/api/auth/logout'){signedIn=false;return json(res,200,{ok:true});}
-const modulePreview=adminModulePreview(url.pathname);
+const modulePreview=(outreachPreview&&outreachPreview.owns(url.pathname))||(communityPreview&&communityPreview.owns(url.pathname))?null:adminModulePreview(url.pathname);
 if(modulePreview){if(!signedIn)return json(res,401,{ok:false});if(!previewPermissions.includes(modulePreview.scope))return json(res,403,{ok:false});if(req.method!=='GET')return json(res,405,{ok:false,message:'该模块仅提供只读模拟样例，不保存业务操作'});return json(res,200,modulePreview.data);}
 // Public discovery fixtures remain entirely in memory; no upstream service is called.
 const discoveryEvents=[
@@ -379,11 +439,20 @@ if(specialPreviewEnabled&&url.pathname==='/preview/special-manifest')return json
 if(specialPreviewEnabled&&url.pathname.startsWith('/api/public/events/')){const id=decodeURIComponent(url.pathname.slice('/api/public/events/'.length)),data=await workflow.publicRead(),event=projectWorkflowEvents(data.events,data.registrations,clock).find(e=>e.eventId===id||e.recurringDuty&&e.sessions?.some(s=>'workflow:'+s.sessionId===id));return json(res,event?200:404,{ok:Boolean(event),event});}
 if(url.pathname==='/api/public/events')return json(res,200,{ok:true,events:specialPreviewEnabled?[...discoveryEvents,...await workflow.publicRead().then(d=>projectWorkflowEvents(d.events,d.registrations,clock))]:discoveryEvents,facets:{campuses:['仙林','鼓楼','苏州','南京']}});
 if(url.pathname==='/api/public/overview'){const projected=specialPreviewEnabled?await workflow.publicRead().then(d=>projectWorkflowEvents(d.events,d.registrations,clock)):[];return json(res,200,{ok:true,stats:{openSeats:specialPreviewEnabled?countPublicOpenSeats([...discoveryEvents,...projected]):31,totalRegistrations:17,inventoryCategories:5}});}
+if(url.pathname==='/api/public/showcase')return json(res,200,showcasePayload(showcaseBase));
+// 封面在生产是 302 进 NJU Box；预览没有 Box，改为 302 到已授权的本地活动照，
+// 浏览器仍走「<img src> → 302 → 取字节」同一条路径。
+const showcaseCover=url.pathname.match(/^\/api\/public\/showcase\/(?:covers|design-cover)\/([A-Za-z0-9-]+)$/);
+if(showcaseCover){const asset=SHOWCASE_PREVIEW_COVERS[showcaseCover[1]];if(!asset)return json(res,404,{ok:false,message:'封面不存在。'});res.writeHead(302,{location:asset,'cache-control':'no-store'});res.end();return;}
 if(url.pathname==='/api/health')return json(res,200,{ok:true,server:'synthetic',tables:[],tableCount:0});
 if(url.pathname==='/api/notifications/overview'){if(!signedIn)return json(res,401,{ok:false});const items=previewPermissions.includes('events')?await workspaceNotificationItems({drafts:await workspaceDraftStore.read(),events:(await workflow.catalog()).events,actor:session.username,roster:workspaceRoster}):[];return json(res,200,{ok:true,items,stats:{total:items.length,high:0,medium:items.length,low:0}});}
 if(url.pathname==='/api/audit/recent')return json(res,200,{ok:true,entries:[]});
+if(url.pathname==='/api/audit/logs'){if(!signedIn)return json(res,401,{ok:false,code:'login_required'});if(!previewPermissions.includes('settings'))return json(res,403,{ok:false,code:'permission_denied',requiredScope:'settings'});const p=url.searchParams,snapshot=readAuditSnapshot(auditRows,{limit:Number(p.get('limit')||50),before:p.get('before')||'',after:p.get('after')||'',actor:String(p.get('actor')||'').trim().slice(0,120),role:String(p.get('role')||'').trim().slice(0,40),board:String(p.get('board')||'').trim().slice(0,40),result:String(p.get('result')||'').trim().slice(0,40)});return json(res,200,{ok:true,source:'seatable:操作审计表',boards:AUDIT_BOARDS,...snapshot});}
+if(url.pathname==='/api/volunteer/overview'){if(!signedIn)return json(res,401,{ok:false,code:'login_required'});if(!previewPermissions.includes('events'))return json(res,403,{ok:false,code:'permission_denied',requiredScope:'events'});if(process.env.PREVIEW_VOLUNTEER_UNCONFIGURED==='1')return json(res,503,{ok:false,code:'volunteer_not_configured',message:'服务暂时不可用，请稍后重试。',seaTableStatus:null});return json(res,200,volunteerOverviewPayload(volunteerBase));}
 if(url.pathname==='/api/volunteer/workflow/sources'&&process.env.PREVIEW_SOURCE_DELAY_MS)await new Promise(resolve=>setTimeout(resolve,Number(process.env.PREVIEW_SOURCE_DELAY_MS)));
 const ctx={getWorkspaceRoleStore:async()=>previewRoleStore,sendHoursMail:async()=>({ok:true,transport:"smtp"}),getWorkspaceBridge:async()=>previewWorkspaceBridge,getWorkspaceSubmissions:async()=>previewWorkspaceSubmissions,getWorkspaceRoster:async()=>workspaceRoster,getWorkspaceProfileData:async()=>workspaceProfileData,getWorkspaceDrafts:async()=>previewWorkspaceDrafts,approvalRouting:{...approvalRouting,assertHoursReviewer:async(event,actor)=>bloodAttendancePreview&&JSON.parse(event['报名页配置']||'{}').source?.kind==='generated_blood'?workspaceApprovalRouting.assertHoursReviewer(event,actor):approvalRouting.assertReviewer(event,actor),describe:async(events,actor,role)=>Promise.all(events.map(async event=>(await (JSON.parse(event['报名页配置']||'{}').source?.kind==='generated_blood'?workspaceApprovalRouting.describeSourceRegistration([event],actor):(regionalEvent(event)?workspaceApprovalRouting:approvalRouting).describe([event],actor,role)))[0]))},getDirectory:async()=>approvalAccounts,json,requireConsoleAccess:()=>hasConsolePreviewAccess()?session:null,requirePortalSession:()=>signedIn?session:null,requireCsrf:(_req,response)=>{if(_req.headers['x-csrf-token']===session.csrf)return true;json(response,403,{ok:false,code:'csrf_failed'});return false;},getWorkflow:async()=>workflow,getAccount:async()=>specialPreviewEnabled?{...account,role:session.role,status:'启用'}:account,actor:()=>session.username,realNameForRef:ref=>approvalAccounts.find(row=>row.accountId===ref||row.username===ref)?.realName||'',audit:async()=>{},readJson:async request=>{let body='';for await(const chunk of request)body+=chunk;return JSON.parse(body||'{}');}};
+if(outreachPreview&&outreachPreview.owns(url.pathname)){const outreachHandled=await outreachPreview.handle(req,res,url);if(outreachHandled)return;}
+if(communityPreview&&communityPreview.owns(url.pathname)){const communityHandled=await communityPreview.handle(req,res,url);if(communityHandled)return;}
 if(url.pathname==='/api/public/feedback'||url.pathname.startsWith('/api/public/feedback/')||url.pathname==='/api/console/feedback'||url.pathname.startsWith('/api/console/feedback/')){
  return await feedbackRoutes(req,res,url,{
   json,readJson:ctx.readJson,getBase:async()=>base,enforceLimit:()=>{},recordAudit:async()=>{},
@@ -416,10 +485,20 @@ if(url.pathname==='/api/public/cranes'){
  return await craneRoutes(req,res,url,{base,session:signedIn?session:null,json,readJson:ctx.readJson,audit:ctx.audit});
 }
 if(url.pathname==='/api/community/messages'||url.pathname.startsWith('/api/community/messages/')){if(!signedIn)return json(res,401,{ok:false});if(!previewPermissions.includes('community'))return json(res,403,{ok:false});if(req.method!=='GET'&&!ctx.requireCsrf(req,res))return;return await messageRoutes(req,res,url,{base,session,json,readJson:ctx.readJson,audit:ctx.audit});}
+if(url.pathname==='/api/public/tasks'||url.pathname.startsWith('/api/public/tasks/')){
+ if(!signedIn)return json(res,401,{ok:false,code:'login_required',message:'请先登录。'});
+ return await publicTaskRoutes(req,res,url,{json,readJson:ctx.readJson,getBase:async()=>base,recordAudit:async()=>{},enforceLimit:()=>{},requirePortalSession:()=>signedIn?session:null,requireCsrf:ctx.requireCsrf,ownsBusinessRef:(s,ref)=>ref===s.username,businessAccountRef:s=>s.username,accountStars:previewAccountStars,tables:TASK_PREVIEW_TABLES,config:{}});
+}
+if(reimbursementHandler&&(url.pathname==='/api/reimbursements'||url.pathname.startsWith('/api/reimbursements/'))){
+ if(!signedIn)return json(res,401,{ok:false,code:'login_required',message:'请先登录。'});
+ if(req.method!=='GET'&&!ctx.requireCsrf(req,res))return;
+ return await reimbursementHandler(req,res,url,reimbursementActor());
+}
 if(specialPreviewEnabled){ctx.getWishlist=async()=>specialWishlist;ctx.getAuthorityBase=async()=>base;ctx.getEventAuthority=async()=>organizationAuthority({...account,accountId:session.username,role:session.role,status:'启用'},base,(await workflow.publicRead()).events,{workspaceRoster});}
+if(activityPreview){ctx.getAuthorityBase=async()=>base;ctx.getEventAuthority=activityPreview.getEventAuthority;}
 const handled=await workflowRoutes(req,res,url,ctx);if(handled!==false)return handled;
 if(url.pathname.startsWith('/api/'))return json(res,404,{ok:false,message:'合成界面测试不提供此接口'});await staticFile(req,res,url);
-}catch(error){const f=apiFailure(error);json(res,f.status,f.payload);}});
+}catch(error){if(process.env.PREVIEW_DEBUG_ERRORS==='1')console.error(error);const f=apiFailure(error);json(res,f.status,f.payload);}});
 server.listen(Number(process.env.PORT||3121),'127.0.0.1',()=>{
  if(bloodAttendancePreview)console.log(`Blood preview navigation: http://127.0.0.1:${process.env.PORT||3121}/preview/blood-attendance\nBlood attendance examples: http://127.0.0.1:${process.env.PORT||3121}/console/events?event=${monthlyDemo._id}&scheduleTask=checkins&rosterView=list (synthetic organizer; no external writes)`);
  console.log(`Synthetic workflow UI: http://127.0.0.1:${process.env.PORT||3121}/console/workflow?event=${serviceDemo._id} (no external writes)\nMonthly review: http://127.0.0.1:${process.env.PORT||3121}/console/workflow?event=${monthlyDemo._id}&tab=hours`);

@@ -1,5 +1,6 @@
 # Next.js build output and caches (never part of a source release).
 .next/
+.next-*/
 out/
 next-env.d.ts
 *.tsbuildinfo

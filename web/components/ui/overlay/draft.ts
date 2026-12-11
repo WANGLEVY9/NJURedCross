@@ -12,7 +12,7 @@
  * `markSaved()` rebaselines the snapshot after a successful write; `release()`
  * removes the guard (e.g. after the drawer navigated away on purpose).
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { confirmAction } from './actions';
 import type { CloseGuard, OverlayController } from './store';
 
@@ -93,17 +93,37 @@ export function protectDrawerDraft(drawer: OverlayController, { readExtraState =
 }
 
 /**
- * Hook form for drawers opened imperatively from an effect. The guard is
- * installed once per controller and released on unmount.
+ * Hook form for drawers opened imperatively from an effect.
+ *
+ * Installation belongs in an effect, not in useMemo: StrictMode's simulated
+ * unmount runs the cleanup, and only an effect re-runs its setup afterwards.
+ * Installing as a render side effect left the drawer with no guard at all once
+ * that cycle finished, so a dirty draft closed silently.
  */
 export function useDrawerDraft(drawer: OverlayController | null, options: DraftGuardOptions = {}): DraftGuard | null {
-  const { readExtraState, readFields, isBusy } = options;
-  const guard = useMemo(() => {
-    if (!drawer) return null;
-    return protectDrawerDraft(drawer, { readExtraState, readFields, isBusy });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const latest = useRef(options);
+  const [guard, setGuard] = useState<DraftGuard | null>(null);
+
+  // Callers pass inline closures. Refreshing them after each commit keeps the
+  // reads current without re-baselining: a new guard per render would reset the
+  // snapshot and make every dirty drawer look pristine.
+  useEffect(() => {
+    latest.current = options;
+  });
+
+  useEffect(() => {
+    if (!drawer) return;
+    const installed = protectDrawerDraft(drawer, {
+      readExtraState: () => latest.current.readExtraState?.() ?? null,
+      readFields: latest.current.readFields ? () => latest.current.readFields?.() : undefined,
+      isBusy: () => latest.current.isBusy?.() ?? false,
+    });
+    setGuard(installed);
+    return () => {
+      installed.release();
+      setGuard(null);
+    };
   }, [drawer]);
 
-  useEffect(() => () => guard?.release(), [guard]);
   return guard;
 }

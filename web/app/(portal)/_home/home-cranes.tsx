@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { getSessionState, request } from '@/lib/api';
 import { leaveTo } from '@/lib/navigation';
-import { timeBrowserPhase } from '@/lib/telemetry';
 import { Crane, CraneArt, type CraneMessage } from './crane-art';
 import { CraneComposer } from './crane-composer';
 
@@ -17,11 +16,10 @@ const SLOTS = 12;
 
 export function HomeCranes() {
   const region = useAsyncRegion<CraneMessage[]>({
-    load: () =>
-      timeBrowserPhase('/', 'api', async () => {
-        const payload = await request<CranesPayload>('/api/public/cranes');
-        return payload.items || [];
-      }),
+    load: async () => {
+      const payload = await request<CranesPayload>('/api/public/cranes');
+      return payload.items || [];
+    },
   });
   const [composerOpen, setComposerOpen] = useState(false);
   const messages = (region.data ?? []).slice(0, SLOTS);

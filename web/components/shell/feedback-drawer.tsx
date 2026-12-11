@@ -5,7 +5,8 @@ import {
   ACTIVITY_CATEGORY_OPTIONS,
   ACTIVITY_FEEDBACK_ANSWER_LIMIT,
   ACTIVITY_FEEDBACK_FORMS,
-} from '../../../public/app/shared/activity-taxonomy.js';
+  type ActivityFeedbackFormSchema,
+} from '@njuredcross/shared/activity-taxonomy';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
@@ -26,11 +27,6 @@ interface FeedbackActivity {
   location?: string;
   locations?: string[];
   feedbackTemplate?: string;
-}
-
-interface FeedbackFormSchema {
-  label: string;
-  fields: string[][];
 }
 
 export interface FeedbackResult {
@@ -82,8 +78,8 @@ export function FeedbackDrawer({
   const authenticated = session.authenticated;
   const selected = activities.find((activity) => activity.id === activityId);
   const template = category === '活动' ? selected?.feedbackTemplate : undefined;
-  const schema: FeedbackFormSchema | null =
-    template && Object.hasOwn(ACTIVITY_FEEDBACK_FORMS, template) ? (ACTIVITY_FEEDBACK_FORMS as Record<string, FeedbackFormSchema>)[template] : null;
+  const schema: ActivityFeedbackFormSchema | null =
+    template && Object.hasOwn(ACTIVITY_FEEDBACK_FORMS, template) ? ACTIVITY_FEEDBACK_FORMS[template] : null;
 
   // Answers belong to one activity+template pair, so switching activities keeps
   // each draft instead of bleeding values across forms.

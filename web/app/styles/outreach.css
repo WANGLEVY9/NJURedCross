@@ -1,0 +1,272 @@
+/* ==========================================================================
+   Outreach plaza (`/outreach`) — four-channel entry page.
+
+   Ported from public/styles/portal-discovery.css:155-174, 217-223, 241-242,
+   255-258, 263-265 and public/styles/events-plaza.css:16, 21, 169, 185-186,
+   233-237, 279-286, 307.
+
+   Division of labour:
+     - `.shell-container` (shell.css) owns the width cap and the gutter. Nothing
+       here redeclares them, which is what keeps the hero's edges pixel-aligned
+       with the cards and the flow strip at every viewport.
+     - plaza.css owns the surface tokens, the framed hero chrome, the crossfade
+       and the 3px focus ring. None of that is repeated here, and no `object-fit`
+       is declared here either: the ≤640 `contain` rule wins on file order inside
+       plaza.css, and a second declaration could override it.
+     - this file owns the frame rhythm that `.plaza-frame` used to carry, the
+       section / channel / service-flow geometry, and the two typography roles
+       the shared tokens do not apply on this page.
+   ========================================================================== */
+
+/* Native lifts the outlet's full-viewport reservation for this page
+   (events-plaza.css:21): a hero plus one row of cards would otherwise leave a
+   dead band of empty paper above the footer. shell.css is shared, so the
+   equivalent rule lives here, scoped to this page only. */
+.portal__outlet:has(.outreach-page) {
+  min-height: 0;
+}
+
+/* The page root replaces `.plaza-frame`, so the frame's grid rhythm and bottom
+   padding are re-established here (events-plaza.css:16, 169, 233-237). Its
+   `min-height:100%` is deliberately not ported — the outlet exemption above is
+   what keeps the footer next to the content. */
+.outreach-page {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  padding-bottom: 40px;
+}
+
+/* Typography roles (events-plaza.css:185-186). The shared `.t-h2` / `.t-h3`
+   utilities read in the installed-font editorial stack; on the paper plazas the
+   licensed serif carries the headings, with no tracking and balanced wrapping.
+   Captions, small print and figcaptions read in the annotation (楷体) role —
+   this covers the section head's caption and each card's detail line. The hero's
+   own eyebrow and caption are NOT captions: they keep the UI role. The hero h1 is
+   left out on purpose — plaza.css already gives it the same serif, tracking and
+   wrapping, and framed chrome is not restated here. */
+.outreach-page :is(h2, h3, h4, h5, h6, .t-h2, .t-h3) {
+  font-family: var(--plaza-serif);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.outreach-page :is(small, figcaption, .t-caption) {
+  font-family: var(--font-role-annotation);
+}
+
+/* shell.css defines `.ico` (15px) and `.ico--sm` (13px) but not the large size.
+   Scoped to this page so it wins over the house glyph regardless of stylesheet
+   order, and so sibling plazas keep their own choice. The card badge is 52×52
+   while its glyph stays 18px (components.css:217-229) — not 24 or 32. */
+.outreach-page .ico--lg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---- 选择板块 ----------------------------------------------------------- */
+
+.plaza-section {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+.plaza-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.plaza-section__head p {
+  margin: 0;
+}
+
+.outreach-channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.outreach-channel {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+  padding: 28px;
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  text-decoration: none;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.outreach-channel__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.outreach-channel__body {
+  display: grid;
+  gap: 10px;
+}
+.outreach-channel__body .t-h2 {
+  font-size: 22px;
+}
+.outreach-channel__body p {
+  margin: 0;
+  line-height: 1.8;
+}
+.outreach-channel__action {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 13px;
+}
+.outreach-channel__action .ico {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Native carries two same-specificity hover rules (portal-discovery.css:167-168
+   then :219-220); the later one wins for the border and the shadow and moves the
+   arrow 4px, while the earlier `translateY(-2px)` survives because nothing
+   overrides it. This is that effective cascade, without the dead declarations. */
+@media (hover: hover) and (pointer: fine) {
+  .outreach-channel:hover {
+    border-color: var(--accent);
+    box-shadow: 0 10px 24px -20px rgb(45 18 24 / 0.3);
+    transform: translateY(-2px);
+  }
+  .outreach-channel:hover .outreach-channel__action .ico {
+    transform: translateX(4px);
+  }
+}
+
+/* ---- 流程 --------------------------------------------------------------- */
+
+.service-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 24px;
+  gap: 24px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg-sunken);
+}
+.service-flow__item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+}
+.service-flow__step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--surface);
+}
+/* The heading is `h2.t-h3`, so the native `.service-flow__item h3` rule is dead
+   and is not ported. This paragraph rule is live: 13px / 1.75. */
+.service-flow__item p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+/* The hero's two actions keep the plaza frame's 44px touch floor
+   (portal-discovery.css:179). plaza.css owns their padding, radius and type. */
+.outreach-page .events-hero__actions [data-slot='button'] {
+  min-height: 44px;
+}
+
+/* ---- Breakpoints -------------------------------------------------------- */
+
+/* Compact desktop cards (events-plaza.css:307). Native's ≥1500 block also sets
+   padding 24 / gap 16, but this later same-specificity rule overrides it, so the
+   effective desktop values are 22 / 14 at both widths — declared once, here. */
+@media (min-width: 1200px) {
+  .outreach-page {
+    gap: 22px;
+  }
+  .outreach-channel {
+    padding: 22px;
+    gap: 14px;
+  }
+}
+
+/* Four abreast on very wide displays (events-plaza.css:279-286): the badge moves
+   above the copy and 前往 pins to the card's foot, so four unequal texts still
+   share one baseline. */
+@media (min-width: 1500px) {
+  .outreach-channels {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .outreach-channel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .outreach-channel__body {
+    gap: 9px;
+  }
+  .outreach-channel__action {
+    grid-column: 1;
+    align-self: end;
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .outreach-channels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .service-flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .outreach-page {
+    gap: 16px;
+    padding-bottom: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .outreach-channel {
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 22px 20px;
+    gap: 14px;
+  }
+  .outreach-channel__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .outreach-channel__body .t-h2 {
+    font-size: 20px;
+  }
+  .outreach-channel__action {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outreach-channel,
+  .outreach-channel__action .ico {
+    transition: none;
+  }
+}

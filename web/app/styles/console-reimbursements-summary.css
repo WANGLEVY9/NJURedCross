@@ -1,0 +1,239 @@
+/* Console 活动报销汇总 (`/console/reimbursements/summary`), ported from
+   public/app/console/pages/reimbursement-summary.js.
+
+   Owned by the summary implementer. The import in globals.css is pre-wired.
+   Selectors are namespaced `.rb-summary`. Every colour is a theme token so all
+   five console palettes work. Not wrapped in @layer. */
+
+.rb-summary { min-width: 0; }
+.rb-summary.wspad { max-width: none; }
+
+/* ---- Finance workspace tabs --------------------------------------------- */
+.rb-summary .rb-summary__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--border);
+}
+.rb-summary .rb-summary__tab {
+  padding: var(--s2) var(--s3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.rb-summary .rb-summary__tab:hover { background: var(--bg-sunken); color: var(--text-primary); }
+.rb-summary .rb-summary__tab.is-active {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+
+/* ---- Toolbar / activity info -------------------------------------------- */
+.rb-summary .rb-summary__panel { min-width: 0; }
+.rb-summary .rb-summary__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: flex-end;
+}
+.rb-summary .rb-summary__activity { flex: 1 1 260px; min-width: 0; }
+.rb-summary .rb-summary__tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.rb-summary .rb-summary__tools > button { scroll-margin-block: var(--s5); }
+.rb-summary .is-attention {
+  outline: 2px solid var(--warning);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--warning-soft);
+}
+.rb-summary .rb-summary__edit-hint {
+  font-size: var(--fs-secondary);
+  color: var(--warning);
+  line-height: 1.5;
+}
+.rb-summary .rb-summary__details { min-width: 0; }
+.rb-summary .rb-summary__details > summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.rb-summary .rb-summary__details[open] > summary { margin-bottom: var(--s3); }
+.rb-summary .rb-summary__activity-info {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.rb-summary .rb-summary__dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s6);
+  margin: 0;
+}
+.rb-summary .rb-summary__dl > div { display: grid; gap: 2px; min-width: 0; }
+.rb-summary .rb-summary__dl dt {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+.rb-summary .rb-summary__dl dd {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rb-summary .rb-summary__dl > div:last-child { grid-column: 1 / -1; }
+
+/* ---- Order grid ---------------------------------------------------------- */
+.rb-summary .rb-summary__order { min-width: 0; container-type: inline-size; }
+/* Inline-size containment makes the order container the containing block for
+   absolute descendants (sr-only Field labels). Without a positioned scroll wrap
+   those labels escape the wrap's clipping and widen the document. Keep the wrap
+   positioned so they stay inside the scrollable region. */
+.rb-summary .rb-summary__order .table-wrap { position: relative; }
+.rb-summary .rb-summary__scroll-hint { display: none; color: var(--text-muted); }
+@container (max-width: 1100px) {
+  .rb-summary .rb-summary__scroll-hint { display: block; }
+}
+.rb-summary .rb-summary__order table { min-width: 1100px; }
+.rb-summary .rb-summary__choose {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.rb-summary .rb-summary__settlement-cell { min-width: 130px; }
+.rb-summary .rb-summary__reason-cell { min-width: 170px; }
+.rb-summary .rb-summary__checks-cell { min-width: 150px; }
+.rb-summary .rb-summary__checks {
+  display: grid;
+  gap: var(--s1);
+  min-width: 115px;
+  font-size: var(--fs-caption);
+}
+.rb-summary .rb-summary__check { color: var(--text-muted); overflow-wrap: anywhere; }
+.rb-summary .rb-summary__check.is-matched { color: var(--success); }
+.rb-summary .rb-summary__check.is-different { color: var(--error); font-weight: var(--fw-semibold); }
+.rb-summary .rb-summary__check.is-unknown { color: var(--text-secondary); }
+.rb-summary .rb-summary__check.is-not-applicable { color: var(--text-secondary); }
+.rb-summary .rb-summary__row-tools {
+  display: grid;
+  gap: var(--s1);
+  justify-items: start;
+}
+.rb-summary .rb-summary__row-tools > div {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--s1);
+}
+
+/* ---- Handler fields / footer -------------------------------------------- */
+.rb-summary .rb-summary__handler {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: var(--s4);
+}
+.rb-summary .rb-summary__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  background: var(--bg-sunken);
+}
+.rb-summary .rb-summary__footer .t-secondary {
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- History rows -------------------------------------------------------- */
+.rb-summary .rb-summary__history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  flex-wrap: wrap;
+  padding: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.rb-summary .rb-summary__history-body {
+  display: grid;
+  flex: 1;
+  min-width: 180px;
+  gap: var(--s2);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Activity editor ----------------------------------------------------- */
+.rb-summary .rb-summary__formgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+}
+
+/* ---- Printed form facsimile ---------------------------------------------- */
+.rb-summary .rb-summary__form {
+  min-width: 0;
+  padding: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.rb-summary .rb-summary__form > h2 { text-align: center; }
+.rb-summary .rb-summary__form table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--fs-secondary);
+}
+.rb-summary .rb-summary__form th,
+.rb-summary .rb-summary__form td {
+  border: 1px solid var(--border-strong);
+  padding: var(--s3) var(--s2);
+  text-align: center;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rb-summary .rb-summary__meta td:nth-child(odd) { width: 18%; color: var(--text-secondary); }
+.rb-summary .rb-summary__lines th { font-weight: var(--fw-semibold); background: var(--bg-sunken); }
+.rb-summary .rb-summary__lines th:first-child { width: 25%; }
+.rb-summary .rb-summary__lines th:nth-child(2) { width: 22%; }
+.rb-summary .rb-summary__lines td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rb-summary .rb-summary__lines tr:last-child { font-weight: var(--fw-semibold); }
+.rb-summary .rb-summary__signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s4);
+  min-height: 64px;
+  align-items: start;
+  padding: var(--s3);
+  border: 1px solid var(--border-strong);
+  font-size: var(--fs-secondary);
+}
+.rb-summary .rb-summary__directory p,
+.rb-summary .rb-summary__unmerged p { overflow-wrap: anywhere; }
+.rb-summary .rb-summary__unmerged { align-items: flex-start; }
+
+/* ---- Narrow screens ------------------------------------------------------ */
+@media (max-width: 720px) {
+  .rb-summary .rb-summary__dl { grid-template-columns: minmax(0, 1fr); }
+  .rb-summary .rb-summary__formgrid { grid-template-columns: minmax(0, 1fr); }
+  .rb-summary .rb-summary__tools { width: 100%; }
+  .rb-summary .rb-summary__tools > button { flex: 1 1 auto; }
+  .rb-summary .rb-summary__history-body { flex-basis: 100%; }
+  .rb-summary .rb-summary__footer { align-items: flex-start; }
+}

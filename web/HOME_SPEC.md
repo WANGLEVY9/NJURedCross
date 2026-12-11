@@ -290,7 +290,9 @@ class 与 points/d **逐字照抄** `home-cranes.js:9-15`（`crane__wing-back / 
 - 链接：`/submit`、`/outreach`、`/events`、`/community`、`/login` **都未迁移** →
   必须 `ShellLink` / `ButtonLink`（内部按 `isMigrated` 决定 `<a>` 还是 `<Link>`）
 - 动效尊重 `prefers-reduced-motion`；`themes.css` 与 `tokens.css` 已双重降级
-- 遥测：首屏用 `timeBrowserPhase('/', 'render'|'paint'|'api', task)`，
+- 遥测：首屏用 `timeBrowserPhase('/', 'render'|'paint', task)`，
+  **数据读直接 `request()`，不包 `'api'`**（`request()` 已在 finally 单源上报真实
+  status 与 outcome，再包会重复计数并把失败错标成 `network`）；
   慢资源用 `observePageResources()`；phase 只能用闭合白名单里的字符串
 
 ## 10. 验收清单（Agent 自检 + 主代理复核）

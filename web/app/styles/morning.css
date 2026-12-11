@@ -1,0 +1,693 @@
+/* Morning side of 内建广场 (`/morning`, `/morning/*`). Owned by the morning
+   implementer; the import in globals.css is pre-wired so page work never touches
+   the shared stylesheet. Shared surface tokens, framed hero geometry and the
+   focus ring live in plaza.css — do not redeclare them here.
+
+   Ported from public/styles/morning.css:3-497 and :606-681.
+
+   Deliberate divergences, all adjudicated in COMMUNITY_MORNING_SPEC.md §12:
+   - D3: headings read in --font-brand-serif, letterhead/masthead/captions in
+     --font-role-annotation, counts in --font-role-numeric. UI and body keep the
+     corrected system sans (tokens.css:201); the native serif-in-the-UI-role
+     mistake is not reproduced.
+   - D4: the 1120px reading cap stays. The shell gutter still applies outside it.
+   - D6: no framed hero, so native's `.morning-view > .plaza-intro` (:675) has no
+     node to match and is skipped.
+   - D8: `.drawer--center.morning-detail-modal` and `.scrim--blur-strong`
+     (:658-665) never matched anything native rendered — not ported. The frozen
+     Drawer turns itself into a bottom sheet at ≤720px.
+   - D1: the whole `.morning-comments*` block (:499-605, :634-636) is dead code.
+
+   Morning is NOT a paper plaza: it is absent from plaza.css's `.plaza-surface`
+   alias list, so it follows the five themes (--surface/--accent/--border) and
+   declares its own role tokens below instead of borrowing the paper palette. */
+
+:is(.morning-view, .morning-overlay) {
+  --morning-line: var(--border);
+  --morning-surface: var(--surface);
+  --morning-soft: var(--surface-accent-soft);
+  --morning-rule: color-mix(in srgb, var(--accent) 13%, transparent);
+  --morning-hairline: color-mix(in srgb, var(--accent) 16%, var(--border));
+
+  font-family: var(--font-role-ui);
+  color: var(--text-primary);
+}
+
+/* Typography roles (events-plaza.css:185-187 → §12 D3). The overlay host renders
+   outside `.morning-view`, so drawers carry `.morning-overlay` to inherit them. */
+:is(.morning-view, .morning-overlay) :is(h1, h2, h3, h4, h5, h6, .t-h1, .t-h2, .t-h3) {
+  font-family: var(--font-brand-serif);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+:is(.morning-view, .morning-overlay) :is(small, figcaption, .t-caption) {
+  font-family: var(--font-role-annotation);
+}
+
+.morning-num {
+  font-family: var(--font-role-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- page frame --------------------------------------------------------- */
+
+.morning-view {
+  display: grid;
+  gap: 24px;
+  width: min(100%, 1120px);
+  margin-inline: auto;
+}
+
+.morning-content {
+  width: 100%;
+}
+
+/* The root is also `.shell-container`, so the shell gutter stays outside the
+   1120 reading cap (D4). Two classes beat `.shell-container`'s width/max-width
+   on specificity, which keeps the cap independent of stylesheet import order. */
+.morning-view.shell-container {
+  align-content: start;
+  width: 100%;
+  max-width: calc(1120px + 2 * var(--content-gutter));
+  padding-block: 32px 40px;
+}
+
+/* Native's 46px touch target for page-head actions (portal-discovery.css:151).
+   The `.plaza-frame` 44px rule does not apply: morning is not in a frame. */
+.morning-head-actions button,
+.morning-head-actions a {
+  min-height: 46px;
+}
+
+/* --- registration form -------------------------------------------------- */
+
+.morning-identity {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.8fr) minmax(260px, 1.2fr);
+  gap: 20px;
+  padding: 20px;
+  border: 1px solid var(--morning-line);
+  border-radius: var(--r-md);
+  background: var(--morning-soft);
+}
+
+.morning-form {
+  display: grid;
+  gap: 20px;
+  padding: clamp(18px, 3vw, 32px);
+  border: 1px solid var(--morning-line);
+  border-radius: var(--r-lg);
+  background: var(--morning-surface);
+}
+
+/* The surrounding panel supplies the form boundary (morning.css:680). */
+.morning-form-panel .morning-form {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.morning-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.morning-form__grid > [data-slot='field'],
+.campus-segmented-field {
+  min-width: 0;
+  min-height: 118px;
+}
+
+.morning-form__grid [data-slot='field-control']:not(textarea) {
+  height: 44px;
+}
+
+.campus-segmented-field {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.campus-segmented-field > label {
+  min-height: 25px;
+  line-height: 1.4;
+}
+
+/* The frozen Segmented positions its thumb through CSSOM; only the skin is
+   restated here, never the geometry variables it writes. */
+.campus-segmented-field [data-slot='segmented'] {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px;
+  border-color: var(--accent);
+  background: var(--morning-surface);
+}
+
+.campus-segmented-field [data-slot='segmented-thumb'] {
+  inset-block: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--choices, 4));
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  box-shadow:
+    0 4px 12px color-mix(in srgb, var(--accent) 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 22%, transparent);
+}
+
+.campus-segmented-field [data-slot='segmented'] button {
+  width: 100%;
+  height: 34px;
+  min-width: 0;
+  padding: 0 6px;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.campus-segmented-field [data-slot='segmented'] button[aria-checked='true'] {
+  color: var(--text-on-accent);
+}
+
+.campus-segmented-field [data-slot='segmented'][aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.morning-tags-field {
+  display: grid;
+  gap: 12px;
+}
+
+.morning-tags__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.morning-tags__grid > [data-slot='field'] {
+  min-width: 0;
+}
+
+.morning-tag-picker__selected,
+.morning-tag-picker__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.morning-tag-picker__selected {
+  min-height: 30px;
+  align-items: center;
+}
+
+.morning-tag-picker__selected-tag,
+.morning-tag-picker__preset,
+.morning-tag-picker__create {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  font-family: var(--font-role-ui);
+  font-size: 0.78rem;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.morning-tag-picker__selected-tag {
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.morning-tag-picker__preset {
+  color: var(--text-secondary);
+  border: 1px solid var(--morning-line);
+  background: var(--morning-surface);
+}
+
+.morning-tag-picker__create {
+  color: var(--accent);
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.morning-tag-picker__create:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.morning-tag-picker__preset:hover,
+.morning-tag-picker__create:hover:not(:disabled),
+.morning-tag-picker__selected-tag:hover {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  transform: translateY(-1px);
+}
+
+.morning-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.morning-form__actions button {
+  min-height: 48px;
+}
+
+/* --- plaza -------------------------------------------------------------- */
+
+.morning-plaza-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border: 1px solid var(--morning-hairline);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface) 92%, var(--accent) 8%);
+}
+
+.morning-plaza-summary p {
+  margin: 0;
+}
+
+.morning-plaza-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.morning-plaza-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  min-height: 420px;
+  min-width: 0;
+  padding: 24px;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid var(--morning-hairline);
+  border-radius: var(--r-md);
+  background: var(--morning-surface);
+  overflow: hidden;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+/* The native dot texture and shadow were flattened by morning.css:669-670; the
+   `::before` node is kept (it is still in the DOM natively) but stays hidden. */
+.morning-plaza-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .morning-plaza-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+    box-shadow: 0 16px 36px color-mix(in srgb, var(--accent) 12%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+.morning-plaza-card:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  outline-offset: 3px;
+}
+
+.morning-plaza-card:active {
+  transform: scale(0.995);
+}
+
+.morning-plaza-card__letterhead {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-role-annotation);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.morning-plaza-card__head,
+.morning-plaza-card__identity,
+.morning-plaza-card__tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.morning-plaza-card__head {
+  justify-content: space-between;
+}
+
+.morning-plaza-card__identity {
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.morning-plaza-card__avatar {
+  display: inline-grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  border-radius: 5px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--surface-accent-soft) 88%, white);
+  font-family: var(--font-role-ui);
+  font-weight: 800;
+  font-size: 1.1rem;
+  transform: rotate(-2deg);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.morning-plaza-card__title {
+  min-width: 0;
+}
+
+.morning-plaza-card__title h2 {
+  font-weight: 650;
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.morning-plaza-card__tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  border-radius: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  font-size: 0.78rem;
+}
+
+.morning-plaza-card__profile {
+  min-height: 30px;
+  align-content: flex-start;
+}
+
+.morning-plaza-card__note {
+  display: -webkit-box;
+  flex: 1;
+  min-height: 4.9em;
+  margin: 0;
+  padding-left: 13px;
+  color: var(--text-secondary);
+  border-left: 2px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  font-family: var(--font-role-editorial);
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.morning-plaza-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px dashed color-mix(in srgb, var(--accent) 18%, var(--border));
+}
+
+.morning-plaza-entry__body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.morning-member-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px;
+}
+
+/* --- the letter (detail page, detail drawer, invitation preview) --------- */
+
+.morning-card-detail {
+  position: relative;
+  display: grid;
+  gap: 22px;
+  padding: clamp(24px, 4vw, 38px) clamp(20px, 4vw, 34px) clamp(24px, 4vw, 38px) clamp(30px, 5vw, 48px);
+  border: 1px solid var(--morning-hairline);
+  border-radius: var(--r-md);
+  background: var(--morning-surface);
+  overflow: hidden;
+}
+
+.morning-card-detail::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--text-primary) 5%, transparent) 0.6px, transparent 0.6px);
+  background-size: 8px 8px;
+  opacity: 0.13;
+  mask-image: linear-gradient(145deg, #000, transparent 74%);
+}
+
+/* Native scopes this to `.drawer .morning-card-detail` (morning.css:490-497).
+   The React letter is rendered by three surfaces, so the drawer variant is
+   declared by the component instead of by an ancestor primitive class. */
+.morning-card-detail[data-surface='drawer'] {
+  padding: 24px 24px 24px 34px;
+  border: 0;
+  background:
+    linear-gradient(90deg, transparent 0 22px, var(--morning-rule) 22px 23px, transparent 23px),
+    repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in srgb, var(--accent) 7%, transparent) 31px 32px),
+    linear-gradient(145deg, color-mix(in srgb, var(--surface) 96%, var(--accent) 4%), var(--surface));
+}
+
+.morning-letter__top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.morning-letter__masthead {
+  margin: 0;
+  color: color-mix(in srgb, var(--accent) 70%, var(--text-secondary));
+  font-family: var(--font-role-annotation);
+  font-size: 0.78rem;
+}
+
+.morning-letter__postmark {
+  display: block;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  margin: 0;
+  object-fit: contain;
+  transform: rotate(7deg);
+}
+
+/* Same-size stand-in for the stamp: the node is never dropped (Owner red line),
+   but a failed /assets/* request must not leave a broken-image glyph. */
+.morning-letter__postmark--fallback {
+  display: grid;
+  place-items: center;
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: 6px;
+  background: var(--morning-soft);
+}
+
+.morning-card-detail__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.morning-card-detail__avatar {
+  display: inline-grid;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--morning-soft);
+  font-family: var(--font-role-ui);
+  font-weight: 800;
+  font-size: 1.5rem;
+  transform: rotate(-2deg);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.morning-card-detail__title {
+  min-width: 0;
+  margin-right: auto;
+}
+
+.morning-card-detail__title h2 {
+  font-weight: 650;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+
+.morning-card-detail__note {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 22px 20px 22px 28px;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--surface-accent-soft) 54%, transparent);
+}
+
+.morning-card-detail__note::before {
+  content: '“';
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  color: color-mix(in srgb, var(--accent) 22%, transparent);
+  font-family: var(--font-role-editorial);
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.morning-card-detail__note p:last-child {
+  margin: 0;
+  font-family: var(--font-role-editorial);
+  font-size: 1rem;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.morning-card-detail__actions {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+/* --- receipt + definition list ------------------------------------------ */
+
+/* primitives.js `receipt` / `definitionList`. The React design system has no
+   shared receipt yet, so morning carries its own pair (NOT the blessing layer's,
+   which belongs to another agent — §12 D10). */
+.morning-receipt {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--success) 30%, var(--border));
+  border-radius: var(--r-md);
+  background: var(--success-soft);
+}
+
+.morning-receipt__rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.morning-receipt__row,
+.morning-dl__row {
+  display: grid;
+  grid-template-columns: minmax(88px, 0.4fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.morning-receipt__row dt,
+.morning-dl__row dt {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.morning-receipt__row dd,
+.morning-dl__row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.morning-dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+/* --- responsive (morning.css:606-645; the five native breakpoints stay) --- */
+
+@media (max-width: 980px) {
+  .morning-plaza-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .morning-plaza-grid {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+
+  .morning-identity,
+  .morning-form__grid,
+  .morning-tags__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .morning-plaza-entry__body {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .morning-plaza-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .morning-form__actions {
+    align-items: stretch;
+  }
+
+  .morning-form__actions button {
+    width: 100%;
+  }
+
+  .morning-receipt__row,
+  .morning-dl__row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .morning-plaza-card,
+  .morning-plaza-card:hover,
+  .morning-plaza-card:active,
+  .morning-tag-picker__preset,
+  .morning-tag-picker__create,
+  .morning-tag-picker__selected-tag {
+    transform: none;
+    transition: none;
+  }
+}
