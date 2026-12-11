@@ -803,6 +803,7 @@
 .outreach-copy__btn {
   display: inline-flex;
   align-items: center;
+  gap: var(--s2);
   min-width: 0;
   max-width: 100%;
   padding: 2px var(--s1);

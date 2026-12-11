@@ -1013,3 +1013,436 @@ legacy 的三种名单内形都有 fixture：
    否则 `.last()` 的 DOM 顺序假设一旦变化就点错按钮。
 6. **表单可能没有 text input**：JoinDrawer 全是 SelectMenu combobox + Radix checkbox（渲染成 `button[role=checkbox]`）。
    arm 草稿守卫要走 combobox 选项，不能假设有 textarea。
+
+## 11.45 第二波（E / D1-aux / D2-inner）跨切片裁定
+
+**① `decideRegistrations` 的 `decision` 联合放宽到含 `'reset'`（已改冻结 seam）。**
+D2-inner 原本用三元绕过冻结函数直接发 `request`。取证链：`shared/roster-review.js:49`
+的草稿映射含 `reset:'待筛选'` ⇒ reset 草稿可发布；`console/pages/activity-management.js:412`
+把 `draft.decision` 原样交给同一条 immediate 发布路径；`:376` 的撤销路径已在发 `decision:'reset'`；
+服务端 `lib/events/management-api.js:87` 只对 confirm/reject 计算 `immediate`，reset 交由
+`w.stageRoster` 决定 ⇒ 接受。故 `roster-api.ts:519` 放宽为 `'confirm'|'reject'|'reset'`，
+调用方收口成单调用，`request`/`eventBase` 两个 import 随之删除。**三种结果共用一个端点，不要重新拆。**
+
+**② 离开守卫单槽覆盖（已修 `detail.tsx`）。** `setLeaveGuard`（`use-activity-workspace.ts:690`）
+是单槽 ref、last-write-wins，而 React passive effect **子先父后** ⇒ 父级 `detail.tsx` 无条件装的
+draft 专用守卫会覆盖 registry / legacy 子组件自己的守卫。非 draft 分支没有 `onDirtyChange` 通道
+（只有 `:392` 的 DraftDetail 有），父守卫恒 inert 却仍然占槽。**修法：父守卫 effect 加
+`if (branch !== 'draft') return;`，deps 加 `branch`。** 不改 `setLeaveGuard` 语义（多切片共用）。
+E 在 `registry-detail.tsx` 内把守卫 effect 键到 `task` 的自修保留，与本修复不冲突。
+
+**③ D2 §3.5 `needsApproval` 保存后置 true —— 采纳，属工作流安全修复。**
+原生面板自己的正典路径 `activity-management.js:532` 传第四参 acknowledge 回调置
+`needsApproval=true`，`:515` 用它禁用「立即发布」。但分支 7 的宿主
+`legacy-activity-workspace.js:64-68` 的 `mutate` 只有三参 ⇒ acknowledge 被静默丢弃，
+再靠 `onChanged()` 重挂把标记抹掉，结果「通知存成草稿后仍可立即发布」。
+D2 保留 acknowledge 语义（与正典宿主 `activity-center.js:263` 一致），并在 status 推进时归零
+来近似「写后重建面板」。**这是把分支 7 的丢标记缺陷修回面板本意，不要为了逐字 parity 改回去。**
+
+**④ D2 §4.1 排班场次「选择导出周次」—— 走注入位，不接受降级（已完成）。**
+`RegistrationDownloadButtonProps.selectWeeks` 注入位早已存在；缺的是宿主传值。
+已在冻结 `LegacyRosterManagementProps` 加可选 `selectWeeks?: (event: CatalogEvent) => Promise<string[]|null>`
+并在面板内透传给下载按钮（`legacy-roster-management.tsx:785`）。宿主传值见
+`legacy-detail.tsx:1207`。**原先写的「剩余一步：把 `selectExportWeeks` 提到独立模块」已证伪**：
+面板不 import 宿主，函数由宿主单向传入，不存在循环 import，无需提取。
+
+**⑤ D2 CSS 落地时的三处改写（已落地，`console-activity.css` 末尾 D2-inner 段）。**
+- §2.15 采纳方案 (a)：checked 态 `background:transparent` 会压掉房屋
+  `data-[state=checked]:bg-action-primary`，故补 `color:var(--accent)` 让 Check 图标可见。
+  **原生 `.check` 的 `padding:4px` 不移植**：房屋 Checkbox 是 18px 按钮内含 14px 图标，
+  border-box 下 4px 内边距会把图标挤出去；改去边框 + `margin:0`（吃掉 `mt-0.5`）。
+- §2.12 原生作用域 `.console .activity-center` 两个祖先在房屋都不发射，而
+  `activity-roster-table--grouped` 只由 `legacy-roster-management.tsx:965` 产出 ⇒ 去掉前缀，
+  靠源序压过 `.activity-roster-table td` 基线（同为 0,1,1）。
+- §2.14 原生 `admin.css:855` 的 `.activity-person` 卡片基类在房屋是死规则（单一产出者且恒在表内），
+  只保留仍生效的 `min-width:0; overflow-wrap:anywhere`。§2.23 的 `colgroup` 规则同样不落地（未产出）。
+
+**⑥ 落地后核验（真实退出码）**：全 web `tsc --noEmit` = 0；八叶子 scoped eslint = 0；
+`console-activity.css` 997 条顶层规则、**0 重复**、括号平衡；served globals chunk 已含全部新类；
+缺口检测器 REAL 8 / HOOKS 34 / NOISE 18，与 §11.43 结案基线**完全一致**（8 个 REAL 全是已裁定假阳性）。
+
+## 11.46 D1 CSS 收尾：跨文件层叠、祖先作用域真相、合成 fixture 的可达性边界
+
+**① 跨文件层叠必须按原生 `<link>` 顺序推演，不能只看单文件。**
+`public/index.html` 里 `activity-workspace.css` 是第 9 张、`activity-workspace-redesign.css` 是第 11 张。
+≤960 时排班任务条同时带 `.activity-draft-toolbar`：
+`activity-workspace.css:278`（0,2,0）先把它切成两列 grid，但 **`activity-workspace-redesign.css:1101`
+（0,2,0，加载更晚）改回 `display:flex` 横向滚动**，于是 `activity-workspace.css:747` 的
+`grid-template-columns` 与 `:748` 的 `grid-column` **在原生也是死声明**。
+⇒ 原生 ≤960 最终态是横向滚动 flex 行，**不是三列 grid**。web 的 computed 与原生一致时不要「修」。
+按钮最终值：`flex:0 0 auto`（redesign:1116）、`min-width:0`（:751 压过 :1116 的 max-content）、
+`min-height:40px`/`padding-inline:16px`/`font-size:13px`（:891 是 0,4,0，压过 :751 的 0,3,0）、
+`padding-block:6px`（:751）、`white-space:normal`（:947）。
+**按字母序排样式表是错的**（`-`=0x2D < `.`=0x2E，会把 redesign 排到 activity-workspace 前）。
+
+**② `shell.css` 是第二个 `<link>`，排在 globals 之后 —— 它的 unlayered 规则压倒所有页面 CSS。**
+`web/components/shell/shell.css` 被 `portal-shell.tsx:19` 与 `console-shell.tsx:18` 双双导入。
+症状：served CSS 明写 `.activity-detail{display:flex}`，computed 却是 `grid`。
+根因是 shell.css 里与 `base.css` `@layer components` 逐字等价的 `.row-2/.stack-2/.stack-3` 重复声明
+（unlayered ⇒ 赢过所有层）。**已删除重复声明并加 WHY 注释。**
+全库唯一受影响冲突点：`_outreach/queues/media.tsx:98`。
+**缺口检测器只查「类是否有规则」，查不出跨 sheet / 同 sheet 晚序覆盖** —— 这类缺陷必须用 CSSOM 遍历
+（`CSSRule.LAYER_BLOCK_RULE` 递归 + `el.matches(r.selectorText)`）列出命中规则及其 layer 与所属 sheet。
+
+**③ 祖先作用域在 web 的存在性（浏览器 DOM 计数确证，推翻四处旧注释）。**
+- **发射**：`.console`（恒在 console 根）、`.activity-schedule-workspace`（parallel 工作区）、
+  `.activity-legacy-workspace`、`.activity-legacy-content`、`.activity-schedule-tasks`、
+  `.service-workspace`、`.field-attendance`、`.blood-attendance-workspace`、`.blood-registration-board`、
+  `.source-registration-filters/-list/-card`、`.activity-pending-tasks`。
+  `.blood-hours-list` 与 `.service-review-heading` 是 hours-embed.tsx:909/912 的**同一对父子**。
+- **不发射**：`.btn`、`.spacer`（web 用 `.flex-1`）、`input[type=checkbox]`、`.service-position-legend`、
+  `.panel__head`、`.activity-legacy-roster` 及其全部 `__*` 子类。
+- 已把 console-activity.css 四处「`.console`/`.activity-schedule-workspace` 不发射」的**错误注释**改写。
+  **re-scope 决定本身保留**（同元素超集 / 恒在根 / 结构保证的祖先，三种理由都成立），不回改已验收规则。
+
+**④ 第十类 CSS 假阳性：类名只出现在 .tsx 的文档注释里。**
+`.activity-legacy-roster` 唯一出处是 `legacy-roster.tsx:4` 的注释。缺口检测器从 `className=` 上下文
+提取字面量时会把注释里的类名也算进去 ⇒ 报 REAL 但实际不发射。
+
+**⑤ 合成 fixture 的账号与可达性（3123 全文核实）。**
+`preview-workflow.mjs:286-311` 的 `applyPreviewAccount` 对**任意未知名字**走 fallback：
+`username=该名字、role=platform_admin、全权限`，**纯 session 交换、不写任何数据**，
+`GET /preview/account/admin` 可完全还原。Playwright 用 `page.request.get(...)` 与浏览器共享 cookie。
+**全部 143 个合成活动的 `负责人账号ID` 都是 `synthetic-organizer`**，admin(`preview-admin`) 的
+`approvalAccess.canReview=false` ⇒ **admin 永远看不到 `.activity-pending-tasks`**（忠实原生行为，非缺陷）。
+用 `/preview/account/synthetic-organizer` 即可让 owner 匹配成立。
+`/preview/account/synthetic-super` 可绕过 `event_scope_forbidden`（403），把可读活动从 59 提到 91。
+
+**⑥ 配置字段是 `报名页配置`，不是 `config`/`配置`。**
+`activityConfig`（use-activity-workspace.ts:196-204 / draft-api.ts:34-44）读 `event['报名页配置']`，
+可能是 JSON 字符串。**按 `config` 键做 fixture 普查会恒得空结果**，据此下的「没有 generated_blood」结论是错的。
+
+**⑦ 献血演示 fixture 在两个检出上都不可达 —— 预存在缺陷，不是迁移回归。**
+`lib/events/workflow.js:404` 的 `detail(id)` 用 `one(all,row=>row._id===id,'活动')`，
+重复即 `fail(409,'活动出现重复，需对账')`（:152）。实测 **143 个活动里 52 个 409，全部是 `BS-*` 献血源 id**。
+**决定性对照**：同一组 flag 下，主检出（3125）与迁移 worktree（3123）结果**逐项相同** ——
+143 总数 / 91 OK / 52 冲突 / 冲突 id 列表一致 / generated_blood=0 / archived=0 / 请假待审批=0。
+后端官方入口 `GET /preview/blood-attendance?role=organizer`（`preview-workflow.mjs:372-377`）
+302 到 `BS-76399cff3a6a6d0089e607c3`，`&history=1` 302 到 `BS-7e2c0587feb9361b96692754`，**两者都 409**。
+web 侧把它正确渲染成 `[data-slot="error-state"]`，**不是渲染缺陷**。
+⇒ **`.source-registration-card` 全家族、`.activity-pending-tasks` 内的表格密度、周日历 `.is-archived` 行
+三组规则按原生逐字移植但现有合成数据无法触发**，如实记为未验收，不伪造结论。
+修复献血源 seeding 属共享 preview/lib 改动，超出本迁移切片，留给 Owner 决定。
+
+**⑧ D1 CSS 落地后的三门禁（真实退出码，全部与基线一致）**：
+`console-activity.css` **1063 条顶层规则 / 0 重复 / final depth 0**；
+served **恰好 2 个 css link**（globals 477318B、shell 17044B）；
+缺口分类 **REAL 8 / HOOKS 34 / NOISE 18**，与 §11.43 结案基线完全一致。
+浏览器验收（organizer，0 应用控制台错误 / 0 应用 CSP 违规）：
+parallel 工作区三宽度 × 两 tab 的 workspace/content/taskbar/按钮/picker/filters/list/pending 全部与原生吻合；
+info Modal 在 **synthetic-191**（非 parallel，有「活动信息查看」直接按钮）1440/720 两宽度全家族通过
+（facts 三列→两列、head row/center→column/flex-start）。
+**pressed 按钮的原生怪癖忠实保留**：`bg rgba(0,0,0,0) / border rgb(185,28,55) / color rgb(32,36,43)`。
+
+## 11.47 偏离逐条裁决结案（D1-core #10 与 D2-inner 全部条目）
+
+**① D1-core deviation #10：离屏按钮死代码（已修）。**
+`legacy-detail.tsx` 的 `changeSourceRegistration` 用 `control: HTMLElement` 置
+`disabled` / `aria-busy`。工具条（`:1451`）与献血看板（`blood-registration-board.tsx:654`）
+传的都是真实 `event.currentTarget`，**只有 ObjectMenu 路径**用
+`document.createElement('button')` 造了一个从不入文档的节点 —— 四处 DOM 写对它完全无观察效果。
+裁决：**不删参数**（它是两个真实调用点共用的接缝），改为 `HTMLElement | null`，
+菜单路径传 `null`，四处 DOM 写包进 `if (control)`。
+`ToolbarControl.onClick`（`:216`）同步放宽；`changeSelectionRegistration` 保持非空签名
+（实参恒为真实按钮，赋给可空形参合法）。`setBusy` 仍是唯一的忙碌真相。
+验证：`tsc --noEmit` 与 `eslint components/console/_activity`（整目录）真实退出码均 0。
+
+**② D2 §3.1 与 §4.1 在交接写就后已由主代理落地，本轮只复核，无需再改。**
+`roster-api.ts:519` 的 decision 联合已是 `'confirm'|'reject'|'reset'`；
+`legacy-roster-management.tsx:532` 已走 `decideRegistrations`，不再有绕过冻结接缝的裸 `request`。
+`LegacyRosterManagementProps.selectWeeks` 注入位与宿主传值（`legacy-detail.tsx:1207`）见 §11.45 ④。
+
+**③ 服务端事实更正：`reset` 共用端点，但永不立即发布、永不发信。**
+交接 §3.1 写的「reset 草稿是可发布的」不够准确。逐字事实：
+`lib/events/management-api.js:87` `const immediate=['confirm','reject'].includes(body.decision)&&body.immediate!==false;`
+`lib/events/roster-review.js:147` `if(immediate&&['confirm','reject'].includes(decision))`，
+`:132` 区域模式同样 `immediate=decision!=='reset'`。
+⇒ body 里的 `immediate:true` 对 reset 被服务端忽略，落 `:157` 的 `save(event,review)` 草稿分支，
+不触发 `:89` 的发信块。reset 的真正特权在 `:142`：`decision!=='reset'` 才要求先撤销暂定结果，
+所以 reset 是**清草稿**决定（`shared/roster-review.js:49` 映射 `reset:'待筛选'`）。
+web 与原生传同一份 body 是正确的，**不要**为 reset 另加 immediate 语义。
+另：`stageRoster` 只在区域模式返回 `{completed,immediate}`，`mail`/`mailPending` 由
+`management-api.js:95-96` 附加 —— 本地 `DecideResult` 投影按边界 cast 读取是必要的。
+
+**④ D2 §3.2–§3.13 全部接受，理由归类。**
+宿主刷新兜底（§3.2）、`now` 入参（§3.3）、本地 override 替代改父对象（§3.4）、
+`needsApproval` 随状态推进归零（§3.5）都是「原生靠壳层重挂、React 不重挂」的等价补偿；
+§3.6–§3.13 是房屋原语等价改写（校验气泡 / 精确 spinner / ref 镜像选择集 /
+字符串 dep / status 兜底重算 / `setCssVars` 钳制 / 行类型扩展 / DOM 钩子差异）。
+§4.2 `viewState/savedState/dispose` 与 §4.3 `reconcile/conflict` 属 `activity-center.js`，
+分支 7 本就不调用，照抄保留矩阵形状，不在本切片补。
+
+**⑤ D2 两处 CSS 裁决均已落地。**
+§2.11 滚动钳制消费规则在 `console-activity.css:5525`（`min-height: var(--roster-min-height, 0px)`）；
+§2.15 采纳方案 (a)，`:5602-5605` 透明底 + `color: var(--accent)`，
+原生「行内勾选框无填充色」的观感与图标可见性同时成立。
+
+### 11.48 shell.css 四条结构类重复的删除：完整 blast radius 与两处真修复
+
+`shell.css` 曾重复声明 `.row-2 / .stack-2 / .stack-3` 的
+`display / align-items / align-content / gap / min-width`。这四条已删除，
+值由 `base.css:106-148` 的 `@layer components` 唯一提供（逐字相同）。
+删除不是无害清理——它**改变了两处真实布局**，且两处都是朝原生方向修正。
+
+**① 静态选择器普查有盲区，不能用来界定 blast radius。**
+`/tmp/shell-blast.mjs` 解析 30 个 `app/styles/*.css` + `shell.css`，
+找「选择器里出现 `.row-2|.stack-2|.stack-3` 且设置那五个属性」的 unlayered 规则，
+得 6 条，逐条证明无影响。但它查不出**「元素带 `.row-2`，却被另一个选择器命中」**的情形。
+真正的 blast radius 必须由浏览器算层叠，不能靠推理。
+
+**② CSSOM 模拟历史层叠必须还原相对顺序。**
+第一版探针把四条规则 `insertRule` 到 sheet **末尾**，报出 15 条 diff，
+全是同一个 `span.row-2.phead__auth`（gap 4px vs 8px）——**假阳性**。
+`.phead__auth{gap:4px}`（`shell.css:195`，在 `@media (min-width:1181px)` 内）
+与被删的 `.row-2{gap:8px}`（原 `:52`）**在同一张 sheet**、同特异性 (0,1,0)，
+源码顺序后者更晚 ⇒ 删除前该元素本来就是 4px。append 到末尾等于人为把 `.row-2`
+挪到 `.phead__auth` 之后。修法：用 `sheet.cssRules[i].selectorText === '.spacer'`
+定位原始锚点（`shell.css:51`），`insertRule(rule, anchor + 1 + k)` 插回原位。
+**同一张 sheet 内部仍按源码顺序决胜；「哪张 sheet 最后加载」只解决跨文件那一半。**
+原生对照：`public/styles/portal.css:131-142` 同样把 `.phead__auth{gap:4px}`
+放在 `@media (min-width:1181px)`，桌面值也是 4px。
+
+**③ 位置忠实探针查出的两处真 diff，都是 web 多挂了结构类。**
+探针读 `now`（已删除）与 `withDeleted`（插回四条＝历史态）：
+
+| 元素 | 历史态 | 删除后 | 原生 |
+| --- | --- | --- | --- |
+| `div.activity-blood-directory__shortcuts.row-2` | `display:flex` | `display:grid` | grid |
+| `div.activity-detail.stack-3` | `display:grid` | `display:flex` | flex |
+
+原生 ground truth（主检出）：
+- `public/app/console/pages/activity-workspace-page.js:213`
+  `h('div',{class:'activity-blood-directory__shortcuts'})` —— **没有 `row-2`**；
+  `activity-workspace.css:476` 设 `display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px`。
+- `public/app/console/pages/activity-center.js:201`
+  `detail=h('div',{class:'activity-detail'})` —— **没有 `stack-3`**；
+  `admin.css:810` 设 `min-width:0;display:flex;flex-direction:column;gap:20px`。
+- 原生 `.row-2/.stack-2/.stack-3` 的 gap 只在 `base.css:268/269/286`，display 在同文件更早的组选择器里；
+  加载序 base(3) → admin(8) → activity-workspace(9)，**没有任何晚期原生 sheet 重新声明它们**。
+
+⇒ 历史态是 `shell.css` 作为**第二张 `<link>`、加载晚于 globals** 且 unlayered，
+以同特异性压过了页面自己的 display 规则。删除后页面规则恢复胜出，与原生一致。
+
+**④ 顺手去掉两个多余的结构类，让类名清单与原生逐字一致。**
+`directory.tsx:232` 去掉 `row-2`、`detail.tsx:433` 去掉 `stack-3`。
+两处 web CSS（`console-activity.css:2372-2377` 与 `:385-390`）本就是原生的逐字移植，
+自带 display/gap/min-width，不依赖结构类。去掉后唯一 computed 变化是
+shortcuts 的 `align-items` 由 `center`（来自 `.row-2`）回到 `normal`＝原生 grid 的 stretch。
+没有任何选择器要求 `.activity-detail.stack-3` 或 `.activity-blood-directory__shortcuts.row-2`
+复合形式（全 web CSS grep 零命中）。**留着它们才是陷阱：下次有人改壳层就会再次翻车。**
+
+**⑤ 探针必须对「服务器死了」大声失败。**
+本轮 3123 与 3102 先后撞 2h 后台超时被杀，探针照样跑完并打印
+`TOTAL_DIFFS=0` / `SMOKE_EXIT=0` / 全部 marker 为 0 —— **典型 false green**：
+68 次测量只成功 6 次（`measured=6 elements=24`），wave3 全部 18 个 target
+`status=0 failedRequests=1 ERR_CONNECTION_REFUSED`。
+两个脚本已加：启动前 `waitFor()` 轮询 backend 与 dev（各最多 90×2s），不可达即 `exit 2`；
+结束时 blast2 断言 `measured === ROUTES.length * 2` 否则 `exitCode 3`，
+wave3 断言每个 target `status===200 && !error && census` 否则 `exitCode 3`；
+`finally` 的账号还原包 try/catch，避免还原失败掩盖真实退出码。
+**读日志时必须同时看 `measured=`/`TARGETS_FAILED=`，不能只看 `*_EXIT=0`。**
+
+**⑥ 本地 `/assets/*` 404 的 URL 已确证。**
+探针收集到的 ≥400 全部是 `/assets/volunteers/*`（含 `optimized/*-320-*.webp`）、
+`/assets/plaza/outreach-1.webp`、`/assets/plaza/materials-1.webp` 等。
+根因是 monorepo standalone 布局下 **`web/public/` 不存在**，这些文件由原生 `public/` 服务，
+本地 dev 无该映射 ⇒ 已知本地预览限制，不是回归，也不得据此隐藏页面板块。
+
+### 11.49 utility-collision 全站审计，与 wave3 的第三次 false green
+
+**① 审计要按「元素的类名组合」找，不能按「选择器文本」找。**
+§11.48 的静态普查只问「哪条规则的选择器里出现 `.row-2`」，
+漏掉「元素带 `.row-2`，但 display 由 `.activity-detail` 之类别的选择器决定」。
+`/tmp/utility-collision-audit.mjs` 换成两步：
+先从 30 个 `app/styles/*.css` + `shell.css` 提取**单类选择器且声明 display** 的规则（559 条），
+再遍历全部 `.tsx` 的字符串字面量，找「同时含结构 utility 与这些类」的类名组合。
+结果 40 处共存，其中 **8 处 display 不一致**（utility 与页面类想要的 display 不同）。
+只有 7 处涉及被删的 `row-2/stack-2/stack-3`；`stack-4/stack-1` 那 6 处从来不在 shell.css 里，无需动。
+
+**② 七处裁决：六处去掉 utility，一处刻意保留。**
+去掉的依据一律是**原生同一元素的类名清单**，不是「看起来更干净」：
+
+| web 位置 | 原生 ground truth | 裁决 |
+| --- | --- | --- |
+| `_activity/directory.tsx:232` | `activity-workspace-page.js:213` 只有 `activity-blood-directory__shortcuts` | 去 `row-2` |
+| `_activity/detail.tsx:433` | `activity-center.js:201` 只有 `activity-detail` | 去 `stack-3` |
+| `_activity/final-hours-detail.tsx:669` | `activity-final-hours-workspace.js:13` 只有 `activity-registration-content` | 去 `stack-3` |
+| `_activity/registration-detail.tsx:857` | `activity-registration-workspace.js:18` 同上 | 去 `stack-3` |
+| `_activity/running-detail.tsx:846` | `activity-running-workspace.js:186` 同上 | 去 `stack-3` |
+| `(portal)/community/_community/copy-code.tsx:24` | 原生 `primitives.js:872` 的 `copyableCode` **只有 `row-2`** | 去 `row-2`，皮肤自足 |
+| `_activity/registry-detail.tsx:537` | `special-registry-workspace.js:13` 逐字 `activity-registration-content stack-3 registry-stage-content` | **保留**：原生自己就带这个惰性 utility |
+
+`.activity-registration-content` 的原生基规则在 `activity-workspace.css:26`（长行，`^\.x{` 形式的 grep 会漏）：
+`padding:16px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0;overscroll-behavior:contain`
+—— **没有 `min-width:0`**。web `console-activity.css:1345` 是逐字移植，
+所以 `stack-3` 只多给 `align-content:start`（nowrap flex column 上惰性）与 `min-width:0`（原生没有）。去掉即与原生一致。
+`_activity/hours-submission-panel.tsx:246` 的 `hours-submission-panel panel stack-3`
+与原生 `hours-submission-panel.js:14` 逐字相同，**不动**（`.panel` 给 display，`stack-3` 与之一致）。
+
+**③ 两个 copy _widget 是 web 自创，皮肤即规范。**
+原生全库没有 `community-copy-code` / `outreach-copy` 类。
+`community.css:461` 与 `console-outreach.css:796` 的 `inline-flex` 皮肤此前一直被 shell.css 的 `row-2{display:flex}` 压住；
+删除后皮肤才真正生效。**`console-outreach.css:803` 的 `.outreach-copy__btn` 原本没有 `gap`**，
+间距全靠 `row-2` 提供 ⇒ 去 utility 的同时补 `gap: var(--s2)`，否则 code↔icon 的 8px 会丢。
+外层 `.outreach-copy` 不需要 gap：另一个子节点是 `sr-only`（absolute，脱离流）。
+
+**④ wave3 的 18/18 全绿是第三次 false green：9 个 target 测的根本不是目标页面。**
+`/tmp/wave3-report.json` 里每个 target 的 `census.url` 显示，
+请求 `?event=synthetic-195` 最终落在 **`?draft=2eda5a95-…`**，
+headings 是「通知信息编辑 / 报名通知 / 基本信息」——那是**草稿编辑器**，不是排班并行工作区。
+原因不是应用缺陷：`synthetic-195 / 196 / 199 / 253` **在 catalog 里根本不存在**，
+应用正确地回退到草稿。受影响的正是本波新组件所在的那一整片 surface
+（`blood-week-picker` / `hours-submission-panel` / `publication-panel` / `legacy-roster-management`），
+所以「marker 全 0」不是「组件没渲染」，而是**压根没走到那个分支**。
+⇒ 探针必须断言 **URL 保真**：请求里带了 `event`，落地 URL 就必须还带着它；丢了即 hard fail。
+`synthetic-247 → synthetic-244` 是另一回事（家族归一化），单独记为 `RESOLVED` 警告而不是失败。
+
+**⑤ 真实 fixture 地图（`/tmp/fixture-classify.mjs`，直接 import 原生 shared 谓词，不靠猜）。**
+catalog 共 **147 行**（95 个 `synthetic-N` + 52 个 `BS-*`）。用
+`scheduledSession`（`schedule-board-layout.js:3`）、`specialActivity`、`activityStage`、`supportsHoursSubmission` 分类：
+
+- **scheduledParallel 72 行 / 7 个家族**：`212-217` 校医院体检、`226-241` 校医院疫苗接种、
+  `244-251` 校医院体检（历史类型）、`254-261` 校内服务排班、`264-265` 已开始排班（进行中）、
+  `268-269` 已结束排班、`274-305` 省红会组宣部值班（30 行 / 3 个周次，最适合验周次选择器）。
+  **全部 `supportsHoursSubmission === false`**（谓词排除 `special.week`）⇒ 排班场次上永远不会出现时长表提交面板，这是原生行为。
+- **generatedBlood 52 行**：全是 `BS-*`、全 `stage=hours`、全 `已结束`，且全部 409（§11.47 的预存在 fixture 缺陷）。
+- **registry 2 行**：`synthetic-270`（province-service）、`synthetic-271`（component-donation）。
+- **ordinaryHours 21 行**：`synthetic-1 / 8 / 208 / 209` 等，`hours=true`，是时长表提交面板唯一可达的地方。
+- 状态分布：报名中 81、进行中 10、已结束 53、待审核 2、草稿 1。**`可发布`（stage `ready`）0 行** ⇒ PublicationPanel 的 `ready` 分支本地不可达。
+
+**⑥ 分支路由（`detail.tsx:68-83` `activityBranch`）决定了每个 marker 该在哪出现。**
+registry 类型 → `registry`；`row.draft` → `draft`；
+`待审批/草稿 + workspaceSubmission` → `approval`；`报名中 + approval.mode==='workspace-regional' + !scheduled` → `registration`；
+`进行中 + workspaceSubmission + !scheduled` → `running`；`时长审核/已结束 + workspaceSubmission + !scheduled` → `final-hours`；
+**其余一律 `legacy`** —— 所有 scheduledSession 都因为 `!scheduled` 不成立而落到 legacy，这正是并行工作区。
+`HoursSubmissionPanel` 挂在 `renderService(kind)`（`legacy-detail.tsx:1218`）里，
+**只有 `?scheduleTask=hours|checkins` 才会调用**；`PublicationPanel`（:1568）要 `stage==='draft'||'ready'`。
+⇒ 验 `PublicationPanel` 用 `synthetic-159`（stage draft）。
+**`HoursSubmissionPanel` 用 `synthetic-1&scheduleTask=hours` 是错的**——见 §11.50，该组件在本地 fixture 集里不可达。
+
+**⑦ wave4 的两道新断言。**
+`/tmp/smoke-activity-wave4.mjs`：23 个 target（super 18 + organizer 5），全部 id 已对 catalog 核实；
+每个 target 声明 `expect` 标记列表，**任一为 0 即 hard fail**（`MISSING:`），
+`event` 参数丢失即 `EVENT_DROPPED` hard fail，家族归一化记 `EVENT_RESOLVED` 警告。
+沿用 §11.48 的 preflight 与 `TARGETS_FAILED` 汇总。
+
+### §11.50 wave4 的三个失败全是探针期望写错；`HoursSubmissionPanel` 在本地不可达（已穷举证明）
+
+**① `rosterView` 缺省是 list，不是 board。**
+`legacy-detail.tsx:314` 逐字 `const bloodView = searchParams.get('rosterView') === 'board' ? 'board' : 'list';`
+⇒ wave4 的 `parallel-board`（不传参）与 `parallel-list`（传 `list`）**测的是同一个面**，census 完全相同。
+看板要显式 `?rosterView=board`。另有两个独立视图开关：
+`hoursDefault = scheduledSession(baseEvent) ? 'board' : 'list'`（:315），`?hoursView=` 覆盖它；
+`parallelTask` 由 `?scheduleTask=` 决定，缺省 `registration`，`bloodWeekArchive` 时强制 `hours`（:321-325）。
+
+**② `.activity-roster` 只属于 `LegacyRosterManagement`，不属于 `LegacyRosterPanel`。**
+两个组件名字像、类名完全不同：
+- `legacy-roster-management.tsx:784` → `.activity-roster`（非并行的普通名单，`legacy-detail.tsx:1204`）
+- `legacy-roster.tsx:613` → `<Panel title="报名与请假">` + `.legacy-roster__facts/:579 __filters/:619 __batch/:711 __group/:718 __session`（并行列表视图，`:1152`）
+
+⇒ 并行列表视图断言 `.activity-roster` 必然为 0。正确断言：`.legacy-roster__filters` + 文案「切换为排班看板」；
+看板视图断言 `.blood-registration-board` + 文案「切换为列表」。
+
+**③ `?scheduleTask=` 只驱动并行分支。**
+`legacy-detail.tsx:1528-1539` 的三元链：`parallel` → 按 `parallelTask` 分派；
+否则 `stage==='registering'` → `renderRegistration()`；`running` → `renderService('checkins')`；
+`hours|ended` → `renderService('hours')`。
+`synthetic-1` 是 registering ⇒ 无论 `scheduleTask` 传什么都停在「报名管理」。这是忠实行为，不是缺陷。
+
+**④ `HoursSubmissionPanel` 的可达性：0/37（穷举，用原生谓词）。**
+`/tmp/hours-reachability.mjs` 直接 import 主检出的
+`activityStage`/`stageLabel`/`workspaceStage`/`activityProjects`/`scheduledSession`/`supportsHoursSubmission`，
+复刻 `activityBranch`（detail.tsx:68-83）与行 stage 派生（use-activity-workspace.ts:294-303），对全 catalog 求解：
+
+```
+catalog rows=147  projects=37
+branch tally: {"legacy":30,"final-hours":4,"running":1,"registry":2}
+HOURS_PANEL_REACHABLE=0
+```
+
+结构性原因（两条同时成立才挂得上，本地无一满足）：
+- 面板要 `supportsHoursSubmission(event)===true`，但**所有 parallel 项目都是 false**（排班/献血源全被谓词排除）；
+- 非 parallel 项目要走到 `renderService` 就得 stage 是 running/hours/ended，
+  但**本地所有 running/hours/ended 的普通活动都带 `workspaceSubmission:true`**，
+  被 `activityBranch` 提前分派到 `running`/`final-hours` 分支，那两个分支不挂这个面板。
+
+**原生同构**：`hoursSubmissionPanel` 在原生只有两个调用点——
+`legacy-activity-workspace.js:310` 与 `activity-center.js:585`（`showRecords` 内，kind 为 checkins/hours 时）。
+两者都是 legacy 面（一个是抽出的模块、一个是内联老实现），web 合并成 `legacy-detail.tsx:1245` 一处。
+`activity-running-workspace.js` 与 `activity-final-hours-workspace.js` 的 import 清单里**都没有**它。
+⇒ web 单点挂载忠实；不可达是 fixture 覆盖缺口，与 `.source-registration-card`、`ready` 发布分支同类。
+
+**⑤ 试图驱动 fixture 的三次尝试（已按 ≤3 规则换路径）。**
+`stop` 端点（`workflow-api.js:776`）是唯一能把状态推到「停点」的入口，而 `activityStage` 把停点映射成 running。
+实测 `POST /events/synthetic-209/stop`：先 403 `csrf_failed`（需 `x-csrf-token`，取自 `/api/auth/session` 的 `csrfToken`），
+补 token 后 409 **「只有已开放的献血车班次可以停点」**。普通活动没有 start 端点，
+报名中→进行中在真实环境由日期驱动，本地无法用 API 造出来。
+⇒ 结论：不改共享 preview/lib 就无法验证该面板的正向渲染；改为**反向断言**（在 registering 与 parallel 面上断言它必须不存在）。
+
+**⑥ organizer 看到不同分支是权限忠实行为，且后端会裁剪 catalog。**
+`synthetic-274`（省红会组宣部值班）的 `负责人账号ID` 是 **`synthetic-super`**，不是 organizer
+（推翻早前「全部合成活动 owner 都是 synthetic-organizer」的记录）。同一 id 两个账号的 catalog 行不同：
+
+| 字段 | synthetic-super | synthetic-organizer |
+| --- | --- | --- |
+| `负责人账号ID` | `synthetic-super` | `undefined` |
+| `报名页配置.special` | `{v:1,type,rootId,week,cutoffMinutes:1440}` | `{type,rootId,week}`（**`v` 被裁掉**） |
+| detail | 200 | **403 `event_scope_forbidden`** |
+
+`specialActivity` 要 `v===1` ⇒ organizer 侧 `scheduledSession(274)===false`，
+加上 detail 403，落到 `read-only` 分支：`information-detail.tsx:349`
+`<Notice tone="neutral">当前账号无此活动的操作权限，仅可查看活动信息。</Notice>`。
+页面标题出现「报名通知」是只读信息视图的一部分，**不是 draft 编辑器**
+（`ActivityDraftForm` 的两个消费者是 `draft-detail.tsx:178` 与 `approval-detail.tsx:354`，都不是这里）。
+⇒ 正确断言：`[data-slot="notice"]` + 文案「仅可查看活动信息」，并断言 `.blood-week-picker` **不存在**。
+
+**⑦ wave5 的三道断言。**
+`/tmp/smoke-activity-wave5.mjs` 在 wave4 的 URL 保真 + `expect` 之外加：
+`expectText`（对 `document.body.innerText` 做子串断言，用来钉住视图状态）与
+`expectAbsent`（标记必须为 0，用来钉住不可达组件与越权面）。
+任一不满足即 hard fail。24 个 target（super 19 + organizer 5）。
+
+### 11.51 wave5 全绿（24/24）；活动两路由入册；第五次「探针期望写错」的教训
+
+**① 结果。** `ALL_TARGETS_PASS=24`、`SMOKE_EXIT=0`。
+全 24 target HTTP 200；`pageErrors 0 / failedRequests 0 / cspEvents 0 / badDocuments 0`；
+`nesting violations total = 0`；唯一 2 条 consoleErrors 是已知的 `BS-*` 409（预存在 fixture 缺陷，两检出一致）。
+关键正向标记：`.blood-registration-board 3`、`.blood-schedule-card 42`、`.legacy-roster__filters 5`、
+`.activity-running-workspace 1`、`.activity-final-hours-table 1`、`.special-registry-workspace 2`、
+`.activity-pending-tasks 2`、`.blood-week-picker 10`、`.activity-legacy-workspace 18`。
+
+**② 第四与第五次同类错误：`.activity-pending-tasks` 的归属。**
+wave5 首轮唯一失败是 `super:leave-attention` 缺 `.activity-pending-tasks`——又是我自己写错的期望。
+浏览器 per-target 计数取证：
+
+| target | pending | running | final | legacy |
+| --- | --- | --- | --- | --- |
+| `legacy-checkins-panel`（synthetic-8） | 1 | 0 | 0 | 1 |
+| `parallel-hospital`（synthetic-212） | 1 | 0 | 0 | 1 |
+| `running-workspace`（synthetic-160） | 0 | 0 | **1** | 0 |
+| `leave-attention`（synthetic-188） | 0 | **1** | 0 | 0 |
+
+`.activity-pending-tasks` 只由 `legacy-detail.tsx:1461` 发射 ⇒ **只存在于 legacy 分支**。
+188 走 `running`、160 走 `final-hours`（与可达性穷举的 `branch tally {running:1, final-hours:4}` 吻合）。
+修法：把 pending 断言移到 synthetic-8；188 改断言 `.activity-running-workspace` + 文案「岗位请假待办提示」
++ `expectAbsent: ['.activity-pending-tasks']`；160 改断言 `.activity-final-hours-table`。改后 24/24。
+
+**③ 第五次：裸 URL 相等断言忽略了桌面自动选中。**
+`/tmp/nav-registry-check.mjs` 首轮报「rail did not land on /console/events」，
+实际落在 `/console/events?draft=2eda5a95-…`。这是忠实行为：
+`use-activity-workspace.ts:362` 注释逐字「Desktop only auto-selects; a phone keeps the directory visible (§4.2 step 2)」，
+`resolveSelection` 复刻原生 :584-606 的六步。⇒ **断言 pathname，不要断言整个 URL。**
+
+**④ 入册后的导航实测（`/tmp/nav-registry-check.mjs`）。**
+`/console/events`、`/console/workflow` 已加入 `CONSOLE_MIGRATED_ROUTES`（`routes.ts`，主代理独占）。
+从 `/console/overview` 点侧栏「活动管理」：
+`document responses before=1 after=1`（**delta 0 ⇒ 真的是客户端路由，没有整页加载**）、
+`.activity-v2=1`、`panels=5`、`aria-current="page"` 指向 `/console/events`、标题「活动管理」。
+未迁移的「工作助手」href 仍是 `/console/agent`（未被误改成客户端路由）。
+`/console/workflow?event=synthetic-254&rosterView=board` 冷加载仍渲染 `.blood-registration-board=1`。
+`CONSOLE_IDLE_WARM` / `CONSOLE_DOCK_PATHS` / `CONSOLE_VIEW_ROUTES` 早已引用 `/console/events`，入册后自动生效。
+
+**⑤ 方法论沉淀（五次同类错误的共同根因）。**
+写断言前必须先读三样东西：**哪个组件发射哪个类**、**哪个 URL 参数驱动哪个分支**、
+**该分支在本地 fixture 集里是否可达**。跳过任一步就会把「应用正确」读成「应用有缺陷」。
+凡是新增期望，先用一次 per-target 计数 dump 取证，再写进探针。

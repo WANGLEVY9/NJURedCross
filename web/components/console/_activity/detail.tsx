@@ -124,7 +124,11 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
     dirtyRef.current = dirty;
   }, [dirty]);
 
+  /* 只有 draft 分支上抛 dirty（:392 的 onDirtyChange）。守卫槽是单槽 last-write-wins，
+     且父级 passive effect 晚于子级执行，所以非 draft 分支必须让位给子组件自己的守卫，
+     否则 registry / legacy 的守卫会被这份恒 inert 的守卫覆盖。 */
   useEffect(() => {
+    if (branch !== 'draft') return;
     setLeaveGuard({
       hasUnsaved: () => dirtyRef.current,
       canLeave: async () =>
@@ -132,7 +136,7 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
         confirmAction({ title: '放弃未保存的修改？', confirmLabel: '放弃修改' }),
     });
     return () => setLeaveGuard(null);
-  }, [setLeaveGuard]);
+  }, [branch, setLeaveGuard]);
 
   /* --- 前置插入 1：恢复入口（原生 :251-277） ------------------------------ */
   const restorationEligible =
@@ -426,7 +430,7 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
   }
 
   return (
-    <div className="activity-detail stack-3">
+    <div className="activity-detail">
       {toolbar}
       {body}
       {dialogs}

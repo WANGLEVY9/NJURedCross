@@ -516,7 +516,7 @@ export function readActivityStatistics(tag?: string): Promise<ActivityStatistics
 /** E20：`immediate` 省略即 true，只有显式 false 才留草稿。 */
 export function decideRegistrations(
   eventId: string,
-  body: { ids: string[]; decision: 'confirm' | 'reject'; reason?: string; token?: string; immediate?: boolean },
+  body: { ids: string[]; decision: 'confirm' | 'reject' | 'reset'; reason?: string; token?: string; immediate?: boolean },
 ): Promise<BatchDecidePayload> {
   return request<BatchDecidePayload>(`${eventBase(eventId)}/batch-decide`, { method: 'POST', body });
 }

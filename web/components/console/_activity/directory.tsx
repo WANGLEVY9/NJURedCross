@@ -229,7 +229,7 @@ function BloodCard({ entry, pathname, onSelect }: { entry: BloodEntry; pathname:
           <CardHead name="市血液献血车" />
           <CardFacts row={active} detail={<span className="activity-v2-card__count">{weeks} 周排班</span>} />
         </button>
-        <div className="activity-blood-directory__shortcuts row-2">
+        <div className="activity-blood-directory__shortcuts">
           <ButtonLink variant="ghost" size="sm" href={shortcut('checkins')} className="activity-blood-directory__shortcut">
             历史签到
           </ButtonLink>

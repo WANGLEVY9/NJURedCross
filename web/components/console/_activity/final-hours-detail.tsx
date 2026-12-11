@@ -666,7 +666,7 @@ export function FinalHoursDetail({
       {refreshError ? <ErrorState title="分工时长表刷新失败" error={refreshError} onRetry={() => void reload()} /> : null}
 
       {state ? (
-        <div className="activity-registration-content stack-3">
+        <div className="activity-registration-content">
           <div className="row-between row-wrap">
             <strong className="t-title text-ink">{ended ? '最终时长表' : '时长审核'}</strong>
             <span className="t-caption text-muted">{`共 ${rows.length} 人 · 通过 ${validRows.length} 人`}</span>

@@ -25,6 +25,8 @@ export const CONSOLE_MIGRATED_ROUTES: ReadonlySet<string> = new Set([
   '/console/settings',
   '/console/audit',
   '/console/calendar',
+  '/console/events',
+  '/console/workflow',
   '/console/volunteers',
   '/console/feedback',
   '/console/gallery',

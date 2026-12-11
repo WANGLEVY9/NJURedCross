@@ -854,7 +854,7 @@ export function RegistrationDetail({
       {loading && !loaded ? <SkeletonRows count={6} /> : null}
 
       {snapshot ? (
-        <div className="activity-registration-content stack-3">
+        <div className="activity-registration-content">
           {pendingTodo ? (
             <aside className="activity-pending-tasks" role="region" aria-label="待办事项" aria-live="polite">
               {`待办事项：报名待审批 ${pendingTodo} 人`}

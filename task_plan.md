@@ -1450,3 +1450,169 @@ E 的进度行正是「Check React validateDOMNesting rules for tbody parent」�
   `:464` `matches(row, view)`、`:544-545` 排序、`:582-597` 控件值全部读 `view`；
   `:586/:593` 两个 `compact ? null : (<>…</>)` 把 position/session 与 campus/leave/order/**reset** 一起隐藏。
   ⇒ 语义与原生一致，且避免了原生「就地改父级 state」的副作用。
+
+---
+
+## 迭代日志 · 2026-12-12 · utility-collision 收尾与第三次 false green
+
+### 已完成
+- **shell.css 删除的最终 blast radius 已证明为全站 no-op**：位置忠实探针
+  `measured=68 elements=218`、`TOTAL_DIFFS=0`、`restoreClean all=true`、0 error records。
+- **utility-collision 全站审计**（`/tmp/utility-collision-audit.mjs`）：559 条单类 display 规则、
+  40 处类名共存、8 处 display 不一致，其中 7 处涉及被删的三条。
+  六处去掉多余 utility（directory / detail / final-hours-detail / registration-detail /
+  running-detail / community copy-code），**一处刻意保留**（registry-detail:537，原生逐字带 `stack-3`）。
+  依据一律是原生同一元素的类名清单，详见 NOTES §11.49 ②。
+- **`console-outreach.css:803` 补 `gap: var(--s2)`**：该皮肤原本缺 gap，间距全靠 `row-2`，
+  去 utility 不补 gap 会丢 code↔icon 的 8px。
+- **selectWeeks 功能缺口已修**：`LegacyRosterPanel` 新增 prop，两处挂载注入，
+  排班场次列表视图不再弹「周次选择尚未接入」。
+- `tsc --noEmit` 全 web + scoped eslint（_activity / _outreach / community）→ **TSC_EXIT=0 / LINT_EXIT=0**。
+- root 原生门禁 `npm run verify` → **ROOT_EXIT=0**。
+
+### 抓到的第三次 false green（探针缺陷，非应用缺陷）
+wave3 报「18/18 target 200、nesting 0、SMOKE_EXIT=0」，但 `census.url` 显示
+**9 个 target 的 `event` 参数被丢掉，落在 `?draft=2eda5a95-…`**（草稿编辑器）。
+根因：`synthetic-195 / 196 / 199 / 253` **在 catalog 里不存在**，应用正确回退。
+⇒ 本波新组件所在的整片并行 surface 从未被测到，「marker 全 0」是测错面而不是没渲染。
+另：wave2 用 `synthetic-254` 当 registry-component，但它现在是**校内服务排班**（scheduled），
+所以 wave2 抓到的 `tbody > div` 嵌套缺陷**也从未在真 registry 行上复验过**。
+fixture 已从 143 行变为 147 行，**跨波复用 id 必须先对 catalog 核实**。
+
+### 真实 fixture 地图（`/tmp/fixture-classify.mjs`，import 原生 shared 谓词）
+147 行 = 95 `synthetic-N` + 52 `BS-*`。
+scheduledParallel **72 行 / 7 家族**（212-217 / 226-241 / 244-251 / 254-261 / 264-265 / 268-269 / 274-305），
+全部 `supportsHoursSubmission=false`；generatedBlood 52 行全 409；
+registry **2 行**（270 province-service、271 component-donation）；ordinaryHours 21 行。
+状态：报名中 81 / 进行中 10 / 已结束 53 / 待审核 2 / 草稿 1；**`可发布` 0 行**。
+
+### 进行中
+- `/tmp/smoke-activity-wave4.mjs`（后台 b97zqotqt）：23 target，id 全部核实过，
+  新增 **URL 保真断言**（`EVENT_DROPPED` hard fail）与**每 target 期望标记**（`MISSING:` hard fail）。
+  关键新 target：`synthetic-1&scheduleTask=hours`（时长表提交面板）、`synthetic-159`（PublicationPanel）、
+  `synthetic-271`（真 component-donation，复验 tbody 嵌套）、`synthetic-274`（30 行 3 周次，验周次选择器）。
+
+### 待办（本轮）
+1. 读 wave4 结果，按 `MISSING`/`EVENT_DROPPED` 定向修复（≤3 次后换路径）。
+2. `/console/events` 与 `/console/workflow` 入册 `CONSOLE_MIGRATED_ROUTES`，同步改 events/page.tsx:10-11 注释。
+3. 停 dev → 复查 tsconfig 注入行 → `node scripts/check-web.mjs`。
+4. 刷新 served CSS 复跑三门禁（2 links / dup 0 / 缺口分类基线）。
+5. 秘密重扫 → 按名 staged → WANGLEVY9 身份提交 → 推送迁移分支。
+6. 向 Owner 报告 52 个 BS-* 409（预存在、两检出一致，阻断献血看板本地验收）。
+
+## 迭代日志 · 2026-12-12 · wave4 三个失败结案（全是探针期望错）+ 可达性穷举
+
+**结论：应用零缺陷。** wave4 的 `TARGETS_FAILED=3/23` 三条全部是探针期望写错，已逐条取原文证伪：
+
+1. `super:parallel-list` 缺 `.activity-roster` —— `legacy-detail.tsx:314` **rosterView 缺省就是 list**，
+   wave4 的 `parallel-board`（不传参）和 `parallel-list`（传 list）测的是同一个面。
+   且并行列表视图用的是 `LegacyRosterPanel`（`.legacy-roster__*`），
+   `.activity-roster` 只属于 `LegacyRosterManagement`（非并行普通名单）。
+2. `super:legacy-hours-panel` 缺 `.hours-submission-panel` —— `?scheduleTask=` **只驱动并行分支**；
+   `synthetic-1` 是 registering，永远停在 `renderRegistration()`。
+3. `organizer:parallel-multiweek` 缺 `.blood-week-picker` —— `synthetic-274` 的 owner 是 **synthetic-super**；
+   后端对越权账号**裁掉 `special.v`** 并 403 detail，`specialActivity` 要 `v===1`（已读原文核实）
+   ⇒ organizer 侧 `scheduledSession=false` → `read-only` 分支，
+   正确渲染 `information-detail.tsx:349` 的「当前账号无此活动的操作权限，仅可查看活动信息。」
+
+**新增确证：`HoursSubmissionPanel` 在本地 fixture 集里 0/37 可达。**
+`/tmp/hours-reachability.mjs` import 原生谓词穷举全 catalog：
+`projects=37`，`branch tally {legacy:30, final-hours:4, running:1, registry:2}`，`HOURS_PANEL_REACHABLE=0`。
+两条必要条件本地互斥：parallel 项目全部 `supportsHoursSubmission=false`；
+非 parallel 的 running/hours/ended 全部带 `workspaceSubmission:true` 而被提前分派到不挂该面板的分支。
+原生两个调用点（`legacy-activity-workspace.js:310`、`activity-center.js:585`）都是 legacy 面，web 合并为一处，忠实。
+试图用 `stop` 端点驱动 fixture 三次失败（403 csrf → 补 token → 409「只有已开放的献血车班次可以停点」），
+普通活动无 start 端点 ⇒ 按 ≤3 规则换路径，改为反向断言。
+
+**已完成**
+- utility-collision 全站审计结案（六去一留），TSC_EXIT=0 / LINT_EXIT=0
+- shell.css 删除的位置忠实 blast radius：68/68、218 元素、TOTAL_DIFFS=0
+- wave4 首次真正测到并行面：23/23 全 200、nesting 0、0 pageErrors/CSP/badDocuments/failedRequests
+- 三道 CSS 门禁复跑与基线逐项一致：2 links、1063 rules / 0 dup / depth 0、REAL 8 / HOOKS 34 / NOISE 18
+- 秘密重扫 25 个改动文件：0 可疑行
+- NOTES §11.49 ⑥ 的错误结论已就地更正；新增 §11.50 七小节（NOTES 1326 → 1403 行）
+
+**本轮已完成（2026-12-12）**
+- wave5 修正三处期望后 **`ALL_TARGETS_PASS=24`、`SMOKE_EXIT=0`**；
+  0 pageErrors / 0 failedRequests / 0 cspEvents / 0 badDocuments / nesting 0；
+  唯一 2 条 consoleErrors 是已知 `BS-*` 409
+- 第四次探针期望错已结案：`.activity-pending-tasks` 只由 `legacy-detail.tsx:1461` 发射（legacy 分支独有）；
+  188 走 running、160 走 final-hours，与可达性穷举的 branch tally 吻合
+- `/console/events`、`/console/workflow` 已入册 `CONSOLE_MIGRATED_ROUTES`（23 → 25），
+  `events/page.tsx` 注释同步更新
+- 入册后导航实测 `/tmp/nav-registry-check.mjs`：**`NAV_PASS`**，
+  侧栏点「活动管理」document 响应 delta=0（真客户端路由）、`.activity-v2=1`、
+  未迁移的「工作助手」href 仍是 `/console/agent`、workflow 别名冷加载 board=1
+- 第五次探针期望错已结案：桌面自动选中会给裸 `/console/events` 追加 `?draft=`
+  （`use-activity-workspace.ts:362` 复刻原生 :584-606）⇒ 断言 pathname 而非整个 URL
+- `TSC_EXIT=0` / `LINT_EXIT=0`；`web/tsconfig.json` 两行 `.next-console4c` 注入已删，`git diff` 为空
+- **`node scripts/check-web.mjs` → `GATE_EXIT=0`**，尾行「Next sibling gates passed: typecheck, lint, standalone build.」
+- 秘密重扫 26 个改动文件：0 可疑行
+- NOTES 新增 §11.51（wave5 全绿 + 入册导航实测 + 五次同类错误的方法论沉淀）
+
+**新增确证：合成后端的鉴权接口覆盖面（`/tmp/auth-surface-probe.mjs`，3123）**
+| 端点 | 状态 |
+| --- | --- |
+| `GET /api/auth/session` | 200 |
+| `POST /api/auth/login` | 200 |
+| `POST /api/auth/logout` | 200 |
+| `GET /api/auth/account` | **200**（推翻 `_reimbursements/summary.tsx:197` 注释里的 404 说法，那指另一个 preview 服务） |
+| `GET /api/portal/workflow/me` | 200 |
+| `GET /api/auth/registration-config` | 404「合成界面测试不提供此接口」 |
+| `POST /api/auth/{register,email-codes,verify-email,reset-password,change-password,change-password/code}` | 全 404 |
+
+⇒ 账号域 6 条路由里，`/login`、`/me`（含 `/console/login`）本地可端到端验收；
+`/register`、`/verify-email`、`/reset-password`、`/change-password` **只能验错误态渲染**（404 → ErrorState）。
+这是 fixture 覆盖缺口，不是应用缺陷；页面仍须建全，且 404 必须走统一 ErrorState。
+
+**待办**
+1. root `npm run verify` 绿 → 按名 staged → `GIT_AUTHOR_*`/`GIT_COMMITTER_*`=WANGLEVY9 提交 → 推送迁移分支
+2. 冻结 `web/lib/auth.ts`（主代理串行写）后再 fan out 剩余 23 条路由
+3. 向 Owner 报告 fixture 覆盖缺口：52 个 BS-* 全 409、`.source-registration-card` 不可达、
+   `ready` 发布分支 0 行、`HoursSubmissionPanel` 0/37 可达、注册/验证/改密 6 个端点 404
+
+---
+
+## 全站路由缺口普查（2026-12-12，逐条对照 `public/app/main.js:142-205` 的 `defineRoutes`）
+
+原生共 58 条路由项（含别名与 redirect）。web 现有 38 个 page.tsx（portal 13 + console 25）。
+**剩余 23 条未迁移**，这是下一轮 fan-out 的完整清单。
+
+### 管理端缺 4 条
+| 路由 | 原生 handler | guard | 备注 |
+| --- | --- | --- | --- |
+| `/console/agent` | `console/pages/agent.js` | `requireConsoleSession` | 导航「工作助手」，运营支持组 |
+| `/console/data` | `console/pages/data.js` | `requireConsoleScope('data')` | `consoleSection` 归到 `/console/admin` |
+| `/console/community/morning` | `console/pages/morning.js` | `requireConsoleScope('community')` | web 只有 `community/birthday` |
+| `/console/login` | `console/pages/login.js` | `redirectIfSignedIn` | 管理端登录面 |
+
+`/console/settings` 原生是 redirect 到 `/console/admin?view=status`（main.js:204），web 已建独立页，保持。
+
+### 公众端缺 19 条
+- 活动：`/workflow-events`、`/events/[eventId]`
+- 物资：`/materials/borrow`、`/materials/return`、`/materials/reimburse`、`/materials/rooms`、
+  `/materials/inbound`（原生 redirect → `/materials/return`）
+- 宣传：`/submit`、`/photos`
+- 游戏：`/games/uno`、`/games/climate`
+- 站点：`/status`、`/about`
+- 账号：`/login`、`/register`、`/verify-email`、`/reset-password`、`/me`、`/change-password`
+
+### 注册表现状（入册只能由主代理做）
+- portal `MIGRATED_ROUTES`（`web/lib/navigation.ts:39-52`）12 条 + `MIGRATED_DYNAMIC`(:55) 1 条 = 13
+- console `CONSOLE_MIGRATED_ROUTES`（`web/components/console/routes.ts:20-44`）23 条，
+  `/console/events`、`/console/workflow` 待本轮 wave5 绿后入册 → 25
+
+### 下一轮 fan-out 切片（文件域不相交）
+1. **账号域**（6 条）：`web/app/(portal)/{login,register,verify-email,reset-password,me,change-password}/`
+   + `web/components/portal/_account/`。原生 `portal/pages/{login,register,verify-email,reset-password,me,change-password}.js`
+2. **物资子页域**（5 条）：`web/app/(portal)/materials/{borrow,return,reimburse,rooms,inbound}/`
+   + `web/components/portal/_materials/`（新目录，不动 `_materials` 管理端域）
+3. **活动公众域**（2 条）：`/workflow-events`、`/events/[eventId]` + `web/components/portal/_events/`
+4. **宣传投稿域**（2 条）：`/submit`、`/photos` + `web/components/portal/_outreach/`
+5. **站点信息域**（2 条）：`/status`、`/about` + `web/components/portal/_site/`
+6. **游戏域**（2 条）：`/games/uno`、`/games/climate` + `web/components/portal/_games/`
+7. **管理端补页域**（4 条）：`/console/{agent,data,login}`、`/console/community/morning`
+   + `web/components/console/_ops/`（agent/data）与 `_community/`（morning）
+
+CSS 所有权：各切片只新建自己的 `web/app/styles/<slice>.css`；`globals.css` 的 `@import` 追加与
+两个注册表由主代理统一落地，避免并行写同一文件。

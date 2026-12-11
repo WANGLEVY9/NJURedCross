@@ -49,10 +49,10 @@
 .portal :is(.phead, .pfoot, .mobile-dock) { font-family: var(--font-role-ui); }
 .portal__outlet { display: block; min-width: 0; min-height: calc(100svh - 76px); }
 .spacer { flex: 1 1 auto; min-width: 0; }
-.row-2 { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-.stack-2, .stack-3 { display: grid; align-content: start; min-width: 0; }
-.stack-2 { gap: var(--s2); }
-.stack-3 { gap: var(--s3); }
+/* This sheet is emitted as a separate <link> after globals.css, so anything
+   unlayered here outranks every page stylesheet. Structure utilities (.row-*,
+   .stack-*) belong to base.css's components layer only — redeclaring them here
+   silently defeats page-level display overrides. */
 .ico { width: 15px; height: 15px; flex: none; stroke-width: 1.6; }
 .ico--sm { width: 13px; height: 13px; }
 .icon-btn {

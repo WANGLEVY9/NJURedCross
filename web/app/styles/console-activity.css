@@ -3758,8 +3758,10 @@
 .service-heading [data-slot='button'] { flex-shrink: 0; }
 
 /* activity-workspace.css:188-189 reaches this through .activity-schedule-workspace,
-   which the web tree does not emit. .service-workspace is emitted and keeps the
-   rule above the phone-width .service-heading column flip, as natively. */
+   which only exists on parallel schedule workspaces. .service-review-heading is a
+   direct child of .service-workspace (hours-embed.tsx:909/912) in every branch, so
+   that ancestor carries the rule instead and keeps it above the phone-width
+   .service-heading column flip, as natively. */
 .service-workspace .service-review-heading {
   display: flex;
   flex-direction: row;
@@ -3986,11 +3988,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Blood variant. Native reaches these through .console
-   .activity-schedule-workspace, which the web tree does not emit, so the
-   blood-hours-list marker alone carries the scope. Values below are the
-   effective native cascade: the density pass at activity-workspace.css:934-941
-   is written after the compact block at :658-660 and outranks it. */
+/* Blood variant. Native scopes these through .console .activity-schedule-workspace;
+   both ancestors are emitted, but .blood-hours-list is a marker this panel alone
+   produces (hours-embed.tsx:909), so it already selects the same element and the
+   ancestors add no discrimination. Values below are the effective native cascade:
+   the density pass at activity-workspace.css:934-941 is written after the compact
+   block at :658-660 and outranks it. */
 .blood-hours-list { gap: var(--s1); padding: var(--s2); }
 .blood-hours-list > p { margin: 0; line-height: 1.4; }
 .blood-hours-list td,
@@ -4141,11 +4144,12 @@
    签到核验与时长录入 — service-records.tsx / service-record-table.tsx
    Native: admin.css:895-1111,1495-1506,2349-2374,2638-2651;
    activity-workspace.css:33,771-773,987-1000; activity-review.css:2-21.
-   `.console` and `.activity-schedule-workspace` are not emitted by the web tree
-   and are dropped. `.service-workspace`, `.field-attendance` and
-   `.blood-attendance-workspace` are emitted and kept, so the native specificity
-   relationships (density pass over the base table, --fit over the base cell)
-   still resolve the same way.
+   `.console` sits at the console root on every route and `.activity-schedule-workspace`
+   only on parallel schedule workspaces; both are dropped here because the panel
+   markers below already select the same elements. `.service-workspace`,
+   `.field-attendance` and `.blood-attendance-workspace` are kept, so the native
+   specificity relationships (density pass over the base table, --fit over the base
+   cell) still resolve the same way.
    =========================================================================== */
 
 /* Native flips the two record projections at 800px (admin.css:2349-2353), but
@@ -4665,9 +4669,9 @@
    献血排班看板 — blood-phase-board.tsx / blood-registration-board.tsx
    Native: activity-workspace.css:293,382-440,452-453,479,564-609,629-687,
    741-743,813-817,873-876,933-937,1000-1004.
-   `.console` and `.activity-schedule-workspace` are not emitted by the web tree.
-   The console density pass is re-scoped to `.blood-registration-board`, which is
-   the root of both boards and therefore always present, and is written last so
+   The native `.console .activity-schedule-workspace` prefix is replaced by
+   `.blood-registration-board`, the root of both boards and therefore always
+   present, and is written last so
    it wins the 0,2,0 ties against `.special-schedule-grid .blood-schedule-card`
    and `.recurring-duty-grid .blood-schedule-card` exactly as it does natively.
    The board colours are deliberately theme-independent (native comment at
@@ -4957,4 +4961,1377 @@
 .blood-registration-board .blood-checkin-photo {
   font-size: var(--fs-label);
   line-height: var(--lh-snug);
+}
+
+/* ==========================================================================
+   共享表面原语（原生 components.css:680-695）
+   `.panel` 由 hours-submission-panel 与 registration-detail 直接吐出，
+   不是 ui/panel.tsx 的 Panel（后者走 data-slot + utility）。
+   ========================================================================== */
+.panel {
+  position: relative;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.panel__body {
+  padding: var(--s5);
+}
+
+/* 原生 activity-workspace.css:819-828 的无作用域基线。必须排在
+   .activity-registration-table（:1368）之后才能还原原生层叠。 */
+.registry-table {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+.registry-table td {
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+.registry-table table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.registry-table .registry-empty {
+  text-align: center;
+  padding: 28px;
+  color: var(--text-secondary);
+}
+
+/* 模板表皮肤（原生 components.css:775-813）。原生 .table 是全局规则，
+   但 .activity-change-comparison 已自带完整 th/td 皮肤且先于本波验收，
+   故排除它；:where() 保持零特异性，不压过任何域内规则。 */
+:where(.table-wrap > .table:not(.activity-change-comparison)) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-secondary);
+}
+:where(.table-wrap > .table:not(.activity-change-comparison)) thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0 var(--s4);
+  height: 34px;
+  text-align: left;
+  white-space: nowrap;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-strong);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+}
+:where(.table-wrap > .table:not(.activity-change-comparison)) tbody td {
+  padding: 0 var(--s4);
+  height: var(--row-h, 40px);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+:where(.table-wrap > .table:not(.activity-change-comparison)) tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ==========================================================================
+   登记总表工作区（原生 activity-workspace.css:831-871）
+   原生 .btn 一律适配为 [data-slot='button']；web Button 不吐 .btn。
+   ========================================================================== */
+.special-registry-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.registry-workspace-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s5);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.registry-workspace-head__identity {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+.registry-workspace-head__kind {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}
+.registry-workspace-head h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.registry-workspace-head p {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}
+.registry-workspace-head__state {
+  flex: none;
+  padding-top: var(--s1);
+}
+.registry-stage-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3) var(--s5);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+.registry-stage-nav__spacer {
+  flex: 1 1 auto;
+}
+.registry-stage-nav > [data-slot='button'] {
+  min-height: 40px;
+  font-size: var(--fs-secondary);
+  white-space: nowrap;
+}
+.registry-stage-nav > [data-slot='button'][aria-pressed='false'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: var(--fw-medium);
+}
+.registry-stage-nav > [data-slot='button'][aria-pressed='true'] {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--e1);
+}
+.registry-stage-content {
+  padding: var(--s5);
+}
+.registry-workspace-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--border);
+}
+.registry-workspace-summary__item {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s4);
+  background: var(--surface);
+}
+.registry-workspace-summary__item span {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+}
+.registry-workspace-summary__item strong {
+  font-family: var(--font-sans);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.registry-records-tools {
+  display: grid;
+  gap: var(--s3);
+}
+.registry-records-tools__primary {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto auto;
+  align-items: end;
+  gap: var(--s3);
+}
+.registry-records-tools__decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.registry-records-tools__decisions:empty {
+  display: none;
+}
+.registry-records-tools [data-slot='button'] {
+  min-height: 40px;
+  font-size: var(--fs-secondary);
+}
+.special-registry-workspace .registry-table {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: auto;
+}
+.special-registry-workspace .registry-table table {
+  font-size: var(--fs-body);
+  color: var(--text-primary);
+  white-space: normal;
+}
+.special-registry-workspace .registry-table th {
+  padding: var(--s3) var(--s4);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  background: var(--surface-muted);
+  white-space: nowrap;
+}
+.special-registry-workspace .registry-table td {
+  padding: var(--s3) var(--s4);
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+  color: var(--text-primary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.special-registry-workspace .registry-table [data-slot='button'] {
+  min-height: 36px;
+  font-size: var(--fs-secondary);
+}
+.special-registry-workspace :is(.service-workflow-summary, .service-filter-panel) {
+  margin-top: 0;
+}
+.special-registry-workspace .service-filter-panel {
+  border-radius: var(--r-lg);
+}
+.special-registry-workspace .service-filter-panel__head {
+  margin-bottom: 0;
+}
+.special-registry-workspace .service-filter-fields {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.special-registry-workspace .service-table-scroll--review {
+  border-radius: var(--r-lg);
+}
+
+/* ==========================================================================
+   整份时长表提交面板（原生 admin.css:2318-2319）
+   ========================================================================== */
+.hours-submission-panel {
+  padding: var(--s4);
+}
+.hours-submission-panel details > div {
+  margin-top: var(--s3);
+}
+
+/* ==========================================================================
+   献血车排班来源：已生成周次卡片（原生 activity-workspace.css:302-311）
+   --activity-workspace-radius 在 web 不存在，原生值为 16px，按字面量还原。
+   ========================================================================== */
+.source-registration-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  min-width: 0;
+}
+.source-registration-card__content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.source-registration-card h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.source-registration-card p {
+  margin: var(--s1) 0 0;
+}
+.source-registration-card__action {
+  display: grid;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 960px) {
+  .registry-workspace-head {
+    flex-direction: column;
+    gap: var(--s3);
+    padding: var(--s4);
+  }
+  .registry-stage-nav {
+    padding: var(--s3) var(--s4);
+  }
+  .registry-stage-nav__spacer {
+    flex-basis: 100%;
+    height: 0;
+  }
+  .registry-stage-content {
+    padding: var(--s4);
+  }
+  .registry-workspace-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .registry-records-tools__primary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .registry-records-tools__primary > [data-slot='button'] {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .source-registration-card {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+    padding: var(--s3);
+  }
+  .source-registration-card__action [data-slot='button'] {
+    width: 100%;
+  }
+}
+
+/* ==== 报名管理 + 报名通知工作区 (slice D2-inner) ==== */
+
+.activity-publication {
+  display: grid;
+  gap: var(--s4);
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  min-width: 0;
+}
+.activity-publication h3 {
+  margin: var(--s2) 0;
+}
+.activity-publication__status {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.activity-publication__prerequisites {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--text-secondary);
+  display: grid;
+  gap: var(--s2);
+}
+.activity-publication__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: end;
+}
+.activity-publication__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.activity-publication :is([data-slot='field'], input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* 预览双栏按面板宽度折叠，不是视口宽度：controlsOnly 分支的外壳就是本节点。 */
+.notification-panel {
+  container-type: inline-size;
+}
+.notification-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--s5);
+  align-items: start;
+}
+.notification-workspace > * {
+  min-width: 0;
+}
+.notification-editor textarea {
+  min-height: 22rem;
+  line-height: 1.8;
+  resize: vertical;
+}
+.notification-save-state {
+  padding: var(--s3);
+  border-left: 3px solid var(--accent);
+  background: var(--bg-sunken);
+  font-size: var(--fs-secondary);
+}
+.notification-preview {
+  padding: var(--s4);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.notification-preview__body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.85;
+  min-height: 12rem;
+}
+
+@container (max-width: 720px) {
+  .notification-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.activity-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.activity-roster [hidden] {
+  display: none !important;
+}
+.activity-roster-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.activity-roster-summary strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.activity-roster-finalize {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-base);
+}
+.activity-roster-finalize strong {
+  font-size: 14px;
+}
+/* 邮件状态未回来时进度 p 是空的，不能占位。 */
+.activity-roster-finalize p:empty {
+  display: none;
+}
+.activity-roster-finalize [data-slot='button'] {
+  font-size: 12px;
+}
+.activity-roster-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.activity-roster-tabs [data-slot='button'] {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.activity-roster-tabs [data-slot='button'][aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--surface-accent-soft);
+  font-weight: 650;
+}
+.activity-roster-search {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.activity-roster-search > [data-slot='field'] {
+  flex: 1;
+  min-width: 0;
+}
+.activity-roster-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-base);
+}
+.activity-campus-filter {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.activity-campus-filter legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.activity-campus-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.activity-campus-options [data-slot='button'][aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.activity-roster-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.activity-roster-chips [data-slot='button'] {
+  border-color: var(--surface-accent-soft);
+  color: var(--accent);
+  background: var(--surface-accent-soft);
+  box-shadow: none;
+}
+.activity-roster-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.activity-roster-selection > [data-slot='field'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.activity-roster-selection [data-slot='field'] > label {
+  margin: 0;
+  font-size: 12px;
+}
+.activity-roster-selection [data-slot='field-trigger'] {
+  width: auto;
+  min-width: 140px;
+  font-size: 12px;
+  min-height: 34px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.activity-roster-selection [role='checkbox'] + label span {
+  font-size: 12px;
+}
+.activity-roster-records {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-anchor: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  /* 原生 activity-management.js:385 的 records.style.minHeight；值由 setCssVars
+     经 CSSOM 写入，SSR 不产出 style 属性。缺这条则滚动钳制完全失效。 */
+  min-height: var(--roster-min-height, 0px);
+}
+.activity-roster-table {
+  width: 100%;
+  min-width: 560px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+/* activity-workspace.css:338 覆盖上面的 fixed；列宽类 .activity-roster-col-* 是死规则。 */
+.activity-roster-table:has([data-roster-column]) {
+  table-layout: auto;
+}
+[data-roster-column][hidden] {
+  display: none !important;
+}
+.activity-roster-table th {
+  padding: 10px 8px;
+  background: var(--bg-base);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.activity-roster-table td {
+  height: 56px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.activity-roster-group th {
+  padding: 8px;
+  background: var(--surface-accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: start;
+  border-top: 1px solid var(--border);
+}
+
+/* 原生 admin.css:855 的 .activity-person 卡片基类在房屋是死规则：该类只由本面板的
+   <tr> 产出，恒在 .activity-roster-table 内，故只保留仍然生效的声明。 */
+.activity-roster-table .activity-person {
+  display: table-row;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.activity-roster-table .activity-person:hover {
+  background: var(--bg-base);
+}
+.activity-roster-table .activity-person[data-selected='true'] {
+  background: var(--surface-accent-soft);
+}
+.activity-person-check {
+  width: 32px;
+}
+.activity-roster[data-editing='false'] .activity-roster-table .activity-person-check {
+  display: none;
+}
+.activity-person-check > div {
+  gap: 0;
+}
+/* 原生 .check 的 padding:4px 不移植：房屋 Checkbox 是 18px 按钮内含 14px 图标，
+   border-box 下 4px 内边距会把图标挤出去。去掉边框与 mt-0.5 即可得到裸勾选框。 */
+.activity-person-check [role='checkbox'] {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+/* 透明底会压掉房屋的 data-[state=checked]:bg-action-primary，图标必须改用 accent
+   才看得见（原生勾选框本身无填充色）。 */
+.activity-person-check [role='checkbox'][data-state='checked'] {
+  background: transparent;
+  color: var(--accent);
+}
+.activity-person-check [role='checkbox'] + label {
+  display: none;
+}
+.activity-person-name strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.activity-person-result-cell {
+  min-width: 92px;
+}
+.activity-person-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.activity-person-note {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  max-width: 180px;
+  overflow-wrap: anywhere;
+}
+.activity-mail-status {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.activity-mail-status[data-status='sent'] {
+  color: var(--success);
+}
+.activity-mail-status[data-status='failed'] {
+  color: var(--error);
+}
+.activity-roster-table .activity-mail-status {
+  font-size: 10px;
+}
+.activity-person-actions > div {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.activity-person-actions [data-slot='button'] {
+  font-size: 13px;
+  padding: 6px 8px;
+  white-space: nowrap;
+  min-height: 30px;
+}
+.roster-more summary {
+  padding: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.activity-batch-actions {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+}
+
+.activity-roster-table--grouped .activity-roster-group th {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  border-top: 1px solid var(--border-strong);
+}
+.activity-roster-table--grouped td[data-label='岗位 / 日期'] > * {
+  display: block;
+}
+.activity-roster-table--grouped td[data-label='岗位 / 日期'] small {
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.activity-roster-table--grouped thead th:last-child,
+.activity-roster-table--grouped .activity-person-actions {
+  text-align: right;
+}
+.activity-roster-table--grouped .activity-person-actions > [data-slot='button'] {
+  margin: 2px 0 2px 4px;
+  max-width: 100%;
+  white-space: normal;
+}
+.activity-roster-table--grouped .activity-person-actions .row-2 {
+  justify-content: flex-end;
+  align-items: flex-end;
+}
+.activity-roster-table--grouped .roster-more > summary {
+  margin-left: auto;
+  width: fit-content;
+}
+/* 原生 activity-publication.css:82 的作用域是 .console .activity-center，两个祖先
+   在房屋都不发射；--grouped 只由本面板产出，故去掉前缀，靠源序压过上面的 td 基线。 */
+.activity-roster-table--grouped td {
+  height: auto;
+  padding-block: 10px;
+}
+
+@media (max-width: 1100px) {
+  .notification-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1000px) {
+  .activity-roster-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .activity-roster-table--grouped .activity-roster-group,
+  .activity-roster-table--grouped .activity-roster-group th {
+    display: block;
+    width: auto;
+  }
+  .activity-roster-table--grouped .activity-person-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .activity-roster-table--grouped .activity-person-actions .roster-more {
+    flex-basis: 100%;
+  }
+  .activity-roster-table--grouped td {
+    padding-block: 0;
+  }
+}
+
+@media (max-width: 800px) {
+  .activity-publication__controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .activity-publication__actions > button {
+    flex: 1 1 130px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .notification-workspace [data-slot='button'] {
+    min-height: 44px;
+  }
+  .notification-editor textarea {
+    min-height: 18rem;
+  }
+  .activity-roster-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .activity-roster-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .activity-roster-selection {
+    align-items: flex-start;
+  }
+  .activity-roster-selection > [data-slot='field'] {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .activity-roster-records {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+  .activity-roster-table,
+  .activity-roster-table tbody {
+    display: block;
+    min-width: 0;
+  }
+  .activity-roster-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .activity-roster-table .activity-person {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) minmax(92px, 1fr);
+    gap: 12px 8px;
+    padding: 14px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .activity-roster-table td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .activity-roster-table td[data-label] {
+    grid-column: 2 / -1;
+    display: flex;
+    gap: 16px;
+  }
+  .activity-roster-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    width: 60px;
+  }
+  .activity-roster[data-editing='false'] .activity-person {
+    grid-template-columns: minmax(0, 1fr) minmax(92px, 1fr);
+  }
+  .activity-roster[data-editing='false'] td[data-label] {
+    grid-column: 1 / -1;
+  }
+  .activity-roster-table .activity-person-check {
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+  }
+  .activity-roster-table .activity-person-name {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .activity-roster[data-editing='false'] .activity-person-name {
+    grid-column: 1;
+  }
+  .activity-person-result-cell {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .activity-roster[data-editing='false'] .activity-person-result-cell {
+    grid-column: 2;
+  }
+  .activity-person-actions > div {
+    flex-direction: row;
+  }
+  .activity-person-actions {
+    grid-column: 2 / -1;
+  }
+  .activity-roster[data-editing='false'] .activity-person-actions {
+    grid-column: 1 / -1;
+  }
+  .activity-batch-actions {
+    bottom: 8px;
+    padding: 12px;
+  }
+  .activity-batch-actions [data-slot='button'] {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .activity-roster-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   旧版活动工作区外壳 · 排班并行任务条 · 周次选择器 · 只读活动信息
+   原生：activity-workspace.css:152-155,192-203,276-277,300-301,308,446,
+   460-470,578-583,743-751,881-891,928-933,946-947；
+   activity-information-view.css 全文。
+   `.console` 与 `.activity-schedule-workspace` 都由 web 发射（浏览器实测），
+   原生密度层的作用域原样保留。`.btn` 换成 [data-slot='button']，`.spacer`
+   换成 .flex-1（web 用 utility 表达同一意图），`.blood-more-actions` 与
+   `input[type=checkbox]` 在 web 无发射者，对应规则不移植。
+   ========================================================================== */
+
+/* 原生 :192-193 用 flex:1 + overflow 把旧版工作区钳在定高详情 pane 内。web 的
+   .activity-v2-detail 是 display:block、高度由内容决定，唯一滚动容器是 .wsmain，
+   钳制依赖的定高 flex 链不存在；强加 overflow:hidden 只会新增一个裁剪上下文并
+   改变 .activity-batch-actions 的 sticky 参照。原生 ≤960 的 :276-277 本来也把
+   钳制解除（flex:0 0 auto; overflow:visible），所以这里只移植列向 flex 与内边距。
+   原生选择器写作 .activity-v2-detail>，web 中间多一层 .activity-detail。 */
+.activity-detail > .activity-legacy-workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.activity-legacy-workspace > .activity-legacy-content {
+  padding: 10px 12px;
+}
+.activity-legacy-content > .activity-draft-toolbar {
+  flex-shrink: 0;
+}
+/* .service-position-legend 全库无发射者，只隐藏 panel 头部的说明行。 */
+.activity-legacy-workspace .panel__head > p {
+  display: none;
+}
+
+.activity-schedule-tasks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.activity-schedule-workspace .activity-schedule-tasks {
+  padding: 8px 0;
+  border: 0;
+  gap: 8px;
+}
+/* 原生 :153 给 pressed 态 accent 描边 + 透明底 + accent 文字，:195 同特异性更晚
+   把文字色压回 --text-primary。web 的 Button variant='primary' 是实心红，必须按
+   这个最终态覆盖回描边样式。 */
+.activity-schedule-workspace .activity-schedule-tasks > [data-slot='button'] {
+  color: var(--text-primary);
+}
+.activity-schedule-workspace .activity-schedule-tasks > [data-slot='button'][aria-pressed='true'] {
+  border-color: var(--accent);
+  background: transparent;
+}
+
+.source-registration-filters {
+  display: grid;
+  grid-template-columns: minmax(140px,1fr) minmax(160px,2fr);
+  gap: 12px;
+}
+.source-registration-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.blood-week-picker {
+  flex: 0 0 auto;
+  min-height: 44px;
+  overflow: visible;
+  padding: 6px 0;
+}
+.blood-week-picker > [data-slot='button'] {
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+}
+.blood-week-calendar {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.blood-week-calendar__row {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: 0;
+  width: 100%;
+  padding: 10px 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  text-align: center;
+  color: var(--text-primary);
+}
+button.blood-week-calendar__row {
+  cursor: pointer;
+  border-color: var(--border);
+}
+button.blood-week-calendar__row:disabled {
+  color: var(--text-muted);
+  opacity: .4;
+  cursor: default;
+}
+button.blood-week-calendar__row:not(:disabled):hover,
+button.blood-week-calendar__row.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.blood-week-calendar__legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+/* 归档周的紫色是固定语义标记，不随主题 accent 变化（原生 :468-470）。 */
+.blood-week-calendar__legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #72558b;
+  border: 1px solid #ded1ed;
+}
+button.blood-week-calendar__row.is-archived {
+  background: #f3eef8;
+  color: #5e4377;
+  border-color: #e4dbef;
+}
+button.blood-week-calendar__row.is-archived:not(:disabled):hover,
+button.blood-week-calendar__row.is-archived.is-selected {
+  background: #eaddf4;
+  border-color: #72558b;
+  color: #53396b;
+}
+
+/* 原生 :578-579 与 :583 同特异性、后者更晚，这里写合并后的最终值。
+   原生用 !important 压 .btn 基类宽度；web 的 Button 宽度来自 @layer utilities，
+   unlayered 页面规则天然胜出，不需要 !important。 */
+.activity-schedule-tasks > .blood-week-picker {
+  flex: 0 0 auto;
+  display: inline-flex;
+  position: static;
+  inset: auto;
+  transform: none;
+  width: max-content;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+.activity-schedule-tasks > .blood-week-picker > [data-slot='button'] {
+  width: max-content;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+/* 七日看板必须留在自己的横向视口内（原生 :743）。 */
+.activity-schedule-workspace,
+.activity-schedule-workspace :is(.activity-legacy-content,.service-workspace,.service-content,.service-table-operations,.blood-registration-board) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* 管理端密度层（原生 :881-891,928-933，顶层规则，特异性 0,3,0 压过上面的基值）。 */
+.console .activity-schedule-workspace .activity-legacy-content {
+  gap: var(--s4);
+  padding: var(--s4);
+}
+.console .activity-schedule-workspace .activity-schedule-tasks {
+  gap: var(--s2);
+}
+.console .activity-schedule-workspace .activity-schedule-tasks > [data-slot='button'] {
+  min-height: 40px;
+  padding-inline: var(--s4);
+  font-size: var(--fs-secondary);
+  white-space: nowrap;
+}
+.console .activity-schedule-workspace .activity-pending-tasks {
+  padding: var(--s4);
+  border-radius: var(--r-lg);
+  background: var(--surface-muted);
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+}
+.console .activity-schedule-workspace .activity-pending-tasks > strong {
+  display: block;
+  margin-bottom: var(--s3);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+}
+.console .activity-schedule-workspace .activity-pending-tasks .activity-registration-table {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.console .activity-schedule-workspace .activity-pending-tasks table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+.console .activity-schedule-workspace .activity-pending-tasks :is(th,td) {
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+  line-height: var(--lh-normal);
+}
+.console .activity-schedule-workspace .activity-pending-tasks th {
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+}
+.console .activity-schedule-workspace .activity-pending-tasks td > [data-slot='button'] {
+  min-height: 40px;
+  padding-inline: var(--s4);
+  font-size: var(--fs-secondary);
+}
+.console .activity-schedule-workspace .activity-pending-tasks td > [data-slot='button'] + [data-slot='button'] {
+  margin-left: var(--s2);
+}
+.console .activity-schedule-workspace .source-registration-filters {
+  gap: var(--s3);
+}
+.console .activity-schedule-workspace .source-registration-list {
+  gap: var(--s3);
+}
+.console .activity-schedule-workspace .source-registration-card {
+  padding: var(--s4);
+  border-radius: var(--r-lg);
+}
+.console .activity-schedule-workspace .source-registration-card h4 {
+  font-size: var(--fs-title);
+  line-height: var(--lh-snug);
+}
+.console .activity-schedule-workspace .source-registration-card p {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+}
+.console .activity-schedule-workspace .source-registration-card__action [data-slot='button'] {
+  min-height: 40px;
+  font-size: var(--fs-secondary);
+}
+
+@media (max-width: 960px) {
+  .activity-legacy-workspace > .activity-legacy-content {
+    padding: 12px;
+    gap: 12px;
+  }
+  .source-registration-filters {
+    grid-template-columns: 1fr;
+  }
+  /* 任务条同时带 .activity-draft-toolbar。activity-workspace.css:278 先把它切成两列
+     grid，但 activity-workspace-redesign.css:1101（加载更晚、同特异性）改回横向滚动的
+     flex 行，:747 的 grid-template-columns 与 :748 的 grid-column 因此在原生也是死声明。
+     这里只移植真正生效的 padding，display 交给上面那条工具条规则。 */
+  .activity-v2 .activity-schedule-workspace .activity-schedule-tasks {
+    padding: 0;
+  }
+  .activity-v2 .activity-schedule-tasks > .blood-week-picker {
+    min-width: 0;
+  }
+  .activity-v2 .activity-schedule-tasks > .flex-1 {
+    display: none;
+  }
+  /* 原生 redesign:1116 给工具条按钮 flex:0 0 auto + min-width:max-content，:751 再以更高
+     特异性把 min-width 压回 0，净效果是「按内容宽度占位、可收缩」。两条在 web 同特异性，
+     合并写最终值。 */
+  .activity-v2 .activity-schedule-tasks > [data-slot='button'] {
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .console .activity-schedule-workspace .activity-legacy-content {
+    padding: var(--s3);
+    gap: var(--s3);
+  }
+  .console .activity-schedule-workspace .activity-schedule-tasks > [data-slot='button'] {
+    white-space: normal;
+  }
+  .console .activity-schedule-workspace .activity-pending-tasks table {
+    min-width: 640px;
+  }
+}
+
+/* ==========================================================================
+   只读活动信息浮层（原生 activity-information-view.css 全文）
+   ========================================================================== */
+.activity-info-view {
+  display: grid;
+  gap: var(--s5);
+  align-content: start;
+  min-width: 0;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+.activity-info-summary {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.activity-info-summary__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted, var(--bg-sunken));
+}
+.activity-info-summary__head > strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+}
+.activity-info-status {
+  flex: none;
+  padding: 2px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.activity-info-facts {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+.activity-info-fact {
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border-soft, var(--border));
+}
+.activity-info-fact:not(:nth-child(3n)) {
+  border-right: 1px solid var(--border-soft, var(--border));
+}
+.activity-info-fact dt {
+  margin: 0 0 3px;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+}
+.activity-info-fact dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.activity-info-description {
+  padding: var(--s3) var(--s4) var(--s4);
+}
+.activity-info-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+}
+.activity-info-description > p {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed, 1.7);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.activity-info-section {
+  min-width: 0;
+}
+.activity-info-section__title {
+  margin: 0 0 var(--s2);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-label, .02em);
+}
+.activity-info-table {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: auto;
+}
+.activity-info-table .activity-registration-table {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.activity-info-table table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+}
+.activity-info-table th,
+.activity-info-table td {
+  padding: var(--s2) var(--s3);
+  text-align: left;
+  font-size: var(--fs-caption);
+  line-height: 1.55;
+  border-bottom: 1px solid var(--border-soft, var(--border));
+  vertical-align: top;
+}
+.activity-info-table th {
+  background: var(--surface-muted, var(--bg-sunken));
+  color: var(--text-secondary);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.activity-info-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.activity-info-notice {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: var(--s2);
+}
+.activity-info-notice pre.activity-notice {
+  margin: 0;
+  padding: var(--s3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface-muted, var(--bg-sunken));
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .activity-info-facts {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .activity-info-fact:not(:nth-child(3n)) {
+    border-right: 0;
+  }
+  .activity-info-fact:nth-child(2n+1) {
+    border-right: 1px solid var(--border-soft, var(--border));
+  }
+  .activity-info-summary__head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .activity-info-status {
+    align-self: flex-start;
+  }
 }

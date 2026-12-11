@@ -843,7 +843,7 @@ export function RunningDetail({
       ) : null}
 
       {snapshot ? (
-        <div className="activity-registration-content stack-3">
+        <div className="activity-registration-content">
           {blockedReason ? <Notice tone="warning">{blockedReason}</Notice> : null}
 
           {jobs.length > 1 || [...leaveSummary.values()].some((value) => value.pending) ? (

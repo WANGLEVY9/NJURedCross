@@ -7,8 +7,7 @@
  * workspace itself. `/console/workflow` is the same native handler
  * (main.js:195/197 → activity-management-entry.js), so it renders the same tree.
  *
- * This route stays out of CONSOLE_MIGRATED_ROUTES until every slice is accepted;
- * `routes.ts` is main-agent owned.
+ * Both paths are registered in CONSOLE_MIGRATED_ROUTES (`routes.ts`, main-agent owned).
  */
 import { ConsoleGate } from '@/components/console/gate';
 import { ActivityWorkspace, ActivityWorkspaceMeta } from '@/components/console/_activity/workspace';

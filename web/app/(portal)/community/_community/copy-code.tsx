@@ -21,7 +21,7 @@ export function CopyCode({ value, label, feedback }: { value: string; label: str
     }
   };
   return (
-    <button type="button" className="row-2 community-copy-code" title={label} aria-label={label} onClick={copy}>
+    <button type="button" className="community-copy-code" title={label} aria-label={label} onClick={copy}>
       <code className="font-data text-ink">{value}</code>
       <CopyIcon className="ico ico--sm t-faint" />
     </button>

@@ -121,6 +121,12 @@ export interface LegacyRosterManagementProps {
   directory?: readonly ParticipantRow[];
   directoryError?: boolean;
   events?: readonly ServiceEvent[];
+  /**
+   * 原生 registration-download.js:7 对排班场次先调 selectExportWeeks(event)，
+   * 返回 null 即取消下载。选择器要读 schedule-total，属 D1 宿主，故由宿主注入；
+   * 未注入时下载按钮明确告知而不是静默导出错误的周次范围。
+   */
+  selectWeeks?: (event: CatalogEvent) => Promise<string[] | null>;
 }
 
 /* ------------------------------------------------------------------ *

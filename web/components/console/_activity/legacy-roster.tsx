@@ -103,6 +103,9 @@ export interface LegacyRosterPanelProps {
   compact?: boolean;
   showLegend?: boolean;
   headerActions?: ReactNode;
+  /** 原生 registration-download.js:6 直接 import selectExportWeeks，任何面板都自带周次选择；
+      web 的 schedule-total 属 D1 宿主，故由宿主注入。排班场次的列表视图同样需要它。 */
+  selectWeeks?: (event: CatalogEvent) => Promise<string[] | null>;
 }
 
 /* ------------------------------------------------------------------ *
@@ -436,6 +439,7 @@ export function LegacyRosterPanel({
   compact = false,
   showLegend = true,
   headerActions,
+  selectWeeks,
 }: LegacyRosterPanelProps): ReactElement {
   const narrow = useMediaQuery('(max-width: 860px)');
   const searchRef = useRef<FieldHandle | null>(null);
@@ -660,7 +664,7 @@ export function LegacyRosterPanel({
             </div>
           </details>
 
-          {capabilities.exportRegistration ? <RegistrationDownloadButton event={event} canDownload={() => !busy} /> : null}
+          {capabilities.exportRegistration ? <RegistrationDownloadButton event={event} canDownload={() => !busy} selectWeeks={selectWeeks} /> : null}
           {capabilities.batchLeave && capabilities.rangeSelection ? <BatchLeaveButton getRows={() => (busy ? [] : visibleRows)} refresh={onRefresh} /> : null}
           {capabilities.batchAdmission && onProcess ? <Button onClick={openBatchReject}>批量拒绝报名并通知</Button> : null}
           {onRenotify ? (

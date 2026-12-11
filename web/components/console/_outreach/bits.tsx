@@ -128,8 +128,8 @@ export function CopyableId({ value, label = '复制' }: { value: string; label?:
   }, [selectText, text]);
 
   return (
-    <span className="row-2 outreach-copy">
-      <button type="button" className="row-2 outreach-copy__btn" onClick={copy} title={label} aria-label={`${label} ${text}`}>
+    <span className="outreach-copy">
+      <button type="button" className="outreach-copy__btn" onClick={copy} title={label} aria-label={`${label} ${text}`}>
         <code className="t-data" ref={codeRef}>
           {text}
         </code>
