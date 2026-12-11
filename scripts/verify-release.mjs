@@ -115,9 +115,9 @@ with tarfile.open(blob,'r:gz') as archive:
   path=PurePosixPath(m.name)
   assert m.isfile(), 'Web runtime entries must be regular files'
   assert not path.is_absolute() and '..' not in path.parts, 'Unsafe web runtime path'
- required={'server.js','package.json','.next/required-server-files.json'}
+ required={'web/server.js','web/package.json','web/.next/required-server-files.json'}
  assert required.issubset(set(names)), 'Web runtime is missing standalone entry files'
- static=sorted(n for n in names if n.startswith('.next/static/') and n.endswith(('.js','.css')))
+ static=sorted(n for n in names if n.startswith('web/.next/static/') and n.endswith(('.js','.css')))
  assert static, 'Web runtime is missing /_next/static client assets'
  for m in members:
   target=dest/m.name
@@ -125,13 +125,13 @@ with tarfile.open(blob,'r:gz') as archive:
   target.write_bytes(archive.extractfile(m).read())
 print(json.dumps({'entries':len(names),'static':static}))
 `,join(directory,'web/release/web-runtime.tar.gz'),join(directory,'web-runtime')],{encoding:'utf8'}));
-    execFileSync(process.execPath,['--check',join(directory,'web-runtime','server.js')],{stdio:'inherit'});
+    execFileSync(process.execPath,['--check',join(directory,'web-runtime','web','server.js')],{stdio:'inherit'});
     // Boot the standalone sibling on a private ephemeral port and prove it serves
     // the hashed /_next/static assets byte-for-byte. Static chunks need no business
     // env; a sibling that cannot serve its own assets is a failed release.
     const probe=net.createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');
     const webPort=probe.address().port;await new Promise(done=>probe.close(done));
-    webServer=spawn(process.execPath,['server.js'],{cwd:join(directory,'web-runtime'),env:{...process.env,PORT:String(webPort),HOSTNAME:'127.0.0.1',NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe']});
+    webServer=spawn(process.execPath,['server.js'],{cwd:join(directory,'web-runtime','web'),env:{...process.env,PORT:String(webPort),HOSTNAME:'127.0.0.1',NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe']});
     let webOutput='';
     webServer.stdout.on('data',chunk=>{webOutput+=chunk;});
     webServer.stderr.on('data',chunk=>{webOutput+=chunk;});
@@ -165,7 +165,7 @@ print(json.dumps({'entries':len(names),'static':static}))
   await rm(directory,{recursive:true,force:true});
 }
 
-/** standalone tar paths (.next/static/…) map to the public /_next/static/… URLs. */
+/** standalone tar paths (web/.next/static/…) map to the public /_next/static/… URLs. */
 function webRuntimeAssetPath(name){
-  return name.replace(/^\.next\/static\//,'/_next/static/');
+  return name.replace(/^web\/\.next\/static\//,'/_next/static/');
 }

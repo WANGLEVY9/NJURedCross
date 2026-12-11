@@ -135,9 +135,9 @@ class WebRuntimeBuildTests(unittest.TestCase):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text('{}')
-        for name in ['web/.next/standalone/server.js',
-                     'web/.next/standalone/package.json',
-                     'web/.next/standalone/.next/required-server-files.json',
+        for name in ['web/.next/standalone/web/server.js',
+                     'web/.next/standalone/web/package.json',
+                     'web/.next/standalone/web/.next/required-server-files.json',
                      'web/.next/standalone/node_modules/next/package.json',
                      'web/.next/static/chunks/main-abc123.js',
                      'web/.next/static/css/app-def456.css',
@@ -176,9 +176,9 @@ class WebRuntimeBuildTests(unittest.TestCase):
             for member in archive.getmembers():
                 self.assertTrue(member.isfile())
                 self.assertEqual(member.mtime, 0)
-        for expected in ['server.js', 'package.json', '.next/required-server-files.json',
-                         'node_modules/next/package.json', '.next/static/chunks/main-abc123.js',
-                         '.next/static/css/app-def456.css', 'public/robots.txt']:
+        for expected in ['web/server.js', 'web/package.json', 'web/.next/required-server-files.json',
+                         'node_modules/next/package.json', 'web/.next/static/chunks/main-abc123.js',
+                         'web/.next/static/css/app-def456.css', 'web/public/robots.txt']:
             self.assertIn(expected, names)
 
 

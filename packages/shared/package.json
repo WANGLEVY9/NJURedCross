@@ -1,0 +1,40 @@
+{
+  "name": "@njuredcross/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Framework-neutral semantic contracts shared by the Next.js frontend and the native Node/ESM modules.",
+  "license": "MPL-2.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./activity-stage": {
+      "types": "./types/activity-stage.d.ts",
+      "default": "./src/activity-stage.js"
+    },
+    "./telemetry": {
+      "types": "./types/telemetry.d.ts",
+      "default": "./src/telemetry.js"
+    },
+    "./themes": {
+      "types": "./types/themes.d.ts",
+      "default": "./src/themes.js"
+    },
+    "./status-tone": {
+      "types": "./types/status-tone.d.ts",
+      "default": "./src/status-tone.js"
+    }
+  },
+  "files": [
+    "src",
+    "types"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

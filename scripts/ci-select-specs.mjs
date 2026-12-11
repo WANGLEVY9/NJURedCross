@@ -30,12 +30,12 @@ const BROAD = [
   /^playwright\.config/,
   /^\.github\/workflows\/ci\.yml$/,
   /^scripts\/(?:run-browser-shard|ci-quality-report|check-browser-contracts|check-web)\.mjs$/,
-  // Next 兄弟应用（web/）的共享地基：配置、middleware、根布局、设计系统原语、
+  // Next 兄弟应用（web/）的共享地基：配置、proxy（nonce CSP）、根布局、设计系统原语、
   // 共享 lib/样式与静态资源。任何一处改动都退回全量，宁可多跑也不漏跑。
   /^web\/package(-lock)?\.json$/,
   /^web\/components\.json$/,
   /^web\/(?:next|postcss|tailwind|eslint|tsconfig)/,
-  /^web\/(?:src\/)?middleware\.ts$/,
+  /^web\/(?:src\/)?proxy\.ts$/,
   /^web\/(?:src\/)?app\/layout\.tsx$/,
   /^web\/(?:src\/)?app\/globals\.css$/,
   /^web\/(?:src\/)?app\/api\//,

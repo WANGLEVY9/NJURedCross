@@ -1,0 +1,66 @@
+/* ==========================================================================
+   Data grid geometry. Tailwind owns the resting look; this file owns the two
+   things utilities cannot express: the sticky header inside a scroll region
+   and the narrow-screen card projection of the same DOM (no second render, so
+   focus and selection survive the breakpoint).
+   ========================================================================== */
+
+@layer components {
+  .table-wrap thead th {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-base);
+    background: var(--surface-muted);
+  }
+
+  [data-slot='row'][data-clickable='true']:focus-visible {
+    outline: 3px solid var(--accent-ring);
+    outline-offset: -3px;
+  }
+
+  @media (max-width: 720px) {
+    [data-mobile-cards='true'] .table-wrap {
+      overflow-x: visible;
+      border: 0;
+      background: transparent;
+    }
+    [data-mobile-cards='true'] table,
+    [data-mobile-cards='true'] tbody,
+    [data-mobile-cards='true'] tr,
+    [data-mobile-cards='true'] td {
+      display: block;
+      width: 100%;
+    }
+    [data-mobile-cards='true'] thead {
+      display: none;
+    }
+    [data-mobile-cards='true'] tr {
+      margin-bottom: var(--s2);
+      padding: var(--s2) var(--s3);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      background: var(--surface-raised);
+      box-shadow: var(--e1);
+    }
+    [data-mobile-cards='true'] td {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--s3);
+      padding: var(--s1) 0;
+      text-align: right;
+    }
+    [data-mobile-cards='true'] td::before {
+      content: attr(data-label);
+      flex: none;
+      font-family: var(--font-role-ui);
+      font-size: var(--fs-caption);
+      color: var(--text-muted);
+      text-align: left;
+    }
+    [data-mobile-cards='true'] td[data-summary='true'] {
+      font-weight: var(--fw-semibold);
+      color: var(--text-primary);
+    }
+  }
+}

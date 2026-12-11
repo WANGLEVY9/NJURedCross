@@ -1,0 +1,255 @@
+/* ==========================================================================
+   Base layer — element defaults, focus language, keyframes and the overlay
+   geometry that the design-system primitives rely on.
+
+   Everything here is external CSS: the platform CSP is `style-src 'self'`
+   (plus a per-request nonce for Next's own inline bootstrap), so component
+   styling must come from stylesheets or CSSOM, never from SSR style attributes.
+   ========================================================================== */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-role-ui);
+    font-size: var(--fs-body);
+    line-height: var(--lh-normal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* One focus language across both surfaces. */
+  :focus-visible {
+    outline: 3px solid var(--accent-ring);
+    outline-offset: 2px;
+    border-radius: var(--r-xs);
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--text-primary);
+  }
+
+  /* Numbers in tables/metrics never inherit the editorial serif. */
+  table,
+  td,
+  th,
+  input,
+  select,
+  textarea,
+  button {
+    font-family: var(--font-role-ui);
+  }
+
+  [data-slot='table'] {
+    font-family: var(--font-role-numeric);
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-role-editorial);
+    font-weight: var(--fw-semibold);
+    text-wrap: balance;
+  }
+
+  p { text-wrap: pretty; }
+
+  /* The native shell locks the document element while an overlay is open. */
+  html[data-scroll-locked='true'] { overflow: hidden; }
+}
+
+/* ==========================================================================
+   Keyframes
+   ========================================================================== */
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scrim-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes drawer-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes sheet-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes modal-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(6px) scale(0.985); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.97) translateY(-2px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.78); }
+}
+@keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+
+/* ==========================================================================
+   Overlay surfaces — stacked, inert background, scroll locked, focus trapped.
+   Radix DismissableLayer owns the stack; these classes own the geometry and
+   the enter/exit choreography (exit runs while data-closing="true").
+   ========================================================================== */
+@layer components {
+  /* Radix renders Overlay and Content as siblings inside one portal, so each
+     surface positions itself and shares the overlay z-index; DOM order (mount
+     order) decides stacking. The scrim never intercepts clicks meant for a
+     surface above it. */
+  .overlay-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    background: var(--scrim);
+    animation: scrim-in var(--dur-2) ease-out both;
+  }
+  .overlay-scrim[data-closing='true'] { animation: scrim-out var(--dur-2) ease-in both; }
+
+  .overlay-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    width: min(var(--drawer-w, 480px), 100vw);
+    height: 100dvh;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    box-shadow: var(--e4);
+    animation: drawer-in var(--dur-3) var(--ease-out-expo) both;
+  }
+  .overlay-drawer[data-closing='true'] { animation: drawer-out var(--dur-2) var(--ease-in-out-quint) both; }
+
+  .overlay-sheet {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: 92dvh;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    box-shadow: var(--e4);
+    animation: sheet-in var(--dur-3) var(--ease-out-expo) both;
+  }
+  .overlay-sheet[data-closing='true'] { animation: sheet-out var(--dur-2) var(--ease-in-out-quint) both; }
+
+  .overlay-modal {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--modal-w, 440px), calc(100vw - 2 * var(--s4)));
+    height: fit-content;
+    max-height: min(86dvh, 720px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--e4);
+    animation: modal-in var(--dur-2) var(--ease-spring-soft) both;
+  }
+  .overlay-modal[data-closing='true'] { animation: modal-out var(--dur-1) var(--ease-in-out-quint) both; }
+
+  /* Menus must sit above any open drawer/sheet they were opened from. */
+  .overlay-menu {
+    z-index: var(--z-toast);
+    min-width: 200px;
+    max-width: 320px;
+    padding: var(--s1);
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--e3);
+    animation: menu-in var(--dur-1) var(--ease-out-expo) both;
+    transform-origin: var(--origin, top left);
+  }
+
+  /* A drawer becomes a bottom sheet on narrow screens without a remount, so
+     the flow keeps its state when the viewport crosses the 720px threshold. */
+  @media (max-width: 720px) {
+    .overlay-drawer {
+      top: auto;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: auto;
+      max-height: 92dvh;
+      border-left: 0;
+      border-top: 1px solid var(--border);
+      border-radius: var(--r-xl) var(--r-xl) 0 0;
+      animation-name: sheet-in;
+    }
+    .overlay-drawer[data-closing='true'] { animation-name: sheet-out; }
+  }
+
+  /* ---- Skeletons: structure first, data second ------------------------- */
+  .sk {
+    position: relative;
+    overflow: hidden;
+    background: var(--skeleton-base);
+    border-radius: var(--r-xs);
+  }
+  .sk::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+    animation: sheen 1.5s linear infinite;
+  }
+  .sk--line { height: 12px; }
+  .sk--text { height: 10px; }
+  .sk--num { height: 28px; width: 46%; }
+  .sk--circle { border-radius: var(--r-full); }
+  .sk--avatar { width: 32px; height: 32px; flex: none; }
+  .sk--block { min-height: 180px; }
+  .sk-w-40 { width: 40%; }
+  .sk-w-55 { width: 55%; }
+  .sk-w-70 { width: 70%; }
+  .sk-w-85 { width: 85%; }
+
+  /* ---- Status dot: colour is never the only signal --------------------- */
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: var(--r-full);
+    background: currentColor;
+  }
+  .status-dot[data-live='true'] { animation: dot-pulse 1.6s var(--ease-in-out-quint) infinite; }
+
+  /* ---- Async button busy state ---------------------------------------- */
+  [data-busy='true'] { cursor: progress; }
+  [data-busy='true'] [data-slot='button-spinner'] { animation: spin 900ms linear infinite; }
+
+  /* ---- Typed-confirmation rejection ----------------------------------- */
+  [data-shake='true'] { animation: shake 320ms var(--ease-in-out-quint) both; }
+
+  /* ---- Row action affordance must be reachable by keyboard -------------
+     Native gap: .queue__action was hover-only (components.css:886). */
+  [data-slot='row-action'] { opacity: 0; transition: opacity var(--dur-1) var(--ease-out-expo); }
+  [data-slot='row']:hover [data-slot='row-action'],
+  [data-slot='row']:focus-within [data-slot='row-action'],
+  [data-slot='row-action']:focus-visible { opacity: 1; }
+  @media (hover: none) { [data-slot='row-action'] { opacity: 1; } }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }

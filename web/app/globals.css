@@ -1,0 +1,12 @@
+@import 'tailwindcss' source(none);
+
+/* Explicit source roots: the repository also contains the native portal, and
+   scanning it would pull legacy class names into the Tailwind build. */
+@source '../app';
+@source '../components';
+@source '../lib';
+
+@import './styles/tokens.css';
+@import './styles/themes.css';
+@import './styles/base.css';
+@import './styles/table.css';

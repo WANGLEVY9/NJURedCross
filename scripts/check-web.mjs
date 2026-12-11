@@ -60,8 +60,8 @@ run('npm', ['run', 'build'], 'next build');
 // Release-packaging contract (scripts/package-release.py): the production
 // receiver deploys the standalone server, so a build without it must fail here
 // instead of silently producing a native-only release.
-if (!existsSync(resolve(web, '.next', 'standalone', 'server.js'))) {
-  console.error("[check:web] next build did not produce web/.next/standalone/server.js; set output: 'standalone' in the web next.config (release packaging contract).");
+if (!existsSync(resolve(web, '.next', 'standalone', 'web', 'server.js'))) {
+  console.error("[check:web] next build did not produce web/.next/standalone/web/server.js; set output: 'standalone' in the web next.config (release packaging contract).");
   process.exit(1);
 }
 if (!existsSync(resolve(web, '.next', 'static'))) {

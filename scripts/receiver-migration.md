@@ -27,7 +27,7 @@ CI 无法替它上线**。仓库内的 [receive-release.py](receive-release.py) 
    哈希等稳定值，使「只改原生」的发布产生逐字节相同的 blob，避免无谓重启 Next。
 2. `web/package.json` 提供 `lint`、`build` 脚本与 `typescript` devDependency，并提交
    `web/package-lock.json`（`scripts/check-web.mjs` 会强制检查）。
-3. `web/middleware.ts` 为每个 SSR 页面发**每请求 nonce CSP**（`script-src 'nonce-…'`）
+3. `web/proxy.ts`（Next 16 的 middleware 约定）为每个 SSR 页面发**每请求 nonce CSP**（`script-src 'nonce-…'`）
    与点击劫持保护（`X-Frame-Options: DENY` 或 `frame-ancestors 'none'`）；matcher 必须
    放行 `/_next/static`（静态资产不带业务 env 也要可服务）。
 4. Next 的 SSR 数据读取走回环原生源（单元文件默认 `NATIVE_ORIGIN=http://127.0.0.1:3000`，
@@ -94,10 +94,10 @@ def extract_web_runtime(blob, release_id):
                 path = PurePosixPath(member.name)
                 if not member.isfile() or path.is_absolute() or '..' in path.parts:
                     raise ValueError('Unsafe web runtime entry')
-            required = {'server.js', 'package.json', '.next/required-server-files.json'}
+            required = {'web/server.js', 'web/package.json', 'web/.next/required-server-files.json'}
             if not required.issubset(set(names)):
                 raise ValueError('Web runtime missing standalone entry files')
-            if not any(n.startswith('.next/static/') for n in names):
+            if not any(n.startswith('web/.next/static/') for n in names):
                 raise ValueError('Web runtime missing client assets')
             for member in members:
                 destination = target / member.name

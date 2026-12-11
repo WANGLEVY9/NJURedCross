@@ -39,7 +39,7 @@ test('unmapped or oversized changes fall back to the full suite', async () => {
 });
 
 test('web shared foundations fall back to the full suite', async () => {
-  for (const file of ['web/package.json', 'web/package-lock.json', 'web/next.config.ts', 'web/src/middleware.ts', 'web/src/app/layout.tsx', 'web/src/components/ui/button.tsx', 'web/src/lib/telemetry.ts', 'web/app/styles/tokens.css', 'web/public/robots.txt', 'packages/shared/src/index.js', 'scripts/check-web.mjs']) {
+  for (const file of ['web/package.json', 'web/package-lock.json', 'web/next.config.ts', 'web/src/proxy.ts', 'web/src/app/layout.tsx', 'web/src/components/ui/button.tsx', 'web/src/lib/telemetry.ts', 'web/app/styles/tokens.css', 'web/public/robots.txt', 'packages/shared/src/index.js', 'scripts/check-web.mjs']) {
     assert.deepEqual(await select([file]), [], `expected full suite for ${file}`);
   }
   assert.deepEqual(await select(['web/src/lib/utils.ts', 'web/src/app/(portal)/materials/page.tsx']), [], 'shared foundation plus route must not prune');

@@ -1,0 +1,596 @@
+/* ==========================================================================
+   Design tokens — Tailwind v4 surface for the NJU Red Cross platform.
+
+   Ported from public/styles/tokens.css (the native single source of truth).
+   Three colour layers, exactly as in the native contract:
+     --brand-* / --action-*  immutable, never overridden by a theme
+     --surface-* / --text-*  per-surface semantics (portal / console)
+     --accent / --theme-*    decorative, may change with the theme picker
+
+   `@theme inline` maps Tailwind utilities onto the runtime CSS variables, so a
+   `data-theme` / `data-surface` switch repaints utilities without a rebuild.
+   Raw values live in :root and the surface blocks below; themes.css overrides
+   the decorative layer only.
+
+   Breakpoint contract: 480 / 768 / 1024 / desktop (>1024), plus the shell
+   thresholds 720 (sheet) / 960 (nav drawer) / 1240 (inline inspector).
+   ========================================================================== */
+
+@theme inline {
+  /* ---- Colour: surfaces ------------------------------------------------ */
+  --color-bg: var(--bg);
+  --color-sunken: var(--bg-sunken);
+  --color-readonly: var(--bg-readonly);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-inverse: var(--surface-inverse);
+  --color-surface-accent-soft: var(--surface-accent-soft);
+
+  /* ---- Colour: lines --------------------------------------------------- */
+  --color-line: var(--line);
+  --color-line-strong: var(--border-strong);
+  --color-line-hover: var(--border-hover);
+  --color-line-accent: var(--border-accent);
+  --color-line-soft: var(--border-soft);
+
+  /* ---- Colour: text ---------------------------------------------------- */
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-muted: var(--muted);
+  --color-faint: var(--text-faint);
+  --color-on-accent: var(--text-on-accent);
+  --color-on-inverse: var(--text-on-inverse);
+
+  /* ---- Colour: decorative accent (theme-switchable) -------------------- */
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ring: var(--accent-ring);
+
+  /* ---- Colour: semantic status (stable across every theme) ------------- */
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-neutral: var(--text-muted);
+  --color-neutral-soft: var(--bg-readonly);
+
+  /* ---- Colour: immutable brand + primary action ------------------------ */
+  --color-brand-crimson: var(--brand-crimson);
+  --color-brand-crimson-deep: var(--brand-crimson-deep);
+  --color-brand-plum: var(--brand-plum);
+  --color-brand-ink: var(--brand-ink);
+  --color-action-primary: var(--action-primary);
+  --color-action-primary-hover: var(--action-primary-hover);
+  --color-action-primary-ring: var(--action-primary-ring);
+
+  /* ---- Typography: roles ---------------------------------------------- */
+  /* Serif is editorial only. Data/tables/numbers never inherit it. */
+  --font-sans: var(--font-role-ui);
+  --font-serif: var(--font-role-editorial);
+  --font-ui: var(--font-role-ui);
+  --font-display: var(--font-role-editorial);
+  --font-heading: var(--font-role-editorial);
+  --font-reading: var(--font-role-editorial);
+  --font-annotation: var(--font-role-editorial);
+  --font-data: var(--font-role-numeric);
+  --font-numeric: var(--font-role-numeric);
+  --font-mono: var(--font-mono-stack);
+
+  /* ---- Typography: fluid scale ---------------------------------------- */
+  --text-display: var(--fs-display);
+  --text-display--line-height: var(--lh-tight);
+  --text-display--letter-spacing: var(--tracking-display);
+  --text-display--font-weight: var(--fw-bold);
+  --text-h1: var(--fs-h1);
+  --text-h1--line-height: var(--lh-tight);
+  --text-h1--letter-spacing: var(--tracking-heading);
+  --text-h1--font-weight: var(--fw-bold);
+  --text-h2: var(--fs-h2);
+  --text-h2--line-height: var(--lh-snug);
+  --text-h2--font-weight: var(--fw-semibold);
+  --text-h3: var(--fs-h3);
+  --text-h3--line-height: var(--lh-snug);
+  --text-h3--font-weight: var(--fw-semibold);
+  --text-title: var(--fs-title);
+  --text-title--line-height: var(--lh-snug);
+  --text-title--font-weight: var(--fw-semibold);
+  --text-body: var(--fs-body);
+  --text-body--line-height: var(--lh-normal);
+  --text-secondary: var(--fs-secondary);
+  --text-secondary--line-height: var(--lh-normal);
+  --text-caption: var(--fs-caption);
+  --text-caption--line-height: var(--lh-normal);
+  --text-label: var(--fs-label);
+  --text-label--line-height: var(--lh-snug);
+  --text-label--letter-spacing: var(--tracking-label);
+  --text-label--font-weight: var(--fw-semibold);
+  --text-data: var(--fs-data);
+  --text-data--line-height: var(--lh-snug);
+
+  /* ---- Radius ---------------------------------------------------------- */
+  --radius-xs: var(--r-xs);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-2xl: var(--r-2xl);
+  --radius-full: var(--r-full);
+  --radius-control: var(--control-radius);
+
+  /* ---- Elevation ------------------------------------------------------- */
+  --shadow-e1: var(--e1);
+  --shadow-e2: var(--e2);
+  --shadow-e3: var(--e3);
+  --shadow-e4: var(--e4);
+  --shadow-elevation-1: var(--elevation-1);
+  --shadow-elevation-2: var(--elevation-2);
+
+  /* ---- Motion ---------------------------------------------------------- */
+  --ease-out: var(--ease-out-expo);
+  --ease-in-out: var(--ease-in-out-quint);
+  --ease-spring: var(--ease-spring-soft);
+  --ease-snap: var(--ease-snap-quick);
+  --animate-dot-pulse: dot-pulse 1.6s var(--ease-in-out-quint) infinite;
+  --animate-sheen: sheen 1.5s linear infinite;
+  --animate-spin-slow: spin 900ms linear infinite;
+  --animate-overlay-in: overlay-in var(--dur-3) var(--ease-out-expo) both;
+  --animate-scrim-in: scrim-in var(--dur-2) ease-out both;
+  --animate-drawer-in: drawer-in var(--dur-3) var(--ease-out-expo) both;
+  --animate-sheet-in: sheet-in var(--dur-3) var(--ease-out-expo) both;
+  --animate-modal-in: modal-in var(--dur-2) var(--ease-spring-soft) both;
+  --animate-menu-in: menu-in var(--dur-1) var(--ease-out-expo) both;
+  --animate-shake: shake 320ms var(--ease-in-out-quint) both;
+
+  /* ---- Spacing: 4px base, 8px rhythm (matches native --s1..--s32) ------ */
+  --spacing: 0.25rem;
+
+  /* ---- Breakpoints ----------------------------------------------------- */
+  --breakpoint-sm: 480px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1240px;
+  --breakpoint-2xl: 1440px;
+  --breakpoint-sheet: 720px;
+  --breakpoint-nav: 960px;
+  --breakpoint-inspector: 1240px;
+
+  /* ---- Layout ---------------------------------------------------------- */
+  --container-content: var(--content-max);
+  --container-prose: var(--prose-max);
+}
+
+/* Tailwind v4 has no z-index theme namespace; expose the native stacking
+   contract as utilities so overlays, popovers and toasts keep their order. */
+@utility z-ambient { z-index: var(--z-ambient); }
+@utility z-base { z-index: var(--z-base); }
+@utility z-sticky { z-index: var(--z-sticky); }
+@utility z-dock { z-index: var(--z-dock); }
+@utility z-popover { z-index: var(--z-popover); }
+@utility z-overlay { z-index: var(--z-overlay); }
+@utility z-toast { z-index: var(--z-toast); }
+
+:root {
+  /* ---- Brand (immutable) ---------------------------------------------- */
+  --brand-crimson: #d8283f;
+  --brand-crimson-deep: #a3132a;
+  --brand-plum: #5c1230;
+  --brand-ink: #14100f;
+  /* Primary actions stay crimson in every theme: a login or signup button must
+     not turn blue/green/amber when the decorative theme changes. */
+  --action-primary: #a3132a;
+  --action-primary-hover: #8a0f23;
+  --action-primary-ring: rgba(163, 19, 42, 0.24);
+
+  /* ---- Typography stacks ---------------------------------------------- */
+  --font-role-ui: 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-role-editorial: 'Times New Roman', 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'STSong', 'SimSun', serif;
+  --font-role-annotation: 'Times New Roman', 'Kaiti SC', 'KaiTi', 'STKaiti', 'Noto Serif CJK SC', serif;
+  --font-role-numeric: 'Times New Roman', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono-stack: 'SFMono-Regular', 'SF Mono', Consolas, 'Liberation Mono', monospace;
+  /* Role aliases. The Tailwind-facing names (--font-heading, --font-ui,
+     --font-reading, --font-numeric, --font-annotation) are declared in
+     `@theme inline` above so they never collide with these raw variables. */
+  --font-display-editorial: var(--font-role-editorial);
+
+  /* ---- Fluid type: auxiliary text never below 12px --------------------- */
+  --fs-display: clamp(2.75rem, 1.6vw + 1.9rem, 4rem);
+  --fs-h1: clamp(1.9rem, 0.95vw + 1.35rem, 2.5rem);
+  --fs-h2: clamp(1.375rem, 0.8vw + 0.95rem, 1.875rem);
+  --fs-h3: clamp(1.0625rem, 0.5vw + 0.8rem, 1.375rem);
+  --fs-title: clamp(0.9375rem, 0.2vw + 0.85rem, 1.0625rem);
+  --fs-body: clamp(0.875rem, 0.2vw + 0.78rem, 1rem);
+  --fs-secondary: clamp(0.8125rem, 0.2vw + 0.72rem, 0.9375rem);
+  --fs-caption: clamp(0.75rem, 0.1vw + 0.71rem, 0.8125rem);
+  --fs-label: clamp(0.75rem, 0.1vw + 0.71rem, 0.8125rem);
+  --fs-data: clamp(0.8125rem, 0.2vw + 0.72rem, 0.9375rem);
+
+  --lh-tight: 1.1;
+  --lh-snug: 1.3;
+  --lh-normal: 1.55;
+  --lh-relaxed: 1.7;
+
+  --tracking-display: -0.032em;
+  --tracking-heading: 0;
+  --tracking-body: 0;
+  --tracking-label: 0.08em;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 590;
+  --fw-bold: 680;
+
+  /* ---- Spacing — 4px base, 8px rhythm --------------------------------- */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --s12: 48px;
+  --s16: 64px;
+  --s20: 80px;
+  --s24: 96px;
+  --s32: 128px;
+
+  /* ---- Radius --------------------------------------------------------- */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 9px;
+  --r-lg: 13px;
+  --r-xl: 20px;
+  --r-2xl: 28px;
+  --r-full: 999px;
+  --control-radius: 10px;
+
+  /* ---- Layout --------------------------------------------------------- */
+  --nav-w: 248px;
+  --nav-w-collapsed: 64px;
+  --inspector-w: 384px;
+  --topbar-h: 52px;
+  --content-max: 1360px;
+  --prose-max: 68ch;
+  --row-h: 42px;
+
+  /* ---- Motion --------------------------------------------------------- */
+  --dur-instant: 90ms;
+  --dur-1: 140ms;
+  --dur-2: 200ms;
+  --dur-3: 280ms;
+  --dur-4: 380ms;
+  --dur-5: 620ms;
+  --dur-crossfade: 420ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-quint: cubic-bezier(0.45, 0, 0.25, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.42, 0.52, 1);
+  --ease-snap-quick: cubic-bezier(0.2, 0.9, 0.2, 1);
+
+  /* ---- Z index -------------------------------------------------------- */
+  --z-ambient: 0;
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-dock: 40;
+  --z-popover: 60;
+  --z-overlay: 80;
+  --z-toast: 100;
+
+  /* ---- Semantic hues shared by both surfaces -------------------------- */
+  --hue-success: 152;
+  --hue-warning: 36;
+  --hue-error: 6;
+  --hue-info: 214;
+
+  /* ---- Blood-donation status palette (business semantics, theme-proof) - */
+  --blood-open-bg: #eef8f2;
+  --blood-open-ink: #185d3e;
+  --blood-open-border: #96c7ab;
+  --blood-full-bg: #f0f1f3;
+  --blood-full-ink: #4b535e;
+  --blood-full-border: #b2b8c0;
+  --blood-pending-bg: #fff5e3;
+  --blood-pending-ink: #795014;
+  --blood-pending-border: #d9b474;
+  --blood-own-bg: #edf3ff;
+  --blood-own-ink: #284d8d;
+  --blood-own-border: #95afda;
+
+  /* ======================================================================
+     Previously-undefined tokens.
+     These names were referenced by native stylesheets but never declared, so
+     they silently fell back to `initial`. They are now defined properly and
+     alias the authoritative token rather than inventing a second value.
+     ====================================================================== */
+  --bg: var(--bg-base);                 /* page background */
+  --line: var(--border);                /* hairline border */
+  --muted: var(--text-muted);           /* muted text */
+  --danger: var(--error);               /* destructive semantic */
+  --danger-soft: var(--error-soft);
+  --radius-sm: var(--r-sm);             /* 6px control radius */
+  --s-3: var(--s3);                     /* 12px spacing alias */
+  --surface-muted: var(--bg-readonly);  /* neutral read-only information block */
+
+  /* Theme-picker defaults (themes.css overrides per palette). */
+  --theme-lift: 0px;
+  --theme-shift: 0px;
+  --theme-scale: 1;
+  --theme-time: 180ms;
+  --theme-curve: cubic-bezier(0.16, 1, 0.3, 1);
+  --hero-tint: #37141c;
+}
+
+/* ==========================================================================
+   Public portal — warm paper, editorial, high legibility
+   ========================================================================== */
+[data-surface='portal'] {
+  --field-h: 44px;
+  --control-h: 44px;
+  --bg-base: #f7f4f1;
+  --bg-sunken: #efeae5;
+  /* Read-only information blocks stay neutral grey: a warm tint reads as an
+     editable input background (native decision, 2026-10-28). */
+  --bg-readonly: #eef0f3;
+  --surface: #fffefd;
+  --surface-raised: #ffffff;
+  --surface-inverse: #17110f;
+  --surface-accent-soft: #fdeff0;
+
+  --border: rgba(24, 16, 14, 0.09);
+  --border-strong: rgba(24, 16, 14, 0.16);
+  --border-hover: rgba(24, 16, 14, 0.26);
+  --border-accent: rgba(216, 40, 63, 0.4);
+  --border-soft: rgba(24, 16, 14, 0.09);
+
+  --text-primary: #191311;
+  --text-secondary: #5b514c;
+  --text-muted: #736863;
+  --text-faint: #b3a9a3;
+  --text-on-accent: #fffaf9;
+  --text-on-inverse: #f6f1ee;
+
+  --accent: #c31f35;
+  --accent-hover: #ab1729;
+  --accent-soft: rgba(195, 31, 53, 0.09);
+  --accent-ring: rgba(195, 31, 53, 0.22);
+
+  --success: hsl(var(--hue-success) 62% 32%);
+  --success-soft: hsl(var(--hue-success) 58% 94%);
+  --warning: hsl(var(--hue-warning) 88% 34%);
+  --warning-soft: hsl(var(--hue-warning) 90% 94%);
+  --error: hsl(var(--hue-error) 74% 43%);
+  --error-soft: hsl(var(--hue-error) 84% 96%);
+  --info: hsl(var(--hue-info) 76% 40%);
+  --info-soft: hsl(var(--hue-info) 84% 95%);
+
+  --e1: 0 1px 2px rgba(24, 16, 14, 0.05);
+  --e2: 0 2px 6px -1px rgba(24, 16, 14, 0.07), 0 1px 2px rgba(24, 16, 14, 0.05);
+  --e3: 0 10px 28px -10px rgba(24, 16, 14, 0.17), 0 2px 6px rgba(24, 16, 14, 0.05);
+  --e4: 0 28px 70px -24px rgba(24, 16, 14, 0.3), 0 4px 12px rgba(24, 16, 14, 0.07);
+  --elevation-1: var(--e1);
+  --elevation-2: var(--e3);
+
+  --mesh-1: rgba(195, 31, 53, 0.1);
+  --mesh-2: rgba(92, 18, 48, 0.07);
+  --mesh-3: rgba(215, 160, 96, 0.08);
+  --grain-opacity: 0.032;
+  --scrim: rgba(24, 16, 14, 0.36);
+  --skeleton-base: rgba(24, 16, 14, 0.055);
+  --skeleton-sheen: rgba(255, 255, 255, 0.72);
+  color-scheme: light;
+}
+
+/* ==========================================================================
+   Operations console — neutral light workspace, dense, keyboard first
+   ========================================================================== */
+[data-surface='console'] {
+  --field-h: 36px;
+  --control-h: 36px;
+  --bg-base: #f5f6f8;
+  --bg-sunken: #eef0f3;
+  --bg-readonly: #eef0f3;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-inverse: #17110f;
+  --surface-accent-soft: #fdeff0;
+
+  --border: rgba(24, 16, 14, 0.09);
+  --border-strong: rgba(24, 16, 14, 0.16);
+  --border-hover: rgba(24, 16, 14, 0.26);
+  --border-accent: rgba(216, 40, 63, 0.4);
+  --border-soft: rgba(24, 16, 14, 0.09);
+
+  --text-primary: #20242b;
+  --text-secondary: #505966;
+  --text-muted: #606975;
+  --text-faint: #66707c;
+  --text-on-accent: #fffaf9;
+  --text-on-inverse: #f6f1ee;
+
+  --accent: #c31f35;
+  --accent-hover: #ab1729;
+  --accent-soft: rgba(195, 31, 53, 0.09);
+  --accent-ring: rgba(195, 31, 53, 0.22);
+
+  --success: hsl(var(--hue-success) 62% 32%);
+  --success-soft: hsl(var(--hue-success) 58% 94%);
+  --warning: hsl(var(--hue-warning) 88% 34%);
+  --warning-soft: hsl(var(--hue-warning) 90% 94%);
+  --error: hsl(var(--hue-error) 74% 43%);
+  --error-soft: hsl(var(--hue-error) 84% 96%);
+  --info: hsl(var(--hue-info) 76% 40%);
+  --info-soft: hsl(var(--hue-info) 84% 95%);
+
+  --e1: 0 1px 2px rgba(24, 16, 14, 0.05);
+  --e2: 0 2px 6px -1px rgba(24, 16, 14, 0.07), 0 1px 2px rgba(24, 16, 14, 0.05);
+  --e3: 0 10px 28px -10px rgba(24, 16, 14, 0.17), 0 2px 6px rgba(24, 16, 14, 0.05);
+  --e4: 0 28px 70px -24px rgba(24, 16, 14, 0.3), 0 4px 12px rgba(24, 16, 14, 0.07);
+  --elevation-1: var(--e1);
+  --elevation-2: var(--e3);
+
+  --mesh-1: rgba(195, 31, 53, 0.1);
+  --mesh-2: rgba(92, 18, 48, 0.07);
+  --mesh-3: rgba(215, 160, 96, 0.08);
+  --grain-opacity: 0;
+  --scrim: rgba(24, 16, 14, 0.36);
+  --skeleton-base: rgba(24, 16, 14, 0.055);
+  --skeleton-sheen: rgba(255, 255, 255, 0.72);
+  color-scheme: light;
+}
+
+/* Compact density for data-heavy console views. */
+[data-density='compact'] {
+  --row-h: 32px;
+  --field-h: 32px;
+  --control-h: 32px;
+}
+[data-density='comfortable'] {
+  --row-h: 42px;
+  --field-h: 36px;
+  --control-h: 32px;
+}
+
+/* Console default: a finer reading scale without browser zoom. */
+[data-surface='console'][data-density='compact'] {
+  --fs-display: clamp(2.25rem, 1.35vw + 1.65rem, 3.25rem);
+  --fs-h1: clamp(1.55rem, 0.8vw + 1.15rem, 2rem);
+  --fs-h2: clamp(1.15rem, 0.55vw + 0.9rem, 1.45rem);
+  --fs-h3: clamp(0.98rem, 0.3vw + 0.82rem, 1.15rem);
+  --fs-title: clamp(0.875rem, 0.15vw + 0.8rem, 0.98rem);
+  --fs-body: 0.875rem;
+  --fs-secondary: 0.8125rem;
+  --fs-caption: 0.75rem;
+  --fs-label: 0.75rem;
+  --fs-data: 0.8125rem;
+}
+
+@media (min-width: 1025px) {
+  [data-surface='portal'] {
+    --lh-normal: 1.7;
+    --lh-tight: 1.25;
+  }
+}
+
+@media (max-width: 700px) {
+  [data-surface] {
+    --field-h: 48px;
+    --control-h: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 1ms;
+    --dur-1: 1ms;
+    --dur-2: 1ms;
+    --dur-3: 1ms;
+    --dur-4: 1ms;
+    --dur-5: 1ms;
+    --dur-crossfade: 1ms;
+  }
+}
+
+/* ==========================================================================
+   Category palette — one source for the public plaza, the calendar and the
+   administrator directory (plaza values are authoritative).
+   ========================================================================== */
+[data-category='主席团专项'] { --category-label-bg: #f4e9fb; --category-label-ink: #6d3596; }
+[data-category='博爱中心'] { --category-label-bg: #fdeade; --category-label-ink: #9c4220; }
+[data-category='生命中心'] { --category-label-bg: #e2f2e6; --category-label-ink: #276b44; }
+[data-category='综事中心'] { --category-label-bg: #e6eefb; --category-label-ink: #35599f; }
+[data-category='一加助残专项'] { --category-label-bg: #e4f3e8; --category-label-ink: #276b44; }
+[data-category='献血车专项'] { --category-label-bg: #fde8e6; --category-label-ink: #a82330; }
+[data-category='排班类'],
+[data-category='排班专项'] { --category-label-bg: #f9f1c0; --category-label-ink: #806515; }
+
+/* ==========================================================================
+   Editorial type roles. Serif belongs to display/heading/reading only;
+   `data` (tables, numbers, identifiers) always uses the numeric sans stack.
+   ========================================================================== */
+@layer components {
+  .t-display {
+    font-family: var(--font-role-editorial);
+    font-size: var(--fs-display);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-display);
+    font-weight: var(--fw-bold);
+  }
+  .t-h1 {
+    font-family: var(--font-role-editorial);
+    font-size: var(--fs-h1);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-heading);
+    font-weight: var(--fw-bold);
+  }
+  .t-h2 {
+    font-family: var(--font-role-editorial);
+    font-size: var(--fs-h2);
+    line-height: var(--lh-snug);
+    font-weight: var(--fw-semibold);
+  }
+  .t-h3 {
+    font-family: var(--font-role-editorial);
+    font-size: var(--fs-h3);
+    line-height: var(--lh-snug);
+    font-weight: var(--fw-semibold);
+  }
+  .t-title {
+    font-family: var(--font-role-ui);
+    font-size: var(--fs-title);
+    line-height: var(--lh-snug);
+    font-weight: var(--fw-semibold);
+  }
+  .t-body {
+    font-family: var(--font-role-editorial);
+    font-size: var(--fs-body);
+    line-height: var(--lh-normal);
+  }
+  .t-secondary {
+    font-family: var(--font-role-ui);
+    font-size: var(--fs-secondary);
+    line-height: var(--lh-normal);
+    color: var(--text-secondary);
+  }
+  .t-caption {
+    font-family: var(--font-role-ui);
+    font-size: var(--fs-caption);
+    line-height: var(--lh-normal);
+    color: var(--text-muted);
+  }
+  .t-label {
+    font-family: var(--font-role-ui);
+    font-size: var(--fs-label);
+    line-height: var(--lh-snug);
+    letter-spacing: var(--tracking-label);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .t-data {
+    font-family: var(--font-role-numeric);
+    font-size: var(--fs-data);
+    line-height: var(--lh-snug);
+    font-variant-numeric: tabular-nums;
+  }
+  .t-annotation {
+    font-family: var(--font-role-editorial);
+    font-size: var(--fs-secondary);
+    line-height: var(--lh-relaxed);
+  }
+  .t-strong { font-weight: var(--fw-semibold); }
+  .t-muted { color: var(--text-muted); }
+  .t-faint { color: var(--text-faint); }
+  .t-clamp-1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}

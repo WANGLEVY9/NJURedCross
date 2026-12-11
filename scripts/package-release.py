@@ -53,7 +53,9 @@ def build_web_runtime():
     env = dict(os.environ, NEXT_TELEMETRY_DISABLED='1')
     subprocess.run(['npm', 'ci', '--no-audit', '--no-fund'], cwd='web', check=True, env=env)
     subprocess.run(['npm', 'run', 'build'], cwd='web', check=True, env=env)
-    if not (WEB_STANDALONE / 'server.js').is_file():
+    # outputFileTracingRoot is the repo root (packages/shared lives outside web/),
+    # so Next mirrors the workspace layout: the entry is standalone/web/server.js.
+    if not (WEB_STANDALONE / 'web' / 'server.js').is_file():
         raise ValueError("Next build must produce standalone output (web/next.config: output: 'standalone')")
     if not WEB_STATIC.is_dir():
         raise ValueError('Next build produced no web/.next/static client assets')
@@ -65,9 +67,10 @@ def build_web_runtime():
                 entries[prefix + file.relative_to(directory).as_posix()] = file
 
     collect(WEB_STANDALONE, '')
-    collect(WEB_STATIC, '.next/static/')
+    # Static and public belong beside the server entry, where it resolves them.
+    collect(WEB_STATIC, 'web/.next/static/')
     if WEB_PUBLIC.is_dir():
-        collect(WEB_PUBLIC, 'public/')
+        collect(WEB_PUBLIC, 'web/public/')
     blob = Path(WEB_RUNTIME_MEMBER)
     blob.parent.mkdir(parents=True, exist_ok=True)
     with open(blob, 'wb') as raw:

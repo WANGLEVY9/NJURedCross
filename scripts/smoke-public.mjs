@@ -3,7 +3,7 @@
 //
 // Strangler migration guards (additive, inert until the Next sibling exists):
 // - Sibling checks run when SMOKE_NEXT_BASE_URL is set, or when a local
-//   standalone build exists (web/.next/standalone/server.js → default origin
+//   standalone build exists (web/.next/standalone/web/server.js → default origin
 //   http://127.0.0.1:3002). Liveness always; full Next page contract when the
 //   health path renders.
 // - Public routing checks run when SMOKE_NEXT_PATHS lists migrated paths
@@ -16,7 +16,7 @@ import { existsSync } from 'node:fs';
 
 const baseUrl = (process.env.SMOKE_BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const webAppExists = existsSync(new URL('../web/package.json', import.meta.url));
-const webBuildExists = existsSync(new URL('../web/.next/standalone/server.js', import.meta.url));
+const webBuildExists = existsSync(new URL('../web/.next/standalone/web/server.js', import.meta.url));
 const migratedPaths = (process.env.SMOKE_NEXT_PATHS || '').split(',').map(path => path.trim()).filter(Boolean);
 const nextPublicEnabled = webAppExists && migratedPaths.length > 0;
 const nextOrigin = (process.env.SMOKE_NEXT_BASE_URL || (webBuildExists ? 'http://127.0.0.1:3002' : '')).replace(/\/$/, '');

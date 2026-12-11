@@ -1,0 +1,19 @@
+# Next.js build output and caches (never part of a source release).
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Dependencies are installed per checkout.
+node_modules/
+
+# Local env files — production secrets never live in source.
+.env
+.env.*
+!.env.example
+
+# Turbopack / trace artifacts
+.turbo/
+*.trace
+
+.DS_Store

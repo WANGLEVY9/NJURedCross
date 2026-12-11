@@ -9,8 +9,8 @@ After=network.target njuredcross.service
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/node /opt/njuredcross/web/current/server.js
-WorkingDirectory=/opt/njuredcross/web/current
+ExecStart=/usr/bin/node /opt/njuredcross/web/current/web/server.js
+WorkingDirectory=/opt/njuredcross/web/current/web
 Environment=NODE_ENV=production
 Environment=PORT=3002
 Environment=HOSTNAME=127.0.0.1
