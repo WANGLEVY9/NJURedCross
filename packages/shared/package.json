@@ -121,6 +121,10 @@
       "types": "./types/hours-submission.d.ts",
       "default": "./src/hours-submission.js"
     },
+    "./password-policy": {
+      "types": "./types/password-policy.d.ts",
+      "default": "./src/password-policy.js"
+    },
     "./schedule-board-layout": {
       "types": "./types/schedule-board-layout.d.ts",
       "default": "./src/schedule-board-layout.js"
@@ -248,6 +252,14 @@
     "./result-mail": {
       "types": "./types/result-mail.d.ts",
       "default": "./src/result-mail.js"
+    },
+    "./agent-workflow": {
+      "types": "./types/agent-workflow.d.ts",
+      "default": "./src/agent-workflow.js"
+    },
+    "./agent-draft-candidate": {
+      "types": "./types/agent-draft-candidate.d.ts",
+      "default": "./src/agent-draft-candidate.js"
     }
   },
   "files": [

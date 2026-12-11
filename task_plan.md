@@ -1616,3 +1616,125 @@ registry **2 行**（270 province-service、271 component-donation）；ordinary
 
 CSS 所有权：各切片只新建自己的 `web/app/styles/<slice>.css`；`globals.css` 的 `@import` 追加与
 两个注册表由主代理统一落地，避免并行写同一文件。
+
+## 迭代日志 · 2026-12-12（活动域结案 + 全站剩余 23 条路由 fan-out）
+
+### 已提交并推送 `00e7408b`
+
+活动管理补齐波（26 文件 / 7690 insertions / 46 deletions）：普通名单管理、发布控制、
+整份时长表、献血周次选择、排班源与合计抽屉；守卫槽让位修复；shell.css 去重复结构声明；
+六处 utility 冲突清理；`/console/events` 与 `/console/workflow` 入册。
+
+验收取证（全部读输出文件里的真实退出码，不信后台通知的 exit 0）：
+- `ALL_TARGETS_PASS=24`、`SMOKE_EXIT=0`；nesting violations 0；0 pageError / 0 CSP / 0 failedRequest
+- `NAV_PASS`、`NAV_EXIT=0`：document 响应 before=1 after=1（delta 0），`.activity-v2=1`、
+  panels=5、`aria-current` 指向 events、workflow 别名 board=1
+- `GATE_EXIT=0`（check-web 尾行「Next sibling gates passed: typecheck, lint, standalone build.」）
+- `ROOT_EXIT=0`（3857 pass / 0 fail / 2 skipped）
+- `SCAN_EXIT=0`（26 文件 0 可疑行）
+- 六处结构类移除逐个核验：`.community-copy-code`(community.css:461)、
+  `.activity-blood-directory__shortcuts`(console-activity.css:2372/2796)、
+  `.activity-registration-content`(:1345/3270)、`.outreach-copy__btn`(console-outreach.css:803)
+  **四个选择器都自带 display+gap ⇒ 无布局回归**
+
+### 串行冻结门（fan-out 前，主代理独占）
+
+1. **`web/lib/auth.ts`（新建）** —— 逐字对照 `public/app/core/api.js:350-445`。
+   会话语义是契约：`login`/`verifyEmail` → `setSession(payload)`；
+   `resetPassword`/`changePassword` → `setSession(null)`；`logout` → try/finally `setSession(null)`。
+   资料层：60 秒内存缓存 + 并发合流 + `profile_obsolete` 守卫 + `account-profile-updated` 事件。
+   **偏差（刻意）**：原生用 `sessionVersion` 计数判身份变更，web 改为订阅 `onSessionChange`
+   比对 username——`lib/api.ts` 已有自己的会话模块，再加一个平行计数器会两处漂移。
+   `RegistrationConfig` 类型按服务端真实响应（`lib/identity/api.js:168-172`）写死。
+2. **`@njuredcross/shared/password-policy`（新四件套）** —— 源 `public/app/core/password-policy.js`，
+   6 个导出。parity 测试 `test/password-policy.test.mjs` 4 例，**shared 全量 172 pass / 0 fail**。
+3. **`web/lib/upload.ts`（新建）** —— 四个 XHR 助手，`loadVerdict` 三态把判定差异显式化：
+   `ok`（单张严格）/ `payload`（批量部分成功 resolve）/ `status`（直传只看 2xx）。
+   `traceUpload` phase=`upload`、sameOrigin=false 时不铸 clientTrace 不发自定义头、
+   durationMs 钳 30 分钟、status>=400 覆写 outcome 为 `http`。
+   **忠实保留的原生怪癖**：`mediaUpload` 的 `let loaded = 0` 从不递增，
+   所以长度不可计算时的回退分支恒报 0%。已在代码注释里写明是照搬。
+4. **`/tmp/fanout-common-brief.md`** —— 所有切片共享的硬约束单源（11 节）。
+
+### 切片重划（原 7 片按原生体量拆成 10 片，避免撞 150 回合上限）
+
+| 切片 | 路由 | 原生行数 | 状态 |
+| --- | --- | --- | --- |
+| auth | /login /register /verify-email /reset-password /change-password /console/login | ~890 | 在途 |
+| me | /me（birthday 412 + legacy 277 + skills 228） | 917 | 在途 |
+| events-public | /workflow-events /events/[eventId] | 538 | 在途 |
+| materials-public | /materials/{borrow,return,reimburse,rooms,inbound} | ~400 | 在途 |
+| site | /status /about | 224 | 在途 |
+| uno | /games/uno | 1578 | 在途 |
+| climate | /games/climate | 579 | 在途 |
+| console-ops | /console/agent /console/data | 1453 | 待启 |
+| console-morning | /console/community/morning | 942 | 待启 |
+| outreach-submit | /submit /photos | 待测 | 待 upload.ts 门禁绿 |
+
+文件域：各切片只拥有自己的路由目录 + 一张新建 `web/app/styles/<slice>.css`。
+`globals.css` 的 `@import`、两个注册表、`packages/shared` 转发、`lib/**`、`ui/**`、`shell/**` 全部主代理独占。
+
+### 本轮新确证的原生事实
+
+- `materialsRoute = (loader) => loader`（main.js:82）是**恒等函数，没有额外门**。
+- `/materials/reimburse` re-export `./reimbursements.js` ⇒ 与已迁移的 `/reimbursements` 同一页面，web 侧复用 view。
+- `/materials/inbound` guard 直接 redirect → `/materials/return`。
+- `/materials/rooms` 是**故意的建设中占位页**（emptyState + notice），不是缺陷。
+- `redirectIfSignedIn`（main.js:136-140）：未登录放行；已登录 → `hasConsoleAccess() ? '/console/overview' : '/me'`。
+  **两个登录面共用这一条。**
+- `/me` 入口是运行时分流：`birthdayAvailable()` 决定 `me-birthday.js` 还是 `me-legacy.js`。
+- `publicFirstPaint`（main.js:231）= `['/', '/events', '/about', '/status', '/showcase']` + `/events/*`。
+- 只有三个原生页面用 XHR 上传助手：`console/pages/showcase.js`（已迁移）、
+  `portal/pages/photos.js`、`portal/pages/submit.js`。**其余切片不依赖 upload.ts。**
+- `lib/games/` 存在服务端游戏模块——uno/climate 切片可能需要，已在 brief 里要求先查端点。
+
+### 切片最终划分（13 片，全部已启动，文件域不相交）
+
+上表的 10 片在实测原生体量后进一步拆分：`console-ops` 拆成 agent-core / agent-editors / console-data，
+`outreach-submit` 拆成 submit / photos。理由是 agent 域实测 **2528 原生行**（页面 1081 + 七个兄弟模块 1292 + shared 155），
+单片必撞 150 回合上限；submit 982 + photos 865 同理。
+
+| 切片 | 路由 | 原生行数 | 文件域 |
+| --- | --- | --- | --- |
+| auth | /login /register /verify-email /reset-password /change-password /console/login | ~890 | `(portal)/{login,register,verify-email,reset-password,change-password}`、`(console)/console/login` |
+| me | /me | 917 | `(portal)/me` |
+| events-public | /workflow-events /events/[eventId] | 538 | `(portal)/workflow-events`、`(portal)/events/[eventId]` |
+| materials-public | /materials/{borrow,return,reimburse,rooms,inbound} | ~400 | `(portal)/materials/{borrow,return,reimburse,rooms,inbound}` |
+| site | /status /about | 224 | `(portal)/{status,about}` |
+| uno | /games/uno | 1578 | `(portal)/games/uno` |
+| climate | /games/climate | 579 | `(portal)/games/climate` |
+| agent-core | /console/agent | 1835 | `(console)/console/agent`、`_ops/agent-{api,view,conversation,candidate-panel,revision-panel,bits}` |
+| agent-editors | （同上页面的三个叶子） | 538 | `_ops/agent-{activity,writing,design}-editor.tsx` |
+| console-data | /console/data | 372 | `(console)/console/data`、`_ops/data-*` |
+| console-morning | /console/community/morning | 942 | `(console)/console/community/morning`、`_community/morning-*` |
+| submit | /submit | 982 | `(portal)/submit` |
+| photos | /photos | 865 + 70 | `(portal)/photos` |
+
+### 本轮新增的冻结契约（主代理独占，切片只读）
+
+1. **`web/lib/upload.ts`** —— 四个 XHR 助手。`loadVerdict` 三态：
+   `ok`（单张附件：2xx **且** payload.ok）/ `payload`（批量：2xx 且 body 可解析，**ok:false 也 resolve**）/
+   `status`（直传云盘：只看 2xx）。**这个判定差异就是契约**，合成一个通用上传器会同时破坏两端。
+   tsc 0 / scoped eslint 0。
+2. **`@njuredcross/shared/agent-workflow`** + **`@njuredcross/shared/agent-draft-candidate`**（两个新四件套）。
+   parity 测试 `test/agent-workflow.test.mjs` 9 例。**shared 全量 181 pass / 0 fail。**
+3. **`web/components/console/_ops/agent-model.ts`** —— agent-core 与 agent-editors 之间的接缝：
+   `AgentEditorProps {task, initialDraft?, onSave}` → `AgentEditorHandle {isDirty()}`。
+   三个编辑器实现成 `forwardRef + useImperativeHandle`（房屋先例 `_activity/hours-embed.tsx:242`）。
+   **接缝故意窄**：实测三个编辑器只读 `task.{activity,writing,design}Draft` 与 `initialDraft`，
+   所以页面更宽的 task 类型结构化可赋值即可，不需要共享完整类型。
+
+### 本轮新确证的原生事实（补前表）
+
+- **`assessAgentDraftCandidate` 的 `issues` 是「字段名 → 中文提示」的对象，不是数组。**
+  我先按数组写了断言与 `.d.ts`，实测后两处都改正。空 writing 草稿 issues = `{title:'请填写推文标题', body:'请填写推文正文'}`；
+  填上 title+body 后 `complete=true, issues={}`。design 空草稿的 `palette` 默认 `'rose'`、`layout` 默认 `'editorial'`（**不是空串**）。
+  `normalizeAgentDraftCandidate('activity',{capacity:'12'}).capacity === 12`（字符串强转）；`{title:null}` → `''`。
+- **原生 `logout()` 在 `finally` 里 `setSession(null)`，失败也清会话**（core/api.js:439-445，调用方 console/shell.js:523）。
+  web `account-menu.tsx` 原来只在成功分支 `clearSession()` —— **这是一处真实偏差，本轮已改用 `auth.logout()` 对齐**。
+  同时把头像上传改走 `auth.updateAvatar(form)`（原生 `updateAvatar` 也是纯 request，会话合并留在调用方，行为不变）。
+- `CommunityNav`（`_community/community-nav.tsx:22`）已支持 `active='morning'`，morning 切片直接复用，不另写导航。
+- `/submit` 与 `/photos` **路由层无 guard**，但页面自己用 `isSignedIn/loginRequiredPanel/redirectIfAuthError`
+  ⇒ 未登录渲染「需要登录」面板，**不是路由重定向**。已在两份 brief 里写明，防止切片擅自改成 PortalGate。
+- `mediaUpload` 的 `let loaded = 0` 确认从不递增（core/api.js:854）——**原生潜在缺陷，已忠实照搬为 `const loaded = 0`**，
+  不在迁移中顺手"修"。eslint 的 `prefer-const` 正好逼出这个选择。

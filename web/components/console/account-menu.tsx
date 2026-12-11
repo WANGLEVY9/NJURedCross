@@ -11,7 +11,8 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Drawer, confirmAction, menuFromTrigger, type MenuItem } from '@/components/ui/overlay';
-import { clearSession, getSessionState, onSessionChange, request, setSession, type SessionState, type SessionUser } from '@/lib/api';
+import { getSessionState, onSessionChange, setSession, type SessionState, type SessionUser } from '@/lib/api';
+import { logout as logoutAccount, updateAvatar } from '@/lib/auth';
 import { leaveTo } from '@/lib/navigation';
 import { timeBrowserPhase } from '@/lib/telemetry';
 import { initials, relative } from '@njuredcross/shared/format';
@@ -75,7 +76,7 @@ function AvatarDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (op
     const form = new FormData();
     form.append('avatar', file);
     try {
-      const result = await request<{ user?: SessionUser }>('/api/auth/avatar', { method: 'POST', form });
+      const result = await updateAvatar(form);
       const session = getSessionState();
       setSession({
         user: { ...session.user, ...result.user },
@@ -159,8 +160,7 @@ export function ConsoleAccount({ onOpenPalette }: { onOpenPalette: () => void })
     });
     if (!confirmed) return;
     try {
-      await request('/api/auth/logout', { method: 'POST' });
-      clearSession();
+      await logoutAccount();
       notify({ tone: 'success', title: '已退出登录' });
       // /console/login is not migrated: full document load, never router.push.
       leaveTo('/console/login');
