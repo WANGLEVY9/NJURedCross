@@ -1,0 +1,36 @@
+# Next.js SSR sibling for the strangler migration. Owner-installed to
+# /etc/systemd/system/njuredcross-web.service (see scripts/receiver-migration.md).
+# The release receiver manages /opt/njuredcross/web/current (symlink to a
+# hash-verified standalone release) and restarts this unit on web releases.
+# Loopback only: nginx (upstream njuredcross_web) is the sole public entry.
+[Unit]
+Description=NJURedCross Next.js SSR sibling (strangler migration)
+After=network.target njuredcross.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node /opt/njuredcross/web/current/server.js
+WorkingDirectory=/opt/njuredcross/web/current
+Environment=NODE_ENV=production
+Environment=PORT=3002
+Environment=HOSTNAME=127.0.0.1
+Environment=NEXT_TELEMETRY_DISABLED=1
+# SSR data fetches go to the native server over loopback (contract name owned by
+# web/; adjust here if the app reads a different variable).
+Environment=NATIVE_ORIGIN=http://127.0.0.1:3000
+# Owner-managed secrets, never part of the release package (like the native .env).
+EnvironmentFile=-/opt/njuredcross/web/.env
+Restart=always
+RestartSec=1
+User=root
+Group=root
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/njuredcross/web
+ProtectHome=true
+PrivateTmp=true
+LogNamespace=njuredcross
+
+[Install]
+WantedBy=multi-user.target

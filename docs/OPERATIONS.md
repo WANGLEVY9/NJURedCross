@@ -72,6 +72,10 @@ restarted / bridgeReady / localHealth / publicHealth / backup`。`bridgeReady:fa
 手工覆盖。改 `deploy-bridge-control.mjs` 或 `receive-release.py` 后执行（两者都是
 每次调用时重新读取，不需要重启任何服务）：
 
+Next.js 兄弟服务（strangler 迁移）的接收器白名单、重启逻辑、健康清单与
+nginx/systemd 安装补丁见 [发布接收器 strangler 迁移补丁](../scripts/receiver-migration.md)；
+同样只能由 Owner 手工安装，CI 不会替它上线。
+
 ```sh
 scp scripts/receive-release.py scripts/deploy-bridge-control.mjs root@47.82.5.176:/tmp/
 ssh root@47.82.5.176 'install -m 0755 /tmp/receive-release.py /usr/local/sbin/njuredcross-ci-deploy.py && \

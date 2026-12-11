@@ -72,3 +72,11 @@ test-results/
 __pycache__/
 /.write-state/agent-tasks.json
 /.write-state/agent-tasks.json.*.tmp
+
+# Next sibling app (web/) build outputs and generated files. The release
+# packager builds web/release/web-runtime.tar.gz on demand; it is never source.
+web/.next/
+web/out/
+web/release/
+web/.turbo/
+web/next-env.d.ts

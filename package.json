@@ -11,6 +11,7 @@
     "check:links": "node scripts/check-esm-links.mjs",
     "check:names": "node scripts/check-names.mjs",
     "check:security": "node scripts/check-security.mjs",
+    "check:web": "node scripts/check-web.mjs",
     "check:browser-contracts": "node scripts/check-browser-contracts.mjs",
     "inspect:production-performance": "sh scripts/inspect-production-performance.sh",
     "correlate:telemetry-traces": "node scripts/correlate-telemetry-traces.mjs",
@@ -80,16 +81,16 @@
     "test:release": "node scripts/verify-release.mjs"
   },
   "dependencies": {
-    "exceljs": "4.4.0",
-    "nodemailer": "10.2.1",
-    "qrcode": "^1.5.4",
-    "seatable-api": "1.0.46",
-    "sharp": "0.35.5",
     "@napi-rs/canvas": "1.0.10",
     "@pdf-lib/fontkit": "1.1.1",
     "@tesseract.js-data/chi_sim": "1.0.0",
+    "exceljs": "4.4.0",
+    "nodemailer": "10.2.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.4.299",
+    "qrcode": "^1.5.4",
+    "seatable-api": "1.0.46",
+    "sharp": "0.35.5",
     "tesseract.js": "7.0.0"
   },
   "engines": {
@@ -118,6 +119,9 @@
     "@playwright/test": "1.64.0",
     "axe-core": "4.14.0",
     "eslint": "^10.12.0",
-    "globals": "^17.13.0"
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.13.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

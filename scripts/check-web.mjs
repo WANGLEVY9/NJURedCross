@@ -1,0 +1,71 @@
+/**
+ * Required gates for the Next.js sibling app under web/ (strangler migration).
+ *
+ * Anti-false-green contract: the native root checks (check-project,
+ * check-esm-links, check-names, check-security, root eslint) filter by
+ * .js/.mjs and explicitly EXCLUDE web/. This script is web/'s own gate and is
+ * wired into the CI `web` job, which the Quality gate requires. It runs:
+ *   1. npm ci in web/ (reproducible install from web/package-lock.json)
+ *   2. tsc --noEmit (typecheck, using web/'s own TypeScript)
+ *   3. npm run lint (web/'s own eslint config)
+ *   4. npm run build (next build) and verifies the standalone release contract
+ *
+ * Inert until web/package.json exists. Once web/ exists, missing scripts,
+ * missing lockfile or a non-standalone build are HARD failures — never skips.
+ *
+ * Usage: node scripts/check-web.mjs   (npm run check:web)
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const web = resolve(root, 'web');
+
+if (!existsSync(resolve(web, 'package.json'))) {
+  console.log('web/ does not exist yet; Next sibling gates are inert. Native gates remain required.');
+  process.exit(0);
+}
+
+const manifest = JSON.parse(readFileSync(resolve(web, 'package.json'), 'utf8'));
+const problems = [];
+for (const script of ['lint', 'build']) {
+  if (!manifest.scripts?.[script]) problems.push(`web/package.json must define a "${script}" script (required gate).`);
+}
+if (!existsSync(resolve(web, 'package-lock.json'))) problems.push('web/package-lock.json is required for reproducible installs.');
+const typescriptVersion = manifest.devDependencies?.typescript || manifest.dependencies?.typescript;
+if (!typescriptVersion) problems.push('web/ must declare typescript so tsc --noEmit can run.');
+if (problems.length) {
+  for (const problem of problems) console.error(problem);
+  process.exit(1);
+}
+
+const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1' };
+function run(command, args, label) {
+  console.log(`\n[check:web] ${label}`);
+  const result = spawnSync(command, args, { cwd: web, env, stdio: 'inherit', shell: process.platform === 'win32' });
+  if (result.status !== 0) {
+    console.error(`[check:web] FAILED: ${label}`);
+    process.exit(result.status ?? 1);
+  }
+}
+
+run('npm', ['ci', '--no-audit', '--no-fund'], 'npm ci (web)');
+const tsc = resolve(web, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+run(tsc, ['--noEmit'], 'tsc --noEmit');
+run('npm', ['run', 'lint'], 'web eslint');
+run('npm', ['run', 'build'], 'next build');
+
+// Release-packaging contract (scripts/package-release.py): the production
+// receiver deploys the standalone server, so a build without it must fail here
+// instead of silently producing a native-only release.
+if (!existsSync(resolve(web, '.next', 'standalone', 'server.js'))) {
+  console.error("[check:web] next build did not produce web/.next/standalone/server.js; set output: 'standalone' in the web next.config (release packaging contract).");
+  process.exit(1);
+}
+if (!existsSync(resolve(web, '.next', 'static'))) {
+  console.error('[check:web] next build produced no web/.next/static client assets.');
+  process.exit(1);
+}
+console.log('\n[check:web] Next sibling gates passed: typecheck, lint, standalone build.');

@@ -1,8 +1,9 @@
 /** Verify the actual release archive in an isolated directory, without .env or business services. */
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import { once } from 'node:events';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,6 +14,7 @@ import { createRequire } from 'node:module';
 const archive=resolve(process.argv[2] || '/tmp/njuredcross-release.tar.gz');
 const directory=await mkdtemp(join(tmpdir(),'njuredcross-release-test-'));
 let server;
+let webServer;
 try {
   // Validate whitelist, duplicates and hashes before extracting any member.
   execFileSync('python3',['-c',`
@@ -29,7 +31,7 @@ with tarfile.open(sys.argv[1],'r:gz') as archive:
   assert entry.isfile() and not path.is_absolute() and '..' not in path.parts, 'Unsafe archive entry'
   assert not any(part.startswith('.') for part in path.parts), 'Hidden archive entry'
   if entry.name=='manifest.json': continue
-  allowed=entry.name in ('server.js','package.json','package-lock.json') or (entry.name.startswith('lib/') and entry.name.endswith('.js')) or (entry.name.startswith('public/') and not entry.name.endswith('README.md'))
+  allowed=entry.name in ('server.js','package.json','package-lock.json','web/release/web-runtime.tar.gz') or (entry.name.startswith('lib/') and entry.name.endswith('.js')) or (entry.name.startswith('public/') and not entry.name.endswith('README.md'))
   assert allowed, 'Non-runtime file in release'
   assert hashlib.sha256(archive.extractfile(entry).read()).hexdigest()==manifest['files'][entry.name], 'Hash mismatch'
  for entry in members:
@@ -95,8 +97,75 @@ with tarfile.open(sys.argv[1],'r:gz') as archive:
   assert.equal(createHash('sha256').update(Buffer.from(await consoleAsset.arrayBuffer())).digest('hex'),createHash('sha256').update(expectedConsoleBundle.body).digest('hex'));
   assert.equal(consoleAsset.headers.get('cache-control'),'public, max-age=31536000, immutable');
   assert.equal((await fetch(base+'/assets/missing-release.png')).status,404);
-  console.log(JSON.stringify({commit:manifest.commit,verifiedFiles:Object.keys(manifest.files).length,startupAssets:new Set(entryAssets).size,dependencies:'loaded',image:'encoded',qr:'encoded',spreadsheet:'encoded'}));
+  // Next sibling (strangler) verification: only when the release actually carries
+  // the standalone runtime blob. All native assertions above stay untouched.
+  let webRuntime=null;
+  if(manifest.files['web/release/web-runtime.tar.gz']){
+    const webSummary=JSON.parse(execFileSync('python3',['-c',`
+import json,sys,tarfile
+from pathlib import Path,PurePosixPath
+blob=Path(sys.argv[1]); dest=Path(sys.argv[2])
+with tarfile.open(blob,'r:gz') as archive:
+ members=archive.getmembers()
+ assert len(members)<=20000, 'Too many web runtime entries'
+ assert sum(m.size for m in members)<=512*1024*1024, 'Web runtime exceeds uncompressed limit'
+ names=[m.name for m in members]
+ assert len(set(names))==len(names), 'Duplicate web runtime paths'
+ for m in members:
+  path=PurePosixPath(m.name)
+  assert m.isfile(), 'Web runtime entries must be regular files'
+  assert not path.is_absolute() and '..' not in path.parts, 'Unsafe web runtime path'
+ required={'server.js','package.json','.next/required-server-files.json'}
+ assert required.issubset(set(names)), 'Web runtime is missing standalone entry files'
+ static=sorted(n for n in names if n.startswith('.next/static/') and n.endswith(('.js','.css')))
+ assert static, 'Web runtime is missing /_next/static client assets'
+ for m in members:
+  target=dest/m.name
+  target.parent.mkdir(parents=True,exist_ok=True)
+  target.write_bytes(archive.extractfile(m).read())
+print(json.dumps({'entries':len(names),'static':static}))
+`,join(directory,'web/release/web-runtime.tar.gz'),join(directory,'web-runtime')],{encoding:'utf8'}));
+    execFileSync(process.execPath,['--check',join(directory,'web-runtime','server.js')],{stdio:'inherit'});
+    // Boot the standalone sibling on a private ephemeral port and prove it serves
+    // the hashed /_next/static assets byte-for-byte. Static chunks need no business
+    // env; a sibling that cannot serve its own assets is a failed release.
+    const probe=net.createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');
+    const webPort=probe.address().port;await new Promise(done=>probe.close(done));
+    webServer=spawn(process.execPath,['server.js'],{cwd:join(directory,'web-runtime'),env:{...process.env,PORT:String(webPort),HOSTNAME:'127.0.0.1',NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe']});
+    let webOutput='';
+    webServer.stdout.on('data',chunk=>{webOutput+=chunk;});
+    webServer.stderr.on('data',chunk=>{webOutput+=chunk;});
+    webServer.on('error',error=>{webOutput+=String(error);});
+    const asset=webRuntimeAssetPath(webSummary.static[0]);
+    const deadline=Date.now()+30000;
+    let assetResponse;
+    while(Date.now()<deadline){
+      if(webServer.exitCode!==null)throw new Error('Next standalone server exited during release verification: '+webOutput.slice(-2000));
+      try{assetResponse=await fetch(`http://127.0.0.1:${webPort}${asset}`);if(assetResponse.status===200)break;}catch{/* not listening yet */}
+      await new Promise(done=>setTimeout(done,500));
+    }
+    assert.ok(assetResponse&&assetResponse.status===200,'Next standalone server did not serve '+asset);
+    assert.match(assetResponse.headers.get('cache-control')||'',/immutable/,'Next static assets must be immutable');
+    const assetBody=Buffer.from(await assetResponse.arrayBuffer());
+    assert.ok(assetBody.length>0,'Next static asset is empty');
+    const archivedBody=await readFile(join(directory,'web-runtime',webSummary.static[0]));
+    assert.equal(createHash('sha256').update(assetBody).digest('hex'),createHash('sha256').update(archivedBody).digest('hex'),'Served Next asset must match the packaged bytes');
+    webRuntime={entries:webSummary.entries,staticAssets:webSummary.static.length,served:asset};
+  }
+  console.log(JSON.stringify({commit:manifest.commit,verifiedFiles:Object.keys(manifest.files).length,startupAssets:new Set(entryAssets).size,dependencies:'loaded',image:'encoded',qr:'encoded',spreadsheet:'encoded',...(webRuntime?{webRuntime}:{})}));
 } finally {
+  if(webServer){
+    if(webServer.exitCode===null){
+      webServer.kill('SIGTERM');
+      await Promise.race([once(webServer,'exit'),new Promise(done=>setTimeout(done,5000))]);
+      if(webServer.exitCode===null)webServer.kill('SIGKILL');
+    }
+  }
   if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
   await rm(directory,{recursive:true,force:true});
+}
+
+/** standalone tar paths (.next/static/…) map to the public /_next/static/… URLs. */
+function webRuntimeAssetPath(name){
+  return name.replace(/^\.next\/static\//,'/_next/static/');
 }

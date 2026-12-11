@@ -67,7 +67,9 @@ jobs:
   release-tests:
     name: Release safety
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 2026-12：web/ 存在时 package-release.py 会先构建 Next standalone 产物，
+    # 隔离核验还要启动兄弟服务验证 /_next/static 资产，留出构建余量。
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -253,9 +255,37 @@ jobs:
           name: http-coverage-evidence
           path: coverage-report.txt
           retention-days: 14
+  web:
+    name: Next app gates (web)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # strangler 迁移的 anti-false-green 门禁：原生 check/lint 按 .js/.mjs 过滤并
+    # 显式排除 web/，web/ 由本 job 独立覆盖（tsc --noEmit + web eslint + next build
+    # + standalone 发布契约）。web/ 不存在时守卫步骤直接放行（惰性）；一旦存在，
+    # 本 job 与其他原生门禁一样被 Quality gate 强制要求，失败即不部署。
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Detect the Next sibling app
+        id: detect
+        run: |
+          if [ -f web/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "web/ does not exist yet; Next gates are inert and native gates remain required."
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Next typecheck, lint and standalone build
+        if: steps.detect.outputs.present == 'true'
+        run: node scripts/check-web.mjs
   quality:
     name: Quality gate
-    needs: [verify, release-tests, browser, cross-browser, timezones, coverage]
+    needs: [verify, release-tests, browser, cross-browser, timezones, coverage, web]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -305,6 +335,21 @@ jobs:
       - name: Deepen deployment history for the release receipt
         if: steps.current.outputs.deploy == 'true'
         run: git fetch --deepen=50 origin main || true
+      # web/ 存在时，package-release.py 会构建 Next standalone 运行包；部署 job
+      # 原本只用 Python，这里按需补 Node（与 verify 矩阵一致的 Node 24）。
+      - name: Detect the Next sibling app for packaging
+        id: webapp
+        if: steps.current.outputs.deploy == 'true'
+        run: |
+          if [ -f web/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.current.outputs.deploy == 'true' && steps.webapp.outputs.present == 'true'
+        with:
+          node-version: 24
       - name: Prepare secure deployment and inspect current runtime
         if: steps.current.outputs.deploy == 'true'
         id: baseline
@@ -370,6 +415,11 @@ jobs:
       - name: Read-only public production smoke
         env:
           SMOKE_BASE_URL: https://njuredcross.cn
+          # strangler 迁移路由清单（仓库 Actions variable，Owner 在路由实际切换后
+          # 逐条加入，如 "/events,/materials"）。为空时 Next 冒烟完全惰性；非空时
+          # 这些路径按 Next 契约断言（/_next/static 资产 + nonce CSP），其余路径
+          # 仍按原生契约断言。见 scripts/smoke-public.mjs 与 scripts/receiver-migration.md。
+          SMOKE_NEXT_PATHS: ${{ vars.NEXT_MIGRATED_PATHS }}
         run: npm run smoke:public
       - name: Report smoke result
         if: always()

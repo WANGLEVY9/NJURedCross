@@ -17,7 +17,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
+// 原生 ESM 图专用。web/（Next 兄弟应用，.ts/.tsx）被显式排除：它的具名导入由
+// CI `web` job 的 tsc --noEmit（scripts/check-web.mjs）在类型层校验，而不是在这里
+// 被 .js/.mjs 过滤器静默跳过（anti-false-green）。
 const ROOTS = ['public', 'lib', 'scripts', 'tests'];
+const EXCLUDED_DIRS = new Set(['web']);
 const SELF = 'check-esm-links.mjs';
 
 const files = [];
@@ -33,7 +37,7 @@ function walk(dir) {
   for (const name of readdirSync(abs)) {
     const full = join(dir, name).replace(/\\/g, '/');
     if (statSync(join(ROOT, full)).isDirectory()) {
-      if (name === 'node_modules' || name.startsWith('.')) continue;
+      if (name === 'node_modules' || name.startsWith('.') || EXCLUDED_DIRS.has(name)) continue;
       walk(full);
     } else if (name.endsWith('.js') || name.endsWith('.mjs')) {
       files.push(full);

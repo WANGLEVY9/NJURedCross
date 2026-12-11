@@ -29,8 +29,25 @@ const BROAD = [
   /^tests\/helpers\//,
   /^playwright\.config/,
   /^\.github\/workflows\/ci\.yml$/,
-  /^scripts\/(?:run-browser-shard|ci-quality-report|check-browser-contracts)\.mjs$/,
+  /^scripts\/(?:run-browser-shard|ci-quality-report|check-browser-contracts|check-web)\.mjs$/,
+  // Next 兄弟应用（web/）的共享地基：配置、middleware、根布局、设计系统原语、
+  // 共享 lib/样式与静态资源。任何一处改动都退回全量，宁可多跑也不漏跑。
+  /^web\/package(-lock)?\.json$/,
+  /^web\/components\.json$/,
+  /^web\/(?:next|postcss|tailwind|eslint|tsconfig)/,
+  /^web\/(?:src\/)?middleware\.ts$/,
+  /^web\/(?:src\/)?app\/layout\.tsx$/,
+  /^web\/(?:src\/)?app\/globals\.css$/,
+  /^web\/(?:src\/)?app\/api\//,
+  /^web\/(?:src\/)?(?:components\/ui|lib|styles|shared)\//,
+  /^web\/(?:src\/)?app\/styles\//,
+  /^web\/public\//,
+  // packages/shared 被 web/ 依赖并转发原生 public/app 逻辑：改动同时影响两套前端。
+  /^packages\/shared\//,
 ];
+
+/** web/ 路由段 → 原生 spec 家族。兼容 app/ 与 src/app/、路由组 (portal) 等。 */
+const webRoute = segments => new RegExp(`^web/(?:src/)?(?:app|components|features)/(?:.*/)?\\(?(${segments})\\)?(?:/|$)`);
 
 const MAP = [
   [/^(public\/app\/portal\/pages\/materials|public\/app\/console\/pages\/materials|public\/app\/shared\/material|lib\/materials\/|lib\/reimbursements\/)/, /^(materials|reimbursement)/],
@@ -41,6 +58,18 @@ const MAP = [
   [/^(lib\/identity\/|public\/app\/portal\/pages\/(login|register|change-password))/, /^(login|session|console-access|auth)/],
   [/^(public\/app\/portal\/pages\/outreach|public\/app\/console\/pages\/outreach|lib\/outreach\/)/, /^(outreach|showcase)/],
   [/^(public\/app\/portal\/pages\/events|public\/app\/portal\/activity-row|public\/app\/shared\/events)/, /^(events|activity)/],
+  // strangler 迁移期间，web/ 的某个路由改动仍要跑它所迁移的原生路由家族：
+  // 原生壳继续服务未迁移路由，两套实现共享同一批业务契约。
+  [webRoute('materials?|reimbursements?'), /^(materials|reimbursement)/],
+  [webRoute('events|activity|activities'), /^(activity|workflow|events|ordinary)/],
+  [webRoute('community|warmth|morning'), /^(community|morning|warmth)/],
+  [webRoute('me|member'), /^(me|member)/],
+  [webRoute('blood|booking|calendar'), /^(blood|booking|calendar)/],
+  [webRoute('login|register|change-password|reset-password|verify-email'), /^(login|session|console-access|auth)/],
+  [webRoute('outreach|submit|showcase|photos'), /^(outreach|showcase)/],
+  [webRoute('console|admin'), /^(admin|audit|console)/],
+  [webRoute('audit|feedback'), /^(audit|feedback)/],
+  [/^web\/(?:src\/)?app\/(?:\([^/]+\)\/)?page\.tsx$/, /^(home|plaza|experience)/],
 ];
 
 const specs = new Set();
