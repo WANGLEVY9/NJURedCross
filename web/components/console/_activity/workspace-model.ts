@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { WorkspaceDraft, WorkspaceEvent } from '@njuredcross/shared/activity-workspace';
 
 /**
@@ -65,6 +66,14 @@ export interface WorkspaceCapabilities {
   [key: string]: unknown;
 }
 
+/** §6.6 #1 — built only by slice A from the full `records()` set. */
+export interface BloodWeekOption {
+  id: string;
+  date: string;
+  dates: string[];
+  archived: boolean;
+}
+
 export interface ActivityDetailProps {
   row: ActivityRow;
   /** Bumped on every selection/load round; a stale response must not paint. */
@@ -75,4 +84,9 @@ export interface ActivityDetailProps {
    * use-activity-workspace.ts (which would couple the slices' build order).
    */
   capabilities?: WorkspaceCapabilities;
+  /** §6.6 #4 — rendered by the dispatcher, opaque to the branch that hosts it. */
+  actionsNode?: ReactNode;
+  /** §6.6 #1/#2 — only the legacy blood branches receive these. */
+  weekOptions?: BloodWeekOption[];
+  onWeekChange?: (id: string) => void;
 }

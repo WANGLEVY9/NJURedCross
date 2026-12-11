@@ -8,18 +8,14 @@
  * 的禁令（pages 是页面层，转发会把 DOM 依赖悄悄拖进 shared）。这几个函数本身是纯的，
  * 但它们的原生宿主是页面模块，所以按规格在域内重写，语义逐字保留。
  *
- * ⚠️ 两处已取证的转发缺口（见交接报告）：
- *  - §6.6 契约 12 批准了 `special-activity` → `registryHours`，但
- *    `packages/shared/src/special-activity.js:11-16` 目前只导出
- *    `DUTY_CAPACITY/DUTY_NAME/dutyPerSessionCapacity/registryOpenStatus`，
- *    `registryHours` 与 `REGISTRY_HOURS` 尚未落地。shared 是本切片只读区，
- *    所以这里按 `public/app/shared/special-activity.js:44-52` 原样复刻。
- *  - `canReviewHours` 的原生宿主 `pages/activity-approval.js` 不可转发，同上。
+ * ⚠️ 一处已取证的转发缺口（见交接报告）：`canReviewHours` 的原生宿主
+ * `pages/activity-approval.js` 不可转发，同上。
  */
 import { generatedBlood as nativeGeneratedBlood } from '@njuredcross/shared/blood-lifecycle';
 import { supportsHoursSubmission } from '@njuredcross/shared/hours-submission';
 import { normalizeTimeRange } from '@njuredcross/shared/activity-running';
 import { scheduledSession } from '@njuredcross/shared/schedule-board-layout';
+import { registryHours as nativeRegistryHours } from '@njuredcross/shared/special-activity';
 import type { CatalogEvent } from './workspace-model';
 import type { LedgerRow, RegistrationRow } from './roster-api';
 
@@ -132,20 +128,11 @@ export function parseConfig(event: Partial<ServiceEvent> | null | undefined): Re
 
 type RegistryPreset = Pick<HoursValues, 'serviceHours' | 'trainingHours' | 'travelHours'>;
 
-/** `REGISTRY_HOURS` — public/app/shared/special-activity.js:44-47，逐字。 */
-export const REGISTRY_HOURS: Readonly<Record<string, Readonly<RegistryPreset>>> = Object.freeze({
-  'province-service': Object.freeze({ travelHours: '2', trainingHours: '2', serviceHours: '4' }),
-  'component-donation': Object.freeze({ travelHours: '1', trainingHours: '1', serviceHours: '4' }),
-});
+export { REGISTRY_HOURS } from '@njuredcross/shared/special-activity';
 
-/**
- * `registryHours(event)` — public/app/shared/special-activity.js:49-52。
- * 只读三个时长键，所以返回类型收窄成 Pick，避免谎称它带 location/dates/work。
- */
+/** 共享层给数值预设；受控 input 的 value 必须是字符串，所以这里只做一次投影。 */
 export function registryHours(event: ServiceEvent | null | undefined): RegistryPreset | null {
-  const config = parseConfig(event) as { registryHours?: RegistryPreset; special?: { type?: string } };
-  const preset = config.special?.type ? REGISTRY_HOURS[config.special.type] : undefined;
-  const source = config.registryHours ?? preset;
+  const source = nativeRegistryHours(event);
   if (!source) return null;
   return { serviceHours: text(source.serviceHours), trainingHours: text(source.trainingHours), travelHours: text(source.travelHours) };
 }

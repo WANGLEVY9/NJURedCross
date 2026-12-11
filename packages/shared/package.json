@@ -236,6 +236,18 @@
     "./warmth-console": {
       "types": "./types/warmth-console.d.ts",
       "default": "./src/warmth-console.js"
+    },
+    "./blood-points": {
+      "types": "./types/blood-points.d.ts",
+      "default": "./src/blood-points.js"
+    },
+    "./registration-leave": {
+      "types": "./types/registration-leave.d.ts",
+      "default": "./src/registration-leave.js"
+    },
+    "./result-mail": {
+      "types": "./types/result-mail.d.ts",
+      "default": "./src/result-mail.js"
     }
   },
   "files": [

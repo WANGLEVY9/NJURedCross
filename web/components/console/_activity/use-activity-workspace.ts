@@ -26,6 +26,7 @@ import { activityStage, stageLabel } from '@njuredcross/shared/activity-stage';
 import { activityProjects, weekRowContainingDate, type ProjectEvent, type WeekGroupRow } from '@njuredcross/shared/activity-projects';
 import { canonicalActivityCategory } from '@njuredcross/shared/activity-taxonomy';
 import { DUTY_NAME } from '@njuredcross/shared/special-activity';
+import { scheduledSession } from '@njuredcross/shared/schedule-board-layout';
 import { WORKSPACE_STAGES, workspaceCategories, workspaceStage } from '@njuredcross/shared/activity-workspace';
 import { getSessionState, onSessionChange, type ErrorLike } from '@/lib/api';
 import { useConsoleChrome } from '@/components/console/chrome';
@@ -43,7 +44,7 @@ import {
   type ManagementToolsPayload,
   type WorkspaceDraftRecord,
 } from './activity-api';
-import type { ActivityRow, CatalogEvent, WorkspaceCapabilities } from './workspace-model';
+import type { ActivityRow, BloodWeekOption, CatalogEvent, WorkspaceCapabilities } from './workspace-model';
 
 /** The console's only mobile breakpoint (console-shell.tsx:40). Never invent a third. */
 export const WORKSPACE_MOBILE_QUERY = '(max-width: 960px)';
@@ -241,6 +242,30 @@ export function isBloodRow(row: ActivityRow): boolean {
 
 export function scheduleRootOf(row: ActivityRow): string {
   return activityConfig(row.event).special?.rootId || '';
+}
+
+/**
+ * §6.6 #1 — the week switcher's option list, built from the full `records()` set
+ * (activity-workspace-page.js:452). A recurring-duty project groups by
+ * `special.rootId`; everything else groups the generated blood weeks. History
+ * shows only ended weeks, the active directory only unfinished ones.
+ */
+export function bloodWeekOptions(rows: ActivityRow[], current: ActivityRow, history: boolean): BloodWeekOption[] {
+  const scheduled = scheduledSession(current.event ?? {});
+  const root = scheduleRootOf(current);
+  return rows
+    .filter((row) => {
+      const sameGroup = scheduled
+        ? scheduledSession(row.event ?? {}) && scheduleRootOf(row) === root
+        : isBloodRow(row);
+      return sameGroup && (history ? row.stage === '已结束' : row.stage !== '已结束');
+    })
+    .map((row) => ({
+      id: row.id,
+      date: row.date ?? '',
+      dates: (row.sessions ?? []).map((session) => session['报名日期']).filter((date): date is string => Boolean(date)),
+      archived: Boolean(activityConfig(row.event).bloodWeekArchive) || row.stage === '已结束',
+    }));
 }
 
 export function buildActivityRows(

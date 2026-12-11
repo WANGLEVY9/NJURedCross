@@ -11,9 +11,13 @@
 export {
   ACTIVITY_CATEGORY_OPTIONS,
   ACTIVITY_FEEDBACK_ANSWER_LIMIT,
+  ACTIVITY_FEEDBACK_CHOICES,
   ACTIVITY_FEEDBACK_FORMS,
+  ACTIVITY_TAG_GROUPS,
   canonicalActivityCategory,
+  activityFeedbackTemplate,
   activityKind,
   activityRegion,
+  activityTagGroup,
   categoryFacets,
 } from '../../../public/app/shared/activity-taxonomy.js';

@@ -18,15 +18,18 @@ export function ObjectMenu({
   label = '操作',
   align = 'end',
   sideOffset = 6,
+  onOpenChange,
 }: {
   items: MenuItem[];
   trigger?: ReactNode;
   label?: string;
   align?: 'start' | 'center' | 'end';
   sideOffset?: number;
+  /** Lets a caller defer an authority read until the menu is actually opened. */
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>{trigger ?? <IconButton label={label} icon={MoreHorizontal} size="sm" variant="ghost" />}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align={align} sideOffset={sideOffset} className="overlay-menu" data-slot="menu">

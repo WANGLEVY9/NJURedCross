@@ -32,7 +32,7 @@ import { DefinitionList } from './activity-bits';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Modal, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, Modal, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { ReloadAction, useAsyncRegion } from '@/components/ui/async-region';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { StatusIndicator } from '@/components/ui/status-indicator';
@@ -114,7 +114,7 @@ export function FinalHoursDetail({
   const { refreshTodos } = useConsoleChrome();
   const narrow = useMediaQuery('(max-width: 720px)');
   const download = useRosterDownload();
-  const Surface = narrow ? Modal : Drawer;
+  const Surface = narrow ? Sheet : Drawer;
 
   const load = useCallback(({ fresh }: { fresh: boolean }) => readFinalHours(eventId, { fresh }), [eventId]);
   const { data, error, loading, loaded, refreshError, reload } = useAsyncRegion<FinalHoursPayload>({ load });

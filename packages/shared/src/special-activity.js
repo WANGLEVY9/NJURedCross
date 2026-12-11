@@ -11,6 +11,8 @@
 export {
   DUTY_CAPACITY,
   DUTY_NAME,
+  REGISTRY_HOURS,
   dutyPerSessionCapacity,
+  registryHours,
   registryOpenStatus,
 } from '../../../public/app/shared/special-activity.js';

@@ -34,3 +34,21 @@ export declare const ACTIVITY_FEEDBACK_FORMS: Readonly<
 
 /** Per-answer character ceiling, shared by the counter and the validation. */
 export declare const ACTIVITY_FEEDBACK_ANSWER_LIMIT: number;
+export interface ActivityTagGroup {
+  name: string;
+  tags: readonly string[];
+}
+
+/** Business tags, distinct from the organizational category axis. */
+export declare const ACTIVITY_TAG_GROUPS: readonly ActivityTagGroup[];
+
+export declare function activityTagGroup(tag: string | null | undefined): ActivityTagGroup | undefined;
+
+/** The two templates an administrator may pick; 'ihl' is tag-derived only. */
+export declare const ACTIVITY_FEEDBACK_CHOICES: readonly string[];
+
+/** A configured choice wins; otherwise 青年参与 tags imply the IHL form. */
+export declare function activityFeedbackTemplate(
+  tag: string | null | undefined,
+  configured: string | null | undefined,
+): string | null;

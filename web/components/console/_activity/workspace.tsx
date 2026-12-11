@@ -43,6 +43,7 @@ import type { CreationScope } from './activity-api';
 import type { ActivityRow, CatalogEvent } from './workspace-model';
 import {
   ActivityWorkspaceProvider,
+  bloodWeekOptions,
   isManagedDutyContent,
   parseWorkspaceQuery,
   patchWorkspaceQuery,
@@ -624,6 +625,8 @@ export function ActivityWorkspace() {
                   sequence={sequence}
                   onDirectorySync={() => void refreshDirectory()}
                   capabilities={capabilities}
+                  weekOptions={bloodWeekOptions(rows, row, query.history === '1')}
+                  onWeekChange={value.select}
                 />
               </>
             ) : (
