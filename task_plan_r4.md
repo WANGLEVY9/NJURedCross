@@ -25,7 +25,7 @@
 - [x] P6 门禁 check:web 全绿 + root verify 3863 pass/0 fail（node22）
 - [x] P7 探针 PROBE CLEAN：1512/1280/768/375 封面 contained 且无标题重叠、无 h-overflow/CSP/意外404/console；feedback 0 notice；icp centerX≈vw/2 带图标
 - [x] P8 重组 standalone + 重启 3105 + 3100/community 200
-- [ ] P9 逐文件 commit + push 迁移分支；更新 task_plan/记忆/spec（spec 已记刻意分歧）
+- [x] P9 逐文件 commit + push 迁移分支（07b40086）；更新 task_plan/记忆/spec（spec 已记刻意分歧）
 
 ## Decisions
 - 不伪造 capabilities happy path；legacy 视觉必须自身好看（Owner 本地看到的就是 legacy）。
@@ -39,4 +39,4 @@
 - 游戏卡原 `__copy` margin-top 62px 是为浮动角饰预留；插画入带后回收为 18px（仅 uno/climate）。
 
 ## Status
-P1-P8 完成并实证；P9 提交推送中。生产切换/nginx/志愿者照/千纸鹤建表仍 Owner gated。
+P1-P9 完成。提交 `07b40086` 已推 `feat/frontend-modernization`（fast-forward，无强推）。该分支不触发 CI/部署（CI 只在 main/PR），生产切换仍 Owner gated、nginx 映射表保持空。本地 3100 已刷新（BUILD_ID 1de1ef55…，/community 200 且含 program__cover）。志愿者照/千纸鹤建表仍 Owner gated。
