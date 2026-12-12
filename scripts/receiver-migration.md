@@ -272,3 +272,91 @@ TLS、HTTP/2 与 timing 日志全部保留（timing 仅新增 `next-static` 路�
 - 生产：`ssh njuredcross-diag` 看 `release.json`（含 webRelease）与两个服务状态；
   `curl -sI http://127.0.0.1:3002/<已迁移路由>`；公网冒烟 `SMOKE_NEXT_PATHS` 断言
   nonce CSP 与 immutable 资产；nginx timing 日志出现 `next-static` 类别。
+
+## 8. 全量切换清单（61 条，一条一路由，互不覆盖）
+
+由 `public/app/main.js` 的 `defineRoutes([` 表逐条生成，**不是手写清单**。
+`node /tmp/route-inventory.mjs` 口径下 61 条原生路由全部有 `page.tsx`；
+两份注册表（`web/lib/navigation.ts`、`web/components/console/routes.ts`）覆盖其余
+60 条，`/workflow-events` 待其样式表落地后随页面一并入册。
+已机械校验**任意一行都不会捕获另一条路由**（exact 行按字面比较，两条 regex 行按
+`[^/]+$` 匹配全部 61 条具体路径），因此可以任意顺序、任意子集启用，
+每行独立验收、独立注释回滚。
+
+不要用 `~^/console(/|$)` 这类父级通配：它会一次性把尚未单独验收的兄弟路由全部
+切走，违背逐路由灰度。两条 regex 只用于原生表里真实存在的动态段。
+
+```nginx
+/ njuredcross_web;
+/workflow-events njuredcross_web;
+/events njuredcross_web;
+~^/events/[^/]+$ njuredcross_web;          # /events/:eventId
+/materials njuredcross_web;
+/materials/borrow njuredcross_web;
+/materials/return njuredcross_web;
+/materials/reimburse njuredcross_web;
+/materials/rooms njuredcross_web;
+/materials/inbound njuredcross_web;
+/outreach njuredcross_web;
+/morning njuredcross_web;
+/morning/plaza njuredcross_web;
+~^/morning/plaza/[^/]+$ njuredcross_web;   # /morning/plaza/:cardId
+/morning/invite-feedback njuredcross_web;
+/games/uno njuredcross_web;
+/games/climate njuredcross_web;
+/community njuredcross_web;
+/reimbursements njuredcross_web;
+/submit njuredcross_web;
+/photos njuredcross_web;
+/tasks njuredcross_web;
+/showcase njuredcross_web;
+/warmth njuredcross_web;
+/status njuredcross_web;
+/about njuredcross_web;
+/login njuredcross_web;
+/register njuredcross_web;
+/verify-email njuredcross_web;
+/reset-password njuredcross_web;
+/me njuredcross_web;
+/change-password njuredcross_web;
+/console/login njuredcross_web;
+/console njuredcross_web;
+/admin njuredcross_web;
+/console/admin njuredcross_web;
+/console/feedback njuredcross_web;
+/console/agent njuredcross_web;
+/console/messages njuredcross_web;
+/console/gallery njuredcross_web;
+/console/overview njuredcross_web;
+/console/materials njuredcross_web;
+/console/materials/returns njuredcross_web;
+/console/materials/rooms njuredcross_web;
+/console/materials/intake njuredcross_web;
+/console/materials/inbound njuredcross_web;
+/console/reimbursements njuredcross_web;
+/console/reimbursements/summary njuredcross_web;
+/console/reimbursements/ledger njuredcross_web;
+/console/workflow njuredcross_web;
+/console/calendar njuredcross_web;
+/console/events njuredcross_web;
+/console/volunteers njuredcross_web;
+/console/outreach njuredcross_web;
+/console/showcase njuredcross_web;
+/console/community njuredcross_web;
+/console/community/morning njuredcross_web;
+/console/community/birthday njuredcross_web;
+/console/data njuredcross_web;
+/console/audit njuredcross_web;
+/console/settings njuredcross_web;
+```
+
+**纯转发路由**（`/admin`、`/console`、`/materials/inbound`、`/console/settings`）
+是 `redirect()` 的服务端组件，自己不 paint、不读会话，目标页各自带门。
+它们与目标页**没有切换顺序依赖**：任一侧先切，转发都落到当时 serving 的那一侧。
+
+**`/console/login` 有前置冲突**：`tests/browser/admin-login.spec.mjs`、
+`navigation.spec.mjs:6`、`route-styles.spec.mjs:57`、`scripts/smoke-public.mjs:24`
+仍断言原生该路径的 DOM。切这一行之前必须先改写或排除这些原生断言，否则 CI 会红。
+
+**建议的首批灰度**：`/about`、`/status`（只读、无写路径、无会话门），
+观察一个发布周期后再扩到四个广场与会员中心，管理端最后。

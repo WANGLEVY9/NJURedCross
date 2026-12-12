@@ -1813,22 +1813,56 @@ globals.css 入册 → 注册表入册 → 浏览器验收。
   `/console/login` 邻域门 60/60）
 - `8a7fa0e7` 补全遥测路由脱敏闭集（页面 27→0、接口 94→2 掩码；native 13/13、
   shared parity 187/187）
+- `3ea60ad4` shared 转发 `combineSignals`（两端中止原因判定一致，6/6）
+- `7c44f3a1` GET 读带上 native 的 12s 预算 + 6s 静默计时 + 一次重试（挂起的读变 408）
+- `5711822f` 登录/注册/找回密码/验证/改密 + 两端 gate 改走客户端路由
+- `f4532ea7` 活动详情、物资四子页、会员中心、静态公众页、投稿/影像/两个游戏（104 文件）
+- `cf2e4df0` 管理端 AI 助手、数据中心、早安社区模块（33 文件）
+- `49f543f6` 已迁移页面的 42 份样式表入册 `globals.css` + 路由注册 + NOTES §11.57
+
+每个提交自洽：imports 与注册只引用该提交里已存在的文件。为此 `/workflow-events`
+暂缓注册，等它的样式表落地后与页面一起提交。
 
 推送刻意推迟：`scripts/check-web.mjs` 要 `npm ci` + 停 dev，而在途切片还在写盘。
+**CI 只在 `push:[main]`/PR/dispatch/schedule 触发，推迁移分支不跑 CI**，
+所以推送前必须本地把六步门跑绿。
 
 ### 在途
 
 - `slice-workflow-css`：写 `web/app/styles/portal-workflow-events.css`。
-  `/workflow-events` 的 TSX 已齐且类型干净，但**84 个类在 web 侧零规则**
-  （65 个可从 native `booking.css`/`calendar.css`/`cube.css` 移植，19 个新组件要新设计）。
-  该切片只拥有这一个新文件；`globals.css` 入册由主代理做。
+  `/workflow-events` 的 TSX 已齐且类型干净，功能验收 **44/44 全绿**
+  （`/tmp/workflow-events-probe.mjs`，`PROBE_EXIT=0`）。
+  类缺口 84 → 78 → 62 随切片推进收敛；该切片只拥有这一个新文件，
+  `globals.css` 入册与 `navigation.ts` 回加由主代理做。
+- `all-route-sweep`（`/tmp/all-route-sweep.mjs`）：61 条路由 × 1440/390 全量普查。
+  分母取自 native 路由表；动态段用 fixture 真 id（`eventId` 取自
+  `/api/public/events`，`cardId` 从 `/morning/plaza` 渲染出的链接取），
+  不编造 id 以免把 not-found 分支当成通过。公众组登录 `preview-member`、
+  管理组登录 `preview-admin`。`/api/*` 的 >=400 单列 triage 桶并逐条打印，
+  不静默吞掉。
+
+### 献血日历 happy path 本地不可达（唯一实质覆盖洞，须向 Owner 明说）
+
+四步取证：① `/api/public/workflow/events` 82 条里 `blood` truthy = 0；
+② 管理端目录 189 条里 98 条 `BS-` 排班**全部 `已结束`**；
+③ `publiclyListedWorkflowEvent`（`lib/events/public-workflow.js:31-41`）对 blood
+直接 `return registrationOpen(row,now)`，而 `registrationOpen`
+（`public/app/shared/activity-management.js:52-59`）要求 `状态==='报名中'`；
+④ fixture 时钟冻结在 `2026-10-04`（`scripts/preview-workflow.mjs:87`），
+`currentTime:()=>now()` 确实用它。
+两条尝试（`PREVIEW_BLOOD_ATTENDANCE=1`、临时 `generateBloodWeek` flag）均无效，
+**已完全回退**，`git diff scripts/preview-workflow.mjs` 为空。
+`/tmp/wf-blood-probe.mjs`（28 断言）已写好，fixture 能产出可报名周即可直接跑；
+它在无 blood 时大声失败，绝不拿空日历冒充通过。
 
 ### 下一步（按序）
 
 1. CSS 落地 → 剥注释重扫缺口归零 → PostCSS parse sweep → `globals.css` 入册
-   → `/workflow-events` 浏览器验收（含 390/1440 无横向溢出、五主题换肤）。
-2. 全部切片静默后：停 dev → `scripts/check-web.mjs` 六步 → root `npm run verify` → 推送。
-3. 汇总 61 条验收结果 + 下列待决项，**待 Owner 确认生产切换**。
+   → 回加 `'/workflow-events'` 到 `navigation.ts` → 复跑功能探针并补几何/视觉断言。
+2. 全量普查结果逐条定性：应用缺陷立即修；fixture 缺口写进覆盖洞清单，不伪造通过。
+3. 全部切片静默后：停 dev → 还原 `web/tsconfig.json` → `scripts/check-web.mjs` 六步
+   → root `npm run verify` → 推送。
+4. 汇总 61 条验收结果 + 下列待决项，**待 Owner 确认生产切换**。
 
 ### 待 Owner 决策 / 须知（不自主执行）
 
