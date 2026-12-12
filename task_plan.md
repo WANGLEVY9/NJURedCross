@@ -71,12 +71,23 @@ Radix/shadcn 原语 + Motion/GSAP，公众端达到营销级美术，管理端�
 - [ ] Phase 5 全路由验收汇总 → 待 Owner 确认生产切换
       - [x] 5a 61 条原生路由全部被两套注册表覆盖，sweep 61 tested / 0 skipped / 61 pass
       - [x] 5b 内容级探针 **77 checks / 77 pass / 0 fail / 0 skip**（4a 闭环后唯一 skip 转 PASS）
-      - [ ] 5c 剩余覆盖洞：献血日历 happy path（时钟冻结 2026-10-04）、普通活动详情 in-place、
-            position-roster 挂载态、agent 写端点（刻意 404）、media 写路径（刻意 503）。
+      - [x] 5c 剩余覆盖洞（均为真实 fixture 缺口，不得伪造）：献血日历 happy path 与
+            position-roster 挂载态**耦合**——workflow-events 82 条 blood truthy=0、
+            无任何 `/positions` handler，挂载门 `event.blood && canViewPositionRoster`
+            永不触发（门控逻辑已代码级核实忠实）；agent 写端点（刻意 404）、media 写路径（刻意 503）。
+            **普通活动详情 in-place 已闭环**（41/41，见下「普通活动详情 in-place」）；
             轮询焦点/滚动保持已补浏览器实证（6/6，见下「3e 复核」），不再是洞。
+            可自主闭环的洞已全部闭环；剩余为已确认的真实 fixture 缺口，记录待 Owner 明说。
+            **fixture 回退修复后复跑无回归**：sweep `SWEEP2_RC=0`（61/61，error-state-only=1
+            是刻意关闭的 `/console/reimbursements`）、内容级 `HAPPY2_RC=0`（77/77）、
+            root `ROOT_VERIFY2_RC=0`（3861/3859 pass/0 fail/2 skipped，lint 干净）。
       - [ ] 5d 向 Owner 汇总 + 逐条切换清单（commit 715fd014）；`migrated-paths.conf` 保持空表
+            （汇总已交付，生产切换待 Owner 确认）
 - [x] Phase 6 `AGENTS.md:9` 已改写为 Next.js 栈条（Owner 2026-12-11 授权覆盖）
-      - [ ] 6a `docs/FRONTEND_DESIGN.md` 与 `web/NOTES.md` 随最终验收同步收尾
+      - [x] 6a `docs/FRONTEND_DESIGN.md` 已同步 Next.js strangler/CSP nonce/字体角色/check-web
+            false-green 警告（无 stale lock 语言）；`web/NOTES.md` §11.51 最终验收节已追加，
+            supersede §11.50「唯一覆盖洞」旧判，记录 ordinary 41/41 + portal-me 77/77 +
+            poll-focus 6/6 + fixture 回退修复 + 剩余耦合真实缺口 + 生产切换待 Owner、映射表空。
 
 ## 已验证（Phase 0d，1440 / 768 / 390 / 320 四档）
 
@@ -2784,3 +2795,46 @@ native 与 web 的 `/me?view=records` 都显示 REG-ME-PREVIEW-03/01/02，无「
 新增共享表行未回归任何管理端页）；root 门 `ROOT_VERIFY_ALL4_RC=0`（test:node 3861/3859 pass/0 fail/2 skipped，
 eslint --max-warnings=0 通过）。web/ 本轮零改动 ⇒ 不重跑 check:web、不 rebuild、不重启 standalone 3105
 （BUILD_ID 仍 `1eda8eec5bd7bac8be24a0cb`）。
+
+### 普通活动详情 in-place 闭环（2026-12-12 07:00，`/private/tmp/ordinary-detail-proof.mjs`）
+
+**洞的真相**：61 路由 sweep 的 `/events/:eventId` 用的是 `workflow:synthetic-1`，它是 workflow
+事件，`event-detail-view.tsx:181` 的 `useEffect` 会 `leaveTo('/workflow-events?event=…')` 交回
+仍原生的排班页 ⇒ sweep 从未渲染过**普通活动的 in-place 详情**（hero + ActivityFacts + 报名面板
++ RegistrationDrawer）。此前 plan 把它归为「本地不可达」是误判。
+
+**取证**：`/api/public/events` 列表里有 3 条普通发现活动（`preview-first-aid` 校园急救培训 报名中、
+`preview-suzhou` 校园公益分享会 报名中、`preview-ended` 生命教育主题活动 已结束），它们的列表行
+**本身就是完整详情投影**（name/type/campus/location/status/capacity/confirmed/remaining/description/
+startAt/endAt/registrationEnd/sessions）。但详情处理器 `preview-workflow.mjs:475` 只在
+`projectWorkflowEvents(...)` 里查 id，普通活动详情因此 404（`{ok:false}`）。
+
+**最小忠实修复（主代理独占文件）**：给详情查找加一个回退子句
+`…find(workflow…) || discoveryEvents.find(e=>e.eventId===id)`，复用既有合成列表行，不新增假数据、
+不写真实表、不出网。`node --check` OK；重启 3121（`bdue0kpzk`，2h cap）后三条普通详情全 `ok:true`。
+`isClosedActivity = ['进行中','已结束'].includes(status)`（`activity-status.js:2`），与原生
+`event-detail.js:258-262` 的 closed→workflow→ordinary 顺序逐字一致 ⇒ 端口忠实。
+
+**浏览器实证 41/41 pass / 0 fail / 0 skip（`ORDINARY_EXIT=0`）**，native(3121)/web(3100) 各：
+- `preview-first-aid`：**URL 停在 `/events/preview-first-aid` 不交回**（in-place 关键断言）、
+  `.ordinary-event-detail` 根、h1=校园急救培训、活动介绍/活动时间/地点/报名截止/报名名额五事实、
+  `.event-booking-panel` + 「立即报名」按钮、剩余 17 个名额、全活动已确认 3、查询我的状态/返回活动广场/参加须知。
+- `preview-ended`：URL 停住、`.closed-activity-detail` 根、h1=生命教育主题活动、「活动地点」事实、
+  **无「立即报名」按钮**、无错误态。
+- workflow 回归：`workflow:synthetic-1` 仍解析到排班内容、h1「选择班次，确认参与」、无错误。
+  **刻意分歧**：native 在 `/events/workflow:synthetic-1` **原地**渲染排班（SPA），web `leaveTo`
+  整页跳到 `/workflow-events?event=synthetic-1`；两者 h1 一致，均正确（web 注释 :179-180 明示排班仍原生）。
+- 会员 drawer：login preview-member（realName 合成测试同学/emailVerified true）→ 点「立即报名」→
+  drawer 原地打开（「提交前请再次确认邮箱是否正确」+「提交报名」+ 标题校园急救培训），URL 不变；
+  **不点提交**（提交是写操作，超出只读验收范围）。截图存 `/private/tmp/shots-happy/ordinary-*.png`、
+  `closed-*.png`、`drawer-*.png`。
+
+**position-roster 挂载态 + 献血日历 happy path 确认为耦合的真实 fixture 缺口（不伪造）**：
+`/api/public/workflow/events` 82 条 **blood truthy=0**、registryType 仅 2 条；任何 fixture 模块
+**无 `/positions` handler**。`PositionRoster` 仅在 `shift-detail.tsx:234` 的
+`event.blood && canViewPositionRoster(session)` 下挂载 ⇒ 挂载门永不触发，且即便挂载其 lazy load
+`/api/volunteer/workflow/events/:id/positions` 也无后端。门控逻辑已代码级核实忠实
+（`canViewPositionRoster` = authenticated + consoleAccess + super_admin / platform_admin+events，
+对齐原生 `position-access.js`）。献血周生成（`PREVIEW_BLOOD_ATTENDANCE`/`generateBloodWeek`）
+前序已尝试并完全回退，属管理端献血初审预览（`?role=reviewer&time=week-ended`）而非公众排班面，
+本轮不再拨钟以免干扰单全局 session、不陷入死循环。两者向 Owner 明说为真实缺口。

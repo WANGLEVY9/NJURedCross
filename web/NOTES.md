@@ -1716,3 +1716,36 @@ native 13/13、shared parity 187/187 无回归。
 `/tmp/wf-blood-probe.mjs` 已写好（28 断言，含周选择器、七列、班次选中
 replaceState、上一周/下一周、390 溢出），一旦 fixture 能产出可报名的献血周即可直接跑。
 **这是 61/61 验收里唯一实质性的覆盖洞，须在向 Owner 汇总时明说。**
+
+### §11.51 最终验收收尾（2026-12-12 07:00）——更正「唯一覆盖洞」并闭环普通活动详情
+
+上面 §11.50 把献血日历称作「唯一实质性覆盖洞」是**当时**的判断；此后又闭环了两处，现更正：
+
+**已闭环（浏览器实证，非仅渲染）**：
+- **普通活动详情 in-place**：`/private/tmp/ordinary-detail-proof.mjs`，**41/41 pass / 0 fail / 0 skip**
+  （`ORDINARY_EXIT=0`）。此前 sweep 的 `/events/:eventId` 用 `workflow:synthetic-1`，会经
+  `event-detail-view.tsx:181` 的 `leaveTo('/workflow-events?event=…')` 交回原生排班页，
+  从未渲染普通活动的 in-place 详情。根因：详情处理器 `preview-workflow.mjs:475` 只查
+  `projectWorkflowEvents`，而列表里的普通发现活动（`preview-first-aid`/`preview-suzhou`/`preview-ended`）
+  本身就是完整详情投影却无详情后端 ⇒ 404。**最小忠实修复**：详情查找加回退
+  `||discoveryEvents.find(e=>e.eventId===id)`，复用既有合成行，不新增假数据。修复后两端实证：
+  `preview-first-aid` URL 停住不交回、h1=校园急救培训、五事实、报名面板+「立即报名」、剩余 17/已确认 3；
+  `preview-ended` 走 `.closed-activity-detail`、无报名按钮；会员点「立即报名」drawer 原地打开（不提交）；
+  workflow 事件仍解析到排班（native 原地 / web `leaveTo`，刻意分歧，h1 一致）。
+- **个人中心 / 温暖祝福**：`portal-me-slice` 接线后内容级探针 **77/77**（`HAPPY_ALL4_RC=0`）。
+- **轮询焦点/滚动保持**：`/console/calendar` 真实 focus 事件触发 reload，焦点+`wsmain.scrollTop`+键控
+  day cell 三者保持，**6/6**（`POLL_FOCUS_RC=0`）。
+
+**仍为真实 fixture 缺口（不伪造，向 Owner 明说）**：
+- **献血日历 happy path** 与 **position-roster 挂载态** 耦合：`/api/public/workflow/events` 82 条
+  **blood truthy=0**，任何 fixture 模块**无 `/positions` handler**；`PositionRoster` 仅在
+  `shift-detail.tsx:234` 的 `event.blood && canViewPositionRoster(session)` 下挂载 ⇒ 门永不触发。
+  门控逻辑已代码级核实忠实（对齐原生 `position-access.js`）。献血周生成前序已试并回退（见 §11.50）。
+- **agent 写端点（刻意 404）、media 写路径（刻意 503）、POST blessings/report、enrollment submit/withdraw**：
+  只读预览不覆盖写操作，属刻意边界。
+
+**门与边界**：root `npm run verify` 绿（3861/3859 pass/0 fail/2 skipped，eslint --max-warnings=0）；
+61 路由 sweep 绿（error-state-only=1 是刻意关闭的 `/console/reimbursements`）。`web/` 本轮零改动 ⇒
+不 rebuild、standalone BUILD_ID 仍 `1eda8eec5bd7bac8be24a0cb`。**生产切换仍待 Owner**：
+`ops/nginx/njuredcross-migrated-paths.conf` 保持空表（零活跃行），nginx/systemd/receiver/serving 模型
+不自主执行；逐条切换清单见 commit `715fd014` 与 `scripts/receiver-migration.md`。

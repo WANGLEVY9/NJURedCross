@@ -472,7 +472,9 @@ if(process.env.PREVIEW_CATEGORY_LABELS==='1'){
  })));
 }
 if(specialPreviewEnabled&&url.pathname==='/preview/special-manifest')return json(res,200,{ok:true,...specialPreview});
-if(specialPreviewEnabled&&url.pathname.startsWith('/api/public/events/')){const id=decodeURIComponent(url.pathname.slice('/api/public/events/'.length)),data=await workflow.publicRead(),event=projectWorkflowEvents(data.events,data.registrations,clock).find(e=>e.eventId===id||e.recurringDuty&&e.sessions?.some(s=>'workflow:'+s.sessionId===id));return json(res,event?200:404,{ok:Boolean(event),event});}
+// 发现列表里的普通活动行本身就是完整详情投影，但详情处理器此前只解析 workflow 事件，
+// 导致 preview-first-aid 等普通活动详情 404、in-place 详情渲染无法验收。回退到 discoveryEvents。
+if(specialPreviewEnabled&&url.pathname.startsWith('/api/public/events/')){const id=decodeURIComponent(url.pathname.slice('/api/public/events/'.length)),data=await workflow.publicRead(),event=projectWorkflowEvents(data.events,data.registrations,clock).find(e=>e.eventId===id||e.recurringDuty&&e.sessions?.some(s=>'workflow:'+s.sessionId===id))||discoveryEvents.find(e=>e.eventId===id);return json(res,event?200:404,{ok:Boolean(event),event});}
 if(url.pathname==='/api/public/events')return json(res,200,{ok:true,events:specialPreviewEnabled?[...discoveryEvents,...await workflow.publicRead().then(d=>projectWorkflowEvents(d.events,d.registrations,clock))]:discoveryEvents,facets:{campuses:['仙林','鼓楼','苏州','南京']}});
 if(url.pathname==='/api/public/overview'){const projected=specialPreviewEnabled?await workflow.publicRead().then(d=>projectWorkflowEvents(d.events,d.registrations,clock)):[];return json(res,200,{ok:true,stats:{openSeats:specialPreviewEnabled?countPublicOpenSeats([...discoveryEvents,...projected]):31,totalRegistrations:17,inventoryCategories:5}});}
 if(url.pathname==='/api/public/showcase')return json(res,200,showcasePayload(showcaseBase));
