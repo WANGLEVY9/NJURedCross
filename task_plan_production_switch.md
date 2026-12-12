@@ -37,8 +37,8 @@ Owner 本地体验满意后授权：把**用户端（portal）32 条路由**全�
   - **实测 live 路径与 runbook 假设不同**：site conf 在 `/etc/nginx/sites-available/njuredcross`（sites-enabled/njuredcross 符号链接），**不是** sites-enabled/njuredcross-site.conf；timing 在 `/etc/nginx/conf.d/njuredcross-timing.conf`；另有 conf.d/njuredcross-migration-realip.conf（trust 旧 IP，未动）。live site 为单 upstream njuredcross_app、25M/180s、无 HSTS、server_name 含新 IP——**合并**而非覆盖（保留 TLS/server_name/25M/180s/proxy headers），新增 web upstream + map include + /_next/ location + location / 改 $njuredcross_backend。
   - live receiver 比 repo 基线旧两行（commit-baseline 演进），diff 7 删/138 增纯增量，覆盖安全。
   - 传输：服务器**无法访问 raw.githubusercontent.com**（curl 35 reset）→ 改用云助手「发送文件/粘贴文档内容」传 base64 bundle（md5 653bd7e0… 校验）+ 合并 site conf。
-- [ ] P9 部署验收：release.json webRelease、两服务 active、3002 本地健康、公网 portal 页面 nonce CSP + /_next/static immutable、console 仍原生、遥测链路；随后装 portal-paths.conf+reload；公网切换后再设 NEXT_MIGRATED_PATHS=29 静态
-- [ ] P10 更新 docs/plan/记忆；向 Owner 报告（含服务器侧待办与回滚）
+- [x] P9 部署验收完成：CI 99966702 全绿（含 shard2）→ deploy success；release.json commit=99966702、webRelease=/opt/njuredcross/web/releases/999667029aba-20261212T153204379237Z、verifiedFiles 1028；njuredcross-web active、3002 / 与 /events 200；装 portal map+reload 后公网验收：29 静态 portal 全 200+Next、inbound 307、console(/console/login,/console,/admin,/console/events) 仍原生 0 _next、/api 200、nonce CSP、/_next/static immutable；smoke-public.mjs 对生产 SMOKE_NEXT_PATHS=29 全过（exit 0）；NEXT_MIGRATED_PATHS 已设 29 静态（POST 201）
+- [x] P10 更新 docs/plan/记忆；向 Owner 报告（含回滚）
 
 ## Decisions
 - 管理端全保持原生：map 不含任何 /console/* 与 /admin、/console/login。
@@ -46,4 +46,4 @@ Owner 本地体验满意后授权：把**用户端（portal）32 条路由**全�
 - 不伪造部署：服务器侧未安装前生产保持原生（fail-closed），如实报告。
 
 ## Status
-**等待 8459f510 部署** — P8 服务器侧已装（receiver 补丁/web unit/空 map/timing/合并 site conf），并把线上提升到 nginx 契约值（HSTS+160M+1800s，实测 header 已生效）。首次合 main 暴露两个 CI 真缺陷并已修：①check-web.mjs parity 先于 npm ci 致 fresh checkout ERR_MODULE_NOT_FOUND（beedbc88 修，web job 转绿）；②我把 repo site conf 对齐线上旧值误降级破坏 nginx 契约测试（8459f510 修，本地 2/2）。线上安装经云助手；**发送文件「是否覆盖」默认关**致一次拷到旧 conf，已换新文件名重装。公网仍全原生（map 空、home 0 个 _next）。待 8459f510 CI 绿→deploy 解 blob 拉起 3002→装 portal map+reload→公网验收→设 NEXT_MIGRATED_PATHS=29。不伪造部署。
+**完成：用户端 32 路由已全量切到 Next 并上线验收，管理端保持原生。** 生产 commit 99966702；web 兄弟服务 active、3002 健康；portal map 已装+reload；公网 29 静态 Next 200、inbound 307、console/api/assets 原生；nonce CSP + immutable 资产；smoke-public 对生产全过；NEXT_MIGRATED_PATHS=29 已设。过程中修三个 CI 真缺陷（check-web 安装顺序 beedbc88、nginx 契约 8459f510、home 几何竞态 99966702）。服务器侧经 Owner 授权 CUA 云助手安装（receiver 补丁/web unit/合并 site conf/空 map→portal map），备份 preweb-20261212T144713Z、site-contract-*、map-portal-*。回滚：恢复空 map+reload 秒级回原生；整 web 版本 switch_web_release(上一版)。
