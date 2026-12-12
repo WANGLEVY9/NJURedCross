@@ -47,10 +47,13 @@ WEB_CURRENT = WEB_ROOT / 'current'
 WEB_SERVICE = 'njuredcross-web.service'
 WEB_ORIGIN = 'http://127.0.0.1:3002'
 # 已迁移路由的本地健康清单：与 nginx map / NEXT_MIGRATED_PATHS 同步维护。
-# 首个路由迁移前可为空（只做服务存活检查）；迁移后必须包含对应路由。
-WEB_ENDPOINTS = ()
+# 本分支已按「用户端全量切换」填好 30 条静态 portal 路由（见 receive-release.py）；
+# 两条动态 pattern（/events/:id、/morning/plaza/:id）由 nginx 路由但无稳定 id 不做健康检查。
+# /materials/inbound SSR redirect 到 /materials/return，urlopen 跟随后得 200。
+# 管理端 /console/*、/admin 保持原生，不在此清单。
+WEB_ENDPOINTS = ( '/', '/workflow-events', '/events', ... '/me', '/change-password' )  # 30 条，全文见 receive-release.py
 # 公网健康清单同样与 nginx map 同步；仅上报不阻塞（沿用 publicHealth 语义）。
-WEB_PUBLIC_ENDPOINTS = ()
+WEB_PUBLIC_ENDPOINTS = WEB_ENDPOINTS
 MAX_SIZE = 128 * 1024 * 1024   # 原 32 MiB；Next standalone blob 需要更大上限
 ```
 
@@ -180,6 +183,7 @@ def web_health(attempts=5, pause=2):
                         if web_previous is not None:
                             switch_web_release(web_previous)
                             run('systemctl', 'restart', WEB_SERVICE)
+                            web_health()
                         else:
                             # 首次 web 发布失败：nginx map 必为空，停服并摘除 current。
                             subprocess.run(('systemctl', 'stop', WEB_SERVICE), check=False, stdout=subprocess.DEVNULL)
@@ -188,11 +192,20 @@ def web_health(attempts=5, pause=2):
                             shutil.rmtree(web_target, ignore_errors=True)
    ```
 
-   回滚后同样执行 `web_health()`（旧版本必须重新健康才算回滚成功）。
+   仅当回滚到旧版本（`web_previous` 非空）时执行 `web_health()`——旧版本必须重新
+   健康才算回滚成功；首次发布失败已停服摘除 current，不再健康检查。
 
-4. **本地健康门槛**：`health()` 之后，若 `web_service_installed()` 则再跑
-   `web_health()`（服务已安装即阻塞；未安装且本次无 blob 则跳过——纯原生发布
-   在兄弟服务上线前不受影响）。
+4. **本地健康门槛**：`health()` 之后，仅当本次无 blob 且兄弟服务**已上线**
+   （`web_service_installed()` 且 `WEB_CURRENT.is_symlink()`）才再跑 `web_health()`：
+
+   ```python
+                if not web_changed and web_service_installed() and WEB_CURRENT.is_symlink():
+                    web_health()
+   ```
+
+   以 `current` 存在判定「已上线」，避免安装窗口（单元已装但首个 web 发布尚未
+   拉起服务）里一次纯原生发布被未运行的兄弟服务拖垮。`web_changed` 时第 2 步已
+   健康检查，不重复。
 
 5. **回执**新增字段（`ci-quality-report.mjs` 的 receipt 渲染可后续跟进）：
 
@@ -254,6 +267,41 @@ TLS、HTTP/2 与 timing 日志全部保留（timing 仅新增 `next-static` 路�
 5. 试点路由写入 map → reload → 公网验收（页面、nonce CSP、`/_next/static` 资产、
    遥测链路）→ 设置 `NEXT_MIGRATED_PATHS` → 观察一个发布周期。
 6. 逐路由扩大；每路由独立验收、独立回滚。全量切换后原生壳退役另行决策。
+
+## 5.1 本次「用户端全量切换」（管理端保持原生）
+
+Owner 已授权用户端 32 条 portal 路由一次全量切换；管理端 `/console/*`、`/admin`、
+`/console/login` 不动。仓库已备齐：接收器参考副本 [receive-release.py](receive-release.py)
+已实现 §1–§3 全部补丁并通过 `tests/release_test.py`（含 9 条 web 用例）；
+[ops/nginx/njuredcross-portal-paths.conf](../ops/nginx/njuredcross-portal-paths.conf)
+是填好的 32 行 portal 清单（30 exact + 2 regex，已机械校验不捕获任何 console/api 路由）。
+
+**前置硬约束**：本机无服务器 root（部署密钥 forced-command 仅接收器，diag 只读，
+admin 密钥仅旧服务器）。接收器补丁、systemd 单元、nginx 站点/map **只能 Owner 手工安装**。
+线上接收器未补丁前对 web blob **fail-closed 拒收**，故**必须先装服务器侧，再合 main**，
+否则首个含 blob 的 CI 发布会被拒、部署红。
+
+顺序（缺一不可）：
+
+1. 仓库侧门禁全绿（`check:web` + root `verify` + python 测试 + `test:release` blob 核验），
+   推送 `feat/frontend-modernization`。
+2. **Owner** 按 §1–§3 把线上接收器升级为补丁版（先 diff 线上副本与仓库参考副本）；
+   本地 `python3 -m unittest discover -s tests -p '*_test.py'` 验证参考副本。
+3. **Owner** 按 §4 安装 `njuredcross-web.service`（先不 enable/start）+ nginx 站点骨架
+   + **空** `njuredcross-migrated-paths.conf`（全站仍原生）+ timing。`nginx -t && reload`。
+4. 合并 `feat/frontend-modernization` → `main`（Owner 授权直推）。CI 全绿后 deploy 打包
+   web blob → 补丁接收器解 blob、切 current、拉起 3002、`web_health()`（回环 30 条）。
+   此时公网仍全原生（map 空），`/_next/` 已可服务。
+5. **Owner** 把 `njuredcross-portal-paths.conf` 覆盖到 `/etc/nginx/njuredcross-migrated-paths.conf`
+   → `nginx -t && systemctl reload nginx`。32 条 portal 一次切到 web；console 仍原生。
+6. 公网验收（portal 页面 nonce CSP + `/_next/static` immutable + console 仍原生 + 遥测）后，
+   设置仓库 Actions variable `NEXT_MIGRATED_PATHS`＝**29 条静态 portal**（30 静态减去
+   `/materials/inbound`——它 SSR 307，`smoke-public.mjs` 用 `redirect:'manual'` 断言 200 会红；
+   2 条动态无稳定 id 不入 smoke）。**必须在第 5 步公网已切之后才设**，否则 smoke 对仍原生
+   的页面断言 Next 契约会红。观察一个发布周期。
+
+回滚：整段 portal＝恢复空 map + reload（秒级回原生壳，3002 与 console 不受影响）；
+单路由＝注释对应行 + reload；整个 web 版本＝§6 `switch_web_release(上一版本)`。
 
 ## 6. 回滚边界
 

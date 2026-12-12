@@ -5,7 +5,7 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
@@ -23,14 +23,39 @@ BRIDGE_CONTROL = Path('/usr/local/lib/njuredcross/deploy-bridge-control.mjs')
 LOCAL_ORIGIN = 'http://127.0.0.1:3000'
 PUBLIC_ORIGIN = 'https://njuredcross.cn'
 ENDPOINTS = ('/', '/events', '/outreach', '/community', '/materials', '/login', '/about', '/styles/base.css', '/app/main.js')
-MAX_SIZE = 32 * 1024 * 1024
+# Strangler migration (2026-12): Next.js SSR sibling. The release carries its
+# standalone runtime as ONE opaque, hash-verified member; the receiver extracts
+# it into a versioned directory and atomically switches `current`. See
+# scripts/receiver-migration.md (Owner installs this patched copy outside the tree).
+WEB_RUNTIME_MEMBER = 'web/release/web-runtime.tar.gz'
+WEB_ROOT = ROOT / 'web'
+WEB_RELEASES = WEB_ROOT / 'releases'
+WEB_CURRENT = WEB_ROOT / 'current'
+WEB_SERVICE = 'njuredcross-web.service'
+WEB_ORIGIN = 'http://127.0.0.1:3002'
+# Local Next health list (loopback 3002), kept in sync with the nginx map and
+# NEXT_MIGRATED_PATHS. The 30 static portal routes; the two dynamic patterns
+# (/events/:id, /morning/plaza/:id) are routed by nginx but not health-checked
+# without a stable id. /materials/inbound SSR-redirects to /materials/return,
+# which urlopen follows to 200. Console routes stay native and are absent here.
+WEB_ENDPOINTS = (
+    '/', '/workflow-events', '/events', '/materials', '/materials/borrow',
+    '/materials/return', '/materials/reimburse', '/materials/rooms', '/materials/inbound',
+    '/outreach', '/morning', '/morning/plaza', '/morning/invite-feedback',
+    '/games/uno', '/games/climate', '/community', '/reimbursements', '/submit',
+    '/photos', '/tasks', '/showcase', '/warmth', '/status', '/about', '/login',
+    '/register', '/verify-email', '/reset-password', '/me', '/change-password',
+)
+# Public health list mirrors the map; report-only (publicHealth semantics).
+WEB_PUBLIC_ENDPOINTS = WEB_ENDPOINTS
+MAX_SIZE = 128 * 1024 * 1024
 
 
 def runtime_path(name):
     path = Path(name)
     if path.is_absolute() or '..' in path.parts or any(p.startswith('.') for p in path.parts):
         return False
-    return name in ('server.js', 'package.json', 'package-lock.json') or (name.startswith('lib/') and name.endswith('.js')) or (name.startswith('public/') and not name.endswith('README.md'))
+    return name in ('server.js', 'package.json', 'package-lock.json', WEB_RUNTIME_MEMBER) or (name.startswith('lib/') and name.endswith('.js')) or (name.startswith('public/') and not name.endswith('README.md'))
 
 
 def digest(path):
@@ -92,7 +117,7 @@ def health(attempts=5, pause=2):
 
 def public_health_once():
     """Report-only gate: proves the public path (DNS, TLS, nginx, bridge) works."""
-    for endpoint in ENDPOINTS:
+    for endpoint in ENDPOINTS + WEB_PUBLIC_ENDPOINTS:
         with urlopen(PUBLIC_ORIGIN + endpoint, timeout=10) as response:
             if response.status != 200:
                 raise RuntimeError('Public page check failed: ' + endpoint)
@@ -102,6 +127,76 @@ def public_health(attempts=2, pause=3):
     for attempt in range(attempts):
         try:
             public_health_once()
+            return
+        except Exception:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(pause)
+
+
+def web_service_installed():
+    return subprocess.run(('systemctl', 'cat', WEB_SERVICE),
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def extract_web_runtime(blob, release_id):
+    """Extract the hash-verified standalone blob into a fresh version directory.
+
+    The blob's inner .next/node_modules layout is legitimate build output; it is
+    allowed only under WEB_RELEASES with absolute paths, '..' and non-regular
+    files rejected. The outer release's hidden-path ban is unchanged.
+    """
+    target = WEB_RELEASES / release_id
+    if target.exists():
+        raise ValueError('Web release directory already exists: ' + release_id)
+    target.mkdir(parents=True)
+    try:
+        with tarfile.open(blob, 'r:gz') as archive:
+            members = archive.getmembers()
+            if len(members) > 20000 or sum(m.size for m in members) > 512 * 1024 * 1024:
+                raise ValueError('Web runtime content exceeds limit')
+            names = [m.name for m in members]
+            if len(set(names)) != len(names):
+                raise ValueError('Duplicate web runtime entry')
+            for member in members:
+                path = PurePosixPath(member.name)
+                if not member.isfile() or path.is_absolute() or '..' in path.parts:
+                    raise ValueError('Unsafe web runtime entry')
+            required = {'web/server.js', 'web/package.json', 'web/.next/required-server-files.json'}
+            if not required.issubset(set(names)):
+                raise ValueError('Web runtime missing standalone entry files')
+            if not any(n.startswith('web/.next/static/') for n in names):
+                raise ValueError('Web runtime missing client assets')
+            for member in members:
+                destination = target / member.name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with archive.extractfile(member) as source:
+                    destination.write_bytes(source.read())
+    except Exception:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    return target
+
+
+def switch_web_release(target):
+    pending = WEB_CURRENT.with_name('current.pending')
+    pending.unlink(missing_ok=True)
+    pending.symlink_to(target, target_is_directory=True)
+    os.replace(pending, WEB_CURRENT)
+
+
+def web_health_once():
+    run('systemctl', 'is-active', '--quiet', WEB_SERVICE)
+    for endpoint in WEB_ENDPOINTS:
+        with urlopen(WEB_ORIGIN + endpoint, timeout=5) as response:
+            if response.status != 200:
+                raise RuntimeError('Local Next page check failed: ' + endpoint)
+
+
+def web_health(attempts=5, pause=2):
+    for attempt in range(attempts):
+        try:
+            web_health_once()
             return
         except Exception:
             if attempt == attempts - 1:
@@ -166,7 +261,8 @@ def deploy(stream):
             changed = [p for p, value in files.items() if digest(ROOT / p) != value]
             removed = [p for p in previous['files'] if p not in files and runtime_path(p) and (ROOT / p).is_file()]
             affected = changed + removed
-            restart = any(not p.startswith('public/') for p in affected)
+            restart = any(not p.startswith('public/') and not p.startswith('web/') for p in affected)
+            web_changed = WEB_RUNTIME_MEMBER in changed
             dependencies = any(p in ('package.json', 'package-lock.json') for p in affected)
             backup = BACKUPS / ('main-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ') + '-' + manifest['commit'][:7])
             backup.mkdir(mode=0o700, parents=True)
@@ -181,6 +277,8 @@ def deploy(stream):
             restart_attempted = False
             bridge_paused = False
             bridge_ready = None
+            web_previous = None
+            web_target = None
             try:
                 # Modules first, index last; unchanged files are never replaced.
                 for name in sorted(changed, key=lambda p: (p == 'public/index.html', p.endswith('.css'), p)):
@@ -203,7 +301,24 @@ def deploy(stream):
                     bridge_paused = False
                     if isinstance(resume, dict) and 'ready' in resume:
                         bridge_ready = bool(resume.get('ready'))
+                # Next sibling: nginx connects 3002 directly (no bridge), so a
+                # migrated route has a seconds-long 502 window during its restart;
+                # native routes are unaffected. Extract → atomic switch → restart.
+                if web_changed:
+                    if not web_service_installed():
+                        raise RuntimeError('web runtime received but njuredcross-web.service is not installed')
+                    release_id = manifest['commit'][:12] + '-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+                    web_previous = WEB_CURRENT.resolve() if WEB_CURRENT.is_symlink() else None
+                    web_target = extract_web_runtime(ROOT / WEB_RUNTIME_MEMBER, release_id)
+                    switch_web_release(web_target)
+                    run('systemctl', 'restart', WEB_SERVICE)
+                    web_health()
                 health()
+                # A native-only release still verifies the sibling once it is live
+                # (current exists). Before the first web deploy current is absent,
+                # so an installed-but-not-started unit never fails a native release.
+                if not web_changed and web_service_installed() and WEB_CURRENT.is_symlink():
+                    web_health()
                 if digest(ROOT / '.env') != env_before or any(digest(ROOT / p) != value for p, value in files.items()):
                     raise RuntimeError('Post-deployment verification failed')
             except Exception as deployment_error:
@@ -223,6 +338,18 @@ def deploy(stream):
                     if bridge_paused:
                         bridge('resume')
                         bridge_paused = False
+                    if web_changed:
+                        if web_previous is not None:
+                            switch_web_release(web_previous)
+                            run('systemctl', 'restart', WEB_SERVICE)
+                            web_health()
+                        else:
+                            # First web release failed: the nginx map is still empty,
+                            # so stop the sibling and remove current.
+                            subprocess.run(('systemctl', 'stop', WEB_SERVICE), check=False, stdout=subprocess.DEVNULL)
+                            WEB_CURRENT.unlink(missing_ok=True)
+                        if web_target is not None:
+                            shutil.rmtree(web_target, ignore_errors=True)
                 except Exception as rollback_error:
                     raise RuntimeError(f'Deployment failed: {deployment_error}; rollback failed: {rollback_error}') from deployment_error
                 raise
@@ -239,6 +366,8 @@ def deploy(stream):
             # 回滚代码修不好 DNS/TLS/nginx，把「公网健康检查没过」当成「发布失败」
             # 会在出口抖动时无故回滚一个好版本。
             manifest.update({'backup': str(backup), 'deployedAt': datetime.now(timezone.utc).isoformat()})
+            if web_changed:
+                manifest['webRelease'] = str(web_target)
             pending_state = STATE / 'release.pending.json'
             pending_state.write_text(json.dumps(manifest, indent=2))
             pending_state.chmod(0o600)
@@ -256,6 +385,8 @@ def deploy(stream):
                 'verifiedFiles': len(files),
                 'restarted': restart,
                 'bridgeReady': bridge_ready,
+                'webRestarted': web_changed,
+                'webHealth': True if web_changed else None,
                 'localHealth': True,
                 'publicHealth': public_ok,
                 'backup': str(backup),

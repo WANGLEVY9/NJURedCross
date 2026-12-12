@@ -221,5 +221,124 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse((outside / 'sample.css').exists())
 
 
+def web_blob(extra=None):
+    """A minimal but contract-complete standalone runtime blob."""
+    files = {
+        'web/server.js': b'// synthetic next server',
+        'web/package.json': b'{"name":"web"}',
+        'web/.next/required-server-files.json': b'{}',
+        'web/.next/static/chunks/main.js': b'// synthetic client asset',
+    }
+    files.update(extra or {})
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode='w:gz') as tar:
+        for name, content in files.items():
+            entry = tarfile.TarInfo(name)
+            entry.size = len(content)
+            tar.addfile(entry, io.BytesIO(content))
+    return out.getvalue()
+
+
+@unittest.skipUnless(symlinks_supported(), 'platform does not allow creating symlinks')
+class WebRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        base = Path(self.temp.name)
+        self.root = base / 'app'
+        self.root.mkdir()
+        (self.root / '.env').write_text('SYNTHETIC_SECRET=unchanged')
+        self.web_root = self.root / 'web'
+        self.patches = [
+            patch.object(receiver, 'ROOT', self.root),
+            patch.object(receiver, 'BACKUPS', base / 'backups'),
+            patch.object(receiver, 'STATE', base / 'state'),
+            patch.object(receiver, 'WEB_ROOT', self.web_root),
+            patch.object(receiver, 'WEB_RELEASES', self.web_root / 'releases'),
+            patch.object(receiver, 'WEB_CURRENT', self.web_root / 'current'),
+            patch.object(receiver, 'health'),
+            patch.object(receiver, 'public_health'),
+            patch.object(receiver, 'web_health'),
+            patch.object(receiver, 'web_service_installed', return_value=True),
+            patch.object(receiver.subprocess, 'run'),
+        ]
+        for p in self.patches:
+            p.start()
+        self.addCleanup(self.temp.cleanup)
+        for p in self.patches:
+            self.addCleanup(p.stop)
+
+    def test_web_release_extracts_switches_current_and_reports(self):
+        receipt = receipt_of(lambda: receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: web_blob()})))
+        self.assertIs(receipt['webRestarted'], True)
+        self.assertIs(receipt['webHealth'], True)
+        self.assertIs(receipt['restarted'], False)  # blob alone never restarts native
+        current = receiver.WEB_CURRENT
+        self.assertTrue(current.is_symlink())
+        self.assertTrue((current / 'web/server.js').is_file())
+        self.assertTrue((current / 'web/.next/static/chunks/main.js').is_file())
+        state = json.loads((receiver.STATE / 'release.json').read_text())
+        self.assertEqual(Path(state['webRelease']).resolve(), current.resolve())
+        self.assertEqual((self.root / '.env').read_text(), 'SYNTHETIC_SECRET=unchanged')
+
+    def test_blob_change_does_not_restart_the_native_service(self):
+        receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: web_blob()}))
+        # run() passes the command as one tuple positional to subprocess.run.
+        restarts = [c.args[0] for c in receiver.subprocess.run.call_args_list
+                    if c.args and c.args[0][:2] == ('systemctl', 'restart')]
+        self.assertEqual(restarts, [('systemctl', 'restart', receiver.WEB_SERVICE)])
+
+    def test_web_runtime_without_installed_service_is_rejected(self):
+        with patch.object(receiver, 'web_service_installed', return_value=False):
+            with self.assertRaisesRegex(RuntimeError, 'njuredcross-web.service is not installed'):
+                receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: web_blob()}))
+        self.assertFalse(receiver.WEB_CURRENT.exists())
+        self.assertFalse((receiver.STATE / 'release.json').exists())
+
+    def test_unsafe_blob_members_are_rejected(self):
+        for extra in ({'/etc/passwd': b'x'}, {'web/../escape.js': b'x'}):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: web_blob(extra)}))
+            self.assertFalse(receiver.WEB_CURRENT.exists())
+
+    def test_blob_missing_standalone_entry_files_is_rejected(self):
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode='w:gz') as tar:
+            for name in ('web/server.js', 'web/.next/static/chunks/main.js'):
+                entry = tarfile.TarInfo(name)
+                entry.size = 3
+                tar.addfile(entry, io.BytesIO(b'abc'))
+        with self.assertRaisesRegex(ValueError, 'missing standalone entry files'):
+            receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: out.getvalue()}))
+
+    def test_failed_web_health_rolls_back_first_release(self):
+        with patch.object(receiver, 'web_health', side_effect=RuntimeError('next not ready')):
+            with self.assertRaisesRegex(RuntimeError, 'next not ready'):
+                receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: web_blob()}))
+        self.assertFalse(receiver.WEB_CURRENT.exists())
+        self.assertFalse((receiver.STATE / 'release.json').exists())
+        self.assertEqual(list((self.web_root / 'releases').glob('*')), [])
+
+    def test_failed_web_health_restores_previous_release(self):
+        receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: web_blob()}))
+        previous = receiver.WEB_CURRENT.resolve()
+        state = (receiver.STATE / 'release.json').read_bytes()
+        with patch.object(receiver, 'web_health', side_effect=RuntimeError('bad next release')):
+            with self.assertRaisesRegex(RuntimeError, 'bad next release'):
+                receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: web_blob({'web/server.js': b'// changed'})}))
+        self.assertEqual(receiver.WEB_CURRENT.resolve(), previous)
+        self.assertEqual((receiver.STATE / 'release.json').read_bytes(), state)
+
+    def test_native_only_release_verifies_live_sibling(self):
+        receiver.deploy(archive({receiver.WEB_RUNTIME_MEMBER: web_blob()}))
+        with patch.object(receiver, 'web_health') as check:
+            receiver.deploy(archive({'public/a.css': b'native'}))
+        check.assert_called_once()
+
+    def test_native_only_release_before_first_web_deploy_skips_sibling_health(self):
+        with patch.object(receiver, 'web_health') as check:
+            receiver.deploy(archive({'public/a.css': b'native'}))
+        check.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()
