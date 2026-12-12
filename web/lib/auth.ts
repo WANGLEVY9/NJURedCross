@@ -27,13 +27,20 @@ export interface RegistrationConfig {
   message: string;
 }
 
+/**
+ * The server runs this through `staffDeclaration` (lib/identity/api.js:331), which
+ * accepts only these three strings; anything else collapses to '未确认' and a
+ * staff-domain signup is then rejected with `staff_confirmation_required`.
+ */
+export type StaffAnswer = '是' | '否' | '未确认';
+
 export interface RegisterBody {
   emailDomain: string;
   password: string;
   realName: string;
   studentId: string;
   notificationEmail?: string;
-  staffDeclared?: boolean;
+  staffDeclared?: StaffAnswer;
 }
 
 export interface AccountPayload {
@@ -117,7 +124,11 @@ function announceProfileUpdate(): void {
 }
 
 // A different account must never read the previous account's cached profile.
-let identity = '';
+// Seeded from the live session: Next evaluates this module lazily, so the first
+// notification it receives may be the session that was already established
+// before it loaded. Starting from '' would read that as an account switch and
+// invalidate an in-flight profile read.
+let identity = getSessionState().user?.username ?? '';
 onSessionChange((session) => {
   const next = session.user?.username ?? '';
   if (next === identity) return;

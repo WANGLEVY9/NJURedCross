@@ -213,7 +213,12 @@ export const SelectMenu = forwardRef<HTMLSelectElement, SelectMenuProps>(functio
         required={required}
         disabled={disabled}
         value={current}
-        onChange={onChange}
+        onChange={(event) => {
+          // The select is always controlled by `current`, so it needs a handler even
+          // when the call site is uncontrolled and passes no onChange.
+          setCurrent(event.target.value);
+          onChange?.(event);
+        }}
         onInvalid={(event) => {
           event.preventDefault();
           setValidityInvalid(true);

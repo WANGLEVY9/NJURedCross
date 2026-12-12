@@ -1446,3 +1446,139 @@ wave5 首轮唯一失败是 `super:leave-attention` 缺 `.activity-pending-tasks
 写断言前必须先读三样东西：**哪个组件发射哪个类**、**哪个 URL 参数驱动哪个分支**、
 **该分支在本地 fixture 集里是否可达**。跳过任一步就会把「应用正确」读成「应用有缺陷」。
 凡是新增期望，先用一次 per-target 计数 dump 取证，再写进探针。
+
+### 11.52 一个 CSS 块注释里的 `*/` 让整站 500；新增全局 parse 门
+
+**① 症状与根因。** 所有路由（含 `/console/login`）返回 500，dev 日志反复同一条
+`CssSyntaxError: 5:28: Missing opening (`。源头是 `console-agent-editors.css:5` 的注释文本
+`Structure (stack-*/row-*) and type roles (t-*) …`：`stack-*/` 里的 `*/` **提前关闭了块注释**，
+剩下的 `row-*)` 变成真 CSS。列号 28 与 `row-*)` 的位置精确吻合。
+修法：注释里写 `stack-N/row-N`，不要写 glob 形式的 `stack-*/row-*`。
+
+**② 为什么一个切片能打死全站。** `globals.css` 用 `@import` 串起 43 张 sheet，
+是**单点故障面**：任何一张语法错误都会让整份 bundle 编译失败，与路由无关。
+⇒ 切片交付后必须跑一次全局 parse 门，而不是只跑本域 lint。
+
+**③ 新增廉价全局门 `/tmp/css-parse-sweep.mjs`。** 遍历 `web/app` 与 `web/components` 下所有 `.css`
+（跳过 `node_modules`/`.next*`/`out`），用 web 自己的 `postcss.parse` 逐张解析，
+打印 `PARSE files=N errors=M`，并带 `if (files.length < 40) throw` 的自证下限
+（防第八类错误「探针读到 0 个文件却报全绿」）。实测 **45 files / 0 errors**。
+
+**④ Turbopack 缓存 PostCSS 失败，HMR 不恢复。** 修好源文件后 dev **仍返 500**，
+日志继续重复同一条 `CssSyntaxError`（同 §11.28）。**必须重启 dev 进程**。
+纪律：重启前先跑 parse sweep + 把在途切片的 `@import` 一次接好，避免二次重启
+（§11.35：fan-out 在途时不要重启 dev）。
+
+### 11.53 `/console/login` 端到端验收 60/60；第十至十三次「探针期望写错」
+
+**① 结果。** `PROBE cases=60 pass=60 fail=0`、`PROBE_EXIT=0`，
+0 应用控制台错误 / 0 应用 CSP 违规 / 0 media 失败。覆盖：匿名渲染与几何、空值校验、
+成员账号分流到 `/me`（handoff flash）、admin 带 `?next` 落 `/console/events`、
+外部 `next` 被拒落 `/console/overview`、已登录守卫离开 login、匿名 console gate 跳 login 带 next、
+主题抽屉（5 主题 / 切换改 accent / 完成关闭）、mobile 390×844 全套几何。
+截图 `/tmp/authlogin-desktop.png`、`/tmp/authlogin-theme.png`、`/tmp/authlogin-mobile.png`。
+
+**② 四条 false red，全部是期望写错或环境缺件，应用零缺陷。**
+
+| 期望 | 实测 | 取证 | 结论 |
+| --- | --- | --- | --- |
+| `.auth-back .ico` = 15px | 13px | `auth-bits.tsx:127` 与 `console-login-view.tsx:228` 都写 `className="ico ico--sm"` | 13px 正确；改断言为「带 `ico--sm`」+「13px」两条 |
+| `--fs-body` === `'0.875rem'` | `'.875rem'` | CSSOM 序列化省略前导 0 | 改 `parseFloat(...) === 0.875` |
+| 主题 radio = 5 | 7 | `theme-picker.tsx:55-69`：console surface 额外渲染「信息密度」Segmented（2 个 radio） | scope 到 `[aria-label="界面主题"]` |
+| 三处 `Failed to load resource: 500` | asset 代理失败 | dev 日志 `Failed to proxy …3122/assets/… ECONNREFUSED` | **3122 静态服务没启动**，非应用缺陷 |
+
+**③ 补齐本地三件套。** `next.config.ts:63-69` 的 dev 双源代理要求
+`NATIVE_ORIGIN`（合成 API）与 `NATIVE_ASSET_ORIGIN`（**纯静态**服务）分别可达。
+注释明写 assets 不能指向合成后端，否则会「合成生产缺失的托管影像、掩盖真实 fallback 链」。
+新增 `/tmp/static-assets-3122.mjs`：root = worktree `public/`，含路径穿越守卫
+（`resolve` + `startsWith(ROOT + sep)`）、目录返 404、MIME 表、`cache-control: no-store`。
+启动后 probe 的 asset 500 全部消失。
+
+**④ 探针骨架新增两条硬约束。** preflight 除 `waitFor()` 外，对静态服务做 **200 硬校验**
+（`status !== 200` 直接 throw，不接受「起来了但返 404」）；
+`/assets/*` 的 `Failed to load resource` 单列 `media` 桶并单独报告
+（生产托管影像确实缺失，属 Owner 待决项）——既不算应用缺陷，也不静默丢弃。
+
+**⑤ 第六次「后台通知 exit code 不可信」。** 命令写成 `cmd > log 2>&1; echo EXIT=$? >> log; tail …`
+时 shell 的最终命令是 `tail`，通知报 exit 0 而真实 `PROBE_EXIT=1`。
+**一律读日志里的 marker，不看通知的 exit code。**
+
+### 11.54 fixture 后端跑错检出：`/api/auth/account` 的 404 是我自己造出来的
+
+**① 症状。** 为 `/me` 验收探接口，`/api/auth/account` 返 404
+`{"ok":false,"message":"合成界面测试不提供此接口"}`，一度记成「fixture 覆盖缺口」。
+
+**② 取证推翻。** worktree `scripts/preview-workflow.mjs:404` **无条件**处理该路径
+（未登录 401、非 GET/PATCH 405、否则 200 带完整 profile）。
+但 `ps -o command= -p <pid>` 显示进程命令是 `node scripts/preview-workflow.mjs`，
+而 **Bash 每次调用后 cwd 重置到主检出** ⇒ 启动命令没有 `cd` 到 worktree，
+跑的是**主检出的 428 行版本**，其中该路径在 `:351` 被 `specialPreviewEnabled` 门控。
+两份脚本行数 428 vs 507，fixture 面差异很大。
+
+**③ 修法与教训。** 停掉旧进程，从 worktree 启动
+`PORT=3121 PREVIEW_START_SIGNED_OUT=1 PREVIEW_CONSOLE_PHASE4C=1 PREVIEW_SPECIAL_ACTIVITIES=1 node scripts/preview-workflow.mjs`。
+重启后 `/api/auth/account` **200**，返回 `realName:'合成测试同学'`、`emailVerified:true` 等完整字段。
+⇒ **凡「fixture 不提供此接口」的结论，先确认后端进程跑的是哪一份脚本**
+（`ps -o command=` + 比对两份文件行数 / grep 该路径）。
+此前记录的若干「fixture 缺口」需要按这条重新核验，不能直接当作覆盖上限报给 Owner。
+
+**④ 仍然为真的缺口。** `/api/public/media` 在**两份**脚本里都没有 handler
+（全 `scripts/*.mjs` 只有 `smoke-v3-media.mjs` 这个针对真实后端的 smoke 测试引用它）
+⇒ `/photos` 的影像库在本地只能验错误态，不能验有照片的库。
+探针把它单列 `fixture` 桶并断言「错误态确实出现 + 有重新加载按钮」，
+既证明错误处理正确，也不把缺件伪装成通过。
+
+## 11.55 `/me` + `/photos` 端到端 85/85：两个真缺陷都在**冻结层**，不在切片里
+
+修好后 `/tmp/me-photos-probe.mjs` 85/85（`PROBE_EXIT=0`），
+`/console/login` 邻域门 60/60 无回归。两个缺陷都由**主代理拥有的共享文件**引起，
+切片本身是对的——这条值得记住：页面报错不等于页面有错。
+
+**① `lib/auth.ts` 的 `identity` 初值把「模块晚加载」误判成「换账号」。**
+症状：`/api/auth/account` 明明 200 且 profile 完整，面板却渲染
+「个人资料暂不可用 / 登录状态已变更，请重新打开个人中心。」，`.pf-form` 计数 0。
+取证：在唯一抛出点（`auth.ts:153` 的 version 守卫）临时打点，拿到
+`{"version":0,"profileVersion":1,...}`——请求发起时 version 是 0，回来时已是 1。
+再在 `onSessionChange` 里打点：**整轮只触发一次**，而网络里有三次
+`/api/auth/session`。⇒ 前两次 `setSession` 发生时 `auth.ts` 还没被求值，
+监听器注册晚了；它第一次看到会话时 `identity` 仍是初值 `''`，
+于是把「早已存在的会话」当成账号切换，`clearProfileCache()` 把 version 顶到 1，
+正在飞的 profile 请求被判为过期。
+原生不会这样：原生 boot 时所有模块同步求值，会话刷新一定在监听注册之后。
+**Next 的代码分割让模块求值顺序不再保证**，这是迁移引入的真分歧。
+修法一行：`let identity = getSessionState().user?.username ?? '';`
+——从当前会话取种子，保留「不同账号不得读到上一个账号缓存」的真实不变量。
+
+**② `components/ui/select-menu.tsx` 的原生 `<select>` 恒受控但 handler 可选。**
+症状：控制台两条 `You provided a 'value' prop to a form field without an 'onChange' handler`。
+定位过程走了两条弯路，都值得记：先怀疑 `ReadonlyField`（名字像、数量也刚好 2），
+读源码发现它渲染的是 `<span>`，根本没有 input——**名字和相关性都不是证据**；
+再想抓 React 组件栈，但 React 把 warning 放进 scheduler 回调里延迟打印，
+`new Error().stack` 只有 `MessagePort.performWorkUntilDeadline`，没有组件信息。
+真正定位靠**读 DOM 上的 React props**：遍历所有 input/textarea/select，
+取 `__reactProps$*` 键，筛 `value != null && typeof onChange !== 'function' && !readOnly && type !== 'hidden'`，
+一次命中 `select.select-menu__native[name=certificate]`。
+根因：`SelectMenu` 自己维护 `current` 并恒写 `value={current}`，
+却只把调用方可选的 `onChange` 透传；调用方走非受控用法时就触发 warning。
+修法：原生 select 上永远给 handler，同步 `current` 后再转发调用方的 handler
+（与 `choose()` 既有行为一致，不新增受控语义）。
+
+**③ 第十四次「探针期望写错」：把 fixture 驱动的分支当缺陷。**
+`upload controls mounted` 断言 `.dropzone` 存在，实测 0。
+读 `upload-controls.tsx:114` 才发现 dropzone 由 `storageConfigured` 门控，
+合成后端没有 media 配置 ⇒ 走的是诚实分支
+`<Notice tone="info">云盘存储尚未配置，照片直传暂未开放。</Notice>`。
+改成断言 `.photos-controls` + 两个 Field + 该 Notice + `.dropzone` 计数 0，
+并在注释里写明「断言 dropzone 等于断言后端不存在的 fixture」。
+
+**④ fixture 404 必须显式白名单分桶，不能笼统压制。**
+`/me` 的参与记录/技能/温暖连接三个 tab 依赖的端点在 worktree 脚本里确实没有 handler。
+先实测确认 `msg.location().url` **就是失败资源的 URL**（不是页面 URL），
+再用一条只覆盖已 curl 核实过的端点的正则 `FIXTURE_ABSENT`，
+把 response 与 console 两侧都归到 `fixture` 桶；名单之外一律仍算应用缺陷。
+这样 96 条 fixture 缺口既不被伪装成通过，也不掩盖真错误。
+
+**⑤ 探针防崩。** 首跑因 `locator.inputValue` 等不到元素抛未捕获 TimeoutError，
+③—⑦ 节全部没跑、覆盖率断言也没执行——**单点崩溃会吞掉其余覆盖，看起来像「只失败了两条」**。
+现在所有可能缺元素的读取走 `text/attr/value` 三个带 5s 超时 + `.catch` 的助手，
+缺元素只让它自己那条断言失败。
