@@ -1,0 +1,263 @@
+/* Console data centre (/console/data): the SeaTable master/detail split, the
+   field dictionary and the raw-write unlock bar.
+
+   Owned by the console-data implementer; the `@import` in globals.css is added
+   by the integrator. Geometry is ported from public/styles/admin.css:417-459
+   (split, listrow, detailpad), :526-555 (unlock bar, fieldgrid) and the
+   1240px / 960px blocks at :625-647, :729-739, :765-776. Every value is a theme
+   token, so all five console palettes and both densities work without a single
+   hardcoded colour.
+
+   Deliberately unlayered: these are page-local surfaces. The shared geometry
+   (`.ops-module`, `.wsregion*`, `.stack-*`, `.row-*`, `.t-*`) is reused, never
+   redeclared, and the frozen primitives keep their own focus/overlay/table
+   behaviour. */
+
+/* ---- Master/detail split (admin.css:417-435) ----------------------------- */
+
+.dc-split-wrap {
+  overflow: hidden;
+  height: clamp(520px, 68vh, 860px);
+}
+
+/* Panel(flush) renders exactly one body wrapper; it has to fill the frame. */
+.dc-split-wrap > div {
+  height: 100%;
+  min-height: 0;
+}
+
+.dc-split {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.dc-split__master {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+
+.dc-split__list {
+  overflow: auto;
+  min-height: 0;
+}
+
+.dc-split__detail {
+  overflow: auto;
+  min-height: 0;
+}
+
+.dc-detailpad {
+  padding: var(--s6);
+}
+
+/* ---- Master head: toolbar + input-group (components.css:448-450, 823-833) - */
+
+.dc-master-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+
+.dc-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(280px, 46vw);
+  min-width: 0;
+}
+
+/* ---- Table list row (admin.css:437-459) ---------------------------------- */
+
+.dc-listrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s3);
+  align-items: center;
+  width: 100%;
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  transition: background-color var(--dur-instant) linear;
+}
+
+.dc-listrow:hover {
+  background: var(--surface-raised);
+}
+
+.dc-listrow[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.dc-listrow[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* The list scrolls, so the shared 3px focus ring is drawn inside the row. */
+.dc-listrow:focus-visible {
+  outline-offset: -3px;
+}
+
+.dc-listrow__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* ---- Raw-write unlock bar (admin.css:526-532) ---------------------------- */
+
+.dc-unlock-bar {
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.dc-unlock-bar__icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* The frozen Switch carries the label, so it takes the native text block's
+   place in the row and grows instead of the removed `.spacer`. */
+.dc-unlock-bar__switch {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---- Field dictionary (admin.css:535-555) -------------------------------- */
+
+.dc-fieldgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.dc-fieldgrid__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.dc-fieldgrid__item:hover {
+  background: var(--surface-raised);
+}
+
+.dc-fieldgrid__item[data-sensitive='true'] {
+  background: var(--warning-soft);
+}
+
+/* ---- copyableCode (primitives.js:872-896) -------------------------------- */
+
+.dc-copy {
+  border-radius: var(--r-sm);
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.dc-copy:hover {
+  background: var(--surface-muted);
+}
+
+/* ---- Row preview --------------------------------------------------------- */
+
+/* Native floors the console grid at 640px (admin.css:725); eight SeaTable
+   columns need the same room, and `.table-wrap` owns the horizontal scroll. */
+.dc-rows [data-slot='table'] {
+  min-width: 640px;
+}
+
+/* ---- Shell breakpoints: 1240px (inspector) and 960px (mobile) ------------- */
+
+@media (max-width: 1240px) {
+  .dc-split-wrap {
+    height: auto;
+    overflow: visible;
+  }
+
+  .dc-split-wrap > div {
+    height: auto;
+  }
+
+  .dc-split {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .dc-split__master {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dc-split__list {
+    max-height: 240px;
+  }
+
+  .dc-split__detail {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 960px) {
+  .dc-detailpad {
+    padding: var(--s5) var(--s4);
+  }
+
+  .dc-split__master {
+    max-height: none;
+  }
+
+  .dc-search {
+    width: 100%;
+  }
+
+  .dc-fieldgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-listrow,
+  .dc-fieldgrid__item,
+  .dc-copy {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .dc-split__master,
+  .dc-master-head,
+  .dc-listrow,
+  .dc-unlock-bar,
+  .dc-fieldgrid {
+    border-color: CanvasText;
+  }
+
+  .dc-listrow[aria-selected='true']::after {
+    background: Highlight;
+  }
+
+  .dc-fieldgrid__item[data-sensitive='true'] {
+    border: 1px solid CanvasText;
+  }
+}

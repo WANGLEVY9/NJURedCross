@@ -10,34 +10,12 @@
  * flag in native (core/api.js:214-218); only the notification projection turns it
  * into `?fresh=1`, so no other path here invents a query parameter.
  *
- * The 12s read deadline mirrors native `timedRead` (core/api.js:179-201): a
- * stalled read is reported as `timeout` by telemetry and surfaced with native's
- * 408 read-timeout vocabulary instead of a generic offline failure.
+ * GETs carry native's read budget inside `lib/api.request` itself — 12s outer,
+ * 6s inactivity, one retry on a transient failure — so no read here needs a
+ * deadline of its own.
  */
-import { ApiError, request } from '@/lib/api';
+import { request } from '@/lib/api';
 import { readNotifications, type TodoPayload } from '../todos';
-
-const READ_DEADLINE_MS = 12_000;
-
-/**
- * Native `timedRead` (core/api.js:179-201) turns its 12s budget into
- * `ApiError('数据加载超时，请重试。', { status: 408, code: 'read_timeout' })`.
- * `AbortSignal.timeout` rejects with a TimeoutError DOMException, which the
- * shared boundary would otherwise report as an offline failure, so the deadline
- * is mapped to the same vocabulary here. Telemetry still records `timeout`
- * because lib/api inspects the signal reason before this catch runs.
- */
-async function read<T>(path: string): Promise<T> {
-  const signal = AbortSignal.timeout(READ_DEADLINE_MS);
-  try {
-    return await request<T>(path, { signal });
-  } catch (error) {
-    if (signal.aborted && (signal.reason as Error | undefined)?.name === 'TimeoutError') {
-      throw new ApiError('数据加载超时，请重试。', { status: 408, path, code: 'read_timeout' });
-    }
-    throw error;
-  }
-}
 
 /** overview.js:33-37 — the shared notification projection, never a bare request. */
 export function readOverviewTodos({ fresh }: { fresh: boolean }): Promise<TodoPayload> {
@@ -63,7 +41,7 @@ export interface ActivityOverviewResult {
 export type ActivityOverviewPayload = ActivityOverviewResult & { result?: ActivityOverviewResult };
 
 export function readActivityOverview(): Promise<ActivityOverviewPayload> {
-  return read<ActivityOverviewPayload>('/api/volunteer/workflow/overview-activity');
+  return request<ActivityOverviewPayload>('/api/volunteer/workflow/overview-activity');
 }
 
 /* ---- Inventory (overview.js:166-199) ------------------------------------ */
@@ -94,7 +72,7 @@ export interface MaterialsOverviewPayload {
 }
 
 export function readMaterialsOverview(): Promise<MaterialsOverviewPayload> {
-  return read<MaterialsOverviewPayload>('/api/materials/overview');
+  return request<MaterialsOverviewPayload>('/api/materials/overview');
 }
 
 /* ---- Audit -------------------------------------------------------------- */
@@ -133,7 +111,7 @@ export interface AuditLogsPayload {
 
 /** overview.js:206 uses 8 entries, settings.js:52 uses 120. */
 export function readRecentAudit(limit: number): Promise<AuditRecentPayload> {
-  return read<AuditRecentPayload>(`/api/audit/recent?limit=${encodeURIComponent(limit)}`);
+  return request<AuditRecentPayload>(`/api/audit/recent?limit=${encodeURIComponent(limit)}`);
 }
 
 export interface AuditLogQuery {
@@ -153,7 +131,7 @@ export function readAuditLogs(query: AuditLogQuery): Promise<AuditLogsPayload> {
   if (query.actor?.trim()) params.set('actor', query.actor.trim());
   if (query.board) params.set('board', query.board);
   if (query.result) params.set('result', query.result);
-  return read<AuditLogsPayload>(`/api/audit/logs?${params.toString()}`);
+  return request<AuditLogsPayload>(`/api/audit/logs?${params.toString()}`);
 }
 
 /* ---- System status (settings.js:38-45) ---------------------------------- */
@@ -165,7 +143,7 @@ export interface HealthPayload {
 }
 
 export function readHealth(): Promise<HealthPayload> {
-  return read<HealthPayload>('/api/health');
+  return request<HealthPayload>('/api/health');
 }
 
 /* ---- Privileged activity tools (admin.js:133-140) ----------------------- */
@@ -178,5 +156,5 @@ export interface ManagementToolsPayload {
 }
 
 export function readManagementTools(): Promise<ManagementToolsPayload> {
-  return read<ManagementToolsPayload>('/api/volunteer/workflow/management-tools');
+  return request<ManagementToolsPayload>('/api/volunteer/workflow/management-tools');
 }

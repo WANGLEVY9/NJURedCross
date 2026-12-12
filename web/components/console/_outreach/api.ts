@@ -18,7 +18,7 @@
  * without the level/trail desynchronises the board from the review chain
  * (server.js:6723-6726).
  */
-import { ApiError, request, requestBlob, type BlobPayload, type RequestOptions } from '@/lib/api';
+import { ApiError, request, requestBlob, type BlobPayload } from '@/lib/api';
 import { fileRuleFor, uploadTimeoutFor } from '@njuredcross/shared/upload-limits';
 import type {
   AssigneePayload,
@@ -49,27 +49,6 @@ import type {
   TaskPublishPayload,
   WriteResult,
 } from './model';
-
-/** Native `timedRead` budget (core/api.js:179-201), same as _ops/ops-api.ts:20. */
-const READ_DEADLINE_MS = 12_000;
-
-/**
- * `AbortSignal.timeout` rejects with a TimeoutError DOMException, which the
- * shared boundary would otherwise report as an offline failure. Map it to the
- * native 408 read-timeout vocabulary; telemetry still records `timeout`
- * because lib/api inspects the signal reason before this catch runs.
- */
-async function read<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const signal = options.signal ?? AbortSignal.timeout(READ_DEADLINE_MS);
-  try {
-    return await request<T>(path, { ...options, signal });
-  } catch (error) {
-    if (signal.aborted && (signal.reason as Error | undefined)?.name === 'TimeoutError') {
-      throw new ApiError('数据加载超时，请重试。', { status: 408, path, code: 'read_timeout' });
-    }
-    throw error;
-  }
-}
 
 async function write<T>(path: string, body: unknown, method = 'POST'): Promise<T> {
   return request<T>(path, { method, body });
@@ -156,29 +135,29 @@ export const outreachApi = {
    * ruling as `_ops/ops-api.ts:12-14`.
    */
   overview(_options: { fresh?: boolean } = {}): Promise<OutreachOverview> {
-    return read<OutreachOverview>('/api/outreach/overview');
+    return request<OutreachOverview>('/api/outreach/overview');
   },
   schemaPreview(): Promise<SchemaPreviewPayload> {
-    return read<SchemaPreviewPayload>('/api/outreach/schema-preview');
+    return request<SchemaPreviewPayload>('/api/outreach/schema-preview');
   },
   publicSubmissions(): Promise<PublicSubmissionsPayload> {
-    return read<PublicSubmissionsPayload>('/api/outreach/public-submissions');
+    return request<PublicSubmissionsPayload>('/api/outreach/public-submissions');
   },
   submissionAttachments(id: string): Promise<SubmissionAttachmentsPayload> {
-    return read<SubmissionAttachmentsPayload>(`/api/outreach/public-submissions/${encodeURIComponent(id)}/attachments`);
+    return request<SubmissionAttachmentsPayload>(`/api/outreach/public-submissions/${encodeURIComponent(id)}/attachments`);
   },
   assignees(category = ''): Promise<AssigneePayload> {
     const query = category ? `?category=${encodeURIComponent(category)}` : '';
-    return read<AssigneePayload>(`/api/outreach/assignees${query}`);
+    return request<AssigneePayload>(`/api/outreach/assignees${query}`);
   },
   checklist(): Promise<ChecklistPayload> {
-    return read<ChecklistPayload>('/api/outreach/checklist');
+    return request<ChecklistPayload>('/api/outreach/checklist');
   },
   members(query: string): Promise<MembersPayload> {
-    return read<MembersPayload>(`/api/outreach/members?q=${encodeURIComponent(String(query || '').trim())}`);
+    return request<MembersPayload>(`/api/outreach/members?q=${encodeURIComponent(String(query || '').trim())}`);
   },
   reviewChain(contentId: string): Promise<{ ok: boolean; chain: ReviewChainView }> {
-    return read<{ ok: boolean; chain: ReviewChainView }>(`/api/outreach/reviews/${encodeURIComponent(contentId)}/chain`);
+    return request<{ ok: boolean; chain: ReviewChainView }>(`/api/outreach/reviews/${encodeURIComponent(contentId)}/chain`);
   },
   reviewStep(contentId: string, body: ReviewStepPayload): Promise<ReviewStepResult> {
     return write<ReviewStepResult>(`/api/outreach/reviews/${encodeURIComponent(contentId)}/step`, body);
@@ -207,7 +186,7 @@ export const taskQueueApi = {
     return write<WriteResult>('/api/console/tasks', body);
   },
   claims(): Promise<ClaimsPayload> {
-    return read<ClaimsPayload>('/api/console/tasks/claims');
+    return request<ClaimsPayload>('/api/console/tasks/claims');
   },
   reviewClaim(claimId: string, body: { decision: 'approve' | 'reject'; note: string }): Promise<WriteResult> {
     return write<WriteResult>(`/api/console/tasks/claims/${encodeURIComponent(claimId)}/review`, body);
@@ -216,7 +195,7 @@ export const taskQueueApi = {
 
 export const skillQueueApi = {
   queue(): Promise<SkillsPayload> {
-    return read<SkillsPayload>('/api/console/skills');
+    return request<SkillsPayload>('/api/console/skills');
   },
   review(skillId: string, body: { decision: 'approve'; level: number } | { decision: 'reject'; note: string }): Promise<WriteResult> {
     return write<WriteResult>(`/api/console/skills/${encodeURIComponent(skillId)}/review`, body);
@@ -229,13 +208,13 @@ export const skillQueueApi = {
 
 export const mediaApi = {
   picksQueue(): Promise<MediaPicksPayload> {
-    return read<MediaPicksPayload>('/api/console/media/picks');
+    return request<MediaPicksPayload>('/api/console/media/picks');
   },
   pickConfirm(ids: string[]): Promise<MediaConfirmResult> {
     return write<MediaConfirmResult>('/api/console/media/picks/confirm', { ids });
   },
   deleteQueue(): Promise<MediaDeletesPayload> {
-    return read<MediaDeletesPayload>('/api/console/media/deletes');
+    return request<MediaDeletesPayload>('/api/console/media/deletes');
   },
   /**
    * api.js:614 — `POST /api/console/media/:id/delete-review`.
@@ -246,7 +225,7 @@ export const mediaApi = {
     return write<WriteResult>(`/api/console/media/${encodeURIComponent(photoId)}/delete-review`, { decision });
   },
   originalLink(photoId: string): Promise<MediaLinkPayload> {
-    return read<MediaLinkPayload>(`/api/console/media/${encodeURIComponent(photoId)}/link`);
+    return request<MediaLinkPayload>(`/api/console/media/${encodeURIComponent(photoId)}/link`);
   },
   /** D9: the raw proxy goes through requestBlob, never a bare fetch. */
   raw(photoId: string): Promise<BlobPayload> {
@@ -277,7 +256,7 @@ export function showcaseUploadDeadline(bytes: number): number {
 
 export const showcaseApi = {
   items(): Promise<ShowcaseListPayload> {
-    return read<ShowcaseListPayload>('/api/console/showcase/items');
+    return request<ShowcaseListPayload>('/api/console/showcase/items');
   },
   extract(body: { links: string[]; category: string; withBodyImages: boolean }): Promise<ShowcaseImportResult> {
     return partial(() => write<ShowcaseImportResult>('/api/console/showcase/extract', body));

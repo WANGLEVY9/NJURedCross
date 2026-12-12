@@ -162,7 +162,8 @@ export function ConsoleAccount({ onOpenPalette }: { onOpenPalette: () => void })
     try {
       await logoutAccount();
       notify({ tone: 'success', title: '已退出登录' });
-      // /console/login is not migrated: full document load, never router.push.
+      // Full document load even though the route migrated: it discards every
+      // module-level client cache (session, warmed prefetches) in one step.
       leaveTo('/console/login');
     } catch (cause) {
       notify({ tone: 'error', title: '退出失败', message: (cause as Error)?.message || '请稍后重试。' });

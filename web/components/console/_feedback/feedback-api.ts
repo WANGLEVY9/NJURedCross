@@ -3,15 +3,13 @@
 /**
  * 问题反馈 reads and writes — `feedback.js:181-182, 231-232, 258`.
  *
- * `request()` owns the single `api` timing record, the trace id and the CSRF
- * retry; nothing here wraps it in another `timeBrowserPhase(..., 'api')`.
- * The 12s read deadline mirrors native `timedRead` (core/api.js:179-201), which
- * every plain GET goes through. The PATCH is a write and native sends it through
- * `performRequest` with no deadline, so it gets none here either.
+ * `request()` owns the single `api` timing record, the trace id, the CSRF retry
+ * and the GET read budget; nothing here wraps it in another
+ * `timeBrowserPhase(..., 'api')` or adds a deadline. The PATCH is a write and
+ * native sends it through `performRequest` with no deadline, so it gets none here
+ * either.
  */
-import { ApiError, request } from '@/lib/api';
-
-const READ_DEADLINE_MS = 12_000;
+import { request } from '@/lib/api';
 
 export const FEEDBACK_ROUTE = '/console/feedback';
 
@@ -69,16 +67,8 @@ export interface FeedbackPatchResult {
 
 export type FeedbackResolution = FeedbackPatchResult['item'];
 
-export async function readFeedback(): Promise<FeedbackPayload> {
-  const signal = AbortSignal.timeout(READ_DEADLINE_MS);
-  try {
-    return await request<FeedbackPayload>('/api/console/feedback', { signal });
-  } catch (error) {
-    if (signal.aborted && (signal.reason as Error | undefined)?.name === 'TimeoutError') {
-      throw new ApiError('数据加载超时，请重试。', { status: 408, path: '/api/console/feedback', code: 'read_timeout' });
-    }
-    throw error;
-  }
+export function readFeedback(): Promise<FeedbackPayload> {
+  return request<FeedbackPayload>('/api/console/feedback');
 }
 
 export function patchFeedback(id: string, body: { resolved: boolean; solution?: string }): Promise<FeedbackPatchResult> {

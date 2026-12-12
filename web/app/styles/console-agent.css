@@ -1,0 +1,260 @@
+/* AI 助手任务 (/console/agent) — port of the 工作助手 block in public/styles/admin.css
+   (lines 1719-2155).
+
+   Owned by the agent-core slice. The import in globals.css is added by the main
+   agent. Container padding comes from the shell's `.wspad`; the frozen Button /
+   Field primitives keep their own geometry and type scale, so native's page-wide
+   `.btn` / `.input` / `.field__label` overrides are deliberately not reproduced.
+
+   Every colour is a theme token, so all five console palettes work. Radii map to
+   the available scale (native 18px → --r-xl, 16px → --r-lg); there is no 18/16px
+   token. */
+
+.agent-page {
+  min-width: 0;
+}
+
+.agent-page > *,
+.agent-page [data-slot='field'],
+.agent-page [data-slot='field'] > * {
+  min-width: 0;
+}
+
+.agent-card {
+  padding: var(--s6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+
+.agent-card .t-h2 {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.agent-card .t-title,
+.agent-card > strong {
+  line-height: 1.6;
+}
+
+.agent-card p {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.agent-card li {
+  font-size: var(--fs-secondary);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.agent-card ol {
+  margin: 0;
+  padding-left: var(--s6);
+}
+
+.agent-page textarea[data-slot='field-control'] {
+  min-height: 104px;
+  resize: vertical;
+}
+
+.agent-page [name='agent-brief'] {
+  min-height: 144px;
+}
+
+.agent-feedback:empty {
+  display: none;
+}
+
+.agent-mode-note {
+  gap: var(--s2);
+  padding: 18px var(--s6);
+  background: color-mix(in srgb, var(--accent-soft) 25%, var(--surface));
+}
+
+/* ---- Disclosures and history rows ---------------------------------------- */
+
+.agent-history {
+  padding: 18px var(--s1);
+  border-top: 1px solid var(--border);
+}
+
+.agent-history summary {
+  cursor: pointer;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.agent-history[open] > div {
+  margin-top: var(--s4);
+}
+
+.agent-history p {
+  white-space: pre-wrap;
+}
+
+/* ---- Confirmation grid ---------------------------------------------------- */
+
+.agent-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s6);
+}
+
+.agent-config-grid > [data-slot='field'] {
+  min-width: 0;
+}
+
+/* ---- Candidate / revision panels ------------------------------------------ */
+
+.agent-candidate-content {
+  max-height: 360px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-right: var(--s3);
+}
+
+.agent-candidate-content p,
+.agent-candidate-change p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-candidate-change {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.agent-revision-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px var(--s5);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.agent-revision-fields legend {
+  margin-bottom: var(--s4);
+}
+
+/* ---- Conversation --------------------------------------------------------- */
+
+.agent-conversation__messages {
+  max-height: 420px;
+  overflow-y: auto;
+  padding: var(--s1) var(--s2) var(--s1) 0;
+  scrollbar-gutter: stable;
+}
+
+.agent-conversation__message {
+  max-width: 90%;
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.agent-conversation__message--user {
+  margin-left: auto;
+  background: var(--surface);
+}
+
+.agent-conversation__message--assistant {
+  margin-right: auto;
+}
+
+.agent-conversation__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+  line-height: 1.9;
+}
+
+.agent-understanding,
+.agent-conversation__result {
+  padding: var(--s6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+}
+
+.agent-understanding > .t-h2 {
+  color: var(--accent);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+  line-height: 1.5;
+}
+
+.agent-conversation__result > .t-h2 {
+  color: var(--text-primary);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-semibold);
+  line-height: 1.45;
+}
+
+.agent-understanding details > .agent-config-grid {
+  margin-top: var(--s5);
+}
+
+.agent-conversation__draft {
+  display: grid;
+  grid-template-columns: minmax(100px, 160px) minmax(0, 1fr);
+  gap: 14px var(--s6);
+}
+
+.agent-conversation__draft dd {
+  margin: 0;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .agent-card {
+    padding: var(--s5);
+    border-radius: var(--r-lg);
+  }
+
+  .agent-mode-note {
+    padding: var(--s4) var(--s5);
+  }
+
+  .agent-config-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s5);
+  }
+
+  .agent-card .row-wrap {
+    gap: var(--s3);
+  }
+}
+
+@media (max-width: 720px) {
+  .agent-conversation__message {
+    max-width: 100%;
+    padding: 14px;
+  }
+
+  .agent-understanding,
+  .agent-conversation__result {
+    padding: var(--s4);
+  }
+
+  .agent-conversation__draft {
+    grid-template-columns: 1fr;
+    gap: var(--s2);
+  }
+
+  .agent-conversation__draft dd {
+    margin-bottom: var(--s3);
+  }
+}
+
+@media (max-width: 640px) {
+  .agent-revision-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

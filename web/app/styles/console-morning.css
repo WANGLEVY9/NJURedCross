@@ -1,0 +1,25 @@
+/* Console morning desk:「温暖连接 · 早安晚安」member-card review, friend
+   invitations and member/blacklist administration (/console/community/morning).
+
+   Owned by the console-morning implementer. Needs `@import './styles/console-morning.css';`
+   in app/globals.css next to the other console domain sheets. The public morning
+   surface is styles/morning.css and the shared community chrome is
+   styles/console-community.css — neither is owned here. Shell geometry lives in
+   console.css; the scrollable record block (.content-preview) is already there.
+
+   No @layer wrapper: these rules must win over the layered structure utilities,
+   exactly like the other console domain sheets. */
+
+/* stack-6 supplies the grid and the 24px rhythm. The capped track is what keeps a
+   wide DataTable scrolling inside .table-wrap instead of stretching the whole
+   canvas (same reason as .outreach-desk). */
+.morning-desk {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Native hr.divider (base.css:303-308) between the verification block, the public
+   projection and the review result inside the card drawer. */
+.morning-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+}

@@ -1,0 +1,209 @@
+/* AI 助手任务页的三个草稿编辑器：活动配置、推文草稿、美编方案。
+   Owned by the editors implementer. The page shell, conversation and candidate
+   panels own their own sheet; every rule here is scoped to `.agent-editor` so a
+   page-level `.agent-card` or `.agent-config-grid` cannot fight this one.
+   Structure (stack-N/row-N) and type roles (t-*) come from base.css/tokens.css
+   and are deliberately not redeclared. */
+
+.agent-editor {
+  /* 28px: the native preview rhythm, which has no single spacing token. */
+  --editor-pad: calc(var(--s6) + var(--s1));
+  gap: var(--s5);
+  min-width: 0;
+  padding: var(--s6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+
+.agent-editor > * {
+  min-width: 0;
+}
+
+.agent-editor p {
+  overflow-wrap: anywhere;
+}
+
+/* Preview prose carries no role class; the native card gives every plain
+   paragraph the secondary size and a relaxed leading. */
+.agent-editor p:not([class]) {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-relaxed);
+}
+
+.agent-editor .t-secondary {
+  line-height: var(--lh-relaxed);
+}
+
+.agent-editor [role='status']:empty {
+  display: none;
+}
+
+.agent-editor textarea[data-slot='field-control'] {
+  resize: vertical;
+}
+
+/* ---- 活动配置表单 ------------------------------------------------------- */
+
+.agent-editor .agent-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s6);
+}
+
+.agent-editor .agent-config-grid > [data-slot='field'] {
+  min-width: 0;
+}
+
+/* ---- 推文正文预览 ------------------------------------------------------- */
+
+.agent-editor .agent-writing-preview:not(:empty) {
+  padding: var(--s6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.agent-editor .agent-writing-preview p {
+  white-space: pre-wrap;
+  line-height: var(--lh-relaxed);
+}
+
+.agent-editor .agent-writing-preview strong {
+  font-size: var(--fs-h3);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+/* ---- 美编工作区 --------------------------------------------------------- */
+
+.agent-editor .agent-design-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  align-items: start;
+  gap: var(--editor-pad);
+}
+
+.agent-editor .agent-design-workspace > * {
+  min-width: 0;
+}
+
+.agent-editor .agent-design-preview-wrap {
+  position: sticky;
+  top: var(--s6);
+}
+
+/* The preview is a mock of an exported poster, not console chrome: its paper,
+   ink and the three candidate palettes stay fixed while the console theme
+   changes, exactly as the native artifact does. */
+.agent-editor .agent-design-preview {
+  --design-accent: #854052;
+  --design-soft: #f5e9ed;
+  min-height: 280px;
+  max-height: min(70vh, 720px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: #fffdfa;
+  color: #292524;
+}
+
+.agent-editor .agent-design-preview[data-palette='green'] {
+  --design-accent: #326653;
+  --design-soft: #eaf2ed;
+}
+
+.agent-editor .agent-design-preview[data-palette='blue'] {
+  --design-accent: #3d5c7a;
+  --design-soft: #eaf0f5;
+}
+
+.agent-editor .agent-design-cover {
+  padding: var(--editor-pad);
+  border-top: 6px solid var(--design-accent);
+  background: var(--design-soft);
+}
+
+.agent-editor .agent-design-cover h3 {
+  margin: var(--s3) 0;
+  font-size: var(--fs-h3);
+  line-height: var(--lh-snug);
+  color: var(--design-accent);
+  overflow-wrap: anywhere;
+}
+
+.agent-editor .agent-design-preview p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: var(--lh-relaxed);
+}
+
+.agent-editor .agent-design-kicker {
+  font-size: var(--fs-caption);
+  color: var(--design-accent);
+}
+
+.agent-editor .agent-design-image-placeholder {
+  margin: var(--s6) var(--editor-pad) 0;
+  padding: var(--editor-pad) var(--s4);
+  border: 1px dashed var(--design-accent);
+  border-radius: var(--r-md);
+  color: var(--design-accent);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-relaxed);
+  text-align: center;
+}
+
+.agent-editor .agent-design-body {
+  padding: var(--editor-pad);
+}
+
+.agent-editor .agent-design-footer {
+  padding: var(--s5) var(--editor-pad);
+  border-top: 1px solid #e7e0d9;
+  background: var(--design-soft);
+}
+
+.agent-editor .agent-design-placeholder {
+  padding: var(--editor-pad);
+  color: #625b55;
+}
+
+.agent-editor .agent-design-preview[data-layout='announcement'] .agent-design-cover {
+  text-align: center;
+}
+
+.agent-editor .agent-design-preview[data-layout='announcement'] .agent-design-body {
+  margin: var(--s6);
+  padding: var(--s5);
+  border-left: 3px solid var(--design-accent);
+  background: var(--design-soft);
+}
+
+@media (max-width: 1100px) {
+  .agent-editor .agent-design-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s6);
+  }
+
+  .agent-editor .agent-design-preview-wrap {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .agent-editor {
+    padding: var(--s5);
+    border-radius: var(--r-lg);
+  }
+
+  .agent-editor .agent-config-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s5);
+  }
+
+  .agent-editor .row-wrap {
+    gap: var(--s3);
+  }
+}

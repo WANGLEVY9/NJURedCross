@@ -25,9 +25,9 @@ export interface WarmthCapabilities {
   morning: { enabled: boolean; ready: boolean };
 }
 
-/** §1.3 gate read. The caller supplies the 8s timeout signal (D1). */
-export function fetchCapabilities(options: { signal?: AbortSignal } = {}): Promise<WarmthCapabilities> {
-  return request<WarmthCapabilities>('/api/public/warmth/capabilities', { signal: options.signal });
+/** §1.3 gate read — a plain GET, exactly like native `birthdayAvailable()`. */
+export function fetchCapabilities(): Promise<WarmthCapabilities> {
+  return request<WarmthCapabilities>('/api/public/warmth/capabilities');
 }
 
 /* --------------------------------------------------------------------------

@@ -3,9 +3,10 @@
  *
  * `lib/navigation.ts` (frozen, main-agent owned) tracks the routes the *portal*
  * shell may link to with Next's router. Console chrome links to console routes,
- * so it needs its own registry: a console route that exists under
- * `web/app/(console)/**` may use the client router, everything else must stay a
- * plain anchor so nginx hands the document back to the native shell.
+ * so it needs its own registry: a console route that exists in this app may use
+ * the client router, everything else must stay a plain anchor so nginx hands the
+ * document back to the native shell. `/console/login` lives in the chrome-free
+ * `(console-auth)` group rather than `(console)`, and is registered all the same.
  *
  * Section labels, groups, icons, scopes and legacy-alias resolution are NOT
  * redeclared here — they come from `@njuredcross/shared/console-sections`,
@@ -20,6 +21,7 @@
 export const CONSOLE_MIGRATED_ROUTES: ReadonlySet<string> = new Set([
   '/console',
   '/admin',
+  '/console/login',
   '/console/overview',
   '/console/admin',
   '/console/settings',
@@ -35,6 +37,7 @@ export const CONSOLE_MIGRATED_ROUTES: ReadonlySet<string> = new Set([
   '/console/showcase',
   '/console/community',
   '/console/community/birthday',
+  '/console/community/morning',
   '/console/reimbursements',
   '/console/reimbursements/ledger',
   '/console/reimbursements/summary',
@@ -43,6 +46,8 @@ export const CONSOLE_MIGRATED_ROUTES: ReadonlySet<string> = new Set([
   '/console/materials/rooms',
   '/console/materials/intake',
   '/console/materials/inbound',
+  '/console/agent',
+  '/console/data',
 ]);
 
 /**

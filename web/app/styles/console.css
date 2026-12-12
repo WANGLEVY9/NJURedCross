@@ -13,6 +13,13 @@
   overflow: hidden;
 }
 
+/* Native admin.css:10 — the full-bleed slot a `chrome:false` page swaps into
+   (shell.js:742-746). `/console/login` is the only consumer. */
+.console-gate {
+  height: 100%;
+  overflow-y: auto;
+}
+
 .console {
   display: grid;
   grid-template-columns: var(--nav-w) minmax(0, 1fr);

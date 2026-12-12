@@ -1,9 +1,8 @@
 'use client';
 
-import { ApiError, request } from '@/lib/api';
+import { request } from '@/lib/api';
 
 const ROOT = '/api/community/messages';
-const READ_DEADLINE_MS = 12_000;
 
 export type MessageStatus = '已发布' | '草稿' | '已下架';
 
@@ -28,20 +27,8 @@ export interface MessageDraft {
   source: string;
 }
 
-async function read<T>(path: string): Promise<T> {
-  const signal = AbortSignal.timeout(READ_DEADLINE_MS);
-  try {
-    return await request<T>(path, { signal });
-  } catch (error) {
-    if (signal.aborted && (signal.reason as Error | undefined)?.name === 'TimeoutError') {
-      throw new ApiError('数据加载超时，请重试。', { status: 408, path, code: 'read_timeout' });
-    }
-    throw error;
-  }
-}
-
 export function readMessages(): Promise<MessagesPayload> {
-  return read<MessagesPayload>(ROOT);
+  return request<MessagesPayload>(ROOT);
 }
 
 /** messages.js:104-108 — a save always lands as 草稿, never straight to the wall. */
