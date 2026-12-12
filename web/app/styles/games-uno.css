@@ -1242,6 +1242,10 @@
   object-fit: cover;
 }
 .uno-danmaku__name { font-weight: var(--fw-semibold); color: var(--brand-plum); }
+/* `uno-danmaku__text` is a hook in both apps (uno.js:268, board.tsx:384): native
+   rules only `.uno-danmaku` / `__avatar` / `__name` (uno.css:480-491), so the
+   caption size, ink, 6px gap and the nowrap that keeps the pill on one line all
+   come from the parent above. Nothing to add. */
 
 /* ---- Loading placeholder / footer --------------------------------------- */
 /* Covers the single frame between mount and the initial deal, which is

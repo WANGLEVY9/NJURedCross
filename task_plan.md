@@ -1806,6 +1806,10 @@ globals.css 入册 → 注册表入册 → 浏览器验收。
 缺页 0、未注册 0、多余注册 0。分母取自 `public/app/main.js` 的 `defineRoutes([` 表。
 `web` 全站 `tsc --noEmit` **exit 0**。
 
+第 62 个 page 是 `/foundation`——阶段①的冻结原语展示页，**原生没有这条路由**。
+已核实全站无任何入链（只有它自己的 demos 引用自己的遥测 route 名）。
+它不在 61 条切换清单里，生产 nginx 永远不会把它路由到 Next，属内部设计参考。
+
 ### 已提交（迁移分支，尚未推送）
 
 - `e1232582` 冻结鉴权 / 上传 / AI 助手契约
@@ -1827,19 +1831,122 @@ globals.css 入册 → 注册表入册 → 浏览器验收。
 **CI 只在 `push:[main]`/PR/dispatch/schedule 触发，推迁移分支不跑 CI**，
 所以推送前必须本地把六步门跑绿。
 
+### 🔴 已修的真实缺陷：活动详情双重编码（影响所有排班活动详情链接）
+
+`/events/:eventId` 对**任何** id 都请求 `/api/public/events/workflow%253A…`（`%253A`
+是 `:` 被编码两次），因此 17 条可解析的 fixture 活动详情全部 404、页面空白。
+
+取证链（不是探针写法问题）：
+① 原始冒号 URL 与 `%3A` URL **两种写法都**产出 `%253A`；
+② `web/lib/api.ts:185` 是 `fetch(path, init)`，原样透传，客户端没有二次编码；
+③ 用 `preview%2Dfirst%2Daid`（连字符无需编码）探针得到 `preview-first-aid`
+⇒ Next **会**解码非保留字符转义，但**保留** `%3A` 这类保留字符转义；
+④ 原生 `public/app/core/router.js:110` 是
+`params[key] = decodeURIComponent(match[index+1] || '')`，**显式解码**，
+再由 `public/app/core/api.js:691` 的 `encodeURIComponent` 编码一次。
+⇒ 原生契约是「参数已解码、边界编码一次」，web 漏了解码那一半。
+
+修法：`event-detail-view.tsx` 按同仓既有先例
+（`morning-card-detail-view.tsx:40-46`，该切片当初就做对了）在组件内
+`useMemo` + `try/catch` 解码，`loadEventDetail` 与 `peekEventDetail` 同用
+`resolvedId`，投影缓存键保持一致。
+
+验证：`/tmp/dynamic-routes-probe.mjs` 从 **8 pass / 19 fail → 25 pass / 2 fail**。
+两条 registry 分支现在渲染出正确活动名（`省血液献血车`、`成分献血`），
+workflow 交接落到 `/workflow-events?event=synthetic-1`。
+剩 2 条失败全是 morning 卡片 fixture 缺口（见下）。
+
+### 🔴 第二个本地不可达：morning 广场卡片详情
+
+`/api/morning/cards` 在 `lib/morning/*` 有真实实现、`tests/morning-invitations.test.mjs`
+有覆盖，但**没有任何 preview fixture 服务它**：`scripts/preview-workflow.mjs`
+全文无 `morning` 字样。⇒ 广场渲染不出卡片链接，`cardId` 无法解析，
+`/morning/plaza/:cardId` 在本地浏览器里不可达。这是服务端 404，与用哪套壳无关，
+**不是迁移回归**。与献血日历并列为两个实质覆盖洞，须向 Owner 明说。
+
+### 本轮随手修掉的 5 个 a11y / 渲染缺陷（CSS 切片报出，主代理核实后修）
+
+先核原生：`public/app/portal/pages/workflow-events.js` **全文没有** keydown /
+Arrow / `.focus()` ⇒ 两个 radiogroup 的方向键导航都是 web 新增能力，
+因此「新增能力自身不正确」是缺陷，修它不构成对原生的背离。
+
+1. `blood-calendar.tsx` `onGridKeyDown` 只 `.click()` 不 `.focus()`：
+   方向键/Home/End 改了 `aria-pressed` 却不移动键盘焦点。改为 click + focus
+   （对齐同仓 `ordinary-sessions.tsx:95` 的既有写法）。
+2. `ordinary-sessions.tsx` `tabIndex={selected || (!date && value===dates[0]) ? 0 : -1}`：
+   选中值一旦不在 `dates` 里，整组没有任何 `tabIndex=0`，Tab 进不去。
+   改为 `tabDate = dates.includes(date) ? date : dates[0]`。
+3. 日期按钮 `aria-label` 漏掉班次数（`<small aria-hidden>` 把它藏了）：
+   补 `，N 个班次 / 暂无班次`。
+4. `.blood-calendar__legend` 是带 `aria-label` 的裸 `div`，无 role ⇒ 名字不暴露：
+   补 `role="group"`。
+5. `booking-week-picker.tsx` `viewingMonth` 初值 `''`，开弹窗的 effect 在绘制后才跑
+   ⇒ 闪一帧「 年  月」。改为用 effect 同一个值做惰性初值，并去掉随之失效的
+   `year || ''` 兜底。
+
 ### 在途
 
-- `slice-workflow-css`：写 `web/app/styles/portal-workflow-events.css`。
-  `/workflow-events` 的 TSX 已齐且类型干净，功能验收 **44/44 全绿**
-  （`/tmp/workflow-events-probe.mjs`，`PROBE_EXIT=0`）。
-  类缺口 84 → 78 → 62 随切片推进收敛；该切片只拥有这一个新文件，
-  `globals.css` 入册与 `navigation.ts` 回加由主代理做。
+- `slice-activity-bits-css`：写 `web/app/styles/portal-activity-bits.css`。
+  **跨路由样式洞**（上一个切片报出、主代理独立复核）：
+  `web/components/portal/events/activity-bits.tsx` 的 `booking-identity`、
+  `booking-wishes`、`blood-wish-row`、`participation-action`、
+  `registration-callout`、`booking-appointment`、`workflow-slot-summary`
+  等 BEM 家族在 web 侧**零规则**，而该文件被 **12 个组件/页面**引用
+  （workflow-events 四个、活动详情、closed-activity、participation-guide、
+  registration-drawer、special-registry、position-roster、personal-activity）。
+  原生源在 `public/styles/booking.css`，另有 `cube.css`/`portal.css`/`refinement.css`
+  的补充规则。该切片只拥有这一个新文件，`globals.css` 入册由主代理做。
 - `all-route-sweep`（`/tmp/all-route-sweep.mjs`）：61 条路由 × 1440/390 全量普查。
-  分母取自 native 路由表；动态段用 fixture 真 id（`eventId` 取自
-  `/api/public/events`，`cardId` 从 `/morning/plaza` 渲染出的链接取），
-  不编造 id 以免把 not-found 分支当成通过。公众组登录 `preview-member`、
-  管理组登录 `preview-admin`。`/api/*` 的 >=400 单列 triage 桶并逐条打印，
-  不静默吞掉。
+  分母取自 native 路由表；动态段用 fixture 真 id，且**逐个校验 detail 可解析**
+  （列表端点含只在 discovery 里、detail 404 的行，取第一条会测到 not-found 分支）。
+  公众组 `preview-member`、管理组 `preview-admin`，**每条路由前重新登录**。
+  `/api/*` 的 >=400 单列 triage 桶并逐条打印，不静默吞掉。
+
+### 🔴 普查断言集的两处自身错误（已修，教训保留）
+
+- **合成后端只有一个模块级全局 session**（`preview-workflow.mjs:237` 声明、
+  `:304` 赋值、`:415` `applyPreviewAccount`）。任何地方的任何登录都会翻转全局身份。
+  上一轮我让 sweep（admin）与 dynamic probe（member）并发，member 登录把 sweep
+  的 console 组从中间劈开：后 15 条全部跳 `/me` 却仍报 200 + 有 landmark + h1=1。
+  ⇒ **两个不同账号的浏览器探针绝不并发**；sweep 每条路由前重新断言账号。
+- **「200 + 有 landmark + h1=1」是 false green**：渲染错页面也满足这三条。
+  已加路由身份断言 `identity()`：finalUrl 必须等于请求 path、或落在
+  `EXPECTED_FORWARD` 白名单、或是 `/events/:eventId` 的合法 workflow 交接；
+  **且 shell 必须与分组匹配**（console 组必须 `.console-root`，portal 组必须 `.portal`）。
+- **console 的 landmark 不是 `<main>`**：`console-shell.tsx:428` 是
+  `div.wsmain#main[role=main]`，与原生 `public/app/console/shell.js:275` 完全一致。
+  上一轮 14 条「no main」全是我的断言错，不是应用缺陷。选择器须 `main, [role="main"]`。
+- 交接分支会在加载中途被测量 ⇒ 测量前先 `waitForFunction(h1 存在)` 再 settle；
+  始终不出现 h1 的路由仍然照旧失败，不掩盖真问题。
+
+### 🔴 普查剩下 3 条 FAIL 全部定性为「断言过严」，不是应用缺陷（2026-12-12）
+
+上一轮 60 tested / 57 pass / 3 fail。逐条读原生与组件后确认三条都是我的断言错：
+
+- **`/login`、`/register` 跳 `/me` 是原生行为**。`public/app/main.js:136-140`
+  `redirectIfSignedIn` = `hasConsoleAccess() ? '/console/overview' : '/me'`，
+  在 `:171-172` 挂到这两条路由上。sweep 用 `preview-member`（无 console 权限）
+  登录，所以跳 `/me` 正确。web `SignedInGate` 的注释与实现都指向同一处原生行号。
+  ⇒ 已加进 `EXPECTED_FORWARD`。
+  **但这暴露一个真覆盖洞**：sweep 永远只看到转发，从没验过登录/注册表单本身。
+  已另写 `/private/tmp/auth-signedout-probe.mjs`：先 `POST /api/auth/logout`
+  把 fixture 的全局 `signedIn`（`preview-workflow.mjs:309`，logout 在 `:418`）清掉，
+  再用无 cookie 的新 context 验 5 条 stay（`/login` `/register` `/console/login`
+  `/verify-email` `/reset-password`：停在原 path、h1 文案、输入框数量与 name）
+  + 3 条 forward（`/me` `/change-password` → `/login?next=…`；
+  `/console/overview` → `/console/login?next=…`，原生 `:129-133` / `:98-102`），
+  最后真填表提交一次验能落到 `/me`。**该探针必须独占运行**，末尾的登录会把全局旗标翻回。
+- **`/console/reimbursements` h1=0 是设计内的错误态**。`/api/reimbursements/config`
+  是已知 fixture 404 ⇒ dispatcher 走 `error` 分支渲染 `ErrorState`，
+  而冻结的 `ErrorState` 用 `<h3>`（`web/components/ui/error-state.tsx:45`），
+  标题 `报销审核尚不可用` 与原生 `public/app/console/pages/reimbursements.js:73`
+  的 `errorTitle` 逐字一致。⇒ 不是缺陷。
+  已给 sweep 加 `errorState` 计数：h1=0 且存在 `[data-slot='error-state']` 时
+  判 `PASS(err)` 并在汇总单列 `error-state-only=N` 与路由名，
+  **不静默混进普通 PASS**，这样「本地只能验错误态」的路由始终可见。
+- 顺带确认 `/register` 在 config 404 时不会卡在骨架：
+  `register-view.tsx:93-95` catch 里 `setConfigUnavailable(true); setConfig(CONFIG_FALLBACK)`，
+  与原生 `register.js:32` 的 `.catch` 同构，表单照常渲染。
 
 ### 献血日历 happy path 本地不可达（唯一实质覆盖洞，须向 Owner 明说）
 
@@ -1857,12 +1964,23 @@ globals.css 入册 → 注册表入册 → 浏览器验收。
 
 ### 下一步（按序）
 
-1. CSS 落地 → 剥注释重扫缺口归零 → PostCSS parse sweep → `globals.css` 入册
-   → 回加 `'/workflow-events'` 到 `navigation.ts` → 复跑功能探针并补几何/视觉断言。
-2. 全量普查结果逐条定性：应用缺陷立即修；fixture 缺口写进覆盖洞清单，不伪造通过。
-3. 全部切片静默后：停 dev → 还原 `web/tsconfig.json` → `scripts/check-web.mjs` 六步
+1. ~~workflow CSS 落地~~ **已完成**：1560 行 / 58744 bytes，parse 46 文件 0 错，
+   域内缺口 84 → 2（`sr-only` 由 Tailwind 发射、`view` 按房例改用页面级 keyframe，
+   两条都是刻意保留）。主代理已把 `@import './styles/portal-workflow-events.css';`
+   加进 `globals.css`（紧随 `events-detail.css`），并回加 `'/workflow-events'`
+   到 `navigation.ts` 的 `MIGRATED_ROUTES`。
+2. ~~全量普查结果逐条定性~~ **已完成**：剩 3 条全是断言过严（见上节），已修断言并
+   补 signed-out 探针。复跑链 `auth-signedout → shots-wave5 → all-route-sweep`
+   严格串行（全局 session 单一，两个账号绝不并发）。
+3. `slice-activity-bits-css` **已按精确清单重派**（旧切片基于我用坏提取器得出的
+   「~20 家族零规则」假清单，已 TaskStop）。权威清单 `/private/tmp/ab-gap-inventory.txt`
+   由 `node /private/tmp/ab-gap-scan.mjs` 生成：46 份 CSS、64 个 emitted token、
+   **26 个 GAP / 21 个已有规则**。新切片只补这 26 个，禁止重声明已有 21 个；
+   只拥有新文件 `web/app/styles/portal-activity-bits.css`。
+   落地后由主代理入册 `globals.css` → 复跑受影响路由。
+4. 全部切片静默后：停 dev → 还原 `web/tsconfig.json` → `scripts/check-web.mjs` 六步
    → root `npm run verify` → 推送。
-4. 汇总 61 条验收结果 + 下列待决项，**待 Owner 确认生产切换**。
+5. 汇总 61 条验收结果 + 下列待决项，**待 Owner 确认生产切换**。
 
 ### 待 Owner 决策 / 须知（不自主执行）
 
@@ -1890,7 +2008,488 @@ globals.css 入册 → 注册表入册 → 浏览器验收。
 
 404：`/api/public/media`（含 `/picks`、`/activities`）、`/api/portal/me`、
 `/api/portal/skills`、`/api/public/warmth/blessings/{mine,delivered}`、
-`/api/morning/invitations/mine`、`/api/morning/favorites`。
+`/api/morning/invitations/mine`、`/api/morning/favorites`、
+`/api/morning/{cards,card}`（⇒ 广场卡片详情整条路由不可达）、
+`/api/public/materials/{catalog,loans,returns}`、`/api/materials/returns`、
+`/api/public/writing-types`、`/api/console/agent/{status,history}`、
+`/api/reimbursements/config`、`/api/auth/registration-config`。
 ⇒ `/photos` 影像库、`/me` 的参与记录 / 技能 / 温暖连接三个 tab 只能验错误态。
 52 个 BS-* 全 409；注册 / 验证 / 改密 6 端点 404；agent status/history 404；
 `/api/health` tables 为空。这些在探针里单列 `fixture` 桶，不算应用缺陷。
+
+---
+
+## §11.58 全站 sweep 首次全绿 + CSS 忠实度收口（2026-12-12）
+
+### 三份浏览器日志的真实 marker（不采信通知 exit code）
+
+| 日志 | marker |
+| --- | --- |
+| `all-route-sweep.log` | `SWEEP routes=61 tested=60 skipped=1 pass=60 fail=0 error-state-only=1` / `SWEEP_EXIT=0` |
+| `shots-wave5.log` | `SHOTS targets=8 fail=0` / `SHOTS_EXIT=0`；`CSS live: {workflow:true,blood:true,bits:true}` |
+| `auth-signedout.log`（修探针前） | `AUTH cases=17 fail=5` / `AUTH_EXIT=1` |
+
+唯一 error-state-only 路由是 `/console/reimbursements`（fixture config 404，设计内终态）。
+
+### 5 条 auth FAIL 全是探针断言错，不是应用缺陷
+
+1. `/register` 字段名是 `studentId`（`register-view.tsx:253`），我断言了 `username`。
+   六个 input：studentId / realName / emailDomain / notificationEmail / password / confirmPassword。
+2. `/register`、`/reset-password` 的 `err 2` 是同一个
+   `/api/auth/registration-config` fixture 404 被计两次：一次 response 桶，
+   一次浏览器级 `Failed to load resource` console 桶。
+   ⇒ 新增 `resource` 桶，按 `bag.fixture.length + bag.media.length`
+   **原始计数**做预算（不能 `new Set().size`：double-invoked effect 会请求两次，
+   浏览器每个响应各记一条）。
+3. `login-submit` 用 `preview-member` 走 campus 模式，被
+   `campusLoginIdentifier`（`auth-flow.ts:41-48`，`/^(\d{6,20})(?:@(smail\.nju\.edu\.cn|nju\.edu\.cn))?$/i`）
+   **正确拒绝**。⇒ 换成两条真实路径：
+   - campus + 数字学号 `20260001` → fixture 别名未命中兜底 `platform_admin`
+     （`preview-workflow.mjs:295-308`）⇒ 应跨到 `/console/overview`；
+   - 「其他已有账号方式」+ legacy 名 `preview-member` → 留在 `/me`。
+
+### 「忠实偏差」四类判据（CSS 缺口定性的权威口径）
+
+判真缺口的唯一依据是**原生是否向该类名写规则**；写了规则还要再排除四类架构差异：
+
+| 类 | 判定 | 证据 |
+| --- | --- | --- |
+| `plogo` | 改名家族 | web `brand-lockup`（shell.css:86-96、:151）对应原生 `plogo` |
+| `form-workspace` | 宽度数据驱动 | host.tsx:63 + `entry.width` 写 `--drawer-w`/`--modal-w`；两处既有注释已判定（console-outreach.css:264、console-activity.css:4526） |
+| `is-searchable` | 无条件已覆盖 | base.css:254 popup 已 `display:flex`、:290 list 已 `overflow-y:auto`；原生因 plain popup 是 block 才需门控 |
+| `events-hero__arrow--prev/next`、`home-banner__arrow--prev/next` | 布局不同 | web 只有一种 flex caption-bar（plaza-hero.tsx:314-345、plaza.css:291-320、home.css:175-191）；原生 grid 定位属另一种布局 |
+| `sr-only`/`truncate`/`view`/`activity-emblem--*` | 假阳性 | Tailwind 发射 / 已判刻意 / 原生零规则（Owner 红线七分类图标） |
+
+### 本段实际落地的 CSS（主代理自己拥有的文件）
+
+- `portal-activity-bits.css`（切片一产出，244 行）已独立复核并入册 `globals.css`：
+  parse 47/0、64 类全覆盖、禁模式 0 命中、只动自己的新文件。26/26 缺口关闭。
+- 切片一报回的两条真缺口由我补进 `portal-workflow-events.css`：
+  通用 `.participation-action__icon/__label` 几何（cube.css:177-180，
+  PositionRoster 在 `.blood-registration` 之外也用同一家族）、
+  `.booking-identity{margin-top}` 与 `.booking-wishes` 根几何（booking.css:94,163）、
+  @700 的 `.booking-wishes{padding}`（booking.css:218）。
+- `shell.css` 两条真缺口：`.pfoot__arrow` 默认 opacity 0 + hover/focus/aria-current
+  揭示（portal-discovery.css:114,116）、`.pfoot__values{letter-spacing:.18em}`（:118），
+  并把 `.pfoot__arrow` 加进 reduced-motion 的 `transition:none`。
+
+### 两个在途切片（disjoint 所有权）
+
+`slice-portal-css-fidelity`（13 表 + 可新建 `portal-fidelity.css`）、
+`slice-console-css-fidelity`（19 表 + 可新建 `console-fidelity.css`）。
+均禁 build/dev/npm ci/browser/login/commit/改 globals.css；新表由主代理入册。
+
+### 目视验收方法修正
+
+`fullPage` 截图对 workflow-events（约 26k 字符高）会缩到不可读 ⇒
+新建 `/private/tmp/visual-accept.mjs`：元素级 `locator.screenshot()` +
+computed-style 断言（GEOM 表）+ pfoot 箭头 hover 前后 opacity + 390 溢出。
+`ok===null` 记 SKIP（该路由无此元素＝覆盖限制，不是缺陷），
+fail 只数 `r.ok===false`。
+
+### 目视 / signed-out 复跑结果（修断言后）
+
+- `VISUAL checks=11 fail=0 skip=2`、`VISUAL_EXIT=0`。三条原 FAIL 全为断言错：
+  ① 首个 `.participation-action__icon` 落在 `.blood-registration` 内，
+     native booking.css:150 本就把它缩到 20px（已双实例断言）；
+  ② `--fs-caption` 是 clamp（tokens.css:227），1440 下 12.8px，
+     `.18em` = 2.304px 而非 2.16px（改按元素自身 font-size 比例断言）；
+  ③ `.pfoot__arrow` 只在「外链 group link」才挂载（shell.js:170 /
+     portal-footer.tsx:27），现导航无外链 ⇒ 两端都不挂载；
+     改用**临时合成节点**放进真实 `.pfoot__col` 验 cascade（before=0 after=1），验毕移除。
+     通用 42px icon 同理（PositionRoster 本地不挂载）⇒ 合成节点断言。
+- `AUTH cases=18 fail=2`：16 条守卫/表单全绿；两条 login case 失败原因是
+  **首访 Modal「首次登录请注册」遮罩拦截点击**（login-view.tsx:302），
+  且登录方式是 **SelectMenu combobox+listbox**（Field options），不是 Segmented
+  ⇒ 探针先点「继续登录」关遮罩，再开 combobox 点 `[role=option]`。已修，待复跑。
+
+### console 切片验收 + 我补的相邻缺口（console-agent.css）
+
+切片只改 `console-activity.css`(+6) 与 `console-agent.css`(+19/−1 尾换行)，
+未建 console-fidelity.css；逐类判定与 native 行号我已抽查属实
+（activity-publication.css:19、admin.css:2180/2187）。
+它报回的「相邻缺规则」我核实后补齐，并修了一个**它看不到的真 cascade 缺陷**：
+
+- **真缺陷**：web `.agent-conversation__text` 未加 `.agent-page` 前缀 (0,1,0)，
+  被同表 `.agent-card p` (0,1,1) 压过 ⇒ 对话正文渲染成 secondary 字号/行高。
+  native admin.css:2154 带 `.agent-page` 前缀 (0,2,0) 才赢。已按 native 加前缀。
+- 补 native admin.css:2162/2169/2175/2194/2200：`__result > p:first-of-type`
+  （muted/fs-secondary/1.85）、`__message > strong`（accent/fs-secondary/semibold）
+  与 `--user > strong`（text-primary）、`__draft dt`（muted/fs-secondary/medium）、
+  `__draft dd` 补 color/fs-secondary/1.8（加 `.agent-page` 前缀压过 `__text`）。
+- `__result > .t-h2` 由 fs-h2（1440 下 26.7px）改回 native 22px/650
+  （admin.css:2139-2143；650 无令牌，介于 590/680 之间，照切片惯例保留原值）；
+  @720 补 20px（admin.css:2207）。`__text` @720 不需补：fs-body clamp 下限已 14px。
+- **覆盖限制**：fixture 完全没有 `/api/console/agent/*` 端点 ⇒ 对话视图本地不可达。
+  改用**合成节点 CSS 探针**（`/private/tmp/agent-css-probe.mjs`，在公开路由 /login 上
+  按 agent-conversation.tsx:142-233 的真实类结构挂载子树，CSSOM 解析 clamp 令牌，
+  验毕移除）：`AGENT_CSS checks=12 fail=0` —— `__text` 15.36px/1.9 压过 card blanket、
+  result h2 22px/650（@720 20px）、lede muted/14.4/1.85、dd 14.4/1.8、dt 500、
+  strong accent/590 与 user primary、t-secondary 1.75、summary 550/1.7 全部实测通过。
+  **只证明层叠，不证明 agent 业务行为**；后者仍属本地不可达。
+  注意 dd 自身也带 `__text`（:228），故 dd 规则必须多一层类型选择器才赢。
+
+### signed-out / 登录复跑：18/18 全绿（原生同址比对）
+
+`AUTH cases=18 fail=0`、`AUTH_EXIT=0`。两条 login case 已正确落地
+（数字学号 → `/console/overview`，其他已有账号方式 → `/me`）。
+上一轮剩下的 6 个「无法解释」HTTP 失败，改为**逐条向原生 3121 同址重放并比对状态码**
+（只重放 GET，不重放写）：`503vs503` ×2 `/api/volunteer/workflow/overview-activity`、
+`404vs404` ×4（warmth/blessings/mine、delivered、morning/favorites、invitations/mine）。
+全部与原生逐字一致 ⇒ 合成后端自身的降级，不是 web 缺陷：
+503 来自 `lib/events/organization-directory.js:3`（组织名单未配置 →
+`event_identity_unavailable`），404 来自 `preview-workflow.mjs:500` 的兜底。
+这五个路径都是原生自己的 API（`public/app/core/api.js:545,658,662,749,750`），
+web 未发明新端点。探针不再靠手写白名单，而是靠同址比对自证。
+
+### portal CSS 切片撞 150 轮上限：主代理接管收尾
+
+切片 `ab2213f88d3df8cc6` 报 failed（185 tool uses / 27.2M tokens / 1231s），
+最后一句是「Now I have the evidence I need. Let me write the new shared-component
+sheet first.」。**它要写的表已经落地**：`web/app/styles/portal-fidelity.css`（167 行，
+position-roster 家族 + 献血指南家族），我已按该文件 header 的逐字要求把
+`@import './styles/portal-fidelity.css';` 加进 globals.css（紧随 portal-activity-bits.css）。
+
+接管复核（独立 git diff 逐条读）：18 files / +427 −33，其中**只有两条真规则**，
+其余全是判定注释（记录 hook / 别名 / 原生即死规则，附原生行号）：
+- `events.css` `.event-row__action [data-slot='button'] { min-width: 0 }` ——
+  冻结 Button 自带 whitespace-nowrap（button.tsx:17），长标签会撑破
+  minmax(140px,1fr) 轨；四属性中另三条已被 plaza override 或原语覆盖。
+- `morning.css` `.morning-card-status .stack-4, .morning-form-panel .stack-4 { gap: var(--s5) }`
+  —— 原生 (0,2,0) 页规则把 panel__body 的 16px 抬到 20px，冻结 Panel 不发 body 钩子，
+  故落在 view 渲染的 stack 上。已核实 morning-signup-view.tsx:117/143/177 三处 Panel
+  内部只有直接 wrapper 带 stack-4，子组件均不渲染 stack-4 ⇒ 不会误伤。
+
+三审计：`PARSE files=48 errors=0`；`ORPHAN_AUDIT orphans=0 deadUsedClasses=0 unstyled=35`；
+`TRIAGE_EXIT=0`。triage 报的 `registration-callout__icon/__text`、`workflow-slot-summary`
+是**假阳性**——portal-activity-bits.css:29/201-221 早已移植，未动。
+`member-hours` 也早在 me.css:506-513 判定为 Panel 钩子（原生 panel chrome 刻意不移植）。
+
+console 域剩余 6 个 unstyled 也已逐条判定并写进各自表内注释：
+- `feedback-inbox` = 冻结 Panel（feedback-view.tsx:175），refinement.css:122 的
+  border/radius/surface/overflow 由原语提供；原生 @700 `margin-bottom:92px`（:145）
+  是给它自己的固定底栏让位，web 由 console.css:594 `.workspace` 的
+  `--mobile-dock-h` 统一让位，再写一次会双倍。
+- `position-editor__list` = `stack-6`（base.css:112-125 已给 grid + min-width:0 + 24px，
+  与 admin.css:2253 逐字同值）；`__item-head` = `row-3 row-wrap row-between mb-5
+  border-b border-line pb-4`（12/20/16px，:2255）；`__actions` = `row-2 row-wrap`（8px，:2257）；
+  `__error` = `t-caption text-error`（:2260）。
+- `rb-queue__drawer` 原生无规则，是 review-drawer.tsx:175 与 `rb-queue` 同元素的别名。
+
+**待目视确认的分歧（不是缺陷判定）**：`feedback-inbox__toolbar` web 做成 Panel body 内的
+圆角内嵌盒（padding 12 / 全边框 / r-md / gap 12），原生是贴边横条
+（refinement.css:124：padding 14px 22px / 只有 border-bottom / 无圆角 / gap 16）。
+两者都自洽，但视觉不同；sweep 后看 /console/feedback 截图再决定是否回到贴边条。
+
+### shared 转发落地：agent-draft-revision
+
+`web/components/console/_ops/agent-bits.tsx` 原来把原生
+`public/app/shared/agent-draft-revision.js` 的四个函数 verbatim 抄了 ~120 行。
+逐行比对确认等价后改为转发，删掉重复业务逻辑：
+- 新增 `packages/shared/src/agent-draft-revision.js`（六个 export 全部按身份转发，
+  含 web 不调用的 `prepareAgentDraftRevision`——identity 测试要求全集）。
+- 新增 `types/agent-draft-revision.d.ts`：`AgentRevisionTask` 只声明代数真正读的成员
+  （duck-typed，console 的 AgentTaskRecord 与原生 workflow task 都能塞）；
+  **`AGENT_SAVED_DRAFT_KEYS` 必须是字面量映射**，否则 agent-revision-panel.tsx:52
+  的 `task[KEYS[task.mode]]` 索引报错。
+- package.json exports 增 `./agent-draft-revision`（types/default 双条件）。
+- agent-bits 只保留一个 3 行适配器：代数返回克隆记录，`agent-api.ts` 命名它校验过的形状
+  （`as unknown as AgentDraftRevisionProposal`，与原生 port 同一处 cast）。
+- `test/agent-workflow.test.mjs` 从 9 个测试扩到 14 个：identity 循环加第三个模块，
+  另加 5 个行为测试（未确认步骤/无草稿/不支持模式一律 throw；字段选择拒绝未知/重复/空/17 项；
+  只有被选字段移动且审计跟随合并后的草稿、原草稿不被 mutate；提案键集/provider/simulated/
+  未修剪 instruction/多一个键/篡改 draft 或 baseDraft 全部拒绝；prepare 只回退副本）。
+  `node --test test/agent-workflow.test.mjs` → **14 pass / 0 fail**。
+- `npx tsc --noEmit` 首轮只报那一处 cast（TS2352），补 `as unknown as` 后干净（TSC_RC=0）。
+- shared 全套 `node --test test/*.test.mjs` → **192 pass / 0 fail**（原 187，+5）。
+  唯一消费者 `agent-revision-panel.tsx` 零改动。
+
+## 门禁与长跑服务（2026-12-12）
+
+### 后台通知的 exit code 第十三次不可信
+
+`b1v854wbn`（web 门禁）通知写 "completed (exit code 0)"，但输出文件里
+`GATE_WEB_RC=1`、`[check:web] FAILED: web eslint`。命令尾部的 `echo … >> log`
+让 shell 的最终退出码变成 echo 的 0。**判据永远读 marker，不读通知。**
+
+### root 原生门：真绿
+
+`bdhqx00cu` → `/private/tmp/gate-root.log`：`# pass 3859`、`# fail 0`、
+`# skipped 2`、`GATE_ROOT_RC=0`。原生侧未被迁移改动破坏。
+
+### web 门首轮失败：4 个 lint error，两处根因
+
+都在公众端切片新写的文件里，`tsc` 与 shared 测试都已过，卡在第三步 eslint
+（`--max-warnings=0`），因此 **build 从未跑到**，standalone 产物当时不存在。
+
+1. `photos/_photos/photos-feedback.tsx:110,114` — `react-hooks/immutability`：
+   `bar` 来自自定义 hook `useCssVars`，编译器把 hook 返回值当冻结值，
+   `bar.current.style.animationPlayState = …` 被判为修改 hook 值。
+   （同文件 `timer` 来自 `useRef`，编译器认得，所以 `timer.current = …` 不报。）
+   **根因修法**：不再 imperative 改 DOM，把播放状态变成 React state，
+   经同一个 `useCssVars` 写 `--play`，CSS 侧
+   `.photos-toast__bar { animation-play-state: var(--play, running) }`。
+   行为与原生 `toast.js:96,99` 一致（暂停保留动画进度），且仍然 CSP-safe。
+2. `workflow-events/_workflow-events/records.tsx:308,405` —
+   `react-hooks/preserve-manual-memoization`：`useCallback` 体内读
+   `mutations.current`（ref 型 prop），手动 deps 却列 `mutations`。
+   先试「从 deps 去掉 ref」→ 编译器错误消失，但 `exhaustive-deps` 立刻报
+   missing dependency（`mutations` 是 prop，不是本组件的 `useRef` 结果，
+   规则不认它的稳定性），`--max-warnings=0` 下仍是失败。
+   **根因修法**：去掉这两处手动 `useCallback`，改普通 `const submit = async () => {}`，
+   由 React Compiler 自动 memoize。web 里已有大量同形先例
+   （morning-invite-drawer:112、me/profile-panel:109、community/join-drawer:168、
+   console/_feedback/resolution-drawer:55 等），且 `submit` 只被
+   `onClick={() => void submit()}` 消费，不依赖引用稳定。
+   同文件 `submitRequest` 的 deps 不含 ref，保持 `useCallback` 不动。
+
+两文件定向 eslint → 无输出、`LINT_RC=0`。全门复跑 `b4hid8e6e`。
+
+### 长跑服务撞 2h 后台硬上限（两次）
+
+- `b6mgca47i` Next dev 3100：timed out after 7200000 ms 被停 ⇒ 61 路由 sweep
+  后半段 24 条 console 全 `nav` 失败（`app=000`），**不是迁移缺陷**；
+  36 条 portal 在它死前已 PASS。
+- `b9os3gh17` 静态 3122（`scripts/preview-site.mjs`，serve `public/`）：同样撞上限被停。
+  已用 `PORT=3122 node scripts/preview-site.mjs` 重起（`bc076bpcn`），
+  `/assets/events-carousel/activity-01.webp` → 200。
+- fixture 3121（`bd36ql6bx`）仍存活，`/api/public/events` → 200。
+
+**结论：浏览器验收改用 prod build + `next start`**，既避开 dev 长跑上限，
+验收强度也更高（prod 下 effect 只跑一次，资源请求计数会减半，
+`bag.resource > explained` 判据仍安全）。
+
+### 改用生产运行包：两个会让验收全废的坑（已取证）
+
+上面那句「用 `next start`」是错的，实测后纠正：
+
+1. **`next start` 与 `output:'standalone'` 不兼容**。Next 自己警告
+   `"next start" does not work with "output: standalone"`；`/` 返回 200，
+   但 HTML 引用的 `/_next/static/chunks/*.css` **404**（standalone 里没有 static）。
+   页面能开、样式脚本全丢 ⇒ 每条路由都会被判渲染失败。
+2. **dev 代理只在 `NODE_ENV==='development'` 存在**（`next.config.ts:63-69`）。
+   生产由 nginx 把 `/api/*`、`/assets/*` 交回原生（receiver-migration.md:244
+   「永远不迁移 `/api/*`、`/app/*`、`/styles/*`、`/assets/*`」），
+   所以生产运行包单跑时这两个前缀 404 —— 是设计，不是缺陷。
+
+**正确的本地生产验收**（已写进 `web/NOTES.md` §8b）：
+- 按 `scripts/package-release.py:71` 的同布局组装：
+  `cp -R web/.next/static web/.next/standalone/web/.next/static`（108 文件 / 4.5M）。
+- `PORT=3105 HOSTNAME=127.0.0.1 node .next/standalone/web/server.js`（`b1v3glnso`）。
+- 前置 `/private/tmp/strangler-proxy.mjs` 监听 3100（`b7znk9zbh`），按 nginx 分流：
+  `/api/*`→3121、`/assets|/app|/styles/*` 与任何带扩展名的文件→3122、
+  `/_next/*` 与全部页面路由→3105。探针仍打 3100，脚本零改动。
+- 契约实测：`/`=200、HTML 引用的 css=200（`text/css`）、`/api/public/events`=200、
+  `/assets/events-carousel/activity-01.webp`=200、`/app/main.js`=200，
+  响应头带完整 nonce CSP（`script-src 'self' 'nonce-…' 'strict-dynamic'`）。
+- 仓库 `ops/nginx/njuredcross-migrated-paths.conf` **保持空表**：生产逐路由切换是
+  Owner 手工动作，本地代理只模拟「61 条全迁移」，不改仓库里的上线开关。
+- 生产 systemd 走 `current/web/server.js`，不经 `npm start`，线上不受坑 1 影响。
+- 代理与 nginx 的一处差异：nginx `proxy_set_header Host $host` 保留原 Host，
+  本代理改写成上游 host:port。实测四条重定向（`/console`、`/admin`、
+  `/materials/inbound`、`/console/settings`）的 `location` **全是相对路径**，
+  故无可观察影响；后续探针前仍改回保留 Host 以完全对齐。
+
+### web 门复跑：真绿
+
+`b4hid8e6e` → `GATE_WEB_RC=0`，五步全过（shared parity / npm ci / tsc / eslint /
+next build），`[check:web] Next sibling gates passed: typecheck, lint, standalone build.`，
+`web/.next/standalone/web/server.js` 与 `web/.next/static` 均存在，构建列出 67 行路由。
+
+### 生产运行包 61 路由 sweep：真绿（`b1zvf2ekn`）
+
+marker `SWEEP_RC=0`（通知 exit code 不可信，已读文件）。
+`SWEEP routes=61 tested=60 skipped=1 pass=60 fail=0 error-state-only=1`。
+
+- portal 32 条：31 PASS + 1 SKIP（`/morning/plaza/:cardId`，fixture 无 cardId，
+  `dynamic ids: eventId=workflow:synthetic-1 cardId=null`）。
+- console 29 条：28 PASS + 1 `PASS(err)`（`/console/reimbursements` 渲染
+  「报销审核尚不可用」错误态，h1=0；fixture 缺 `/api/reimbursements/config`，
+  不是迁移缺陷）。
+- 新路由 `/workflow-events` 在生产运行包下 PASS，h1=「我的活动与班次」。
+- 六条前向路由按 EXPECTED_FORWARD 命中（`/console`、`/admin`、`/console/login`
+  → 运营总览；`/console/settings` → 管理员中心；`/materials/inbound` → 物资归还；
+  `/login`、`/register` → 会员中心）。
+- fixture 缺口桶：API ≥400 distinct=54（`/api/reimbursements/config` x10、
+  `/api/morning/card` x6、`/api/portal/me` x6、materials loans/returns、
+  `portal/me?view=warmth`、`public/writing-types`、`morning/cards`、
+  `public/attachments/mine`、`portal/pen-name`、`public/media`、`public/media/picks`、
+  `public/media/activities`、`auth/registration-config`、`public/materials/catalog`）。
+- 媒体桶：`/assets` ≥400 distinct=92（含 plaza/materials-1、outreach-1、community-1
+  与 4 张真坏志愿者照及其 optimized 变体）。**prod 下每条只请求一次**，
+  计数约为 dev StrictMode 的一半，判据仍用原始计数。
+
+### 代理 Host 对齐 nginx（已改）
+
+`/private/tmp/strangler-proxy.mjs` 改为保留原 Host 的 hostname（去端口，等价
+`$host`），并补 `X-Real-IP`、`X-Forwarded-For` 追加、`X-Forwarded-Proto: http`，
+删除 `connection` 头（等价 `proxy_set_header Connection ""`）。
+旧代理 `b7znk9zbh` 已 TaskStop，新代理 `b78fqz04a`。改后契约复测五项全 200
+（`/`、HTML 引用的 css、`/api/public/events`、活动照、`/app/main.js`）+ `/workflow-events`=200，
+nonce CSP 完整。
+
+### 约定文档按 Owner 授权更新（迁移分支上）
+
+- `AGENTS.md` 第 8 行拆分：部署条保留；新增 UI 架构条，写明 Owner 2026-12-11 授权、
+  栈、`web/` 落点、`public/app/**` 仍是业务语义单源 + `packages/shared` 身份转发、
+  未迁移路由仍由原生壳服务、生产切换须 Owner 手工执行且映射表出厂为空。
+- `docs/FRONTEND_DESIGN.md` §前端架构 重写为「两套运行时 strangler 并存」，
+  补 nginx 分流契约、**未迁移路由必须整页 `<a>`**、nonce CSP 与 CSSOM 约束、
+  shared 转发须覆盖原生导出全集，并新增 `web/` + `packages/shared` + `ops/` 目录树。
+- §设计系统要点 新增三条：`web/` 沿用同名语义令牌且样式表须在 `globals.css` 入册；
+  **字体角色修正只落 `web/`，strangler 期间两端字体差异属预期不是回归**；
+  运营数字不做 count-up（首帧即真实值）。
+- §验证 补 `scripts/check-web.mjs` 五步门与「原生检查按 .js/.mjs 过滤会静默跳过
+  .tsx = false-green」，并指向 `web/NOTES.md` §8b 的生产运行包验收配方。
+
+### link 边界缺陷与修复（surface-aware 客户端路由）
+
+`ButtonLink` / `ShellLink` 原先只查 portal 注册表 `isMigrated`，造成两类反向缺陷：
+console→console 的 7 处 `ButtonLink`（reimbursements summary:127/141/152、
+finance:226/230、materials intake:599/605）整页重载；console-login-view:206 的
+`<ShellLink href="/login">` 反而客户端路由，违反 `console/routes.ts:53-58`
+「跨 surface 必须整页加载」的冻结规则。
+
+修法：新增 `web/lib/link-target.ts` 的 `useClientRoutable(href)`——按
+`usePathname()` 判当前 surface，跨 surface 一律整页，同 surface 查各自注册表
+（console 查 `isConsoleMigrated`，portal 查 `isMigrated`）；与
+`signed-in-gate.tsx:52-70` 既有判据同语义。两个原语改用它。
+`isConsolePath` 用边界正则 `/^\/(?:console|admin)(?:\/|$)/`（query/hash 先剥离）。
+修后 web 门 `GATE_WEB_RC=0`（b8wmrmzt7）。
+
+行为探针 `/private/tmp/link-boundary-probe.mjs`：点击前写 `window.__probeMark`，
+点击后读回——整页加载清空 window、客户端路由保留。四条断言：console→console ×2
+须客户端路由、portal→console 须整页、portal→portal 须客户端路由。
+**首轮失败是探针自身缺陷**：`waitUntil:'networkidle'` 在会轮询的 console 页永不
+settle（45s 超时）；sweep 用的是 `load` + 等 h1/error-state（all-route-sweep.mjs:176-191）。
+已改为同一等待策略后复跑。
+
+### /workflow-events 原生对照：16 FAIL 的逐条裁决
+
+`wf-native-parity.mjs` 首轮 64 检查 48 PASS / 16 FAIL / 0 SKIP。逐条取证后：
+
+- **h1 字号 = 真实漏 port（已修）**。native `--fs-h1` 与 web 逐字相同
+  （`clamp(1.9rem,0.95vw+1.35rem,2.5rem)`，tokens.css:35 / web tokens.css:221），
+  44px 来自 `booking.css:7` 的页级覆盖 `font-size:clamp(32px,3.2vw,44px)`。
+  web 移植了同一条规则的 line-height:1.35 与 letter-spacing:0 却漏了 font-size，
+  使标题落回 shell 尺度（35.28px@1440 / 30.4px@390）。已在
+  `portal-workflow-events.css` 的 `.workflow-page > header h1` 补回该 clamp。
+- **root maxWidth / paddingInline = 系统级收敛，不改**。web 的宽与内边距归
+  `.shell-container`（shell.css:21-35）：content 1360 + gutter 40 → cap 1440；
+  native 给本页单独的 1480/32（content 1416）。shell.css:10-20 已写明收敛理由
+  （与广场 framed 主视觉的接缝对齐），native 自身各页 gutter 也不一致。
+  探针改断言**系统不变量**（web cap == --content-max[-wide] + 2*gutter、
+  paddingInline == gutter，按 768/1700 断点取 compact/wide），native 值只打印存档。
+- 其余 48 项 PASS：padding-block 24/64、gap 24、head padding 8/24 + border-bottom 1、
+  head::after 128×3 同色、btn min-height 44 / font 15、badge min-height 24、
+  badge 字号 13 vs 12.8（令牌化微差，容差内）。
+
+### /console/feedback inbox 结构裁决：保留 web 内嵌 Panel
+
+实测（`feedback-inbox-shot.mjs`，admin，1440）：
+native `.feedback-inbox` = 贴边分段盒（radius 13 / overflow hidden / padding 0；
+toolbar padding 14/22、只有 border-bottom、gap 16；list 与 item 贴边，item padding 22）。
+web = Panel（radius 20）+ body p-5：toolbar 为圆角内嵌盒（padding 12 / 全边框 /
+radius 9 / gap 12），list/item 内缩 20，item padding 16。
+
+裁决：**保留 web 形态**。Panel + p-5 是冻结契约原语在全部 console 页的统一用法，
+把 feedback 单独改成贴边盒会在 web 内部制造不一致；22px 不在 web 间距尺度上
+（16/20/24），16 属令牌化收敛。差异记录在案，不作为缺陷处理。
+截图：`/private/tmp/shots-feedback-toolbar/{native,web}-inbox.png`。
+
+### 早安页头：plazaHeader 漏 port（同一缺陷类第二例，已修）
+
+`h1-scale-parity.mjs` 首轮 16 检查 14 PASS / 2 FAIL：`/morning/plaza` 首 h1
+native 44px / lh 57.2 vs web 35.28px / lh 44.1。取证结论：
+
+- **native 单源**：`plaza-layout.js:6-18` 的 `plazaHeader` 渲染
+  `header.discovery-intro.plaza-intro`（copy: eyebrow + h1.t-h1 + p.t-secondary；
+  side: 56px symbol tile + actions + note）。display 尺度来自
+  `portal-discovery.css:53` `clamp(28px,3.2vw,44px)/650/-.035em/1.3`，
+  卡片几何来自 `:51`（border-soft 1px / radius 24 / padding 44×36）被 `:133`
+  覆盖为 grid `minmax(0,1fr) auto` / padding 40×36 / margin 0，再由
+  `morning.css:675` 把 margin-bottom 收成 8px。
+- **live 调用方只有早安两页**：`main.js:154-155`（`/morning`、`/morning/plaza`）。
+  `materials.js:226` 的 plazaHeader 分支是未注册 legacy——`main.js:80,147` 把
+  `/materials` 指向 `materials-preview.js`（framed hero，实测首 h1 即其 slogan）。
+  `morning-received-comments.js:22` 同样未注册（spec D1 已裁定不复活评论）。
+  `morning-card-detail.js:107` 与 `morning-invite-feedback.js:10` 用的是原生
+  `pageHead`，web 的 `PageHead` 对它们是正确的，不在本次范围。
+- **web 缺陷**：早安两页用裸 `PageHead`（panel.tsx:54-80），既丢 display 尺度
+  也丢卡片框。spec §12 **D6 的原文是「用 plazaHeader 等价的页头 + D2 的 badge」**，
+  不是「用 PageHead 代替」；D6 只禁止补 framed 照片主视觉。故这是漏 port，不是裁定分歧。
+- **修法**：新增 `morning/_components/morning-intro.tsx`（照抄 native 结构与类名，
+  meta 落在 note 槽 = D2），两页改用它；规则落在 page-owned `morning.css`
+  （D9：不新建第二份样式、不改 globals.css），含 760/480 两个原生断点。
+  组件与规则都留在早安域，因为它是唯一 live 调用方；若将来别的域采用再上提到共享层。
+- **保留的裁定分歧**：D3 字族与 tracking（web `--font-brand-serif` + letter-spacing 0，
+  native Times/Songti + -.035em）；D2 badge（native `plazaHeader` 解构无 `meta`，
+  调用方传了却被丢弃，web 渲染）。探针只打印这两项，不断言。
+- **native 实测基准**（`morning-intro-dump.mjs`，member，1440 / 390）：
+  1440 grid 2 列 / gap 28 / padding 40×36 / margin-bottom 8 / radius 24 / border 1 /
+  h1 44px·650·57.2 / eyebrow 12px·ls 1.2·mb 12 / secondary 15px·lh 27.75·mt 12 /
+  symbol 56×56 / actions 540×46；390 grid 1 列 / gap 24 / padding 26×20 / radius 20 /
+  h1 27px·650·35.1 / secondary 14px·lh 25.9 / symbol 隐藏 / actions 348×102。
+  截图：`/private/tmp/shots-morning-intro/`。
+- **探针补强**：`h1-scale-parity.mjs` 改为**按文本匹配全部可见 h1**（原先只比首 h1，
+  正是它漏掉第二 h1 才让缺陷只暴露一半），并加入 `/morning`；新增
+  `morning-intro-parity.mjs` 断言卡片几何 + display 尺度 + eyebrow/secondary/symbol/
+  按钮几何，D3/D2/壳宽只打印。
+- **复跑结果（BUILD_ID 1eda8eec5bd7bac8be24a0cb，standalone 3105 + 代理 3100）**：
+  `morning-intro-parity` 128/128 PASS（1440/700/390 × 两路由）；
+  `h1-scale-parity`（全 h1 按文本匹配，9 路由）18/18 PASS 0 SKIP；
+  `wf-native-parity` 60/60 PASS；`link-boundary` 4/4 PASS。
+  截图对照：`parity-morningplaza@1440-{native,web}.png` —— 卡片几何一致，
+  web 多出 D2 badge、字族为 D3 授权衬线。
+- **同类缺陷的其余候选已取证排除**：`material-services.css:362`
+  `.finance-workspace>.pagehead .t-h1{24px}` 只被 `console/pages/reimbursement-finance.js:208`
+  使用，而该模块**未注册**（main.js 只有 summary/ledger，:191-192）→ 死 CSS；
+  `portal.css:829` `.event-browser .psection__head .t-h1{28px}` 在 native 页面与
+  portal 助手里都没有 `psection__head` 节点 → 死 CSS；`portal.css:596` formpage
+  26px 已由 site.css 移植。故 display 尺度漏 port 仅 workflow 与早安两例，均已修。
+
+## 全路由 sweep 复跑与 Owner 交接（BUILD_ID 1eda8eec5bd7bac8be24a0cb）
+
+运行包：standalone 3105（重新 `cp -R .next/static` 后重启）+ 3100 nginx 头部对齐代理；
+fixture 后端 3121（member/admin 单全局 session，探针串行）。
+
+- **sweep 真绿**：`SWEEP_RC=0`，`routes=61 tested=60 skipped=1 pass=60 fail=0
+  error-state-only=1`（`/private/tmp/prod-sweep3.log:133,136`）。
+  - skip = `/morning/plaza/:cardId`，合成后端无卡片 id，**不是产品缺陷**。
+  - error-state-only = `/console/reimbursements`「报销审核尚不可用」，fixture 未提供
+    该模块数据；页面正确渲染错误态而非白屏。
+  - fixture 缺口桶（另行 triage，不计入 fail）：API ≥400 distinct=54；
+    `/assets` ≥400 distinct=92（含 4 张真坏志愿者照）。
+- **路由覆盖核对**：native 61 条全部落在两套注册表内——portal 30 静态 +
+  2 动态 pattern（`/morning/plaza/:id`、`/events/:id`）、console 29，`unmigrated=[]`。
+  解析注册表必须用**声明锚点**（`MIGRATED_ROUTES: ReadonlySet<string> = new Set([`）：
+  该词在 `navigation.ts` 出现 3 次，首次在注释里，按首次 split 会误报 10 条「未迁移」。
+- **构建期耦合（已取证）**：`web/app/globals.css:17`
+  `@import '../../public/styles/events-fonts.css'` 在构建时被内联进
+  `web/.next/static/chunks/3c5nro3j_2qlj.css`（含 `NJU Heading` @font-face）；
+  字体二进制仍由原生 `/assets/fonts/events/*` 提供，nginx 永不迁移 `/assets/*`。
+  该 native 样式表必须留在仓库，否则 web 构建失败。
+
+### 待 Owner 确认的生产切换（硬边界，未自主执行）
+
+- `ops/nginx/njuredcross-migrated-paths.conf` 仍是**空表**（shipped default = 全量走原生）。
+- 逐条切换清单见提交 `715fd014`；**父级通配会切走未验收的兄弟路由**，只能逐条加。
+- nginx / systemd / 服务器侧 receiver / serving 模型切换、以及合并生产 main，
+  全部须 Owner 确认后执行；本轮只交付 worktree 分支与文档。
+- 切换前置：该路由 CI 通过 + `systemctl status njuredcross-web` 健康 +
+  receiver `WEB_ENDPOINTS` 与 Actions 变量 `NEXT_MIGRATED_PATHS` 同步；
+  回滚 = 注释掉该行并 `nginx -t && systemctl reload nginx`，无需应用发布。
+
+### 覆盖洞（本地不可达，不得为过断言伪造）
+
+agent 业务行为、献血日历 happy path、普通活动详情 in-place、morning 卡片详情、
+position-roster 挂载态。这些需要真实后端数据或 Owner 提供的 fixture。
+
+### 刻意分歧（已裁定；探针只打印不断言）
+
+- feedback 保持 web 内嵌 Panel，不做 native 的贴边化。
+- `shell-container` gutter 收敛：native 各页 gutter 不一致，web 统一为系统值；
+  探针断言系统不变量（cap = `--content-max` + 2×gutter）而非与 native 相等。
+- 早安 D3 字族与 tracking（`--font-brand-serif` + letter-spacing 0）、
+  D2 badge（native `plazaHeader` 丢弃调用方 meta，web 渲染）。
+- 早安页头已按 D6 补齐 `plazaHeader` 等价卡片（本轮修复，非分歧）。

@@ -277,8 +277,8 @@ TLS、HTTP/2 与 timing 日志全部保留（timing 仅新增 `next-static` 路�
 
 由 `public/app/main.js` 的 `defineRoutes([` 表逐条生成，**不是手写清单**。
 `node /tmp/route-inventory.mjs` 口径下 61 条原生路由全部有 `page.tsx`；
-两份注册表（`web/lib/navigation.ts`、`web/components/console/routes.ts`）覆盖其余
-60 条，`/workflow-events` 待其样式表落地后随页面一并入册。
+两份注册表（`web/lib/navigation.ts`、`web/components/console/routes.ts`）现已覆盖
+全部 61 条：`/workflow-events` 的样式表已落地并入册 `globals.css`，随之回加注册表。
 已机械校验**任意一行都不会捕获另一条路由**（exact 行按字面比较，两条 regex 行按
 `[^/]+$` 匹配全部 61 条具体路径），因此可以任意顺序、任意子集启用，
 每行独立验收、独立注释回滚。

@@ -7,17 +7,11 @@
  *  - display vocabulary ported from `console/agent-candidate-panel.js`
  *    (`agentDraftFieldLabel` / `displayValue`), which the conversation view and
  *    both draft panels all need;
- *  - the pure revision algebra from `shared/agent-draft-revision.js`. That module
- *    has no `@njuredcross/shared` forward yet, so the four functions the page
- *    actually calls are ported verbatim on top of the forwarded
- *    `normalizeAgentDraftCandidate` / `assessAgentDraftCandidate`.
+ *  - the pure revision algebra, forwarded from `shared/agent-draft-revision.js`
+ *    so the console previews a revision with exactly the merge the server uses.
  */
 import type { ReactNode } from 'react';
-import {
-  AGENT_DRAFT_STEPS,
-  assessAgentDraftCandidate,
-  normalizeAgentDraftCandidate,
-} from '@njuredcross/shared/agent-draft-candidate';
+import { validateAgentDraftRevisionProposal as validateSharedRevisionProposal } from '@njuredcross/shared/agent-draft-revision';
 import type { AgentDraft, AgentEditorHandle, AgentMode } from './agent-model';
 import type { AgentDraftRevisionProposal, AgentTaskRecord } from './agent-api';
 
@@ -106,133 +100,17 @@ export function agentSourceLabel(provider?: string): string {
 
 /* ---- Revision algebra (shared/agent-draft-revision.js) -------------------- */
 
-export const AGENT_SAVED_DRAFT_KEYS = {
-  activity: 'activityDraft',
-  writing: 'writingDraft',
-  design: 'designDraft',
-} as const;
+export {
+  AGENT_SAVED_DRAFT_KEYS,
+  buildAgentDraftRevision,
+  savedAgentDraft,
+  type AgentDraftChange,
+  type AgentDraftRevisionAnalysis,
+} from '@njuredcross/shared/agent-draft-revision';
 
-export function validateAgentRevisionFields(mode: AgentMode, fields: unknown): string[] {
-  const allowed = Object.keys(normalizeAgentDraftCandidate(mode, {}));
-  const list = fields as unknown[];
-
-  if (
-    !Array.isArray(list) ||
-    list.length === 0 ||
-    list.length > 16 ||
-    new Set(list).size !== list.length ||
-    list.some((name) => typeof name !== 'string' || !allowed.includes(name))
-  ) {
-    throw new Error('请选择有效且不重复的修改字段');
-  }
-
-  return [...(list as string[])];
-}
-
-export function savedAgentDraft(task: AgentTaskRecord): AgentDraft {
-  if (!Object.hasOwn(AGENT_SAVED_DRAFT_KEYS, task?.mode)) {
-    throw new Error('不支持的草稿类型');
-  }
-
-  const step = task.steps?.find((item) => item.id === AGENT_DRAFT_STEPS[task.mode]);
-  const saved = task[AGENT_SAVED_DRAFT_KEYS[task.mode]];
-
-  if (step?.status !== 'confirmed' || !saved) {
-    throw new Error('请先确认对应步骤并保存草稿');
-  }
-
-  // 活动保存记录含自动计算的时长和时段，修改请求只使用可编辑字段。
-  const allowed = Object.keys(normalizeAgentDraftCandidate(task.mode, {}));
-  const editable = Object.fromEntries(
-    allowed.filter((name) => Object.hasOwn(saved, name)).map((name) => [name, saved[name]]),
-  );
-
-  return normalizeAgentDraftCandidate(task.mode, editable);
-}
-
-export interface AgentDraftChange {
-  name: string;
-  before: unknown;
-  after: unknown;
-}
-
-export interface AgentDraftRevisionAnalysis {
-  fields: string[];
-  baseDraft: AgentDraft;
-  draft: AgentDraft;
-  complete: boolean;
-  issues: Record<string, string>;
-  changes: AgentDraftChange[];
-}
-
-export function buildAgentDraftRevision(
-  task: AgentTaskRecord,
-  { fields, candidate }: { fields: unknown; candidate: unknown },
-): AgentDraftRevisionAnalysis {
-  const selected = validateAgentRevisionFields(task.mode, fields);
-  const baseDraft = savedAgentDraft(task);
-  const proposed = normalizeAgentDraftCandidate(task.mode, candidate);
-
-  const merged = structuredClone(baseDraft);
-  for (const name of selected) {
-    merged[name] = proposed[name];
-  }
-
-  const assessed = assessAgentDraftCandidate(task.mode, merged);
-
-  return {
-    fields: selected,
-    baseDraft,
-    draft: assessed.draft,
-    complete: assessed.complete,
-    issues: assessed.issues,
-    changes: selected
-      .filter((name) => String(baseDraft[name]) !== String(assessed.draft[name]))
-      .map((name) => ({ name, before: baseDraft[name], after: assessed.draft[name] })),
-  };
-}
-
+/** The algebra hands back the cloned record; agent-api.ts names the shape it checked. */
 export function validateAgentDraftRevisionProposal(task: AgentTaskRecord, input: unknown): AgentDraftRevisionProposal {
-  const expectedKeys = ['baseDraft', 'createdAt', 'draft', 'fields', 'id', 'instruction', 'provider', 'simulated'];
-  const proposal = input as Record<string, unknown> | null;
-
-  if (
-    !proposal ||
-    typeof proposal !== 'object' ||
-    Array.isArray(proposal) ||
-    JSON.stringify(Object.keys(proposal).sort()) !== JSON.stringify(expectedKeys) ||
-    typeof proposal.id !== 'string' ||
-    !proposal.id.trim() ||
-    proposal.id.length > 120 ||
-    typeof proposal.instruction !== 'string' ||
-    !proposal.instruction.trim() ||
-    proposal.instruction !== proposal.instruction.trim() ||
-    proposal.instruction.length > 2000 ||
-    typeof proposal.createdAt !== 'string' ||
-    !Number.isFinite(Date.parse(proposal.createdAt)) ||
-    !['mock', 'deepseek', 'compatible'].includes(proposal.provider as string) ||
-    proposal.simulated !== (proposal.provider === 'mock')
-  ) {
-    throw new Error('草稿修改提案格式不正确');
-  }
-
-  const expected = buildAgentDraftRevision(task, { fields: proposal.fields, candidate: proposal.draft });
-
-  function equalFields(actual: unknown, normalized: AgentDraft): boolean {
-    if (!actual || typeof actual !== 'object' || Array.isArray(actual)) return false;
-    const record = actual as Record<string, unknown>;
-    const keys = Object.keys(normalized).sort();
-    return (
-      JSON.stringify(Object.keys(record).sort()) === JSON.stringify(keys) &&
-      keys.every((name) => record[name] === normalized[name])
-    );
-  }
-
-  if (!equalFields(proposal.baseDraft, expected.baseDraft) || !equalFields(proposal.draft, expected.draft)) {
-    throw new Error('修改提案与当前已保存草稿不一致');
-  }
-
-  return structuredClone(proposal) as unknown as AgentDraftRevisionProposal;
+  return validateSharedRevisionProposal(task, input) as unknown as AgentDraftRevisionProposal;
 }
 
 /* ---- Editor seam ---------------------------------------------------------- */

@@ -5,6 +5,7 @@
 - 不强推、不删除 main。先检查最新 main，保留已有改动；工作区有不属于当前任务的修改时使用干净的独立检出，不能一并提交。
 - 生产 .env、API Token、数据库、照片、账号和部署私钥不得提交源码。自动发布与数据库迁移独立；合成测试不得写入真实业务表。
   - 豁免：`public/assets/events-carousel/activity-01..06.webp` 是已获授权的公开活动照，Owner 于 2026-12-05 确认可入库；它们同时是 `activity-*` 优化变体的构建输入，移除后无法重建线上正在服务的变体。此豁免只覆盖这六个文件，新增照片仍须先取得 Owner 授权。
-- 部署流程及回滚见 docs/OPERATIONS.md。UI 工作保持现有原生 JavaScript/CSS 架构与共享组件。
+- 部署流程及回滚见 docs/OPERATIONS.md。
+- UI 架构：Owner 于 2026-12-11 授权全站前端现代化，栈为 Next.js（App Router）+ React + TypeScript + Tailwind v4 + shadcn/Radix + Motion/GSAP，按 strangler 逐路由迁移，新实现落在 `web/`，约定见 [前端设计系统](docs/FRONTEND_DESIGN.md) 与 `web/NOTES.md`。`public/app/**` 仍是业务语义单源，纯逻辑经 `packages/shared` 按身份转发给两端，不得在 `web/` 重抄；未迁移路由继续由原生壳服务。生产切换（nginx 路径映射、systemd 兄弟服务、服务器侧 receiver）须 Owner 手工执行，仓库内映射表出厂为空。
 
 - 新增或修改接口、外部依赖、后台任务与页面加载时，使用统一观测入口，验证成功、失败、超时及脱敏。要求见 [链路观测与保留策略](docs/TELEMETRY.md)。

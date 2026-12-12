@@ -39,6 +39,7 @@ export function portalSection(path: string): string | null {
 export const MIGRATED_ROUTES: ReadonlySet<string> = new Set([
   '/',
   '/events',
+  '/workflow-events',
   '/outreach',
   '/materials',
   '/community',

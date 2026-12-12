@@ -264,6 +264,10 @@
     "./agent-draft-candidate": {
       "types": "./types/agent-draft-candidate.d.ts",
       "default": "./src/agent-draft-candidate.js"
+    },
+    "./agent-draft-revision": {
+      "types": "./types/agent-draft-revision.d.ts",
+      "default": "./src/agent-draft-revision.js"
     }
   },
   "files": [

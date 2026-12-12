@@ -20,7 +20,13 @@
    full-viewport reservation; the plaza is tall enough to reach the footer on
    its own. shell.css keeps the reservation for every route and is frozen, so
    the exemption is restated from the route sheet, exactly where native puts it.
-   `:has()` lifts this to 0,2,0 over shell.css's 0,1,0. */
+   `:has()` lifts this to 0,2,0 over shell.css's 0,1,0.
+
+   The bare `event-browser` class on the same root is a hook: every native rule
+   it scopes selects `.blood-entry*` (portal-discovery.css:4-9,
+   refinement.css:33-37, :78-81) or `.psection*` (portal.css:827-831), and this
+   port renders neither — blood weeks are ordinary rows and the discovery stack
+   uses `.stack-5` / `.events-results-head`. */
 .portal__outlet:has(.event-browser--aligned) {
   min-height: 0;
 }
@@ -548,7 +554,14 @@
 /* ---- Results list -------------------------------------------------------
    events-plaza.css:128-129, 262, 276, 172. The column count is keyed to
    [data-layout] exactly as native keys it, so the warm projection painted
-   before the loader resolves keeps the two-column reading grid. */
+   before the loader resolves keeps the two-column reading grid.
+
+   `event-list--compact` (events-view.tsx:254) is a faithful alias, not a gap:
+   portal.css:815/823 declares it at (0,2,0), and `.portal .events-page
+   .event-list` at (0,3,0) — unscoped by any media query — wins on the same
+   element with the identical 2×12px grid, and its own @640 pass wins the
+   collapse. The compact rules are dead in native; the base below already
+   carries their computed outcome. */
 .event-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -806,6 +819,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* `registration-actions` (activity-row.tsx:93) is the same element's native
+   alias — registration-actions.js:6 builds `registration-actions ${className}`
+   and activity-row.js:44 passes `event-row__action`. portal-discovery.css:2-3 is
+   ported onto this hook. Every row the builder emits carries
+   `event-row--category` (activity-row.js:15), so on the plaza the (0,4,0)
+   events-plaza.css:148 rule outranks the (0,3,0) discovery button rule and the
+   (0,2,0) @760 block: 44px min-height, `grid-column:1/-1` and the 10px inline
+   padding are all dead there. They would only live in native's `.plaza-example`
+   demo, which this port does not render. */
 .event-row__action {
   grid-column: 2;
   grid-row: 2;
@@ -821,6 +843,12 @@
 .event-row__action [data-slot='button'] {
   height: 36px;
   min-height: 36px;
+  /* portal-discovery.css:3 — of that rule's four properties the plaza override
+     restates min-height and the inline padding, and the frozen Button already
+     carries `whitespace-nowrap` (button.tsx:17). min-width:0 is the one left
+     over: it keeps a long nowrap label from pushing the button box past its
+     minmax(140px,1fr) track. */
+  min-width: 0;
   padding: 7px 14px;
   border-radius: 10px;
   font-size: 14px;

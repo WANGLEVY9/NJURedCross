@@ -8,13 +8,16 @@ import test from 'node:test';
 
 import * as nativeWorkflow from '../../../public/app/shared/agent-workflow.js';
 import * as nativeCandidate from '../../../public/app/shared/agent-draft-candidate.js';
+import * as nativeRevision from '../../../public/app/shared/agent-draft-revision.js';
 import * as workflow from '../src/agent-workflow.js';
 import * as candidate from '../src/agent-draft-candidate.js';
+import * as revision from '../src/agent-draft-revision.js';
 
-test('both agent modules forward every native export by identity', () => {
+test('all three agent modules forward every native export by identity', () => {
   for (const [forwarded, native] of [
     [workflow, nativeWorkflow],
     [candidate, nativeCandidate],
+    [revision, nativeRevision],
   ]) {
     const expected = Object.keys(native).sort();
     assert.deepEqual(Object.keys(forwarded).sort(), expected);
@@ -110,4 +113,111 @@ test('issues are keyed by field, and filling them clears the audit', () => {
 test('numeric fields coerce from strings and null collapses to empty', () => {
   assert.equal(candidate.normalizeAgentDraftCandidate('activity', { capacity: '12' }).capacity, 12);
   assert.equal(candidate.normalizeAgentDraftCandidate('writing', { title: null }).title, '');
+});
+
+/* ---- Revision algebra ---------------------------------------------------- */
+
+function savedWritingTask(overrides = {}) {
+  return {
+    id: 'T1',
+    mode: 'writing',
+    status: 'draft_ready',
+    steps: [{ id: candidate.AGENT_DRAFT_STEPS.writing, status: 'confirmed', output: null }],
+    writingDraft: { title: '献血预告', body: '本周三校医院' },
+    ...overrides,
+  };
+}
+
+test('a revision needs a confirmed draft step and a saved draft', () => {
+  const task = savedWritingTask();
+  assert.equal(revision.savedAgentDraft(task).title, '献血预告');
+  assert.equal(revision.savedAgentDraft(task).closing, '', 'absent fields normalise to empty');
+
+  assert.throws(() => revision.savedAgentDraft({ ...task, mode: 'unknown' }), /不支持的草稿类型/);
+  assert.throws(() => revision.savedAgentDraft({ ...task, writingDraft: null }), /请先确认对应步骤并保存草稿/);
+  assert.throws(
+    () => revision.savedAgentDraft({ ...task, steps: [{ id: candidate.AGENT_DRAFT_STEPS.writing, status: 'ready' }] }),
+    /请先确认对应步骤并保存草稿/,
+  );
+});
+
+test('field selection refuses unknown, duplicate, empty and oversized lists', () => {
+  assert.deepEqual(revision.validateAgentRevisionFields('writing', ['title']), ['title']);
+  for (const fields of [['nope'], ['title', 'title'], [], Array.from({ length: 17 }, () => 'title'), 'title', [1]]) {
+    assert.throws(() => revision.validateAgentRevisionFields('writing', fields), /请选择有效且不重复的修改字段/);
+  }
+});
+
+test('only the selected fields move, and the audit follows the merged draft', () => {
+  const task = savedWritingTask();
+  const analysis = revision.buildAgentDraftRevision(task, {
+    fields: ['title'],
+    candidate: { title: '无偿献血预告', body: '这段不该被采纳' },
+  });
+
+  assert.deepEqual(analysis.changes, [{ name: 'title', before: '献血预告', after: '无偿献血预告' }]);
+  assert.equal(analysis.draft.body, '本周三校医院');
+  assert.equal(analysis.baseDraft.title, '献血预告');
+  assert.equal(analysis.complete, true);
+  assert.deepEqual(analysis.issues, {});
+  assert.equal(task.writingDraft.title, '献血预告', 'the saved draft must not be mutated');
+
+  const emptied = revision.buildAgentDraftRevision(task, { fields: ['body'], candidate: { body: '' } });
+  assert.equal(emptied.complete, false);
+  assert.equal(emptied.issues.body, '请填写推文正文');
+});
+
+test('a proposal is accepted only when it matches a fresh revision of the task', () => {
+  const task = savedWritingTask();
+  const analysis = revision.buildAgentDraftRevision(task, { fields: ['title'], candidate: { title: '无偿献血预告' } });
+  const proposal = {
+    id: 'R1',
+    instruction: '标题更明确',
+    createdAt: '2026-12-12T00:00:00.000Z',
+    provider: 'mock',
+    simulated: true,
+    fields: ['title'],
+    draft: analysis.draft,
+    baseDraft: analysis.baseDraft,
+  };
+
+  const accepted = revision.validateAgentDraftRevisionProposal(task, proposal);
+  assert.deepEqual(accepted, proposal);
+  assert.notEqual(accepted, proposal, 'the caller must not share the validated object');
+
+  assert.throws(() => revision.validateAgentDraftRevisionProposal(task, { ...proposal, simulated: false }), /格式不正确/);
+  assert.throws(() => revision.validateAgentDraftRevisionProposal(task, { ...proposal, provider: 'deepseek' }), /格式不正确/);
+  assert.throws(() => revision.validateAgentDraftRevisionProposal(task, { ...proposal, instruction: ' 未修剪 ' }), /格式不正确/);
+  assert.throws(() => revision.validateAgentDraftRevisionProposal(task, { ...proposal, extra: 1 }), /格式不正确/);
+  assert.throws(
+    () => revision.validateAgentDraftRevisionProposal(task, { ...proposal, draft: { ...analysis.draft, body: '篡改' } }),
+    /修改提案与当前已保存草稿不一致/,
+  );
+  assert.throws(
+    () => revision.validateAgentDraftRevisionProposal(task, { ...proposal, baseDraft: { ...analysis.baseDraft, title: '另一个基线' } }),
+    /修改提案与当前已保存草稿不一致/,
+  );
+});
+
+test('preparing a revision rewinds a copy and leaves the task untouched', () => {
+  let task = workflow.createAgentTask({ id: 'T1', mode: 'writing', brief: '写推文' });
+  for (const step of workflow.AGENT_FLOWS.writing.steps) {
+    task = workflow.stageAgentResult(task, { stepId: step.id, output: { title: 't', summary: 's', items: ['i'] } });
+    task = workflow.confirmAgentStep(task, step.id);
+  }
+  task = { ...task, writingDraft: { title: '献血预告', body: '本周三校医院' } };
+
+  const prepared = revision.prepareAgentDraftRevision(task, { fields: ['title'], instruction: '  标题更明确  ' });
+  const index = workflow.AGENT_FLOWS.writing.steps.findIndex((step) => step.id === candidate.AGENT_DRAFT_STEPS.writing);
+
+  assert.equal(prepared.steps[index].status, 'ready');
+  assert.equal(prepared.steps[index].output.draft.title, '献血预告');
+  assert.ok(prepared.steps.slice(index + 1).every((step) => step.status === 'pending' && step.output === null));
+  assert.equal(prepared.status, 'awaiting_confirmation');
+  assert.deepEqual(prepared.draftRevision, { fields: ['title'], instruction: '标题更明确' });
+
+  assert.equal(task.steps[index].status, 'confirmed');
+  assert.equal(task.draftRevision, undefined);
+  assert.throws(() => revision.prepareAgentDraftRevision(task, { fields: ['title'], instruction: '   ' }), /2000 字/);
+  assert.throws(() => revision.prepareAgentDraftRevision(task, { fields: ['title'], instruction: 'x'.repeat(2001) }), /2000 字/);
 });

@@ -1324,6 +1324,11 @@ web `tokens.css:201` 已改为 `-apple-system, BlinkMacSystemFont, 'Segoe UI', '
   属产品决策。迁移照抄，并在代码注释里写明这是有意保留。
 - **D6（OQ-7）不补 framed 主视觉。** 早安原生无 hero，补一个等于新设计而非迁移。
   用 `plazaHeader` 等价的页头 + D2 的 badge。若 Owner 后续要求统一 hero，另开任务。
+  实现：`_components/morning-intro.tsx` + `morning.css` 的 `.plaza-intro` 段
+  （照抄 `plaza-layout.js:6-18` 结构与 `portal-discovery.css:51-55,133,144-154` 几何）。
+  **不要退回裸 `PageHead`**：那会丢掉 `clamp(28px,3.2vw,44px)/650/1.3` 的 display 尺度
+  与卡片框，`/morning` 与 `/morning/plaza` 是 `plazaHeader` 唯一的 live 调用方
+  （`main.js:154-155`；`materials.js:226` 与 `morning-received-comments.js:22` 均未注册）。
 - **D7（OQ-8）不收敛既有断点。** 720（overlay）/760/980（morning.css）/960/1180（壳层）
   各自有原生依据，照抄。**新增**的页面级断点才需与壳层 gutter 对齐。
 - **D8（OQ-10）死参数与死 CSS 一律不移植。** `placement:'center'`、`surfaceClass:'morning-detail-modal'`

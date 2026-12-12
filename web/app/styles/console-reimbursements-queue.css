@@ -6,6 +6,8 @@
    stylesheets cannot collide. Every colour is a theme token so all five console
    palettes work. Not wrapped in @layer. */
 
+/* review-drawer.tsx:175 puts `rb-queue__drawer` on this same element as a
+   provenance alias; native has no rule for it, so the namespace carries it. */
 .rb-queue {
   min-width: 0;
 }

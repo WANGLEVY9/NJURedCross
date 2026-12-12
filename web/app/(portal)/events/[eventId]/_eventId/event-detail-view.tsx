@@ -13,7 +13,7 @@
  * lives in a Drawer (create flow), and the one-time QR credential is the result
  * state — all three are frozen native behaviour, not a redesign.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { isClosedActivity } from '@njuredcross/shared/activity-status';
 import type { RowEvent } from '@njuredcross/shared/activity-row-labels';
@@ -92,10 +92,21 @@ export function EventDetailView({ eventId }: { eventId: string }) {
     setSelectedId(searchParams.get('session') ?? '');
   }
 
-  const load = useCallback(({ fresh }: { fresh: boolean }) => loadEventDetail(eventId, { fresh }), [eventId]);
+  // matchRoute decodes the segment (router.js:110) but Next leaves reserved
+  // escapes such as %3A intact, so encoding again at the API boundary would
+  // request workflow%253A… and 404 every workflow event.
+  const resolvedId = useMemo(() => {
+    try {
+      return decodeURIComponent(eventId);
+    } catch {
+      return '';
+    }
+  }, [eventId]);
+
+  const load = useCallback(({ fresh }: { fresh: boolean }) => loadEventDetail(resolvedId, { fresh }), [resolvedId]);
   const region = useAsyncRegion<DetailPayload>({ load });
   const { data, error, refreshError, reload } = region;
-  const [boot] = useState(() => peekEventDetail(eventId));
+  const [boot] = useState(() => peekEventDetail(resolvedId));
   const payload = data ?? boot;
   const event = payload?.event;
   const related = payload?.related ?? [];

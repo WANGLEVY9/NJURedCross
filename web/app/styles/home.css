@@ -16,6 +16,11 @@
    15px belongs to a different component, not to a house-wide glyph size.
    ========================================================================== */
 
+/* `home-page` (home-view.tsx:47) is a hook. Every native rule for it —
+   atmosphere.css:24, :45-47 and the forced-colors pass at :51 — selects
+   `[data-art-direction] .home-paper__back`, `.psection--sunken` or
+   `.psection__inner`, none of which this composition renders: the ambient layer
+   is `LightField` and the sections are the `home-*` blocks below. */
 .home-redesign {
   --home-wine: var(--accent);
   --home-ink: var(--hero-ink);

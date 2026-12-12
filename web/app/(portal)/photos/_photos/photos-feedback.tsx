@@ -82,7 +82,11 @@ export function useFeedback() {
 function FeedbackRow({ item, onDismiss }: { item: FeedbackItem; onDismiss: (id: string) => void }) {
   const ttl = item.duration === undefined ? DEFAULT_DURATION[item.tone] : item.duration;
   const timer = useRef<number | null>(null);
-  const bar = useCssVars<HTMLSpanElement>({ '--dur': `${ttl || 0}ms` });
+  const [paused, setPaused] = useState(false);
+  const bar = useCssVars<HTMLSpanElement>({
+    '--dur': `${ttl || 0}ms`,
+    '--play': paused ? 'paused' : 'running',
+  });
 
   const start = useCallback(
     (ms: number) => {
@@ -106,12 +110,10 @@ function FeedbackRow({ item, onDismiss }: { item: FeedbackItem; onDismiss: (id: 
       clearTimeout(timer.current);
       timer.current = null;
     }
-    const node = bar.current;
-    if (node) node.style.animationPlayState = 'paused';
+    setPaused(true);
   };
   const resume = () => {
-    const node = bar.current;
-    if (node) node.style.animationPlayState = 'running';
+    setPaused(false);
     if (ttl) start(LEAVE_GRACE_MS);
   };
 

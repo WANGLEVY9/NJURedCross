@@ -3621,6 +3621,13 @@
   outline-offset: 2px;
 }
 
+/* The other position-editor hooks carry their native geometry as utilities
+   (positions-drawer.tsx:475-480): __list is `stack-6`, which base.css:112-125
+   already gives grid + min-width:0 + the same 24px gap as admin.css:2253;
+   __item-head is `row-3 row-wrap row-between mb-5 border-b border-line pb-4`
+   (12/20/16px, admin.css:2255); __actions is `row-2 row-wrap` (8px, :2257);
+   __error is `t-caption text-error` (:2260). Deliberately not restated. */
+
 /* t-strong supplies weight only; the overview summary needs its own size. */
 .position-editor__summary {
   font-size: var(--fs-h2);
@@ -3628,6 +3635,12 @@
 /* The frozen Field textarea has no resize declaration, so it defaults to both. */
 .position-editor textarea {
   resize: vertical;
+}
+/* Native activity-publication.css:19. Unlayered 1/-1 must beat sm:col-span-2:
+   the 640px collapse below leaves one explicit column at 480-640px (sm=480),
+   where span 2 would create an implicit second track and overflow the item. */
+.position-editor__work {
+  grid-column: 1 / -1;
 }
 
 @media (pointer: coarse) {

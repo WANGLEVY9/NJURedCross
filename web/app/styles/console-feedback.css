@@ -13,6 +13,13 @@
 
 /* ---- Inbox toolbar (native refinement.css:124-125) ---------------------- */
 
+/* `.feedback-inbox` itself is the frozen Panel (feedback-view.tsx:175), which
+   already carries refinement.css:122's border, radius, surface and clipping.
+   Native's @700 `margin-bottom:92px` (:145) clears its fixed mobile tab bar; the
+   web shell clears the dock once for every page instead (console.css:594
+   `.workspace { padding-bottom: var(--mobile-dock-h) }`), so restating it here
+   would double the gap. */
+
 .feedback-inbox__toolbar {
   display: flex;
   flex-wrap: wrap;

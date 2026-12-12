@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Loader2, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { isMigrated } from '@/lib/navigation';
+import { useClientRoutable } from '@/lib/link-target';
 
 export const buttonVariants = cva(
   'relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-control border font-ui font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ease-out disabled:pointer-events-none disabled:opacity-55 data-[busy=true]:pointer-events-none data-[busy=true]:cursor-progress',
@@ -119,20 +119,21 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 /**
  * Link-shaped button: same vocabulary, navigates instead of submitting.
- * Only migrated routes use the client router; everything else stays a plain
- * anchor so nginx hands the request to the native shell.
+ * Only migrated routes on the current surface use the client router; everything
+ * else stays a plain anchor so nginx hands the request to the native shell.
  */
 export const ButtonLink = forwardRef<HTMLAnchorElement, ButtonLinkProps>(function ButtonLink(
   { variant, size, block, icon, iconAfter, loading = false, keys, className, children, href, ...rest },
   ref,
 ) {
   const classes = cn(buttonVariants({ variant, size, block }), className);
+  const clientRoutable = useClientRoutable(href);
   const inner = (
     <Inner icon={icon} iconAfter={iconAfter} busy={loading} keys={keys}>
       {children}
     </Inner>
   );
-  if (isMigrated(href)) {
+  if (clientRoutable) {
     return (
       <Link ref={ref} href={href} className={classes} data-slot="button" data-busy={loading ? 'true' : undefined} {...rest}>
         {inner}

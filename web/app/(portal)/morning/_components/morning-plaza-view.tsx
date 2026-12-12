@@ -8,7 +8,6 @@ import { ButtonLink } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Notice } from '@/components/ui/notice';
-import { PageHead } from '@/components/ui/panel';
 import { SkeletonBlock } from '@/components/ui/skeleton';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { getOverlaySnapshot, OVERLAY_EXIT_MS } from '@/components/ui/overlay';
@@ -17,6 +16,7 @@ import { listMorningPlaza, type MorningPlazaPayload, type MorningPlazaViewer, ty
 import { MorningLiveRegion, useMorningPaint } from './morning-bits';
 import { MorningCardTile } from './morning-card-tile';
 import { MorningDetailDrawer } from './morning-detail-drawer';
+import { MorningIntro } from './morning-intro';
 import { PortalLoginPanel, usePortalSession } from '@/components/portal/session-gate';
 import { MorningInviteBlocked, MorningInviteDrawer } from './morning-invite-drawer';
 
@@ -114,12 +114,12 @@ export function MorningPlazaView() {
 
   return (
     <div className="view morning-view morning-plaza-view shell-container">
-      <PageHead
+      <MorningIntro
         label="早安晚安"
         title="同行广场"
         description="每天为每位用户更新六张已审核的同行名片；发起好友邀约前，需要先让自己的名片通过审核。"
         actions={
-          <div className="morning-head-actions row-2 row-wrap">
+          <>
             <ButtonLink href="/morning" variant="secondary" icon={UserIcon}>
               我的名片
             </ButtonLink>
@@ -132,7 +132,7 @@ export function MorningPlazaView() {
             <ButtonLink href="/community" variant="secondary" icon={ChevronLeftIcon}>
               返回内建广场
             </ButtonLink>
-          </div>
+          </>
         }
         meta={
           <>

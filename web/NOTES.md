@@ -177,6 +177,40 @@ standalone 镜像工作区布局：**入口是 `web/.next/standalone/web/server.
 `standalone/` + `static/` + `public/`，**不要**往发布白名单里加
 `packages/shared/` 或 `public/app/` 源码目录，那是多余的。
 
+### 8b. 用生产运行包做本地验收（不要用 `npm run start`）
+
+两个已取证的坑，都会让「看起来在跑生产」的验收实际全废：
+
+1. **`npm run start`（`next start`）与 `output: 'standalone'` 不兼容**。
+   Next 自己会警告 `"next start" does not work with "output: standalone"`；
+   实测 `/` 返回 200，但 HTML 引用的 `/_next/static/**` **全部 404**
+   （standalone 目录里没有 static）。页面能开、样式脚本全丢，
+   浏览器验收会把每条路由都判成渲染失败。
+2. **dev 代理只在 `NODE_ENV=development` 存在**（`next.config.ts:63-69`）。
+   生产由 nginx 把 `/api/*`、`/assets/*` 交回原生，所以生产运行包
+   单独跑时这两个前缀都是 404 —— 这是设计，不是缺陷。
+
+正确的本地生产验收＝**组装运行包 + 前置一个 nginx 等价代理**：
+
+```bash
+cd web
+cp -R .next/static .next/standalone/web/.next/static   # 与 package-release.py:71 同布局
+PORT=3105 HOSTNAME=127.0.0.1 node .next/standalone/web/server.js
+# 另一个进程：3100 前置代理，按 ops/nginx/njuredcross-site.conf 分流
+#   /api/*                -> 3121（合成业务 API）
+#   /assets/* /app/* /styles/* 及任何带扩展名的文件 -> 3122（真实 public/）
+#   /_next/* 与全部页面路由 -> 3105（生产运行包）
+```
+
+探针仍打 `http://127.0.0.1:3100`，无需改脚本。验收判据（curl 即可）：
+`/` 200、HTML 里引用的那个 `/_next/static/*.css` 200、`/api/public/events` 200、
+`/assets/events-carousel/activity-01.webp` 200、`/app/main.js` 200，
+且响应头带 nonce CSP。仓库里 `ops/nginx/njuredcross-migrated-paths.conf`
+**保持空表**（生产逐路由切换是 Owner 手工动作），本地代理只是模拟「61 条全迁移」。
+
+生产 systemd 用的是 `current/web/server.js`（`ops/systemd/njuredcross-web.service`），
+不走 `npm start`，所以线上不受第 1 条影响。
+
 ## 9. 壳层与 strangler 链接契约
 
 公众端壳层已落地：`web/components/shell/**` + `web/app/(portal)/layout.tsx`。

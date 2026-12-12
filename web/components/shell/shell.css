@@ -284,6 +284,18 @@
 }
 .pfoot__link:hover { color: var(--accent); }
 .pfoot__link[aria-current='page'] { color: var(--accent); font-weight: var(--fw-semibold); }
+/* portal-discovery.css:114,116 — the external-link arrow is revealed by the link
+   rather than always shown. */
+.pfoot__arrow {
+  opacity: 0;
+  transform: translate(-4px, 4px);
+  transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.pfoot__link:hover .pfoot__arrow,
+.pfoot__link:focus-visible .pfoot__arrow,
+.pfoot__link[aria-current='page'] .pfoot__arrow { opacity: 1; transform: translate(0, 0); }
+/* portal-discovery.css:118 — colour already comes from .pfoot__bar > .t-caption. */
+.pfoot__values { letter-spacing: .18em; }
 .pfoot__bar {
   padding-block: var(--s4) var(--s8);
   display: flex;
@@ -471,7 +483,7 @@
 
 /* ---- Motion / forced colours ---------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  .phead, .pnav__link { transition: none; }
+  .phead, .pnav__link, .pfoot__arrow { transition: none; }
   .pnav__link[aria-current='page']::after, .pnav[data-open='true'], .palette, .palette-scrim { animation: none; }
 }
 [data-motion='reduced'] .pnav[data-open='true'],

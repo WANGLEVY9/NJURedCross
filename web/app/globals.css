@@ -21,6 +21,9 @@
    this shared file; each starts as a header comment and grows in its own domain. */
 @import './styles/events.css';
 @import './styles/events-detail.css';
+@import './styles/portal-workflow-events.css';
+@import './styles/portal-activity-bits.css';
+@import './styles/portal-fidelity.css';
 @import './styles/outreach.css';
 @import './styles/materials.css';
 @import './styles/materials-subpages.css';

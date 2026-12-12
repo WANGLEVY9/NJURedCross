@@ -48,7 +48,17 @@
   outline-offset: 4px;
 }
 
-/* --- framed hero -------------------------------------------------------- */
+/* --- framed hero --------------------------------------------------------
+   `events-hero` and `plaza-hero` are hooks on the same element
+   (plaza-hero.tsx:276), not gaps. Native's base (components.css:95 for the box,
+   :101 for the h1) is overridden by events-plaza.css:32 and :36, the h1 again by
+   :194 (weight 750), and the framed pass (:341-416, h1 at :360) outranks all of
+   them on the four surfaces it scopes. The block below carries that computed
+   outcome, so a base rule would only fight it. `.plaza-hero h1` appears solely
+   inside the :185 `:is()` list for outreach/community/materials/showcase/
+   morning, so it never matches the events hero; those pages own their h1 voice
+   in their own sheets. The `:not(.plaza-hero)` qualifiers (:238, :267) belong to
+   the frame-cap composition divergence #1 replaces. */
 
 .events-hero--framed {
   position: relative;

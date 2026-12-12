@@ -168,7 +168,10 @@
   margin-right: auto;
 }
 
-.agent-conversation__text {
+/* Native admin.css:2154 scopes this with .agent-page so it outranks the blanket
+   `.agent-card p` (0,1,1) above; unscoped (0,1,0) would lose and render the
+   transcript at secondary size and leading. */
+.agent-page .agent-conversation__text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--text-secondary);
@@ -190,10 +193,12 @@
   line-height: 1.5;
 }
 
+/* Native admin.css:2139-2143 fixes this heading at 22px/650; the fs-h2 role clamp
+   would render 26.7px at 1440. 650 has no token between semibold 590 and bold 680. */
 .agent-conversation__result > .t-h2 {
   color: var(--text-primary);
-  font-size: var(--fs-h2);
-  font-weight: var(--fw-semibold);
+  font-size: 22px;
+  font-weight: 650;
   line-height: 1.45;
 }
 
@@ -207,9 +212,56 @@
   gap: 14px var(--s6);
 }
 
-.agent-conversation__draft dd {
+/* Native admin.css:2200-2204. Scoped one type deeper than __text so the draft
+   values keep their own 14px/1.8 voice instead of the transcript body. */
+.agent-page .agent-conversation__draft dd {
   margin: 0;
   min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  line-height: 1.8;
+}
+
+/* Native admin.css:2162-2198 — the result lede, the speaker label and the draft
+   field names. All three elements are emitted bare by agent-conversation.tsx
+   (:157, :216, :227), so without these they inherit the blanket card voice. */
+.agent-page .agent-conversation__result > p:first-of-type {
+  color: var(--text-muted);
+  font-size: var(--fs-secondary);
+  line-height: 1.85;
+}
+
+.agent-page .agent-conversation__message > strong {
+  color: var(--accent);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+}
+
+.agent-page .agent-conversation__message--user > strong {
+  color: var(--text-primary);
+}
+
+.agent-page .agent-conversation__draft dt {
+  color: var(--text-muted);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+}
+
+/* Native admin.css:2180/2187 scope these to the conversation: auxiliary copy
+   goes muted, and every summary — including .agent-history's, which native also
+   overrides by specificity — takes the secondary voice. Weight 550 and leading
+   1.75 have no token; kept verbatim. */
+.agent-page .agent-conversation .t-secondary {
+  color: var(--text-muted);
+  font-size: var(--fs-secondary);
+  line-height: 1.75;
+}
+
+.agent-page .agent-conversation summary {
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  font-weight: 550;
+  line-height: var(--lh-relaxed);
 }
 
 @media (max-width: 760px) {
@@ -241,6 +293,12 @@
   .agent-understanding,
   .agent-conversation__result {
     padding: var(--s4);
+  }
+
+  /* Native admin.css:2207-2209. __text needs no reduction here: the fs-body
+     clamp floor is already 14px at these widths. */
+  .agent-conversation__result > .t-h2 {
+    font-size: 20px;
   }
 
   .agent-conversation__draft {

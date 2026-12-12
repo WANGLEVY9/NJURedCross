@@ -1,0 +1,244 @@
+/* Shared activity bits — web/components/portal/events/activity-bits.tsx.
+   Ported from public/styles/booking.css (appointment summary, identity rail,
+   wish collection), cube.css (registration callout, disclosure chevron) and
+   refinement.css (blood-wish-row). Native is the source of truth for appearance.
+
+   Component-scoped, never page-scoped: these pieces render inside
+   `.workflow-page` AND inside Drawer/Sheet/Modal overlays portaled to
+   document.body, so a `.workflow-page` prefix would drop them in the overlay.
+   Where native was page-scoped the descendant structure is kept, prefix gone.
+   `overflow-wrap:anywhere` on the text carriers reproduces native's
+   `.workflow-page :is(h2,h3,p,dd)` (booking.css:15, already ported page-scoped
+   at portal-workflow-events.css:108) at component scope so overlays wrap too.
+
+   Already owned elsewhere and deliberately NOT redeclared: `.booking-identity`,
+   `.booking-wishes`, `.participation-action` (+ `__icon`/`__label`/`__body`),
+   `.vacancy-callout`, `.activity-facts*`, `.stack-3` (portal-workflow-events.css);
+   `.booking-feedback`, `.bar-track`, `.copyable-code`, `.guidance*`, `.receipt*`,
+   `.steps*` (events-detail.css); `.dl`/`.dl__row` (console-activity.css +
+   portal-workflow-events.css); `.row-2` (base.css/events.css); `.t-*`
+   (tokens.css); `.ico`/`.ico--sm` (shell.css). Only the missing child tokens and
+   the four whole families below are added here.
+
+   Unlayered so these rules outrank the frozen primitives' Tailwind layers.
+   Colours/lengths map to tokens.css / themes.css; odd native px values
+   (13/14/18/44/52/64/84…) are kept verbatim, as the sibling sheets do. */
+
+/* ---- Selected session: date/place lead + quiet metadata rail -------------
+   booking.css:64-76. */
+.workflow-slot-summary {
+  display: grid;
+  gap: var(--s5);
+  padding: 0 0 var(--s6);
+  border-bottom: 1px solid var(--border);
+}
+.booking-appointment { display: flex; align-items: center; gap: var(--s5); }
+.booking-appointment__date {
+  flex: none;
+  width: 64px;
+  display: grid;
+  justify-items: center;
+  padding: var(--s2);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-role-numeric);
+}
+.booking-appointment__date strong { font-size: 32px; line-height: 1.2; }
+.booking-appointment__date span { font-size: 14px; }
+.booking-appointment__copy { min-width: 0; }
+.booking-appointment__label { font-size: 14px; color: var(--text-secondary); }
+.booking-appointment__copy h3 {
+  font-family: var(--font-role-numeric);
+  font-size: 24px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.booking-appointment__place {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin-top: var(--s1);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.booking-appointment__meta {
+  display: grid;
+  gap: var(--s2);
+  margin: 0 0 0 84px;
+  font-size: 15px;
+}
+.booking-appointment__meta > div { display: flex; align-items: baseline; gap: var(--s3); min-width: 0; }
+.booking-appointment__meta dt { flex: none; color: var(--text-secondary); }
+.booking-appointment__meta dd { margin: 0; font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+
+/* ---- Participant identity rail -------------------------------------------
+   booking.css:95-99. `flex:none` on the seal and `min-width:0` on the heading
+   text column are overflow guards: native omits them (the sibling stamp/letter
+   badges do set flex:none), and the 44px circle must not squash at 320px. */
+.booking-identity__heading { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+.booking-identity__heading > div { min-width: 0; }
+.booking-identity__seal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-accent);
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.booking-identity__caption { display: block; font-size: 14px; color: var(--text-secondary); }
+.booking-identity__heading strong { font-family: var(--font-role-editorial); font-size: 24px; line-height: 1.45; }
+.booking-identity__edit {
+  display: inline-block;
+  padding-top: var(--s3);
+  font-size: 14px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* ---- Wish collection: letterhead + compact invitation cards --------------
+   booking.css:164-181. `.blood-wish-row` keeps native's `.booking-wishes`
+   descendant scope (booking.css:172). refinement.css:103-104 styles the bare
+   `.blood-wish-row`, but every property is overridden by the later,
+   higher-specificity booking.css rule inside the only context where the class
+   is emitted, so that generic rule is dead code and is not ported. */
+.booking-wishes__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding-bottom: var(--s5);
+  border-bottom: 1px solid var(--border);
+}
+.booking-wishes__heading > div { flex: 1; min-width: 0; }
+.booking-wishes__heading h2 { font-family: var(--font-role-editorial); font-size: 26px; line-height: 1.5; overflow-wrap: anywhere; }
+.booking-wishes__heading p { margin-top: var(--s1); font-size: 15px; line-height: 1.7; color: var(--text-secondary); overflow-wrap: anywhere; }
+.booking-wishes__stamp {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  transform: rotate(-6deg);
+}
+.booking-wishes__stamp .ico { width: 24px; height: 24px; }
+.booking-wishes__count { font-size: 14px; color: var(--accent); }
+.booking-wishes__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5); margin-top: var(--s5); }
+.booking-wishes .blood-wish-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--canvas-raised);
+}
+.booking-wishes__bookmark {
+  position: absolute;
+  top: -1px;
+  right: 20px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 40px;
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.booking-wishes__caption { display: flex; align-items: center; gap: var(--s2); padding-right: var(--s8); font-size: 14px; color: var(--text-secondary); }
+.booking-wishes__copy h3 { margin: var(--s3) 0; font-family: var(--font-role-editorial); font-size: 22px; line-height: 1.5; overflow-wrap: anywhere; }
+.booking-wishes__actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: auto; padding-top: var(--s3); border-top: 1px dashed var(--border); }
+.booking-wishes__empty { display: flex; align-items: center; gap: var(--s6); padding: var(--s6) 0 0; }
+.booking-wishes__empty > div { min-width: 0; }
+.booking-wishes__letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 56px;
+  border: 1px solid var(--border-accent);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  transform: rotate(-5deg);
+}
+.booking-wishes__letter .ico { width: 28px; height: 28px; }
+.booking-wishes__empty h3 { font-family: var(--font-role-editorial); font-size: 22px; line-height: 1.5; overflow-wrap: anywhere; }
+.booking-wishes__empty p { margin: var(--s1) 0; max-width: 40em; font-size: 16px; color: var(--text-secondary); overflow-wrap: anywhere; }
+
+/* ---- Disclosure chevron --------------------------------------------------
+   cube.css:181-182. `margin-left:auto` reproduces native's right-aligned
+   chevron: the generic `.participation-action__label { flex:1 }` (cube.css:178)
+   is not ported — that class is owned by portal-workflow-events.css, which only
+   restates the blood-registration font overrides — so the chevron pushes itself
+   right instead of relying on the label to fill the summary row. */
+.participation-action__chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-muted);
+  transition: transform var(--theme-time);
+}
+.participation-action[open] .participation-action__chevron { transform: rotate(180deg); }
+/* ---- Post-submit confirmation callout ------------------------------------
+   cube.css:168-172,187. Native radii 18px/14px map to the nearest tokens
+   (--r-xl 20px / --r-lg 13px), as events-detail.css does for odd radii.
+   The native @700 `.registration-callout > .btn` (cube.css:188) is dead code:
+   neither the native builder (workflow-events.js:32-34) nor RegistrationCallout
+   renders a button child, so it has no web target and is not ported. `data-tone`
+   carries no native styling — only the glyph differs between pending/confirmed. */
+.registration-callout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: var(--s5);
+  border-radius: var(--r-xl);
+  background: var(--accent-soft);
+}
+.registration-callout__icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--accent);
+}
+.registration-callout__text { flex: 1; min-width: 0; }
+.registration-callout__text b { font-size: 16px; }
+.registration-callout__text p { margin-top: var(--s1); font-size: 13px; line-height: 1.6; color: var(--text-secondary); overflow-wrap: anywhere; }
+
+/* ---- Responsive ----------------------------------------------------------
+   booking.css:202-207 (appointment), 219-225 (wishes), cube.css:187 (callout).
+   The native @700 `.booking-wishes { padding:20px 16px }` root override is owned
+   by portal-workflow-events.css and is not redeclared here. */
+@media (max-width: 700px) {
+  .booking-appointment { align-items: start; gap: var(--s3); }
+  .booking-appointment__date { width: 48px; }
+  .booking-appointment__date strong { font-size: 26px; }
+  .booking-appointment__copy h3 { font-size: 20px; }
+  .booking-appointment__place { font-size: 16px; }
+  .booking-appointment__meta { margin-left: 0; }
+
+  .booking-wishes__heading { flex-wrap: wrap; }
+  .booking-wishes__heading h2 { font-size: 24px; }
+  .booking-wishes__list { grid-template-columns: minmax(0, 1fr); }
+  .booking-wishes .blood-wish-row { padding: var(--s5) var(--s4); }
+  .booking-wishes__empty { align-items: flex-start; gap: var(--s4); }
+  .booking-wishes__letter { width: 40px; height: 36px; }
+  .booking-wishes__empty h3 { font-size: 20px; }
+
+  .registration-callout { flex-wrap: wrap; padding: var(--s4); }
+}

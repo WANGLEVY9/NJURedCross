@@ -1,10 +1,6 @@
 /* Portal 站点信息域 (`/about` + `/status`), ported from
    public/app/portal/pages/about.js and status.js.
 
-   Owned by the site-info implementer. MAIN AGENT: add
-   `@import './styles/site.css';` to app/globals.css in the page-owned block
-   (after `./styles/showcase.css`, before the console block).
-
    Unlayered on purpose: only base.css uses @layer, and these rules must beat
    the utility classes the frozen primitives carry. Every colour is a theme
    token, so all five portal palettes (dawn/sail/garden/iris/amber) work.

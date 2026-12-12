@@ -263,6 +263,9 @@
 .photos-page .photocard__thumb:hover { color: var(--accent); }
 .photos-page .photocard__thumb--download { cursor: pointer; }
 .photos-page .photocard__thumb:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; }
+/* `photocard__meta` is a hook: native emits it with `t-caption t-faint`
+   (photos.js:786) and rules neither, so the size and ink come from those two
+   utilities and the grid gap from `__body`. */
 .photos-page .photocard__body { display: grid; gap: var(--s1); min-width: 0; padding: var(--s3) var(--s4) 0; }
 .photos-page .photocard__name {
   font-size: var(--fs-body);
@@ -459,8 +462,9 @@
   background: transparent;
 }
 .photos-toast__actions { display: flex; align-items: center; gap: var(--s1); flex: none; }
-/* --dur is written through CSSOM (useCssVars); hovering pauses the animation
-   and the timer together, so the bar never lies about the remaining lifetime. */
+/* --dur and --play are written through CSSOM (useCssVars); hovering pauses the
+   animation and the timer together, so the bar never lies about the remaining
+   lifetime. */
 .photos-toast__bar {
   position: absolute;
   left: 0;
@@ -470,6 +474,7 @@
   transform-origin: left;
   background: var(--accent);
   animation: photos-toast-bar var(--dur, 0ms) linear forwards;
+  animation-play-state: var(--play, running);
 }
 
 @keyframes photos-toast-in {

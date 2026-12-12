@@ -264,6 +264,10 @@
 
 /* ---- detail drawer ------------------------------------------------------ */
 
+/* `rb-detail__info` (request-detail.tsx:148) is a hook, not a gap: the `rb-`
+   prefix is web-only — no native sheet rules any `rb-*` class — and the element
+   already carries `stack-4`, which supplies the grid, the 16px gap and
+   `min-width:0` (base.css:112-123). Its rows are styled by `.rb-dl` below. */
 .rb-detail {
   min-width: 0;
 }

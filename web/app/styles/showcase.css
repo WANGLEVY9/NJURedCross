@@ -123,7 +123,11 @@
   min-width: 0;
 }
 
-/* ---- cards (portal.css:744-757) ----------------------------------------- */
+/* ---- cards (portal.css:744-757) -----------------------------------------
+   `showcase-card--design` (showcase-cards.tsx:77) is a hook: native's only rule
+   for it (portal.css:756 `border-style:solid`) restates what the base card
+   already declares at :744, and nothing in either app gives a showcase card a
+   dashed border. The 文创 branch is distinguished by `__pen`, not by chrome. */
 
 .showcase-card {
   display: flex;

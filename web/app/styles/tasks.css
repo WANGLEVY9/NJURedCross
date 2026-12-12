@@ -80,7 +80,10 @@
   color: var(--text-primary);
 }
 /* Native `.t-prose` (public/styles/base.css:235-239) has no web counterpart;
-   the reading role is re-established here from the same three tokens. */
+   the reading role is re-established here from the same three tokens.
+   `tasks-head__prose` (tasks-view.tsx:171) is a second hook on this same <p>,
+   not a gap: neither class exists in native, and `.tasks-head p` above already
+   zeroes the margin this rule restates. */
 .tasks-prose {
   max-width: var(--prose-max, 68ch);
   margin: 0;

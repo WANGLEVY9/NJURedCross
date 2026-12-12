@@ -4,7 +4,9 @@
 
 ## 前端架构
 
-无构建工具、无外部运行时依赖，直接以原生 ES Module 提供服务；服务端 CSP 为 `script-src 'self'; style-src 'self'`，因此代码中**不存在内联样式与内联脚本**，所有动态样式都通过 CSSOM（`style.setProperty`）或 SVG 表现属性写入。
+两套运行时按 strangler 逐路由并存。Owner 于 2026-12-11 授权全站现代化：新页面在 `web/` 用 Next.js（App Router）+ React + TypeScript + Tailwind v4 + shadcn/Radix 原语 + Motion/GSAP 实现，构建为自托管 standalone 运行包；未迁移路由仍由原生 ES Module 壳服务，`public/` 无构建工具、无外部运行时依赖。生产由 nginx 按路径分流：`/api/*`、`/app/*`、`/styles/*`、`/assets/*` 永远交回原生，`/_next/*` 恒走 `web/`，页面路由按映射表逐条切换；映射表出厂为空，切换与回滚都是 Owner 手工动作（见 [接收器迁移](../scripts/receiver-migration.md)）。因此**指向未迁移路由的链接必须是整页 `<a>`**，不能用客户端路由，否则 nginx 交回原生时会 404；已迁移路由清单在 `web/lib/navigation.ts`。
+
+CSP 仍禁内联脚本与外部 CDN。原生为 `script-src 'self'; style-src 'self'`，动态样式经 CSSOM（`style.setProperty`）或 SVG 表现属性写入；`web/` 由服务端为每请求签发 nonce（`script-src 'self' 'nonce-…' 'strict-dynamic'`），自托管 bundle 本身允许，markup 里的 `style="…"` 仍会被拦。业务语义单源仍在 `public/app/**`，纯逻辑经 `packages/shared` 按身份转发给两端（转发须覆盖原生导出全集，由 `packages/shared/test` 断言），`web/` 不重抄。
 
 ```text
 public/
@@ -38,6 +40,24 @@ public/
     console/                管理端外壳、共享区域工具与页面
 ```
 
+```text
+web/
+  app/
+    (portal)/               公众端路由与页面私有组件（_page/）
+    (console)/ (console-auth)/  管理端路由与会话门控
+    foundation/             内部页
+    styles/                 按页面拆分的样式表，全部在 globals.css 入册
+    globals.css layout.tsx  令牌、主题与外壳
+  components/
+    ui/                     冻结契约原语（Panel / Drawer / Sheet / Modal / Field / Notice…）
+    shell/                  两端外壳、导航、⌘K、资料提醒
+    portal/ console/ media/ auth/   页面区域组件
+  lib/                      api · telemetry · navigation · csp-nonce · themes · hooks
+  NOTES.md                  迁移期约定、验收配方与逐条判定记录
+packages/shared/            原生纯逻辑的身份转发 + 类型声明 + 一致性测试
+ops/nginx/ ops/systemd/     Owner 手工安装的路径分流与 SSR 兄弟服务单元
+```
+
 ### 设计系统要点
 
 - **令牌先行**：共享颜色、字体、间距（4px 基数）、圆角、层级与动效时长以 `tokens.css` 为基础，`themes.css` 提供主题覆盖；日历文字、班次基础色、阴影及局部排版位于 `calendar.css`，环境光位于 `atmosphere.css`，首页和活动广场局部文字、阴影及排版位于 `discovery-art.css`。公众端与管理端沿用各自主题偏好和同名语义变量。
@@ -45,6 +65,9 @@ public/
 - **状态三重表达**：所有状态同时使用颜色、文字与图标（必要时加脉冲动效），不依赖颜色单独传达信息。
 - **Card 不是默认容器**：只有具备独立语义、状态与交互时才使用面板；其余用 `wsregion` / `section-head` / 分隔线 / 表面层建立结构。
 - **完整状态覆盖**：每个数据区域都实现 default / loading（骨架屏）/ empty（含主操作）/ error（原因 + 重试 + 技术细节）。
+- **`web/` 沿用同名语义令牌**：五套主题、间距基数、圆角与动效时长在 `web/app/globals.css` 与 `web/app/styles/tokens.css` 复刻同一语义，页面样式按路由拆分后统一在 `globals.css` 入册；未入册的样式表不会进入构建产物。
+- **字体角色修正只落在 `web/`**：正文与数字栈退出 Times-first 改 sans-first 并启用 `tnum`，品牌／标题／寄语的 editorial 衬线与 annotation 楷体保留。原生不动，所以 strangler 期间已迁移与未迁移路由的字体会有差异，**属预期，不是回归**。
+- **运营数字立刻正确**：统计与台账数字不做 count-up 入场，首帧即真实值；动效只作用于 `transform` / `opacity`，不延迟数据可读性。
 
 ### 交互与动效
 
@@ -95,4 +118,4 @@ public/
 
 ## 验证
 
-浏览器回归见 `tests/browser/`（`discovery-art`、`discovery-density`、`calendar-design`、`booking-flow`、`navigation` 等），全部使用合成账号与合成数据。发布完成须按 [部署与回滚](OPERATIONS.md) 核对 Actions、服务器发布清单和线上页面。
+浏览器回归见 `tests/browser/`（`discovery-art`、`discovery-density`、`calendar-design`、`booking-flow`、`navigation` 等），全部使用合成账号与合成数据。`web/` 另有自己的门 `scripts/check-web.mjs`（shared 一致性测试 → `npm ci` → tsc → eslint → `next build` → standalone 产物契约）：原生检查按 `.js/.mjs` 过滤会静默跳过 `.tsx`，只跑根门等于 false-green。本地验收生产运行包不要用 `npm run start`（`output: 'standalone'` 下它会 404 掉全部 `/_next/static`），配方见 `web/NOTES.md` §8b。发布完成须按 [部署与回滚](OPERATIONS.md) 核对 Actions、服务器发布清单和线上页面。

@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { Notice } from '@/components/ui/notice';
-import { PageHead, Panel } from '@/components/ui/panel';
+import { Panel } from '@/components/ui/panel';
 import { SkeletonBlock } from '@/components/ui/skeleton';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { shellIcon } from '@/components/shell/icons';
@@ -15,6 +15,7 @@ import type { ErrorLike } from '@/lib/api';
 import { isMigrated } from '@/lib/navigation';
 import { getMorningCard, type MorningCardPayload, type MorningCardView, type MorningSubmitPayload } from '../_lib/morning-api';
 import { MorningCardSummary, MorningReceipt, MorningStatusBadge, useMorningPaint } from './morning-bits';
+import { MorningIntro } from './morning-intro';
 import { PortalLoginPanel, useAuthRedirect, usePortalSession } from '@/components/portal/session-gate';
 import { MorningSignupDrawer } from './morning-signup-drawer';
 import { MorningSignupForm } from './morning-signup-form';
@@ -190,16 +191,14 @@ export function MorningSignupView() {
 
   return (
     <div className="view morning-view shell-container">
-      <PageHead
+      <MorningIntro
         label="早安晚安"
         title="早安晚安，从认识彼此开始"
         description="让同学通过兴趣认识彼此。报名信息经管理员审核后进入广场。"
         actions={
-          <div className="morning-head-actions">
-            <ButtonLink href="/morning/plaza" variant="secondary">
-              浏览同行名片
-            </ButtonLink>
-          </div>
+          <ButtonLink href="/morning/plaza" variant="secondary">
+            浏览同行名片
+          </ButtonLink>
         }
         meta={
           <>

@@ -196,7 +196,10 @@
    the same, so the indent is the only decoration — do not re-add discs. */
 .community-program__privacy ul { padding-left: 20px; }
 
-/* ---- paper ornaments (warmth.css:69-75) ---- */
+/* ---- paper ornaments (warmth.css:69-75) ----
+   `community-art__paper` is an empty span in native too (warmth.js:25,
+   uno-card.js:71): no sheet rules it, and the paper read comes from the
+   variant's own background/border and `::before`. Kept as a hook, not decorated. */
 .community-art {
   pointer-events: none;
   position: absolute;
