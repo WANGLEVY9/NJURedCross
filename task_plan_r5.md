@@ -27,7 +27,7 @@
 - [x] P10 探针 PROBE CLEAN：四广场×1512/1280/760/375 列数 3/4/3/4→垂直、无 h-overflow/标题节点重叠、末轨隐藏、community lead+support；404 仅已知志愿者照+capabilities，_rsc 为良性预取取消
 - [x] P11 重组 standalone + 重启 3105（BUILD_ID 47e53c2d001b70d94e8b0697）+ 3100 四广场 200
 - [x] P12 目视截图验收：events/community/materials 横排带、community-375 垂直时间线、full-community 整页协调
-- [ ] P13 逐文件 commit + push 迁移分支；更新 task_plan/记忆/spec（spec 已记第五轮刻意分歧）
+- [x] P13 逐文件 commit + push 迁移分支（d16f7c56 feat + 7741c281 docs，推 a514ba34..7741c281）；更新 task_plan/记忆/spec（spec 已记第五轮刻意分歧）
 
 ## Decisions
 - 仅 chrome 共享，文案各广场自有（outreach 标签「流程」、events/materials「参与流程」、community「怎样开始参与」+lead+support）。
@@ -40,4 +40,4 @@
 - 探针误报：console「Failed to load resource: 404」无 URL 无法被 KNOWN_ENV 过滤；_rsc 预取 ERR_ABORTED 被当 reqfail。修正探针：resource 404 经 response 监听按 URL 过滤（均为已知志愿者照+capabilities），_rsc/ERR_ABORTED 视为良性预取取消（redirect 链终态 200 已 curl 证实）。
 
 ## Status
-**P13 进行中** — 代码+门禁+实证全绿，BUILD_ID 47e53c2d001b70d94e8b0697，待 commit/push + 记忆更新 + 向 Owner 报告（提醒硬刷新）。
+**完成** — 代码+门禁+实证全绿，BUILD_ID 47e53c2d001b70d94e8b0697；d16f7c56（feat）+7741c281（docs）已推 feat/frontend-modernization。feature 分支推送不触发 CI/部署（CI 仅 main/PR），生产切换仍 Owner gated、nginx 映射表保持空。3100 本地入口已刷新供 Owner 体验（提醒硬刷新 Cmd+Shift+R，其截图为 stale 旧构建）。
