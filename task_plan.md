@@ -2675,6 +2675,11 @@ sweep 全绿只证明「渲染正确、身份正确」，不证明业务 happy p
 - **三模块全接线后的 sweep 复跑**：`SWEEP_ALL3_RC=0` / `SWEEP_EXIT=0`，
   **routes=61 tested=61 skipped=0 pass=61 fail=0**，`error-state-only=1`
   （刻意关闭的 `/console/reimbursements`，不是回归）。新增表没有影响枚举表的管理端页面。
+- **本轮提交**：`c98c6268` `test(preview): 补齐早安、影像技能、物资助手三域合成 fixture`
+  （5 文件 +1360/−20），已推送 `7a4633f6..c98c6268` 到 `feat/frontend-modernization`。
+  提交前逐行扫过 staged diff：无真实主机 URL（只有 `example.test` / `box.preview.invalid` /
+  请求 Host 派生）、无 `process.env` 读取、邮箱全 `@example.test`、token 全 `synthetic-*`。
+  **未触生产 main**，`migrated-paths.conf` 仍空表。
 
 ### 3e 复核：管理端工作流安全清单逐条取证（2026-12-12 06:28，只读）
 
@@ -2692,3 +2697,21 @@ sweep 全绿只证明「渲染正确、身份正确」，不证明业务 happy p
 **尚未取证的一点**（不冒充已验证）：轮询刷新时**焦点与滚动位置**的实际保持只验证了
 键控机制与注释契约，没有做浏览器级「刷新前后 activeElement / scrollTop 不变」的实证。
 归入 5c 覆盖洞，与 position-roster 挂载态一起补。
+
+### 视觉证据复核（2026-12-12 06:31，`/private/tmp/shots-migration.mjs`）
+
+7 路由（`/`、`/events`、`/outreach`、`/community`、`/materials`、`/photos`、`/me`）×
+web(3100 nginx-parity 代理)/native(3121) × desktop 1440×1000 / mobile 390×844，
+deviceScaleFactor 2，视口截图共 **28 张**存 `/private/tmp/shots-migration/`。
+`SHOTS_RC=0` / `SHOTS_DONE=1`，**overflow 全 0、theme 全 dawn**。
+
+- 公众五页 + `/photos` 的 h1 两端**逐字一致**（让善意，在南大发生 / 把善意，化作行动 /
+  让热心被看见，让故事被记住 / 把温暖，留在彼此的日常 / 每一件物资，都服务一场公益 / 活动影像库）。
+- **刻意分歧**：`/me` web 有 h1「MEMBER CENTER · 会员中心」，native h1=null（原生会员中心
+  无 h1，迁移补了可访问性页头）。不是回归。
+- 目视 home-web-desktop：framed 左文案 + 右整封面，与下方统计/纸鹤边缘对齐；
+  events-web-desktop：framed 授权活动照 + 7 分类图标 + 彩色日期栏(21/4/12) + 徽标 +
+  URL 过滤 chip「状态: 报名中」+ 重置全部；home-web-mobile：堆叠 framed + 底部 dock 5 项。
+  均与 Owner 已确认设计一致。
+- mobile 统计标签换行（「可借用物资品/类」）两端**同样存在** ⇒  parity，非迁移引入的回归，
+  本轮不改（Owner 红线：不做过大幅度的版面改动）。
