@@ -29,11 +29,15 @@ export interface UploadFailure {
   reason: string;
 }
 
-/** Batch endpoints resolve on partial success; `failed[]` is the caller's to render. */
-export interface BatchUploadResult {
+/**
+ * Batch endpoints resolve on partial success; `failed[]` is the caller's to render.
+ * `Row` is the caller's own record shape: the transport is domain-agnostic, but a
+ * domain that knows its rows (mediaPortalView) should not have to assert them.
+ */
+export interface BatchUploadResult<Row = Record<string, unknown>> {
   ok?: boolean;
   duplicate?: boolean;
-  photos?: Record<string, unknown>[];
+  photos?: Row[];
   failed?: UploadFailure[];
   config?: Record<string, unknown>;
   [key: string]: unknown;
@@ -207,7 +211,7 @@ export function uploadAttachment(
  * Batch media relay (multipart: center + activity + files). The photographer name
  * is taken from the account's real name server-side; the client never sends it.
  */
-export function mediaUpload({
+export function mediaUpload<Row = Record<string, unknown>>({
   center,
   activity,
   files,
@@ -223,7 +227,7 @@ export function mediaUpload({
   thumbnails?: (File | null)[];
   /** Idempotency key: a retry after a gateway 504 returns the previous result. */
   clientUploadId?: string;
-} & UploadOptions): Promise<BatchUploadResult> {
+} & UploadOptions): Promise<BatchUploadResult<Row>> {
   const form = new FormData();
   form.append('center', center);
   form.append('activity', activity);
@@ -237,7 +241,7 @@ export function mediaUpload({
     form.append('files', file, file.name);
     total += file.size || 0;
   }
-  return xhrUpload<BatchUploadResult>({
+  return xhrUpload<BatchUploadResult<Row>>({
     path: '/api/public/media',
     form,
     verdict: 'payload',

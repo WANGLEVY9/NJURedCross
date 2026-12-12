@@ -10,8 +10,17 @@
  *   - the session-bound CSRF token is attached to mutating verbs and refreshed
  *     once when the server rejects a stale token,
  *   - a 401 clears the session,
- *   - every request reports a timing record through lib/telemetry.ts.
+ *   - every request reports a timing record through lib/telemetry.ts,
+ *   - GET reads carry native's 12s budget, 6s inactivity timer and one retry on a
+ *     transient failure, so a hung read becomes a 408 instead of a forever skeleton.
+ *
+ * Not yet ported from native's outer `request()`: the in-tab read caches and the
+ * in-flight GET dedupe. Every web read therefore goes to the network, which is
+ * always fresh but makes hover warming a wasted round trip. Adding the caches
+ * changes freshness semantics for every route at once, so it is a separate,
+ * deliberate decision rather than a side effect of this layer.
  */
+import { combineSignals } from '@njuredcross/shared/abort-signals';
 import { reportTiming, type ClientOutcome } from './telemetry';
 
 export interface ApiErrorDetail {
@@ -109,12 +118,32 @@ export interface RequestOptions {
   onProgress?: () => void;
 }
 
-async function parse<T>(response: Response, path: string): Promise<T> {
+async function parse<T>(response: Response, path: string, onProgress?: () => void): Promise<T> {
   const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {
     let payload: Record<string, unknown> | null;
     try {
-      payload = (await response.json()) as Record<string, unknown>;
+      // Streaming is what lets the stall timer see body chunks: response.json()
+      // resolves only at the end, so a trickling body would look like silence.
+      if (onProgress && response.body?.getReader) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        const chunks: string[] = [];
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            onProgress();
+            chunks.push(decoder.decode(value, { stream: true }));
+          }
+          chunks.push(decoder.decode());
+          payload = JSON.parse(chunks.join('')) as Record<string, unknown>;
+        } finally {
+          reader.releaseLock();
+        }
+      } else {
+        payload = (await response.json()) as Record<string, unknown>;
+      }
     } catch (error) {
       if ((error as Error)?.name === 'AbortError') throw error;
       throw new ApiError('响应未完整接收，请重新加载。', { status: 0, path, code: 'incomplete_response' });
@@ -134,7 +163,7 @@ async function parse<T>(response: Response, path: string): Promise<T> {
 }
 
 async function executeRequest<T>(path: string, options: RequestOptions & { clientTrace?: string }, onResponse?: (response: Response) => void): Promise<T> {
-  const { method = 'GET', body, form, headers = {}, signal, clientTrace } = options;
+  const { method = 'GET', body, form, headers = {}, signal, onProgress, clientTrace } = options;
   const init: RequestInit = {
     method,
     headers: { Accept: 'application/json', ...headers, ...(clientTrace ? { 'X-Client-Trace-ID': clientTrace } : {}) },
@@ -169,15 +198,17 @@ async function executeRequest<T>(path: string, options: RequestOptions & { clien
   if (csrfRejected) {
     const refreshed = await refreshSession().catch(() => null);
     if (refreshed?.authenticated) {
-      return request<T>(path, { ...options, retryCsrf: false });
+      // Re-enters the telemetry layer, not the deadline layer: native does the
+      // same, so a CSRF refresh never restarts the read budget.
+      return performRequest<T>(path, { method, body, form, headers, signal, retryCsrf: false });
     }
   }
   if (response.status === 401) setSession(null);
-  return parse<T>(response, path);
+  return parse<T>(response, path, onProgress);
 }
 
-/** Core request: trace id, CSRF, telemetry and the shared error boundary. */
-export async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
+/** One network attempt: trace id, CSRF, telemetry and the shared error boundary. */
+async function performRequest<T>(path: string, options: RequestOptions): Promise<T> {
   const start = performance.now();
   const clientTrace = globalThis.crypto?.randomUUID?.();
   let status = 0;
@@ -216,6 +247,73 @@ export async function request<T = unknown>(path: string, options: RequestOptions
       outcome: outcome === 'success' && status >= 400 ? 'http' : outcome,
     });
   }
+}
+
+const READ_DEADLINE_MS = 12_000;
+const READ_STALL_MS = 6_000;
+
+/**
+ * Read budget, ported from `public/app/core/api.js:179-200`.
+ *
+ * The outer 12s never moves. The inner 6s measures inactivity, not transfer
+ * duration: headers and body chunks reset it, and only on the first attempt —
+ * arming it before headers would cancel legitimate cold reads and make the
+ * server repeat their database work. A retry is allowed only for a stalled
+ * attempt or a transient 0/502/504, and never once the caller has cancelled.
+ */
+async function timedRead<T>(path: string, options: RequestOptions): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new DOMException('Read deadline exceeded', 'TimeoutError')),
+    READ_DEADLINE_MS,
+  );
+  try {
+    const signal = options.signal ? combineSignals([options.signal, controller.signal]) : controller.signal;
+    // The `attempt` guard below is what bounds this to two tries; on the second
+    // pass every failure rethrows, so the loop has no normal exit.
+    for (let attempt = 0; ; attempt += 1) {
+      const attemptController = new AbortController();
+      let attemptTimer: ReturnType<typeof setTimeout> | undefined;
+      const progress = () => {
+        if (attempt !== 0) return;
+        clearTimeout(attemptTimer);
+        attemptTimer = setTimeout(
+          () => attemptController.abort(new DOMException('Read attempt stalled', 'TimeoutError')),
+          READ_STALL_MS,
+        );
+      };
+      try {
+        const result = await performRequest<T>(path, {
+          ...options,
+          onProgress: progress,
+          signal: combineSignals([signal, attemptController.signal]),
+        });
+        signal.throwIfAborted();
+        return result;
+      } catch (error) {
+        const transient = error instanceof ApiError && [0, 502, 504].includes(error.status);
+        if (attempt || signal.aborted || (!attemptController.signal.aborted && !transient)) throw error;
+      } finally {
+        clearTimeout(attemptTimer);
+      }
+    }
+  } catch (error) {
+    if (controller.signal.aborted && !options.signal?.aborted) {
+      throw new ApiError('数据加载超时，请重试。', { status: 408, path, code: 'read_timeout' });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Core request. Writes go straight through: a deadline on a mutating verb could
+ * abort a submission the server already accepted, and a retry would repeat it.
+ */
+export async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
+  if ((options.method || 'GET') !== 'GET') return performRequest<T>(path, options);
+  return timedRead<T>(path, options);
 }
 
 export interface BlobPayload {
