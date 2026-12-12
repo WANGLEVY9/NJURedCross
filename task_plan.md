@@ -2694,9 +2694,16 @@ sweep 全绿只证明「渲染正确、身份正确」，不证明业务 happy p
 | `shell.js:51` 预加载映射指错模块 | **无对应缺陷** | 原生那条是「预热 `materials.js` 死代码、路由实际加载 `materials-preview.js`」。Next 侧不存在手写预热映射；`components/console/routes.ts:44` 注册 `/console/materials`，`:72` 其数据依赖正确指向 `/api/materials/overview`。死代码 `events.js`/`materials.js`/`workflow.js` 未迁移 |
 | `STAGE_META` 与 `data-stage` 是两套有意词汇，不得收敛 | **语义保持** | `_activity/directory.tsx:160-161`：颜色键于**粗桶** `data-stage={row.stage}`，文本优先**精确** `row.statusLabel || row.stage || '未分类'`；`console-activity.css:2751-2763` 仍只覆盖 4 桶（待审批/报名中/进行中/时长审核）；粗桶来自 shared 第 19 个 export `@njuredcross/shared/activity-workspace`（`use-activity-workspace.ts:30`） |
 
-**尚未取证的一点**（不冒充已验证）：轮询刷新时**焦点与滚动位置**的实际保持只验证了
-键控机制与注释契约，没有做浏览器级「刷新前后 activeElement / scrollTop 不变」的实证。
-归入 5c 覆盖洞，与 position-roster 挂载态一起补。
+**轮询焦点/滚动保持已补浏览器实证**（2026-12-12 06:36，`/private/tmp/poll-focus-proof.mjs`，
+`POLL_FOCUS_RC=0`，**6/6 pass**）：在**存活**的 `/console/calendar`（h1「活动日历」）上，
+聚焦工具栏「今天」按钮、把内容容器 `DIV.wsmain` 滚到 scrollTop=240、给一个按日期键控的
+day cell 打 `data-probe-mark`，再 `window.dispatchEvent(new Event('focus'))` 触发
+`activity-calendar-board.tsx:117-130` 的可见性感知轮询真实 reload。reload 后：
+焦点仍是「今天」、`wsmain.scrollTop` 仍 240、被标记的键控 day cell 节点仍在（date=2026-11-30）。
+⇒ 焦点、滚动、键控行节点三者跨真实轮询刷新均保持，3e 该条不再是「仅机制证据」。
+（探针前两次 FAIL 是探针缺陷：先误用 `window.scrollTo`，但 console shell 滚的是内层
+`wsmain` 容器而非 document；改为滚 cell 的可滚祖先后即绿。非产品缺陷。）
+position-roster 挂载态仍归 5c 待补。
 
 ### 视觉证据复核（2026-12-12 06:31，`/private/tmp/shots-migration.mjs`）
 
