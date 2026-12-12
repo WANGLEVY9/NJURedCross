@@ -78,6 +78,11 @@ test('home carousel shows one clear cover with framed caption controls', async (
 test('home hero and lower content share edges at every responsive width', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium');
   await page.goto('/');
+  // The banner/impact/cranes are built by client JS; under shard load the first
+  // paint can lag goto, so wait for them before measuring geometry.
+  await page.locator('.home-banner__controls').waitFor({ state: 'attached' });
+  await page.locator('.home-impact').waitFor({ state: 'attached' });
+  await page.locator('.home-cranes').waitFor({ state: 'attached' });
   for (const width of [2000, 1440, 1280, 901, 900, 768, 641, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     const geometry = await page.evaluate(() => {

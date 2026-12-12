@@ -46,4 +46,4 @@ Owner 本地体验满意后授权：把**用户端（portal）32 条路由**全�
 - 不伪造部署：服务器侧未安装前生产保持原生（fail-closed），如实报告。
 
 ## Status
-**repo 侧就绪，P6 全绿** — P1–P6 完成（接收器补丁+9 web 测试 49 OK、portal map MAP CLEAN、接口映射全量核验、check:web/verify/package/test:release 全 PASS）。改动仅 scripts/ops/tests/docs，web/ 与原生 JS 与第五轮绿构建逐字节一致。**P7 合 main 被 P8 阻塞**：线上接收器未补丁前对 web blob fail-closed 拒收，须 Owner 先装服务器侧（receiver 补丁+web.service+nginx EMPTY 骨架），再合 main 让 CI 把 3002 拉起，最后 Owner 装 portal-paths.conf+reload 完成全量切换。不伪造部署。
+**等待 8459f510 部署** — P8 服务器侧已装（receiver 补丁/web unit/空 map/timing/合并 site conf），并把线上提升到 nginx 契约值（HSTS+160M+1800s，实测 header 已生效）。首次合 main 暴露两个 CI 真缺陷并已修：①check-web.mjs parity 先于 npm ci 致 fresh checkout ERR_MODULE_NOT_FOUND（beedbc88 修，web job 转绿）；②我把 repo site conf 对齐线上旧值误降级破坏 nginx 契约测试（8459f510 修，本地 2/2）。线上安装经云助手；**发送文件「是否覆盖」默认关**致一次拷到旧 conf，已换新文件名重装。公网仍全原生（map 空、home 0 个 _next）。待 8459f510 CI 绿→deploy 解 blob 拉起 3002→装 portal map+reload→公网验收→设 NEXT_MIGRATED_PATHS=29。不伪造部署。
