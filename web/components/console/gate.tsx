@@ -13,8 +13,9 @@
  * The server stays the authority on every read and write; these predicates only
  * decide what the console shows and where the router sends people.
  *
- * `/console/login` and `/me` are not migrated, so those verdicts leave the Next
- * router entirely (`leaveTo`). A verdict that points at a migrated console route
+ * `/me` is not migrated, so that verdict leaves the Next router entirely
+ * (`leaveTo`). A verdict that points at a migrated route — including
+ * `/console/login`, which swaps the shell out for the `(console-auth)` group —
  * uses `router.replace`, matching the native SPA redirect.
  */
 import { useEffect, useState, type ReactNode } from 'react';

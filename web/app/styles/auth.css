@@ -1,0 +1,234 @@
+/* Auth surfaces — /login, /register, /verify-email, /reset-password,
+   /change-password and /console/login.
+   Native has no `auth-*` classes: those pages are primitive-composed
+   (`.view > .formpage > header.stack-3 + section.panel`). The hooks below carry
+   the native geometry under a web-only prefix, matching how site.css ports
+   `.formpage` as `.about-formpage` / `.status-formpage`.
+
+   Marker classes with no rules of their own, because an existing primitive class
+   already expresses them completely:
+     .auth-head            — `stack-3` supplies the gap (native mobile is also s3)
+     .auth-head__eyebrow   — `row-3 row-wrap`
+     .auth-head__label     — `t-label`
+     .auth-head__title     — `t-h1` (mobile override below)
+     .auth-steps           — `stack-2 auth-prose`; native numbers the steps only
+                             at <=600px (portal.css:605-607), desktop is a plain list
+   They stay in the markup as scope anchors for the descendant rules. */
+
+/* ---- page frame (native portal.css:441-449) ------------------------------
+   920px centred column, s8 gaps, 40px top / 80px bottom. Inline gutters come
+   from .shell-container, the web convention shared with the header, not from a
+   second padding layer. */
+.auth-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s8);
+  width: 100%;
+  max-width: 920px;
+  min-width: 0;
+  margin-inline: auto;
+  padding-block: var(--s10) var(--s20);
+}
+.auth-head {
+  min-width: 0;
+}
+
+/* ---- header theme trigger (native themes.css:128 `.theme-trigger`) --------
+   Native floors this control at 44x44 on every viewport; the frozen IconButton
+   `icon` size is 36x36, so the floor is restored here. `.auth-page` scopes it to
+   the sign-in screens — the shell triggers keep their own `.phead` geometry. */
+.auth-page .theme-trigger {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* ---- guard skeleton (SignedInGate) ---------------------------------------
+   Native resolves `redirectIfSignedIn` before the page renders, so there is no
+   counterpart to port. The vertical rhythm matches .auth-page so the swap to the
+   form does not jump. On the portal surface the element also carries
+   `shell-container`, which owns its width; inside the console gate it does not,
+   so the column is capped here to the same 920px the form uses. */
+.auth-gate-checking {
+  padding-block: var(--s10) var(--s20);
+}
+.console-gate .auth-gate-checking {
+  max-width: 920px;
+  margin-inline: auto;
+}
+
+/* ---- prose (native base.css:235-239 `.t-prose`) -------------------------- */
+.auth-prose {
+  max-width: var(--prose-max, 68ch);
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed, 1.75);
+  color: var(--text-secondary);
+}
+
+/* ---- back link (native `a.t-caption.t-muted.row-2`) ----------------------
+   AuthBackLink does not carry `row-2`, so the flex geometry lives here. */
+.auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  width: fit-content;
+}
+
+/* ---- form body ----------------------------------------------------------
+   Native is `panel__body stack-4`; the frozen Panel already supplies the body
+   padding, so this must not add a second layer. */
+.auth-form {
+  min-width: 0;
+}
+
+/* ---- definition list (native components.css:1482-1484 `.dl`) ------------- */
+.auth-dl {
+  display: grid;
+  gap: var(--s3);
+}
+.auth-dl__row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.auth-dl__row dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* ---- divider (native base.css:303-308 `.divider`) ------------------------ */
+.auth-divider {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: var(--border);
+}
+
+/* ---- motto (native themes.css:112 `.gate__signature`) ---------------------
+   `t-caption t-muted` already carry the size and colour; native's 11px/.3em is
+   expressed with the house label tracking instead of a one-off value. */
+.auth-signature {
+  margin: 0;
+  text-align: center;
+  letter-spacing: var(--tracking-label);
+}
+
+/* ---- inline live region (reset-password / change-password code feedback) - */
+.auth-feedback-inline {
+  min-width: 0;
+}
+.auth-feedback-inline:empty {
+  display: none;
+}
+
+/* ---- floating feedback (house precedent: tasks.css:247-294) --------------
+   Web has no toast primitive; AuthFeedback is a fixed Notice + close button. */
+@keyframes auth-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.auth-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - var(--s6)));
+  animation: auth-toast-in var(--dur-3, 280ms) var(--ease-out, ease-out);
+}
+.auth-feedback > [data-slot='notice'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-feedback {
+    animation: none;
+  }
+}
+[data-motion='reduced'] .auth-feedback {
+  animation: none;
+}
+
+/* ---- mobile (native portal.css:594-607, inside the <=600px block) -------- */
+@media (max-width: 600px) {
+  .auth-page {
+    gap: var(--s6);
+    padding-block: var(--s6) var(--s12);
+  }
+  .auth-head__title {
+    font-size: 26px;
+    line-height: 1.3;
+    text-wrap: pretty;
+  }
+  .auth-prose {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .auth-page [data-slot='panel'] {
+    min-width: 0;
+  }
+  /* Native `.formpage .panel__body { padding: var(--s5) var(--s4) }`. The
+     frozen Panel body is the only direct div child of its section. */
+  .auth-page [data-slot='panel'] > div {
+    padding: var(--s5) var(--s4);
+  }
+  .auth-page .t-caption {
+    overflow-wrap: anywhere;
+  }
+  /* Native `.formpage .btn { min-height: 44px; white-space: normal;
+     text-align: center }` and `.btn--lg { min-height: 52px }`. Every real button
+     on these pages sits inside a Panel; scoping there keeps the rule off the
+     floating feedback's icon button, which native styles as `.icon-btn`.
+     `h-11` is the frozen Button's `lg` size hook. */
+  .auth-page [data-slot='panel'] [data-slot='button'] {
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+  }
+  .auth-page [data-slot='panel'] [data-slot='button'].h-11 {
+    min-height: 52px;
+  }
+  /* Numbered steps are mobile-only in native; desktop stays a plain list. */
+  .auth-steps {
+    counter-reset: auth-step;
+    gap: var(--s4);
+  }
+  .auth-steps > li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: var(--s3);
+  }
+  .auth-steps > li::before {
+    counter-increment: auth-step;
+    content: counter(auth-step) / '';
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-full);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: var(--fw-semibold);
+  }
+  .auth-feedback {
+    right: var(--s4);
+    bottom: var(--s4);
+    width: calc(100vw - 2 * var(--s4));
+  }
+}

@@ -4,8 +4,9 @@
  * Portal session gating — reproduces `public/app/main.js:129-133`
  * (`requirePortalSession`): no session → `/login?next=<pathname+search>`.
  *
- * `/login` is not migrated, so that verdict leaves the Next router entirely
- * (`leaveTo`) and nginx serves the native sign-in screen. The server stays the
+ * The verdict is a full href, so it goes through `isMigrated`: a migrated
+ * sign-in screen stays on the client router, an unmigrated one leaves it
+ * (`leaveTo`) for nginx to serve from the native shell. The server stays the
  * authority on every read and write; this only decides what the page shows.
  *
  * The console counterpart is `components/console/gate.tsx`; the two are kept
@@ -76,7 +77,9 @@ export function usePortalGate(): PortalGateStatus {
     void run().catch(() => {
       if (cancelled) return;
       setStatus('leaving');
-      leaveTo(loginTarget());
+      const target = loginTarget();
+      if (isMigrated(target)) router.replace(target);
+      else leaveTo(target);
     });
     const off = onSessionChange(() => {
       void run().catch(() => {});
