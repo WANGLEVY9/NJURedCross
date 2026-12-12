@@ -2450,6 +2450,8 @@ native 44px / lh 57.2 vs web 35.28px / lh 44.1。取证结论：
 
 ## 全路由 sweep 复跑与 Owner 交接（BUILD_ID 1eda8eec5bd7bac8be24a0cb）
 
+本轮提交：`9a7ab132`（49 文件，+5973/−204），分支 `feat/frontend-modernization`。
+
 运行包：standalone 3105（重新 `cp -R .next/static` 后重启）+ 3100 nginx 头部对齐代理；
 fixture 后端 3121（member/admin 单全局 session，探针串行）。
 
