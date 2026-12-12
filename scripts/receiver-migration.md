@@ -233,12 +233,23 @@ ssh root@<host> 'install -m 0644 /tmp/njuredcross-web.service /etc/systemd/syste
 # 先不 enable/start：首个含 blob 的发布会创建 current 并拉起服务。
 # 2) web 运行 env（如需密钥/变量）：/opt/njuredcross/web/.env，Owner 维护，永不入包。
 # 3) nginx：备份现站点 → 安装新站点 + map 清单 + timing 更新 → nginx -t → reload
+#    实测 live 路径（2026-12-12）：站点在 /etc/nginx/sites-available/njuredcross
+#    （sites-enabled/njuredcross 为符号链接），timing 在 /etc/nginx/conf.d/njuredcross-timing.conf。
+#    仓库 njuredcross-site.conf 已与线上合并版一致（保留 live 的 server_name/TLS/25M/180s/
+#    proxy headers，仅新增 web upstream + map include + /_next/ location + location / 变量上游）。
+#    若 live 站点与仓库骨架仍有差异，先 diff 并合并，不要整份覆盖丢 TLS/server_name。
 scp ops/nginx/njuredcross-site.conf ops/nginx/njuredcross-migrated-paths.conf ops/nginx/njuredcross-timing.conf root@<host>:/tmp/
-ssh root@<host> 'cp /etc/nginx/sites-enabled/njuredcross-site.conf /opt/njuredcross-backups/nginx-site.before-web && \
+ssh root@<host> 'cp /etc/nginx/sites-available/njuredcross /opt/njuredcross-backups/nginx-site.before-web && \
   install -m 0644 /tmp/njuredcross-migrated-paths.conf /etc/nginx/njuredcross-migrated-paths.conf && \
-  install -m 0644 /tmp/njuredcross-site.conf /etc/nginx/sites-enabled/njuredcross-site.conf && \
+  install -m 0644 /tmp/njuredcross-timing.conf /etc/nginx/conf.d/njuredcross-timing.conf && \
+  install -m 0644 /tmp/njuredcross-site.conf /etc/nginx/sites-available/njuredcross && \
   nginx -t && systemctl reload nginx'
 ```
+
+**传输通道注意**：生产 ECS 访问 `raw.githubusercontent.com` 会被 reset（curl 35），
+不能靠服务器自取仓库文件。无 root SSH 时用**阿里云云助手**「发送文件 / 粘贴文档内容」
+（单文件 ≤24KB；多文件可先 tar.gz 再 base64 粘贴，落地后 `base64 -d` + `tar -xzf`，
+用 md5 校验完整性），「创建/执行命令」跑安装与验收脚本并读结构化输出。
 
 骨架是惰性的：map 清单为空时全部流量仍走 `njuredcross_app`（3001 bridge→3000）；
 `/_next/` location 只被 Next 页面引用，原生页面从不请求。HSTS、160M/1800s、

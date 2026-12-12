@@ -32,9 +32,12 @@ Owner 本地体验满意后授权：把**用户端（portal）32 条路由**全�
 - [x] P4 nginx portal-paths.conf 填 portal 32 行（console 不写）；机械核验 MAP CLEAN（61 路由：portal 32→web，console 29+api/assets→app，无越界）；同步 receiver WEB_ENDPOINTS/WEB_PUBLIC_ENDPOINTS
 - [x] P5 **接口映射全量核验**（Owner 重点）：portal 每页 API 调用→原生端点全部命中；生产只读 GET 9 公共端点 200；standalone SSR portal 200 / inbound 307；nginx /api→native 确认
 - [x] P6 本地门禁全绿：python receiver 测试 49 OK；check:web PASS；root verify PASS（3863）；package PASS（1028 文件含 blob）；test:release PASS（webRuntime 2128 entries / 108 static assets / 服务 immutable chunk）
-- [ ] P7 合并 migration→main（Owner 授权直推）；CI Quality gate 全绿 — **GATED on P8**（接收器未补丁前对 web blob fail-closed，必须先装服务器侧再合 main）
-- [ ] P8 服务器侧安装（**Owner 手工，无本机 root**）：receiver 补丁 + web.service + nginx site/EMPTY map/timing；命令见 runbook §4/§5.1
-- [ ] P9 部署验收：release.json webRelease、两服务 active、3002 本地健康、公网 portal 页面 nonce CSP + /_next/static immutable、console 仍原生、遥测链路；随后 Owner 装 portal-paths.conf+reload；公网切换后再设 NEXT_MIGRATED_PATHS=29 静态
+- [x] P7 合并 migration→main（Owner 授权直推，clean FF cab8c5c4→de674e15）；CI #1103 运行中
+- [x] P8 服务器侧安装（**经 Owner 授权用 CUA 驱动阿里云云助手完成**）：receiver 补丁（py_compile OK）+ njuredcross-web.service（install 未 start）+ nginx 空 map + timing（加 next-static）+ **合并版 site conf**；nginx -t OK + reload；3 服务 active；公网 home/api 200、home 0 个 _next 标记（仍全原生）。备份 /opt/njuredcross-backups/preweb-20261212T144713Z
+  - **实测 live 路径与 runbook 假设不同**：site conf 在 `/etc/nginx/sites-available/njuredcross`（sites-enabled/njuredcross 符号链接），**不是** sites-enabled/njuredcross-site.conf；timing 在 `/etc/nginx/conf.d/njuredcross-timing.conf`；另有 conf.d/njuredcross-migration-realip.conf（trust 旧 IP，未动）。live site 为单 upstream njuredcross_app、25M/180s、无 HSTS、server_name 含新 IP——**合并**而非覆盖（保留 TLS/server_name/25M/180s/proxy headers），新增 web upstream + map include + /_next/ location + location / 改 $njuredcross_backend。
+  - live receiver 比 repo 基线旧两行（commit-baseline 演进），diff 7 删/138 增纯增量，覆盖安全。
+  - 传输：服务器**无法访问 raw.githubusercontent.com**（curl 35 reset）→ 改用云助手「发送文件/粘贴文档内容」传 base64 bundle（md5 653bd7e0… 校验）+ 合并 site conf。
+- [ ] P9 部署验收：release.json webRelease、两服务 active、3002 本地健康、公网 portal 页面 nonce CSP + /_next/static immutable、console 仍原生、遥测链路；随后装 portal-paths.conf+reload；公网切换后再设 NEXT_MIGRATED_PATHS=29 静态
 - [ ] P10 更新 docs/plan/记忆；向 Owner 报告（含服务器侧待办与回滚）
 
 ## Decisions

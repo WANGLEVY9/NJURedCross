@@ -5,11 +5,15 @@
  * check-esm-links, check-names, check-security, root eslint) filter by
  * .js/.mjs and explicitly EXCLUDE web/. This script is web/'s own gate and is
  * wired into the CI `web` job, which the Quality gate requires. It runs:
- *   1. packages/shared parity tests (the contract both surfaces read)
- *   2. npm ci in web/ (reproducible install from web/package-lock.json)
+ *   1. npm ci in web/ (reproducible install from web/package-lock.json)
+ *   2. packages/shared parity tests (the contract both surfaces read)
  *   3. tsc --noEmit (typecheck, using web/'s own TypeScript)
  *   4. npm run lint (web/'s own eslint config)
  *   5. npm run build (next build) and verifies the standalone release contract
+ *
+ * The install must precede the parity tests: some parity tests import web/
+ * modules that resolve '@njuredcross/shared' through web/node_modules, which
+ * only exists after npm ci on a fresh checkout.
  *
  * The shared tests run here rather than in the native `test:node` glob because
  * they import web-facing forwards; without this step a drifted forward would
@@ -56,8 +60,8 @@ function run(command, args, label, cwd = web) {
   }
 }
 
-run('npm', ['test'], 'packages/shared parity tests', resolve(root, 'packages', 'shared'));
 run('npm', ['ci', '--no-audit', '--no-fund'], 'npm ci (web)');
+run('npm', ['test'], 'packages/shared parity tests', resolve(root, 'packages', 'shared'));
 const tsc = resolve(web, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
 run(tsc, ['--noEmit'], 'tsc --noEmit');
 run('npm', ['run', 'lint'], 'web eslint');
