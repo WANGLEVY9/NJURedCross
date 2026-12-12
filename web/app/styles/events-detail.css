@@ -444,33 +444,16 @@
 
 .registry-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
 
-/* components.css:336 supplies `.field`; the dashed proof box is portal.css:943. */
+/* The proof field delegates its dashed dropzone to the shared `.msub-upload`
+   picker (materials-subpages.css), so the wrapper only stacks label + status. */
 .special-registry-page .registry-proof {
   display: grid;
   gap: var(--s2);
   min-width: 0;
-  padding: 14px;
-  border: 1px dashed var(--border);
-  border-radius: var(--r-md);
 }
-/* booking.css:18-19 — the file picker keeps a real button hit area. */
-.special-registry-page .registry-proof .input {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  color: var(--text-secondary);
-}
-.special-registry-page input[type='file']::file-selector-button {
-  min-height: 44px;
-  margin-right: var(--s3);
-  padding: var(--s2) var(--s4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  background: var(--canvas-raised);
-  color: var(--text-primary);
-  font: inherit;
-  cursor: pointer;
-}
+.special-registry-page .msub-upload--compact .msub-upload__label { padding: 8px 12px; gap: 6px; }
+.special-registry-page .msub-upload--compact .msub-upload__label > b { font-size: 13px; }
+.special-registry-page .registry-table .msub-upload { min-width: 150px; }
 .registry-form-submit { display: flex; justify-content: flex-end; }
 
 /* activity-workspace.css:821 + portal.css:945-947, on top of the

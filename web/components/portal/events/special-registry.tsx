@@ -12,18 +12,26 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { registryOpenStatus } from '@njuredcross/shared/special-activity';
+import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Panel } from '@/components/ui/panel';
 import { SkeletonBlock } from '@/components/ui/skeleton';
+import { StatusIndicator } from '@/components/ui/status-indicator';
+import { shellIcon } from '@/components/shell/icons';
+import { ShellLink } from '@/components/shell/shell-link';
 import { usePortalSession } from '@/components/portal/session-gate';
 import { request } from '@/lib/api';
 import { DefinitionList, FeedbackRegion, type Feedback, type Notify } from './activity-bits';
 import { prepareAttendancePhoto, submitPhoto } from './attendance-photo';
 import { PROVINCE_SERVICE_LOCATIONS } from './activity-semantics';
 import type { DetailEvent } from './event-detail-model';
+
+const ChevronLeftIcon = shellIcon('chevronLeft');
+const CameraIcon = shellIcon('camera');
+const CloseIcon = shellIcon('close');
 
 const AUTO_NOTICES = [
   '长期开放。请选择服务日期登记，个人信息由已验证账号档案自动带入。',
@@ -81,6 +89,8 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
   const [end, setEnd] = useState('');
   const [location, setLocation] = useState('');
   const [consent, setConsent] = useState(false);
+  const [proofName, setProofName] = useState('');
+  const [rowProofNames, setRowProofNames] = useState<Record<string, string>>({});
   const [tick, setTick] = useState(0);
   const requestId = useRef('');
   const photoRef = useRef<HTMLInputElement | null>(null);
@@ -140,6 +150,7 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
       await submitPhoto(`${root}/registry-certificate?${new URLSearchParams(fields)}`, upload);
       requestId.current = crypto.randomUUID();
       if (photoRef.current) photoRef.current.value = '';
+      setProofName('');
       setConsent(false);
       onFeedback({ tone: 'success', title: '登记已提交，等待核验' });
       await load();
@@ -162,6 +173,7 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
           image,
         );
         if (input) input.value = '';
+        setRowProofNames((prev) => ({ ...prev, [row.code]: '' }));
         onFeedback({ tone: 'success', title: '凭证已提交，等待核验' });
         await load();
       } catch (error) {
@@ -171,21 +183,31 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
     [load, onFeedback],
   );
 
+  const ended = payload ? !registryOpenStatus(payload.event.status) : false;
+
   const header = (
-    <header className="row-between row-wrap">
-      <div>
-        <p className="t-caption">活动广场 / 排班专项</p>
-        <h1>{event.name}</h1>
+    <header className="pdetail__hero event-editorial-heading">
+      <div className="row-3 row-wrap">
+        <ShellLink href="/events" className="pdetail__back t-caption t-muted row-2">
+          <ChevronLeftIcon className="ico ico--sm" aria-hidden />
+          <span>返回活动广场</span>
+        </ShellLink>
       </div>
-      <ButtonLink href="/events" variant="secondary">
-        返回活动广场
-      </ButtonLink>
+      <div className="row-3 row-wrap">
+        <Badge tone="accent">{component ? '成分献血' : '排班专项'}</Badge>
+        <StatusIndicator
+          label={ended ? '登记已结束' : '长期开放 · 登记中'}
+          tone={ended ? 'idle' : 'success'}
+          live={!ended}
+        />
+      </div>
+      <h1 className="t-display">{event.name}</h1>
     </header>
   );
 
   if (!ready) {
     return (
-      <div className="view wspad special-registry-page stack-4 shell-container">
+      <div className="view special-registry-page shell-container stack-4">
         {header}
         <SkeletonBlock className="registry-skeleton" />
       </div>
@@ -194,7 +216,7 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
 
   if (!authenticated) {
     return (
-      <div className="view wspad special-registry-page stack-4 shell-container">
+      <div className="view special-registry-page shell-container stack-4">
         {header}
         <div className="stack-4">
           <Notice tone="neutral">登录后可使用已验证的个人档案填写登记。</Notice>
@@ -211,7 +233,7 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
 
   if (loading && !payload) {
     return (
-      <div className="view wspad special-registry-page stack-4 shell-container">
+      <div className="view special-registry-page shell-container stack-4">
         {header}
         <SkeletonBlock className="registry-skeleton" />
       </div>
@@ -220,7 +242,7 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
 
   if (failure && !payload) {
     return (
-      <div className="view wspad special-registry-page stack-4 shell-container">
+      <div className="view special-registry-page shell-container stack-4">
         {header}
         <div className="stack-4">
           <Notice tone="warning">{failure}</Notice>
@@ -240,7 +262,6 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
   if (!payload) return null;
 
   const { participant, rows } = payload;
-  const ended = !registryOpenStatus(payload.event.status);
   const customNotice = AUTO_NOTICES.includes(payload.event.notice ?? '')
     ? ''
     : String(payload.event.notice || '')
@@ -318,17 +339,43 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
           </>
         )}
       </div>
-      <label className="field registry-proof">
+      <div className="field registry-proof" data-slot="field">
         <span className="field__label">{component ? '献血证截图或照片（必填）' : '签到凭证（必填）'}</span>
-        <input
-          ref={photoRef}
-          className="input"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          aria-label={component ? '献血证截图或照片' : '签到凭证'}
-        />
-        <small className="t-caption">支持照片或截图，可遮盖身份证号码等与核验无关的信息。</small>
-      </label>
+        <div className="msub-upload">
+          <input
+            ref={photoRef}
+            id="registry-proof-input"
+            className="msub-upload__input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label={component ? '献血证截图或照片' : '签到凭证'}
+            onChange={(event_) => setProofName(event_.target.files?.[0]?.name ?? '')}
+          />
+          <label htmlFor="registry-proof-input" className="msub-upload__label">
+            <CameraIcon aria-hidden className="ico ico--sm" />
+            <b>{proofName ? '重新选择照片' : '选择照片或截图'}</b>
+            <span className="t-secondary">JPG、PNG 或 WebP</span>
+          </label>
+        </div>
+        <div className="msub-actions msub-actions--wrap msub-photo-status">
+          <span className="t-caption" aria-live="polite">
+            {proofName ? `已选择：${proofName}` : '支持照片或截图，可遮盖身份证号码等与核验无关的信息。'}
+          </span>
+          {proofName ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={CloseIcon}
+              onClick={() => {
+                if (photoRef.current) photoRef.current.value = '';
+                setProofName('');
+              }}
+            >
+              移除照片
+            </Button>
+          ) : null}
+        </div>
+      </div>
       <Checkbox
         label="本人确认填写信息真实，并同意用于志愿服务登记与核验。"
         checked={consent}
@@ -344,9 +391,10 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
   );
 
   return (
-    <div className="view wspad special-registry-page stack-4 shell-container">
+    <div className="view special-registry-page shell-container stack-4">
       {header}
-      <div className="stack-4">
+      <div className="pdetail">
+        <div className="pdetail__main stack-5">
         <Panel title={component ? '成分献血 · 完成登记' : '省血液献血车 · 服务登记'}>
           <div className="stack-3">
             <section className="registry-introduction stack-2">
@@ -366,18 +414,6 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
               </p>
               {customNotice ? <p className="workflow-copy">{customNotice}</p> : null}
             </section>
-            <details className="registry-profile">
-              <summary>{`个人档案 · ${participant.realName} · ${participant.studentId}`}</summary>
-              <DefinitionList
-                rows={[
-                  ['姓名', participant.realName],
-                  ['学号', participant.studentId],
-                  ['部门', participant.department],
-                  ['邮箱', participant.email],
-                  ['校区', participant.campus],
-                ]}
-              />
-            </details>
             {ended ? (
               <Notice tone="neutral">项目已结束登记，已有记录仍可查看。</Notice>
             ) : missing.length ? (
@@ -460,16 +496,35 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
                             ) : null}
                             {!component && row.status === '已确认' ? (
                               <>
-                                <input
-                                  type="file"
-                                  accept="image/jpeg,image/png,image/webp"
-                                  aria-label={`签到凭证 ${row.date}`}
-                                  ref={(node) => {
-                                    rowPhotoRefs.current.set(row.code, node);
-                                  }}
-                                />
-                                <Button size="sm" variant="secondary" onClick={() => void uploadRowProof(row)}>
-                                  上传签到凭证
+                                <div className="msub-upload msub-upload--compact">
+                                  <input
+                                    type="file"
+                                    id={`registry-row-proof-${row.code}`}
+                                    className="msub-upload__input"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    aria-label={`签到凭证 ${row.date}`}
+                                    ref={(node) => {
+                                      rowPhotoRefs.current.set(row.code, node);
+                                    }}
+                                    onChange={(event_) =>
+                                      setRowProofNames((prev) => ({
+                                        ...prev,
+                                        [row.code]: event_.target.files?.[0]?.name ?? '',
+                                      }))
+                                    }
+                                  />
+                                  <label htmlFor={`registry-row-proof-${row.code}`} className="msub-upload__label">
+                                    <CameraIcon aria-hidden className="ico ico--sm" />
+                                    <b>{rowProofNames[row.code] ? '重新选择' : '选择签到凭证'}</b>
+                                  </label>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  disabled={!rowProofNames[row.code]}
+                                  onClick={() => void uploadRowProof(row)}
+                                >
+                                  提交凭证
                                 </Button>
                               </>
                             ) : null}
@@ -485,6 +540,34 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
             <Notice tone="neutral">暂无登记记录</Notice>
           )}
         </Panel>
+        </div>
+        <aside className="pdetail__aside stack-4">
+          <Panel title="个人档案">
+            <div className="stack-3">
+              <DefinitionList
+                rows={[
+                  ['姓名', participant.realName],
+                  ['学号', participant.studentId],
+                  ['部门', participant.department],
+                  ['邮箱', participant.email],
+                  ['校区', participant.campus],
+                ]}
+              />
+              <ButtonLink href="/me" variant="secondary" block>
+                在会员中心修改资料
+              </ButtonLink>
+            </div>
+          </Panel>
+          <Panel>
+            <div className="stack-3">
+              <p className="t-label">已经登记？</p>
+              <p className="t-caption">用报名编号和邮箱即可查询确认状态、候补顺序与签到记录。</p>
+              <ButtonLink href="/status" variant="secondary" block>
+                查询我的状态
+              </ButtonLink>
+            </div>
+          </Panel>
+        </aside>
       </div>
     </div>
   );
