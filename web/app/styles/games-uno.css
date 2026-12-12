@@ -1,0 +1,1872 @@
+/* 南小红UNO (`/games/uno`), ported from public/styles/uno.css (1131 lines) and
+   the class contract of public/app/portal/pages/uno.js (1578 lines).
+
+   Owned by the UNO implementer. The `@import` in globals.css is landed by the
+   main agent. The page root is `.shell-container`, so the cap and the inline
+   gutter belong to the shell: nothing here redeclares width / max-width /
+   margin-inline / padding-inline.
+
+   Colour policy
+   -------------
+   Every chrome colour (head, lobby, rulebar, status, chat panel, dialogs,
+   result, footer) is a theme token, so all five portal palettes work.
+
+   The only non-token colours are *game-semantic* and live on the table itself:
+   the four UNO card colours (--uno-red / --uno-green / --uno-blue /
+   --uno-yellow), the felt and rail (--uno-felt, --uno-felt-deep, --uno-rail and
+   the two gradient stops below), the highlight gold (--uno-gold), and the
+   paper/ink of the physical name plates and chat bubbles (--uno-paper,
+   --uno-ink). They are the printed card stock and the printed table, not the
+   site palette, and they intentionally stay constant across themes — exactly
+   as in production.
+
+   Focus policy
+   ------------
+   The outline colour is always `--accent-ring` (the house focus token;
+   `--focus-ring` does not exist). On the dark felt the themed ring tint alone
+   is too low-contrast, so felt controls keep native's gold halo *underneath*
+   the ring via box-shadow. The gold playable-card ring is a game state, not a
+   focus indicator.
+
+   Z ladder — native used 9990 / 9995 / 9998 / 9999. Re-based just above the
+   shell's own ladder (--z-sticky:20, --z-dock:40, --z-overlay:80, --z-toast:100)
+   because the in-page colour dialog must also beat a frozen OverlayHost modal:
+     --uno-z-dialog 90, --uno-z-immersive 95, --uno-z-zoom 96, --uno-z-rotate 97.
+   Dialogs, zoom and rotate are children of `.uno-page`, so once the immersive
+   layer establishes a stacking context they compete only inside it.
+
+   Unlayered on purpose: only base.css uses @layer, and shell.css is emitted
+   after globals.css. Dynamic values arrive through setCssVars/useCssVars
+   (--uno-ui-scale, --uno-board-h, --uno-card-w, --uno-card-overlap, --uno-i,
+   --uno-turn-angle, --uno-bx/by, --uno-track/span, --uno-hand-n); there is no
+   inline style attribute and no runtime <style> injection. */
+
+.portal__outlet:has(.uno-page) {
+  min-height: 0;
+}
+
+.uno-page {
+  /* Game-semantic palette (see header). */
+  --uno-red: #e2556b;
+  --uno-green: #4fa678;
+  --uno-blue: #4a86c8;
+  --uno-yellow: #e8ae3c;
+  --uno-gold: #e8ae3c;
+  --uno-felt: #235c47;
+  --uno-felt-deep: #12392c;
+  --uno-rail: #7a4a30;
+  --uno-ink: #241c1a;
+  --uno-paper: #fffaf6;
+  --uno-card-lift: 10px;
+
+  /* Chrome aliases: native's plum hairline / plum shadow become theme tokens. */
+  --uno-line: var(--border);
+  --uno-shadow: var(--e2);
+
+  --uno-z-dialog: 90;
+  --uno-z-immersive: 95;
+  --uno-z-zoom: 96;
+  --uno-z-rotate: 97;
+
+  /* A− / A+ scale the whole page. fitBoard() converts the felt height back to
+     CSS pixels through the same variable so the table never outgrows the
+     viewport. */
+  zoom: var(--uno-ui-scale, 1);
+
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  min-width: 0;
+  padding-block: var(--s8) var(--s16);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+/* ---- Header ------------------------------------------------------------- */
+.uno-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-width: 0;
+}
+.uno-head__copy { min-width: 0; }
+.uno-eyebrow {
+  margin: 0 0 var(--s2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--brand-crimson);
+}
+.uno-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-display);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-display);
+  color: var(--brand-plum);
+}
+.uno-subtitle {
+  margin: var(--s2) 0 0;
+  max-width: 70ch;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-relaxed);
+  color: var(--text-secondary);
+}
+.uno-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+/* Mode tabs: the frozen Segmented, re-skinned as native's pill track.
+   The primitive measures its thumb as `offsetLeft - 2px`, so the 2px padding
+   is kept (native uses 3px) to leave the thumb exactly under the active tab. */
+.uno-tabs {
+  padding: 2px;
+  gap: 0;
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-full);
+  background: var(--bg-sunken);
+}
+.uno-tabs [data-slot='segmented-thumb'] {
+  border-radius: var(--r-full);
+  background: var(--surface-raised);
+  box-shadow: var(--e1);
+}
+.uno-tabs button {
+  height: 30px;
+  min-height: 30px;
+  padding-inline: 14px;
+  border-radius: var(--r-full);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+}
+.uno-tabs button[aria-selected='true'] {
+  color: var(--brand-plum);
+  font-weight: var(--fw-semibold);
+}
+
+/* ---- Buttons ------------------------------------------------------------
+   Metrics, colours and focus come from the frozen Button. Only the game's own
+   button semantics are added here; native's 24–30px felt buttons are not
+   ported (the frozen sm/md heights survive, which keeps touch targets usable),
+   except in the short-landscape fullscreen layout at the bottom of this file
+   where every vertical pixel belongs to the table. */
+.uno-btn { white-space: nowrap; }
+.uno-btn--small { font-size: var(--fs-caption); }
+.uno-btn--challenge {
+  border-color: transparent;
+  background: var(--brand-crimson);
+  color: var(--text-on-accent);
+  font-weight: var(--fw-semibold);
+  animation: uno-pulse 1s ease-in-out infinite;
+}
+.uno-btn--challenge:hover:not(:disabled) { filter: brightness(1.05); }
+.uno-btn--uno {
+  border-color: #c8901f;
+  background: var(--uno-yellow);
+  color: #3b2a08;
+  font-weight: var(--fw-bold);
+  animation: uno-pulse 1.1s ease-in-out infinite;
+}
+.uno-btn--pass {
+  border-color: var(--uno-line);
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+.uno-float-toggle { margin-left: auto; }
+.uno-float-toggle.is-on {
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  color: var(--success);
+}
+
+.uno-viewctl { display: inline-flex; align-items: center; gap: 4px; }
+.uno-viewctl__btn {
+  min-width: 34px;
+  padding-inline: 8px;
+  font-size: var(--fs-caption);
+}
+.uno-viewctl__label {
+  min-width: 3.2em;
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+/* ---- Online lobby ------------------------------------------------------- */
+.uno-lobby {
+  display: grid;
+  gap: var(--s4);
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: var(--s6);
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--uno-shadow);
+}
+.uno-lobby__intro h2,
+.uno-waiting h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-h2);
+  color: var(--brand-plum);
+}
+.uno-lobby__intro p {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-relaxed);
+  color: var(--text-secondary);
+}
+.uno-lobby__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px dashed var(--uno-line);
+}
+.uno-lobby__form--join { border-top-style: solid; }
+.uno-lobby__actions { display: flex; gap: var(--s2); }
+
+/* The frozen Field owns the label/control markup; native's .uno-input metrics
+   are re-applied to its control slot. */
+.uno-field { min-width: 0; flex: 1 1 220px; }
+.uno-field [data-slot='field-control'] {
+  min-height: var(--control-h);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+}
+.uno-field--code { flex: 0 1 190px; }
+.uno-field--code [data-slot='field-control'] {
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  font-weight: var(--fw-semibold);
+}
+.uno-lobby__error {
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  font-size: var(--fs-caption);
+}
+.uno-lobby__hint {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.uno-lobby__back {
+  justify-self: start;
+  height: auto;
+  min-height: 32px;
+  padding-inline: 4px;
+  font-size: var(--fs-caption);
+  text-decoration: underline;
+}
+
+.uno-room-code {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  padding: var(--s4);
+  border-radius: var(--r-lg);
+  background: linear-gradient(135deg, var(--brand-plum), var(--action-primary));
+  color: var(--text-on-accent);
+}
+.uno-room-code__label {
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+  opacity: 0.82;
+  text-align: center;
+}
+/* Native used a div[role=button]; a real button is emitted instead, so the
+   platform reset is undone here and the focus ring stays the house one. */
+.uno-room-code__value {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  cursor: pointer;
+  animation: uno-fade-up 0.5s both;
+}
+.uno-room-code__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s2);
+}
+.uno-waiting { display: grid; gap: var(--s3); }
+.uno-waiting__seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.uno-waiting__seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  font-size: var(--fs-body);
+  animation: uno-fade-up 0.32s both;
+}
+/* Account nicknames can be very long: wrap fully, never clip, never overflow. */
+.uno-waiting__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.uno-waiting__seat.is-empty {
+  border-style: dashed;
+  color: var(--text-secondary);
+  opacity: 0.5;
+}
+.uno-waiting__actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.uno-waiting__rule {
+  padding: var(--s2) 0;
+  border-top: 1px dashed var(--uno-line);
+  border-bottom: 1px dashed var(--uno-line);
+}
+
+/* ---- Rule selector / rulebar -------------------------------------------- */
+.uno-rule {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.uno-rule__label {
+  margin-right: 2px;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+/* Native's pill radio group, rebuilt on the frozen Segmented (radiogroup).
+   The active pill is the primitive's thumb, so the selected button itself is
+   transparent and only carries the label colour. */
+.uno-rule__opts {
+  padding: 2px;
+  gap: 2px;
+  border: 0;
+  background: none;
+}
+.uno-rule__opts [data-slot='segmented-thumb'] {
+  border-radius: var(--r-full);
+  background: var(--brand-plum);
+  box-shadow: none;
+}
+.uno-rule__opts button {
+  height: 26px;
+  min-height: 26px;
+  padding-inline: 12px;
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-full);
+  background: var(--surface-raised);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+}
+.uno-rule__opts button[aria-checked='true'] {
+  border-color: transparent;
+  background: none;
+  color: var(--text-on-accent);
+  font-weight: var(--fw-semibold);
+}
+.uno-rule__opts button:disabled { cursor: default; opacity: 0.55; }
+.uno-rule__opts button[aria-checked='true']:disabled { opacity: 1; }
+
+.uno-rulebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+.uno-rulebar__label {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  color: var(--brand-plum);
+}
+.uno-rulebar__value { font-size: var(--fs-caption); color: var(--text-secondary); }
+.uno-rulebar__value.is-elim { color: var(--brand-crimson); font-weight: var(--fw-semibold); }
+.uno-rulebar__note {
+  margin-left: auto;
+  font-size: var(--fs-label);
+  color: var(--text-secondary);
+}
+
+/* ---- Status ------------------------------------------------------------- */
+.uno-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5);
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--uno-shadow);
+  transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.uno-status.is-mine {
+  border-color: color-mix(in srgb, var(--uno-gold) 65%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--uno-gold) 14%, transparent), var(--uno-shadow);
+}
+.uno-status.is-penalty { border-color: color-mix(in srgb, var(--brand-crimson) 50%, transparent); }
+.uno-status__main {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  font-size: var(--fs-body);
+}
+.uno-status__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--brand-crimson);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-crimson) 12%, transparent);
+}
+.uno-status__dot.is-reverse {
+  background: var(--uno-blue);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--uno-blue) 14%, transparent);
+}
+.uno-status__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.uno-status__penalty {
+  color: var(--brand-crimson);
+  font-weight: var(--fw-semibold);
+  animation: uno-pulse 1.1s ease-in-out infinite;
+}
+
+.uno-swatch {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--uno-line);
+}
+.uno-swatch--r { background: var(--uno-red); }
+.uno-swatch--y { background: var(--uno-yellow); }
+.uno-swatch--g { background: var(--uno-green); }
+.uno-swatch--b { background: var(--uno-blue); }
+
+/* ---- Table -------------------------------------------------------------- */
+.uno-board {
+  position: relative;
+  padding: clamp(10px, 1.6vw, 20px);
+  border-radius: clamp(18px, 2.2vw, 28px);
+  background: linear-gradient(150deg, #91603f, var(--uno-rail) 38%, #4d2c1c);
+  box-shadow: 0 18px 44px rgba(60, 26, 12, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.22);
+}
+.uno-board__felt {
+  position: relative;
+  display: grid;
+  /* Four-corner layout: my identity bottom-left, actions bottom-right, the
+     hand spread across the bottom centre, piles alone in the middle. */
+  grid-template-areas:
+    '. top .'
+    'left center right'
+    'me hand actions';
+  grid-template-columns: minmax(132px, 1fr) minmax(260px, 1.7fr) minmax(132px, 1fr);
+  grid-template-rows: auto minmax(180px, 1fr) auto;
+  gap: 8px;
+  min-height: clamp(500px, 56vw, 640px);
+  padding: clamp(14px, 2vw, 26px);
+  border: 0;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.09), transparent 58%),
+    linear-gradient(180deg, var(--uno-felt) 0%, #1b4b39 62%, #164231 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 10px 60px rgba(0, 0, 0, 0.34);
+  overflow: hidden;
+}
+.uno-board__felt::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+/* Seats */
+.uno-seat {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  z-index: 2;
+  min-width: 0;
+}
+.uno-seat--top { grid-area: top; align-self: start; }
+.uno-seat--left { grid-area: left; justify-self: start; align-self: center; }
+.uno-seat--right { grid-area: right; justify-self: end; align-self: center; }
+/* The corner panels occupy the upper half of the felt; drop the side seats a
+   little so they are not covered. */
+.uno-seat--left,
+.uno-seat--right { transform: translateY(36px); }
+.uno-seat--bottom { grid-area: me; justify-self: start; align-self: end; }
+.uno-seat__identity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--uno-paper) 94%, transparent);
+  color: var(--uno-ink);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  font-size: var(--fs-caption);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.uno-seat.is-active .uno-seat__identity {
+  transform: translateY(-2px);
+  animation: uno-glow 1.8s ease-in-out infinite;
+}
+.uno-seat.is-me .uno-seat__identity { background: color-mix(in srgb, var(--uno-gold) 96%, transparent); }
+.uno-seat__plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 220px;
+  min-width: 0;
+  background: none;
+  box-shadow: none;
+}
+.uno-seat__name {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.uno-seat__name.is-long { font-size: 0.68rem; letter-spacing: -0.01em; }
+.uno-seat__count { color: color-mix(in srgb, var(--uno-ink) 62%, transparent); }
+.uno-seat__score { font-size: var(--fs-label); color: rgba(255, 255, 255, 0.72); }
+.uno-seat.is-out { opacity: 0.6; }
+.uno-seat.is-loser .uno-seat__plate {
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--brand-crimson) 92%, transparent);
+  color: var(--text-on-accent);
+}
+.uno-seat__avatar {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 10px;
+  background: #fff;
+  object-fit: cover;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.34);
+}
+.uno-seat.is-me .uno-seat__avatar { border-color: #fff3d8; }
+.uno-seat.is-active .uno-seat__avatar {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--uno-gold) 90%, transparent), 0 2px 10px rgba(0, 0, 0, 0.34);
+}
+.uno-seat.is-out .uno-seat__avatar { filter: grayscale(0.75); }
+
+.uno-tag {
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--brand-plum) 10%, transparent);
+  color: var(--brand-plum);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+}
+.uno-tag--turn {
+  background: color-mix(in srgb, var(--uno-gold) 28%, transparent);
+  color: #7a5405;
+  font-weight: var(--fw-semibold);
+}
+.uno-tag--ai { background: color-mix(in srgb, var(--uno-blue) 16%, transparent); color: #245a94; }
+.uno-tag--auto { background: color-mix(in srgb, var(--uno-gold) 22%, transparent); color: #8a5d0c; }
+.uno-tag--off { background: rgba(120, 120, 120, 0.18); color: #555; }
+.uno-tag--host { background: color-mix(in srgb, var(--brand-crimson) 14%, transparent); color: var(--brand-crimson); }
+.uno-tag--out { background: color-mix(in srgb, var(--uno-green) 20%, transparent); color: #256b48; }
+.uno-tag--loser { background: color-mix(in srgb, var(--brand-crimson) 16%, transparent); color: var(--brand-crimson); }
+.uno-uno {
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  background: var(--brand-crimson);
+  color: var(--text-on-accent);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-bold);
+  animation: uno-pulse 1s infinite;
+}
+
+.uno-seat__backs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding-left: 18px;
+}
+.uno-back {
+  width: 30px;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38);
+  transform: rotate(calc((var(--uno-i, 0) - 3) * 6deg));
+}
+.uno-back + .uno-back { margin-left: -18px; }
+
+/* Centre piles */
+.uno-center {
+  grid-area: center;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  z-index: 3;
+  min-width: 0;
+}
+.uno-center__piles {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 3vw, 44px);
+}
+.uno-pile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.uno-pile--draw {
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.uno-pile--draw:disabled { opacity: 0.62; cursor: not-allowed; }
+.uno-pile--draw:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 3px var(--uno-gold);
+}
+.uno-pile__img,
+.uno-pile--discard .uno-card,
+.uno-pile__ghost {
+  width: clamp(84px, 10vw, 118px);
+  border-radius: 9px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+}
+.uno-pile__img {
+  position: relative;
+  z-index: 2;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.uno-pile--draw:hover:not(:disabled) .uno-pile__img { transform: translateY(-8px) rotate(-3deg); }
+.uno-pile--discard .uno-card { position: relative; z-index: 2; }
+.uno-pile--discard .uno-card--wild,
+.uno-pile--discard .uno-card--wild4 {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--uno-gold) 80%, transparent), 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+.uno-pile__stack { position: absolute; inset: 0; pointer-events: none; }
+.uno-pile__ghost { position: absolute; top: 0; left: 0; opacity: 0.72; }
+.uno-pile__ghost:nth-child(1) { transform: translate(-7px, 5px) rotate(-9deg); }
+.uno-pile__ghost:nth-child(2) { transform: translate(-3px, 2px) rotate(-4deg); }
+.uno-pile__ghost:nth-child(3) { transform: translate(2px, 0) rotate(3deg); }
+.uno-pile__label {
+  position: relative;
+  z-index: 3;
+  font-size: var(--fs-label);
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.uno-center__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  font-size: var(--fs-caption);
+  color: rgba(255, 255, 255, 0.9);
+}
+.uno-center__color {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--r-full);
+  background: rgba(0, 0, 0, 0.26);
+}
+.uno-center__dir {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.26);
+  font-size: 1.05rem;
+  line-height: 1;
+  transition: transform var(--dur-3) var(--ease-out);
+}
+.uno-center__dir.is-reverse { transform: scaleX(-1); }
+.uno-center__top-name { font-size: var(--fs-label); color: rgba(255, 255, 255, 0.72); }
+
+/* Turn indicator */
+.uno-turn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--uno-gold) 55%, transparent);
+  border-radius: var(--r-full);
+  background: rgba(0, 0, 0, 0.3);
+  color: #ffe9b8;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--uno-gold) 12%, transparent);
+}
+.uno-turn.is-mine {
+  border-color: #fff3d8;
+  background: color-mix(in srgb, var(--uno-gold) 94%, transparent);
+  color: #3b2a08;
+  font-weight: var(--fw-semibold);
+  animation: uno-turn-glow 1.8s ease-in-out infinite;
+}
+.uno-turn__arrow {
+  display: inline-block;
+  font-size: 1rem;
+  line-height: 1;
+  transform: rotate(var(--uno-turn-angle, 0deg));
+  transition: transform var(--dur-3) var(--ease-out);
+}
+.uno-turn__text {
+  min-width: 0;
+  max-width: 230px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.uno-turn__text.is-long { max-width: 210px; font-size: 0.66rem; }
+
+/* ---- Cards -------------------------------------------------------------- */
+.uno-card {
+  display: block;
+  flex: 0 0 auto;
+  width: clamp(66px, 8.4vw, 98px);
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  box-shadow: 0 3px 10px rgba(36, 28, 26, 0.2);
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.uno-card__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 9px;
+  pointer-events: none;
+}
+.uno-card--button { cursor: pointer; }
+.uno-card--button.is-playable {
+  box-shadow: 0 0 0 3px var(--uno-gold), 0 6px 16px rgba(36, 28, 26, 0.26);
+}
+.uno-card--button.is-playable:hover {
+  transform: translateY(calc(-1 * var(--uno-card-lift, 10px))) scale(1.04);
+  z-index: 4;
+}
+.uno-card--button:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 3px;
+}
+/* Unplayable cards are desaturated, not translucent: with overlapping cards a
+   semi-transparent tile would let the one below show through. */
+.uno-card--button.is-locked { filter: saturate(0.4) brightness(0.82); cursor: not-allowed; }
+
+/* ---- Hand --------------------------------------------------------------- */
+.uno-hand {
+  padding: var(--s4) var(--s5) var(--s5);
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--uno-shadow);
+  transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.uno-hand.is-my-turn {
+  border-color: color-mix(in srgb, var(--uno-gold) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--uno-gold) 10%, transparent), var(--uno-shadow);
+}
+.uno-hand__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+}
+.uno-hand__head h2 { margin: 0; font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
+.uno-hand__cards {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  justify-content: safe center;
+  gap: 0;
+  padding: calc(var(--uno-card-lift, 10px) + 12px) 4px 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.uno-hand__cards .uno-card { position: relative; }
+.uno-hand__cards .uno-card + .uno-card { margin-left: clamp(-30px, -2.4vw, -14px); }
+
+/* The hand is spread directly on the felt: no panel, no seam, only a light
+   downward shadow. Card width is fixed by fitHand() (--uno-card-w) and the
+   overlap (--uno-card-overlap) is capped at half a card plus the gap, so every
+   card keeps at least half of its face visible. */
+.uno-hand--table {
+  grid-area: hand;
+  align-self: end;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.94);
+}
+.uno-hand--table.is-my-turn { border: 0; box-shadow: none; }
+.uno-hand--table .uno-hand__head {
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 2px;
+}
+.uno-hand--table .uno-hand__head h2 {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+.uno-hand--table .uno-hand__cards {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  justify-content: safe center;
+  gap: 3px;
+  /* overflow-y clips to the padding box, so padding-top must exceed the lift
+     or a raised card gets its top cut off. */
+  padding: calc(var(--uno-card-lift, 10px) + 8px) 2px 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.uno-hand--table .uno-hand__cards .uno-card {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: var(--uno-card-w, 72px);
+  min-width: 26px;
+  max-width: 96px;
+  box-shadow: 0 3px 5px -2px rgba(0, 0, 0, 0.38);
+}
+.uno-hand--table .uno-hand__cards .uno-card + .uno-card {
+  margin-left: calc(-1 * var(--uno-card-overlap, 0px));
+}
+.uno-hand--table .uno-hand__cards .uno-card__img { width: 100%; height: auto; transform: none; }
+.uno-hand--table .uno-card--button.is-playable {
+  box-shadow: 0 0 0 3px var(--uno-gold), 0 3px 5px -2px rgba(0, 0, 0, 0.38);
+}
+.uno-hand--table .uno-card--button.is-playable:hover {
+  transform: translateY(calc(-1 * var(--uno-card-lift, 10px)));
+  z-index: 60;
+}
+.uno-hand--table .uno-card--button.is-playable:focus-visible {
+  transform: translateY(calc(-1 * var(--uno-card-lift, 10px)));
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+/* The card just drawn: a green rim means "play it or pass". */
+.uno-hand__cards .uno-card.is-drawn {
+  box-shadow: 0 0 0 3px var(--uno-green), 0 6px 16px rgba(36, 28, 26, 0.26);
+}
+
+/* Hand sort: frozen Segmented on the dark felt. */
+.uno-sort {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--r-full);
+  background: rgba(0, 0, 0, 0.24);
+}
+.uno-sort [data-slot='segmented-thumb'] {
+  border-radius: var(--r-full);
+  background: var(--uno-gold);
+  box-shadow: none;
+}
+.uno-sort button {
+  height: 20px;
+  min-height: 20px;
+  padding-inline: 8px;
+  border-radius: var(--r-full);
+  font-size: 0.6rem;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.82);
+}
+.uno-sort button:hover { color: #fff; }
+.uno-sort button[aria-checked='true'] { color: #3b2a08; font-weight: var(--fw-semibold); }
+.uno-sort button:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--uno-gold);
+}
+
+/* ---- Actions (bottom-right of the felt) --------------------------------- */
+.uno-actions {
+  grid-area: actions;
+  align-self: end;
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  z-index: 4;
+  min-width: 0;
+  max-width: 100%;
+}
+.uno-actions__hint {
+  font-size: 0.62rem;
+  line-height: 1.3;
+  text-align: right;
+  color: rgba(255, 255, 255, 0.72);
+}
+.uno-actions__hint.is-warning { color: #ffd2d9; }
+.uno-actions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.uno-actions .uno-btn { white-space: nowrap; }
+.uno-uno-called {
+  padding: 3px 10px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--uno-green) 18%, transparent);
+  color: #256b48;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+}
+.uno-actions .uno-uno-called {
+  background: color-mix(in srgb, var(--uno-green) 30%, transparent);
+  color: #dcffe9;
+}
+
+/* ---- Corner panels: chat (left) and play log (right) -------------------- */
+.uno-chat {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--s2);
+  min-height: 180px;
+  max-height: 320px;
+  padding: var(--s3) var(--s5);
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--uno-shadow);
+}
+.uno-chat__title { margin: 0; font-size: var(--fs-caption); color: var(--text-secondary); }
+.uno-chat__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.uno-chat__empty { margin: 0; font-size: var(--fs-label); color: var(--text-secondary); }
+.uno-chat__msg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}
+.uno-chat__name { font-weight: var(--fw-semibold); color: var(--brand-plum); }
+.uno-chat__text { color: var(--text-primary); overflow-wrap: anywhere; }
+.uno-chat__msg.is-me { justify-content: flex-end; }
+.uno-chat__msg.is-me .uno-chat__name { order: 2; color: var(--brand-crimson); }
+.uno-chat__msg.is-me .uno-chat__text {
+  order: 1;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--uno-gold) 18%, transparent);
+}
+.uno-chat__form { display: flex; gap: var(--s2); }
+.uno-chat__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+.uno-chat__avatar {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--uno-line);
+  border-radius: 8px;
+  background: #fff;
+  object-fit: cover;
+}
+.uno-waiting__avatar {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--uno-line);
+  border-radius: 8px;
+  background: #fff;
+  object-fit: cover;
+}
+
+.uno-chat--corner,
+.uno-boardlog {
+  position: absolute;
+  top: 14px;
+  z-index: 12;
+  display: grid;
+  gap: 6px;
+  box-sizing: border-box;
+  width: clamp(168px, 17vw, 218px);
+  min-height: 0;
+  max-height: none;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(8, 32, 24, 0.76);
+  color: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  font-size: var(--fs-caption);
+}
+.uno-chat--corner {
+  left: 14px;
+  height: clamp(132px, 15vh, 176px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.uno-boardlog {
+  right: 14px;
+  height: clamp(112px, 13vh, 152px);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.uno-chat--corner .uno-chat__title,
+.uno-boardlog__title {
+  margin: 0;
+  font-size: 0.625rem;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.9);
+}
+.uno-chat--corner .uno-chat__list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  padding-right: 3px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.uno-chat--corner .uno-chat__msg { gap: 5px; font-size: 0.68rem; line-height: 1.4; }
+.uno-chat--corner .uno-chat__name { color: #ffe1a6; }
+.uno-chat--corner .uno-chat__text { color: rgba(255, 255, 255, 0.92); }
+.uno-chat--corner .uno-chat__msg.is-me { justify-content: flex-start; }
+.uno-chat--corner .uno-chat__msg.is-me .uno-chat__name { order: 0; }
+.uno-chat--corner .uno-chat__msg.is-me .uno-chat__text {
+  order: 0;
+  background: color-mix(in srgb, var(--uno-gold) 28%, transparent);
+}
+.uno-chat--corner .uno-chat__empty {
+  margin: 0;
+  font-size: 0.625rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.74);
+}
+.uno-chat--corner .uno-chat__form { display: flex; gap: 5px; }
+.uno-chat--corner .uno-chat__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  font-size: 0.7rem;
+}
+.uno-chat--corner .uno-chat__form .uno-btn { min-height: 26px; height: 26px; padding-inline: 9px; font-size: 0.68rem; }
+.uno-chat--corner .uno-chat__avatar { width: 16px; height: 16px; }
+.uno-boardlog__list {
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 0 1.05em;
+  overflow-y: auto;
+  font-size: 0.66rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.94);
+  scrollbar-width: thin;
+}
+.uno-boardlog__line + .uno-boardlog__line { margin-top: 3px; }
+.uno-boardlog__line.is-latest { color: #ffe1a6; font-weight: var(--fw-semibold); }
+.uno-boardlog__empty { margin: 0; font-size: 0.625rem; color: rgba(255, 255, 255, 0.74); }
+
+/* ---- Floating chat: bubbles + danmaku inside the table ------------------ */
+.uno-bubbles {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.uno-bubble {
+  position: absolute;
+  left: var(--uno-bx, 50%);
+  top: var(--uno-by, 20%);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 214px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--brand-plum) 18%, transparent);
+  border-radius: 14px 14px 14px 4px;
+  background: #fffdfa;
+  box-shadow: 0 10px 26px rgba(36, 28, 26, 0.24);
+  overflow-wrap: anywhere;
+  animation: uno-bubble-life 4.8s ease both;
+}
+.uno-bubble::after {
+  content: '';
+  position: absolute;
+  left: 26px;
+  bottom: -8px;
+  border: 8px solid transparent;
+  border-top-color: #fffdfa;
+  border-bottom: 0;
+}
+.uno-bubble.is-me {
+  border-color: color-mix(in srgb, var(--uno-gold) 60%, transparent);
+  background: #fff3d8;
+}
+.uno-bubble.is-me::after { border-top-color: #fff3d8; }
+.uno-bubble__avatar {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--brand-plum) 14%, transparent);
+  border-radius: 8px;
+  background: #fff;
+  object-fit: cover;
+}
+.uno-bubble__body { display: grid; gap: 2px; min-width: 0; }
+.uno-bubble__name { font-size: var(--fs-label); font-weight: var(--fw-semibold); color: var(--brand-plum); }
+.uno-bubble__text { font-size: var(--fs-secondary); line-height: 1.4; color: var(--uno-ink); }
+
+.uno-danmaku {
+  position: absolute;
+  left: 100%;
+  top: var(--uno-track, 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--brand-plum) 14%, transparent);
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--uno-paper) 94%, transparent);
+  box-shadow: 0 4px 14px rgba(36, 28, 26, 0.18);
+  color: var(--uno-ink);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+  animation: uno-danmaku-run 10.5s linear both;
+}
+.uno-danmaku.is-me { background: color-mix(in srgb, #fff3d8 96%, transparent); }
+.uno-danmaku__avatar {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: cover;
+}
+.uno-danmaku__name { font-weight: var(--fw-semibold); color: var(--brand-plum); }
+
+/* ---- Loading placeholder / footer --------------------------------------- */
+/* Covers the single frame between mount and the initial deal, which is
+   dispatched from an effect (no render-phase Date.now()). */
+.uno-loading {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: var(--s8);
+  border: 1px dashed var(--uno-line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.uno-loading p { margin: 0; animation: uno-pulse 1.4s ease-in-out infinite; }
+.uno-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: var(--fs-label);
+  color: var(--text-secondary);
+}
+
+/* ---- In-page dialogs / result -------------------------------------------
+   The frozen OverlayHost lives in the root layout, i.e. outside the fullscreen
+   element, so a frozen Modal would be invisible while playing fullscreen.
+   The colour choice (and the rules sheet in fullscreen) therefore render as
+   in-page dialogs with the same focus trap / Esc / focus restore behaviour. */
+.uno-modal,
+.uno-result {
+  position: fixed;
+  inset: 0;
+  z-index: var(--uno-z-dialog);
+  display: grid;
+  place-items: center;
+  padding: var(--s5);
+  background: var(--scrim);
+}
+.uno-modal__panel,
+.uno-result__panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: 86vh;
+  padding: var(--s6);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--e4);
+  overflow-y: auto;
+  animation: uno-modal-in 0.28s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+.uno-modal__panel--color { max-width: 420px; }
+.uno-modal__title,
+.uno-result__panel h2 {
+  margin: 0 0 var(--s3);
+  font-family: var(--font-serif);
+  font-size: var(--fs-h2);
+  color: var(--brand-plum);
+}
+.uno-modal__hint {
+  margin: 0 0 var(--s5);
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+}
+.uno-colors {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s2);
+}
+.uno-color-choice {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: var(--s4) var(--s2);
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-caption);
+  cursor: pointer;
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.uno-color-choice:hover { transform: translateY(-3px); box-shadow: var(--uno-shadow); }
+.uno-color-choice .uno-swatch { width: 28px; height: 28px; }
+/* The colour choice carries its swatch class too: tint the tile edge so the
+   four options read as the four card colours without a second legend. */
+.uno-color-choice.uno-swatch--r { border-color: color-mix(in srgb, var(--uno-red) 45%, var(--border)); }
+.uno-color-choice.uno-swatch--y { border-color: color-mix(in srgb, var(--uno-yellow) 45%, var(--border)); }
+.uno-color-choice.uno-swatch--g { border-color: color-mix(in srgb, var(--uno-green) 45%, var(--border)); }
+.uno-color-choice.uno-swatch--b { border-color: color-mix(in srgb, var(--uno-blue) 45%, var(--border)); }
+.uno-rules {
+  margin: 0 0 var(--s5);
+  padding-left: 1.25em;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-relaxed);
+}
+.uno-rules li + li { margin-top: 6px; }
+
+.uno-result__eyebrow {
+  margin: 0 0 var(--s2);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+  color: var(--brand-crimson);
+}
+.uno-result__panel p {
+  margin: 0 0 var(--s5);
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+}
+.uno-result__hint { margin: 0; }
+.uno-result__panel--elim { max-width: 520px; }
+.uno-result__ranks {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 var(--s5);
+  padding: 0;
+  list-style: none;
+}
+.uno-result__rank {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--uno-line);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  font-size: var(--fs-body);
+}
+.uno-result__rank.is-me {
+  border-color: color-mix(in srgb, var(--uno-gold) 70%, transparent);
+  background: color-mix(in srgb, var(--uno-gold) 10%, transparent);
+}
+.uno-result__rank.is-loser { background: color-mix(in srgb, var(--brand-crimson) 6%, transparent); }
+.uno-result__rank-no {
+  min-width: 52px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  color: var(--brand-plum);
+}
+.uno-result__rematch { display: grid; gap: 8px; justify-items: start; }
+
+/* Long-press card reader (touch first): bottom-left, about half the viewport,
+   so the right half stays operable. Hidden layers do not intercept pointers. */
+.uno-zoom {
+  position: fixed;
+  left: 4vw;
+  bottom: 8vh;
+  z-index: var(--uno-z-zoom);
+  display: none;
+  width: min(46vw, 264px);
+  max-width: 46vw;
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+.uno-zoom.is-show { display: block; pointer-events: auto; }
+.uno-zoom__img { display: block; width: 100%; height: auto; border-radius: 12px; }
+
+/* Portrait guidance: hidden by default, shown only on narrow portrait screens.
+   Rotating the device flips the orientation query, so no JS is involved. */
+.uno-rotate { display: none; }
+
+/* ---- Keyframes ---------------------------------------------------------- */
+@keyframes uno-card-in {
+  0% { transform: translate(-120px, 170px) rotate(-24deg) scale(0.72); opacity: 0.15; }
+  55% { opacity: 1; }
+  78% { transform: translate(6px, -8px) rotate(4deg) scale(1.05); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes uno-draw-in {
+  0% { transform: translate(-40px, -190px) rotate(14deg) scale(0.76); opacity: 0; }
+  70% { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes uno-deal {
+  0% { transform: translate(-70px, -230px) rotate(-20deg) scale(0.7); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes uno-flip {
+  0% { transform: rotateY(90deg) scale(0.84); opacity: 0.15; }
+  55% { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes uno-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes uno-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.48; } }
+@keyframes uno-glow {
+  0%, 100% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), 0 0 0 0 color-mix(in srgb, var(--uno-gold) 62%, transparent); }
+  50% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), 0 0 0 12px transparent; }
+}
+@keyframes uno-turn-glow {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--uno-gold) 30%, transparent); }
+  50% { box-shadow: 0 0 0 9px transparent; }
+}
+@keyframes uno-modal-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes uno-bubble-life {
+  0% { opacity: 0; transform: translateY(8px) scale(0.92); }
+  10% { opacity: 1; transform: none; }
+  78% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+@keyframes uno-danmaku-run {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-1 * var(--uno-span, 1200px))); }
+}
+
+/* Mount-driven animation baselines. Native diffed the previous frame's ids in
+   JS; here the hand is keyed `${round}:${card.id}` and the discard top by its
+   own id, so a new node animates once on mount and nothing else re-runs. */
+.uno-pile--discard .uno-card.is-dealt { animation: uno-flip 0.44s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.uno-hand__cards .uno-card.is-dealing {
+  animation: uno-deal 0.44s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  animation-delay: calc(var(--uno-i, 0) * 45ms);
+}
+.uno-hand__cards .uno-card.is-drawn {
+  animation: uno-draw-in 0.48s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  animation-delay: 0s;
+}
+
+/* ---- Desktop: everything on one screen at 100% -------------------------- */
+@media (min-width: 901px) {
+  .uno-page { padding-block: 12px 20px; gap: 8px; }
+  .uno-head { align-items: center; }
+  .uno-eyebrow { display: none; }
+  .uno-title { font-size: clamp(1.3rem, 2.1vw, 1.7rem); }
+  .uno-subtitle { margin-top: 2px; max-width: none; font-size: 0.68rem; line-height: 1.4; }
+  .uno-head__actions .uno-btn { min-height: 30px; height: 30px; padding-inline: 10px; font-size: var(--fs-caption); }
+  .uno-tabs button { height: 26px; min-height: 26px; padding-inline: 10px; }
+  .uno-rulebar { padding: 4px 10px; gap: 8px; }
+  .uno-rule__opts button { height: 24px; min-height: 24px; padding-inline: 10px; }
+  .uno-status { padding: 6px 12px; gap: 8px; }
+  .uno-status__main { font-size: var(--fs-caption); }
+  .uno-status__meta { gap: 10px; font-size: 0.68rem; }
+  .uno-board { padding: 6px; }
+  .uno-board__felt {
+    /* The felt height follows the viewport (minus header / head / rulebar /
+       status budget); the floor keeps piles and hand on one screen. */
+    min-height: 0;
+    height: clamp(340px, calc(100vh - 380px), 760px);
+    grid-template-columns: minmax(110px, 1fr) minmax(220px, 1.7fr) minmax(110px, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 4px;
+    padding: 8px 14px;
+    border-radius: 18px;
+  }
+  .uno-seat { gap: 3px; }
+  .uno-seat__avatar { width: 42px; height: 42px; border-radius: 12px; }
+  .uno-seat__identity { gap: 6px; padding: 3px 9px 3px 3px; font-size: 0.72rem; }
+  .uno-seat__plate { gap: 4px; }
+  .uno-seat__name { font-size: 0.84rem; }
+  .uno-seat__count { font-size: 0.72rem; }
+  .uno-seat__score { display: none; }
+  .uno-seat__backs { min-height: 28px; padding-left: 10px; }
+  .uno-back { width: 20px; }
+  .uno-back + .uno-back { margin-left: -12px; }
+  .uno-center { gap: 4px; }
+  .uno-center__piles { gap: 10px; }
+  .uno-pile__img,
+  .uno-pile--discard .uno-card,
+  .uno-pile__ghost { width: clamp(46px, 5vw, 64px); }
+  .uno-center__meta { gap: 8px; font-size: 0.68rem; }
+  .uno-center__top-name { display: none; }
+  .uno-card { width: clamp(50px, 5.6vw, 72px); }
+  .uno-hand { padding: 8px 12px 10px; }
+  .uno-hand__head { flex-wrap: nowrap; gap: 8px; margin-bottom: 4px; }
+  .uno-hand__head h2 { font-size: 0.82rem; white-space: nowrap; }
+  .uno-hand--table { padding: 0; border-radius: 0; }
+  .uno-hand--table .uno-hand__head { margin-bottom: 2px; }
+  .uno-hand--table .uno-hand__head h2 { font-size: 0.62rem; }
+  .uno-hand--table .uno-hand__cards { gap: 2px; padding: calc(var(--uno-card-lift, 10px) + 6px) 2px 2px; }
+  .uno-actions__hint { font-size: 0.58rem; }
+  .uno-actions .uno-btn { min-height: 28px; height: 28px; padding-inline: 8px; font-size: 0.7rem; }
+  .uno-chat:not(.uno-chat--corner) { min-height: 110px; max-height: 160px; padding: 8px 12px; }
+  .uno-chat--corner,
+  .uno-boardlog { top: 10px; padding: 7px 9px; }
+  .uno-chat--corner { left: 10px; height: clamp(120px, 15vh, 150px); }
+  .uno-boardlog { right: 10px; height: clamp(104px, 13vh, 132px); }
+  .uno-foot { font-size: 0.62rem; }
+}
+
+/* A signed-in shell header is ~96px taller than the anonymous one: on short
+   screens take one more step so piles and hand still share the screen. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .uno-subtitle { display: none; }
+  .uno-page { padding-top: 6px; gap: 6px; }
+  .uno-rulebar { padding: 2px 8px; }
+  .uno-rule__opts button { height: 22px; min-height: 22px; padding-inline: 8px; }
+  .uno-status { padding: 4px 10px; }
+  .uno-board { padding: 6px; }
+  .uno-board__felt { height: clamp(300px, 46vh, 380px); gap: 2px; padding: 4px 10px; }
+  .uno-seat__backs { display: none; }
+  .uno-seat__avatar { width: 30px; height: 30px; border-radius: 9px; }
+  .uno-seat__identity { padding: 1px 6px 1px 1px; font-size: 0.66rem; }
+  .uno-center__piles { gap: 6px; }
+  .uno-pile { gap: 3px; }
+  .uno-pile__img,
+  .uno-pile--discard .uno-card,
+  .uno-pile__ghost { width: clamp(40px, 3.6vw, 46px); }
+  .uno-center__meta { gap: 5px; font-size: 0.55rem; }
+  .uno-center__dir { width: 16px; height: 16px; font-size: 0.7rem; }
+  .uno-card { width: clamp(44px, 4.8vw, 60px); }
+  .uno-hand { padding: 6px 10px; }
+  .uno-hand--table { padding: 0; border-radius: 0; }
+  .uno-hand--table .uno-hand__cards { gap: 1px; padding: calc(var(--uno-card-lift, 10px) + 4px) 2px 1px; }
+  .uno-actions__hint { font-size: 0.55rem; }
+  .uno-actions .uno-btn { min-height: 26px; height: 26px; padding-inline: 7px; font-size: 0.66rem; }
+  .uno-chat--corner,
+  .uno-boardlog { top: 8px; padding: 5px 7px; }
+  .uno-chat--corner { left: 8px; height: clamp(104px, 14vh, 128px); }
+  .uno-boardlog { right: 8px; height: clamp(92px, 12vh, 116px); }
+}
+
+@media (min-width: 901px) and (min-height: 1000px) {
+  .uno-board__felt { height: clamp(440px, calc(100vh - 380px), 820px); }
+  .uno-pile__img,
+  .uno-pile--discard .uno-card,
+  .uno-pile__ghost { width: clamp(64px, 6.2vw, 88px); }
+  .uno-card { width: clamp(60px, 6.4vw, 84px); }
+  .uno-seat__score { display: block; }
+  .uno-seat__avatar { width: 46px; height: 46px; }
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 900px) {
+  .uno-board__felt {
+    grid-template-columns: minmax(96px, 1fr) minmax(200px, 1.5fr) minmax(96px, 1fr);
+    min-height: 420px;
+    height: auto;
+    border-radius: 20px;
+  }
+  .uno-back { width: 24px; }
+  .uno-back + .uno-back { margin-left: -15px; }
+  .uno-seat__identity { padding: 3px 8px 3px 3px; font-size: var(--fs-label); }
+  .uno-seat__name { font-size: var(--fs-caption); }
+}
+
+@media (max-width: 620px) {
+  .uno-page { padding-block: var(--s5) var(--s10); gap: var(--s4); }
+  .uno-title { font-size: 2rem; }
+  .uno-head__actions { width: 100%; }
+  .uno-board { padding: 8px; }
+  .uno-board__felt {
+    /* Phones: my seat, the hand and the actions each get a full row. */
+    grid-template-areas:
+      '. top .'
+      'left center right'
+      'me me me'
+      'hand hand hand'
+      'actions actions actions';
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto auto auto auto;
+    min-height: 0;
+    padding: 14px 10px;
+    border-radius: 22px;
+  }
+  .uno-board__felt::after { display: none; }
+  .uno-seat--left,
+  .uno-seat--right { align-self: start; transform: none; }
+  .uno-seat--top,
+  .uno-seat--bottom { align-self: center; }
+  .uno-seat__identity { max-width: 200px; }
+  .uno-seat__plate { max-width: 170px; }
+  .uno-seat__backs { min-height: 38px; }
+  .uno-back { width: 20px; }
+  .uno-back + .uno-back { margin-left: -13px; }
+  .uno-seat__score { display: none; }
+  .uno-seat__avatar { width: 26px; height: 26px; }
+  .uno-center { padding: 10px 0; }
+  .uno-pile__img,
+  .uno-pile--discard .uno-card,
+  .uno-pile__ghost { width: 78px; }
+  .uno-card { width: 66px; }
+  .uno-hand { padding: var(--s3); }
+  .uno-hand--table { padding: 0; border-radius: 0; }
+  .uno-colors { grid-template-columns: repeat(2, 1fr); }
+  .uno-waiting__seats { grid-template-columns: 1fr; }
+  .uno-field { flex: 1 1 150px; }
+  /* Corner panels become static so they never cover seats or piles. */
+  .uno-chat--corner,
+  .uno-boardlog { position: static; width: auto; height: auto; margin-top: 8px; }
+  .uno-chat--corner { height: 130px; }
+  .uno-boardlog { height: 108px; }
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .uno-rotate {
+    position: fixed;
+    inset: 0;
+    z-index: var(--uno-z-rotate);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 24px;
+    background: color-mix(in srgb, var(--uno-ink) 96%, transparent);
+    color: var(--uno-paper);
+    text-align: center;
+  }
+  .uno-rotate__card {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    box-sizing: border-box;
+    width: min(340px, 100%);
+    padding: 28px 22px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+  }
+  .uno-rotate__icon { font-size: 2.6rem; line-height: 1; color: var(--uno-gold); }
+  .uno-rotate__title { margin: 0; font-size: 1.25rem; font-weight: var(--fw-bold); }
+  .uno-rotate__text { margin: 0; font-size: 0.85rem; line-height: var(--lh-relaxed); color: color-mix(in srgb, var(--uno-paper) 82%, transparent); }
+  .uno-rotate__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .uno-rotate__actions .uno-btn { min-width: 118px; min-height: 42px; }
+  .uno-rotate__actions .uno-btn:not(.uno-btn--primary) {
+    border-color: rgba(255, 255, 255, 0.32);
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--uno-paper);
+  }
+}
+
+/* Phone landscape (short viewport): compress the head, hide the corner panels
+   and let the 3×3 felt fill the height. fitBoard() drops the felt floor from
+   420px to 190px for these windows. */
+@media (max-width: 950px) and (orientation: landscape) and (max-height: 560px) {
+  .uno-page { padding-block: 4px 6px; gap: 4px; }
+  .uno-head { gap: 4px; }
+  .uno-eyebrow,
+  .uno-subtitle,
+  .uno-foot { display: none; }
+  .uno-title { font-size: 1.05rem; }
+  .uno-head__actions { flex-wrap: wrap; gap: 4px; }
+  .uno-tabs button { height: 28px; min-height: 28px; padding-inline: 8px; font-size: 0.7rem; }
+  .uno-head__actions .uno-btn { min-height: 30px; height: 30px; padding-inline: 8px; font-size: 0.7rem; }
+  .uno-status { padding: 4px 8px; }
+  .uno-status__main { font-size: var(--fs-caption); }
+  .uno-status__meta { gap: 8px; font-size: 0.62rem; }
+  .uno-chat--corner,
+  .uno-boardlog { display: none; }
+  .uno-board { padding: 4px; }
+  .uno-board__felt { min-height: 0; gap: 2px; padding: 6px 8px; border-radius: 14px; }
+  .uno-seat__avatar { width: 22px; height: 22px; }
+  .uno-seat__identity { padding: 2px 6px 2px 2px; font-size: 0.62rem; }
+  .uno-seat__name { font-size: 0.62rem; }
+  .uno-seat__score,
+  .uno-seat__backs { display: none; }
+  .uno-center__piles { gap: 10px; }
+  .uno-pile__img,
+  .uno-pile--discard .uno-card,
+  .uno-pile__ghost { width: 46px; }
+  .uno-hand--table .uno-hand__head { margin: 0; }
+  .uno-hand--table .uno-hand__head h2 { display: none; }
+  .uno-hand--table .uno-hand__cards { padding-top: calc(var(--uno-card-lift, 10px) + 4px); }
+  .uno-actions__hint { display: none; }
+  .uno-actions .uno-btn { padding-inline: 7px; font-size: 0.66rem; }
+  .uno-turn__text { font-size: 0.72rem; }
+  .uno-viewctl__label { display: none; }
+}
+
+/* ---- Fullscreen / immersive play ----------------------------------------
+   The fullscreen target is `.uno-page` itself, so the shell header, dock and
+   footer are not rendered. iPhone Safari refuses element fullscreen, so the
+   view adds `.uno-page--immersive` (fixed + z-index) as an equivalent.
+
+   Native also needed `.portal__outlet:has(> .uno-page){isolation:auto}` because
+   the native atmosphere sheet trapped the page in a stacking context. The web
+   shell's `.portal__outlet` sets no isolation/transform/filter, so that hack is
+   deliberately not ported. */
+:is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) {
+  box-sizing: border-box;
+  max-width: none;
+  margin: 0;
+  /* zoom scales the element itself, so divide the viewport back out to keep
+     A− / A+ usable in fullscreen. Three height fallbacks: old engines, no dvh,
+     modern browsers. */
+  width: 100%;
+  height: 100%;
+  width: calc(100% / var(--uno-ui-scale, 1));
+  height: calc(100vh / var(--uno-ui-scale, 1));
+  height: calc(100dvh / var(--uno-ui-scale, 1));
+  padding: 6px 10px;
+  gap: 6px;
+  border-radius: 0;
+  background: var(--bg-base);
+  overflow: auto;
+}
+.uno-page--immersive {
+  position: fixed;
+  inset: 0;
+  z-index: var(--uno-z-immersive);
+}
+:is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive)
+  :is(.uno-eyebrow, .uno-subtitle, .uno-foot) { display: none; }
+
+/* Fullscreen landscape: only the play state tightens. Normal landscape keeps
+   native's "content first, vertical scrolling allowed" layout. */
+@media (max-width: 950px) and (orientation: landscape) and (max-height: 560px) {
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 3px;
+    padding: 3px 6px;
+  }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-head {
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 3px;
+  }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-title { font-size: 0.95rem; }
+  /* The rulebar is low-value while playing and the tallest chrome row. */
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-rulebar { display: none; }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-status {
+    flex: 0 0 auto;
+    gap: 4px;
+    padding: 2px 8px;
+  }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-status__main { font-size: 0.68rem; }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-status__meta { gap: 6px; font-size: 0.58rem; }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-board {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 2px;
+    border-radius: 10px;
+  }
+  /* Overrides fitBoard()'s .is-fitted fixed height: flex hands the remaining
+     height to the table, and the middle row's 180px floor drops to 0. */
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-board__felt {
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 2px;
+    padding: 3px 6px;
+    border-radius: 8px;
+  }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-center {
+    gap: 2px;
+    align-content: center;
+  }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-pile__img,
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-pile--discard .uno-card,
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-pile__ghost { width: 38px; }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-hand--table .uno-hand__cards {
+    padding-top: calc(var(--uno-card-lift, 10px) + 2px);
+  }
+  :is(.uno-page:fullscreen, .uno-page:-webkit-full-screen, .uno-page--immersive) .uno-actions { padding: 0; }
+}
+
+/* ---- Legacy-engine fallbacks --------------------------------------------
+   Old Chromium (<79) / Safari (<13.1) drop clamp()/min() declarations whole,
+   which would collapse the table's proportions. Modern browsers never enter
+   this block. */
+@supports not (width: clamp(1px, 2px, 3px)) {
+  .uno-board { padding: 14px; border-radius: 22px; }
+  .uno-board__felt {
+    min-height: 520px;
+    height: 520px;
+    padding: 18px;
+    border-radius: 20px;
+    grid-template-columns: 140px minmax(280px, 2fr) 140px;
+  }
+  .uno-room-code__value { font-size: 3rem; }
+  .uno-center__piles { gap: 28px; }
+  .uno-pile__img,
+  .uno-pile--discard .uno-card,
+  .uno-pile__ghost { width: 100px; }
+  .uno-card { width: 80px; }
+  .uno-hand__cards .uno-card + .uno-card { margin-left: -20px; }
+  .uno-chat--corner,
+  .uno-boardlog { width: 190px; }
+  .uno-chat--corner { height: 150px; }
+  .uno-boardlog { height: 130px; }
+  .uno-title { font-size: 1.6rem; }
+  .uno-hand--table .uno-hand__cards .uno-card { width: var(--uno-card-w, 64px); }
+  .uno-hand--table .uno-hand__cards { padding-top: 18px; }
+}
+
+/* ---- Measured-height overrides (last) -----------------------------------
+   fitBoard() measures the shell header, the page chrome and the viewport and
+   writes --uno-board-h. These come after every clamp() fallback above; small
+   screens keep the CSS `auto`. */
+@media (min-width: 901px) {
+  .uno-board__felt { height: var(--uno-board-h, clamp(340px, calc(100vh - 380px), 760px)); }
+}
+@media (max-width: 900px) {
+  .uno-board__felt { height: auto; }
+}
+/* .is-fitted also clears the base min-height, otherwise a narrow window's
+   measured value would be pushed back up and the table would overflow. */
+@supports (width: clamp(1px, 2px, 3px)) {
+  .uno-board__felt.is-fitted { height: var(--uno-board-h); min-height: 0; }
+}
+
+/* ---- Reduced motion ----------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .uno-page *,
+  .uno-page *::before,
+  .uno-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* The shell also exposes an explicit motion switch. */
+[data-motion='reduced'] .uno-page *,
+[data-motion='reduced'] .uno-page *::before,
+[data-motion='reduced'] .uno-page *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+/* Bubbles and danmaku are removed by a timer, not by their animation, so with
+   motion off they must stay readable instead of ending at opacity 0. */
+@media (prefers-reduced-motion: reduce) {
+  .uno-bubble { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .uno-danmaku { animation: none !important; left: auto !important; right: 12px !important; }
+}
+[data-motion='reduced'] .uno-bubble { animation: none !important; opacity: 1 !important; transform: none !important; }
+[data-motion='reduced'] .uno-danmaku { animation: none !important; left: auto !important; right: 12px !important; }

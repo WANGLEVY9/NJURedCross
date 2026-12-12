@@ -11,44 +11,22 @@
  * The endpoints sit at the production root `/api/reimbursements`; there is no
  * `localPreview` flag and no preview-specific root (spec §8).
  */
-import { ApiError, request } from '@/lib/api';
+import { request } from '@/lib/api';
 import { deriveBoot, type ReimbursementActivity, type ReimbursementBoot, type ReimbursementConfig, type ReimbursementRequest } from './model';
 
 export const REIMBURSEMENTS_ROOT = '/api/reimbursements';
 
-/**
- * Native `core/api.js timedRead` gives every read a 12s overall budget. The
- * shared React `request()` has no deadline (nor the 6s stall timer / single
- * retry) — reported upstream as a shared-layer gap, not patched here. This
- * slice restores the overall budget caller-side and keeps native's exact
- * timeout message; `request()` still classifies the abort as `timeout` for
- * telemetry because it inspects `signal.reason`.
- */
-const READ_DEADLINE_MS = 12_000;
-
-async function read<T>(path: string): Promise<T> {
-  const signal = AbortSignal.timeout(READ_DEADLINE_MS);
-  try {
-    return await request<T>(path, { signal });
-  } catch (error) {
-    if (signal.aborted && (signal.reason as Error | undefined)?.name === 'TimeoutError') {
-      throw new ApiError('数据加载超时，请重试。', { status: 408, path });
-    }
-    throw error;
-  }
-}
-
 export function loadConfig(): Promise<ReimbursementConfig> {
-  return read<ReimbursementConfig>(`${REIMBURSEMENTS_ROOT}/config`);
+  return request<ReimbursementConfig>(`${REIMBURSEMENTS_ROOT}/config`);
 }
 
 export async function loadActivities(): Promise<ReimbursementActivity[]> {
-  const payload = await read<{ activities?: ReimbursementActivity[] }>(`${REIMBURSEMENTS_ROOT}/activities`);
+  const payload = await request<{ activities?: ReimbursementActivity[] }>(`${REIMBURSEMENTS_ROOT}/activities`);
   return payload.activities ?? [];
 }
 
 export async function loadMine(): Promise<ReimbursementRequest[]> {
-  const payload = await read<{ requests?: ReimbursementRequest[] }>(`${REIMBURSEMENTS_ROOT}/mine`);
+  const payload = await request<{ requests?: ReimbursementRequest[] }>(`${REIMBURSEMENTS_ROOT}/mine`);
   return payload.requests ?? [];
 }
 

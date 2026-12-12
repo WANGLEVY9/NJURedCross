@@ -1,0 +1,389 @@
+/* Portal 站点信息域 (`/about` + `/status`), ported from
+   public/app/portal/pages/about.js and status.js.
+
+   Owned by the site-info implementer. MAIN AGENT: add
+   `@import './styles/site.css';` to app/globals.css in the page-owned block
+   (after `./styles/showcase.css`, before the console block).
+
+   Unlayered on purpose: only base.css uses @layer, and these rules must beat
+   the utility classes the frozen primitives carry. Every colour is a theme
+   token, so all five portal palettes (dawn/sail/garden/iris/amber) work.
+
+   Class names are page-scoped and unique: `.dl`/`.dl__row` belong to
+   console-activity.css and `.timeline*` to community.css (other domains).
+   Structure utilities (.stack-N) are consumed from base.css, never redeclared
+   here (shell.css is emitted after globals.css and would outrank a copy).
+   Own flex rows replace native `.row-N` because Tailwind v4 also ships
+   `row-<number>` (grid-row) in the utilities layer. */
+
+/* Native lifts the outlet's full-viewport reservation for short pages
+   (events-plaza.css:21); about and status are short reading/form pages.
+   shell.css is shared, so the exemption is scoped to these two roots. */
+.portal__outlet:has(.about-page),
+.portal__outlet:has(.status-page) {
+  min-height: 0;
+}
+
+/* ---- shared formpage frame (native portal.css:441-449) --------------------
+   920px centred column, s8 gaps, 40px top / 80px bottom. Inline gutters come
+   from .shell-container (the web convention shared with the header), not from
+   a second padding layer. Native about root is `formpage stack-6`; portal.css
+   loads after base.css so formpage's s8 gap wins the cascade. */
+.about-formpage,
+.status-formpage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s8);
+  width: 100%;
+  max-width: 920px;
+  min-width: 0;
+  margin-inline: auto;
+  padding-block: var(--s10) var(--s20);
+}
+
+/* Native `.t-prose` (public/styles/base.css:235-239) has no web counterpart;
+   the reading role is re-established from the same three tokens. */
+.about-prose,
+.status-prose {
+  max-width: var(--prose-max, 68ch);
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed, 1.75);
+  color: var(--text-secondary);
+}
+
+/* ---- definition lists (native components.css:1482-1484) -------------------
+   definitionList (primitives.js:854): 92px term column, s3 row gap, s4 column
+   gap, dd never indented. Shared geometry, per-domain class names. */
+.about-dl,
+.status-dl {
+  display: grid;
+  gap: var(--s3);
+}
+.about-dl__row,
+.status-dl__row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.about-dl__row dd,
+.status-dl__row dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* ---- /about -------------------------------------------------------------- */
+
+/* Native bottom row: `row-3 row-wrap` with 浏览活动 (primary) + 返回首页. */
+.about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+/* ---- /status header (native status.js:185-192) --------------------------- */
+
+.status-head {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.status-head p {
+  margin: 0;
+}
+/* Native back link is `t-caption t-muted row-2`; own flex row avoids the
+   Tailwind `row-2` (grid-row) collision inside the header grid. */
+.status-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  justify-self: start;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color var(--dur-1, 140ms) var(--ease-out, ease-out);
+}
+.status-back:hover {
+  color: var(--accent);
+}
+.status-head__eyebrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  min-width: 0;
+}
+.status-head__label {
+  color: var(--text-muted);
+}
+.status-head__title {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+/* ---- /status form (native status.js:194-198) ----------------------------- */
+
+/* Native `.formgrid` (portal.css:451): auto-fit columns, 220px floor. */
+.status-formgrid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--s4);
+}
+/* Native `row-3` + spacer: the lookup button sits right-aligned. */
+.status-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+/* Native result-slot skeleton is `sk sk--block` (84px floor, components.css:955);
+   web's base .sk--block is 180px, so the page restores the native height. */
+.status-skeleton {
+  min-height: 84px;
+}
+
+/* ---- /status result panel (native status.js:108-147) ----------------------
+   The frozen Panel carries the frame; `flush` hands head/body geometry to
+   these rules, ported from panel__head / panel__body / panel__foot
+   (components.css:688-701). The foot keeps native's sunken background. */
+.status-result__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--border);
+}
+/* Native section-head__text (components.css:725): grid, 2px gap. */
+.status-result__heading {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.status-result__heading p {
+  margin: 0;
+}
+.status-result__heading h2 {
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.status-result__head > [data-slot='status'] {
+  flex: none;
+}
+.status-result__body {
+  padding: var(--s5);
+}
+.status-result > footer {
+  background: var(--bg-sunken);
+  /* Panel's `flush` also zeroes the footer's px-5; native panel__foot keeps
+     padding s3 s5, so the inline gutter is restored here (py-3 = s3 stays). */
+  padding-inline: var(--s5);
+}
+.status-result__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.status-result__foot .t-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.status-result__more {
+  flex: none;
+}
+/* Native iconMotion 'nudge' (components.css:232): the trailing arrow moves
+   2px on hover. ButtonLink renders the arrow as the only svg. */
+.status-result__more svg {
+  transition: transform var(--dur-1, 140ms) var(--ease-out, ease-out);
+}
+.status-result__more:hover svg:last-of-type {
+  transform: translateX(2px);
+}
+
+/* Native hr.divider (base.css:303-308). */
+.status-divider {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: var(--border);
+}
+
+/* ---- /status timeline (native components.css:891-925) ---------------------
+   Ported 1:1 under own names; community.css owns `.community-view .timeline*`.
+   Node tints use the shared tone tokens, never hardcoded colours. */
+.status-timeline {
+  display: grid;
+  gap: 0;
+}
+.status-timeline__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: var(--s4);
+  padding-bottom: var(--s5);
+}
+.status-timeline__item:last-child {
+  padding-bottom: 0;
+}
+.status-timeline__item::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 18px;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+.status-timeline__item:last-child::before {
+  display: none;
+}
+.status-timeline__node {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  z-index: 1;
+}
+.status-timeline__node .ico {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.2;
+}
+.status-timeline__item[data-state='done'] .status-timeline__node {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 34%, transparent);
+  color: var(--success);
+}
+.status-timeline__item[data-state='active'] .status-timeline__node {
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+  color: var(--accent);
+}
+.status-timeline__item[data-state='blocked'] .status-timeline__node {
+  background: var(--error-soft);
+  border-color: color-mix(in srgb, var(--error) 34%, transparent);
+  color: var(--error);
+}
+.status-timeline__body {
+  display: grid;
+  gap: 3px;
+  padding-top: 1px;
+  min-width: 0;
+}
+.status-timeline__body p {
+  margin: 0;
+}
+.status-timeline__titlerow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  min-width: 0;
+}
+/* Native t-strong also darkens the ink; web's t-strong is weight-only. */
+.status-timeline__title {
+  color: var(--text-primary);
+}
+
+/* ---- feedback region (native toast-root/toast, components.css:1305-1331) --
+   reportError → one fixed, self-dismissing role="status" Notice (the accepted
+   tasks-view pattern; web has no toast primitive). Native geometry: right/bottom
+   s5, width min(380px, 100vw - s8), raised surface, strong border, e3, spring
+   entrance from the right. */
+@keyframes status-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.status-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: min(380px, calc(100vw - var(--s8)));
+  animation: status-toast-in var(--dur-3, 280ms) var(--ease-spring, ease-out);
+}
+.status-feedback > [data-slot='notice'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e3);
+}
+
+/* ---- motion preferences ---------------------------------------------------
+   Both the OS preference and the app-level data-motion switch collapse the
+   entrance and the hover nudge (tokens.css only covers the media query). */
+@media (prefers-reduced-motion: reduce) {
+  .status-feedback {
+    animation: none;
+  }
+  .status-result__more svg {
+    transition: none;
+  }
+}
+[data-motion='reduced'] .status-feedback {
+  animation: none;
+}
+[data-motion='reduced'] .status-result__more svg {
+  transition: none;
+}
+
+/* ---- narrow screens (native portal.css:594-603, max-width 600px) ----------
+   Inline gutters already compact via .shell-container at ≤768px. */
+@media (max-width: 600px) {
+  .about-formpage,
+  .status-formpage {
+    gap: var(--s6);
+    padding-block: var(--s6) var(--s12);
+  }
+  .about-formpage .t-h1,
+  .status-formpage .t-h1 {
+    font-size: 26px;
+    line-height: 1.3;
+    text-wrap: pretty;
+  }
+  .about-prose,
+  .status-prose {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  /* Native `.formpage .panel__body { padding: var(--s5) var(--s4) }`. The
+     frozen Panel body is the only direct div child of its section. */
+  .about-formpage [data-slot='panel'] > div,
+  .status-form > div {
+    padding: var(--s5) var(--s4);
+  }
+  .status-result__body {
+    padding: var(--s5) var(--s4);
+  }
+  .about-formpage .t-caption,
+  .status-formpage .t-caption {
+    overflow-wrap: anywhere;
+  }
+  /* Native `.formpage .btn { min-height: 44px; white-space: normal }`. */
+  .about-formpage [data-slot='button'],
+  .status-formpage [data-slot='button'] {
+    min-height: 44px;
+    white-space: normal;
+  }
+}

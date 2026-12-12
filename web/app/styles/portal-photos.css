@@ -1,0 +1,561 @@
+/* 影像库 (`/photos`), ported from public/app/portal/pages/photos.js (866 lines)
+   and public/app/portal/photo-preview.js, together with their native sheets.
+
+   Cascade winner verified, not assumed: every <link> in public/index.html was
+   scanned in document order (portal.css is 7th of 30) with the comment-preserving
+   regex from the brief. portal.css is the ONLY sheet that rules .photogrid,
+   .photocard*, .photo-lightbox*, .mediafolder*, .chip--static, .dropzone* and
+   .filelist__bar/__fill, so no later sheet (portal-discovery 18, warmth 19,
+   morning 20, atmosphere 22, refresh-cards 30, …) overrides them.
+     portal.css:441-450  .formpage          → .photos-page
+     portal.css:593-604  ≤600 frame + .btn touch targets
+     portal.css:659-664  .dropzone family   → scoped under .photos-page
+     portal.css:676-677  .filelist__bar/__fill (upload progress)
+     portal.css:713-732  .photogrid + .photocard family
+     portal.css:734-740  .photo-lightbox family
+     portal.css:762-771  .chip--static + .mediafolder family
+     components.css:260-272 .chip           → .photos-chip (a span, not a button)
+     components.css:229  .ico--lg (18px)    → shell.css only defines .ico/.ico--sm
+     components.css:1305-1350 .toast-root/.toast/.toast__bar → .photos-feedback/.photos-toast
+     components.css:1586-1587 .view entrance → @keyframes photos-view-in
+     base.css:235-239    .t-prose           → .photos-prose
+     mobile.css:47       toast clears the mobile dock at ≤960
+     mobile.css:53-54    coarse-pointer 44px touch targets
+
+   Unlayered on purpose: shell.css is emitted as a separate <link> after
+   globals.css, so a page sheet inside @layer would lose to it. Nothing here
+   redeclares .spacer, .ico, .row-*, .stack-* or .shell-container.
+
+   Scoping: everything inside the page frame is reached through .photos-page so
+   an equal-specificity shell rule cannot win. Two surfaces render OUTSIDE that
+   frame and keep their unique route prefixes instead of a page-root scope: the
+   feedback stack is a fixed-position sibling of .photos-page, and the lightbox
+   is portalled to <body> by the frozen overlay host.
+
+   The picker vocabulary (.dropzone*, .filelist__bar/__fill) is shared with
+   portal-submit.css, which scopes its copies under .submit-page; scoping these
+   under .photos-page lets the two sheets be imported in any order.
+
+   Every colour is a theme token — no literal hex/rgb/hsl — so all five portal
+   palettes work. */
+
+/* ---- page frame (native .formpage, portal.css:441-450) ------------------- */
+
+.photos-page {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s8);
+  width: 100%;
+  max-width: 920px;
+  min-width: 0;
+  margin-inline: auto;
+  /* The inline gutter belongs to .shell-container on every migrated page, so
+     only the block padding of native's `var(--s10) var(--s8) var(--s20)` is
+     ported. Native's ≤860 `padding-inline: var(--s4)` (portal.css:567) is
+     likewise the shell's job (its compact gutter kicks in at ≤768). */
+  padding-block: var(--s10) var(--s20);
+  animation: photos-view-in var(--dur-3) var(--ease-out);
+}
+
+/* `.view` stays a ruleless marker; the entrance is the page's own.
+   Same curve as native components.css:1586-1587. */
+@keyframes photos-view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Typography roles, following the neighbouring migrated portal pages
+   (portal-submit.css:47-61, outreach.css:40-55, showcase.css:28-36): the
+   licensed serif carries the heading, the annotation (楷体) role carries
+   captions and figcaptions. Native `.t-caption` inherits --font-reading and only
+   `.field__hint` (components.css:347) opts into the annotation face; the web
+   family applies it page-wide so the seam between /outreach, /photos and
+   /submit reads in one voice. */
+.photos-page :is(h1, h2, h3, h4, h5, h6, .t-h1, .t-h2, .t-h3) {
+  font-family: var(--font-brand-serif);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.photos-page :is(small, figcaption, .t-caption) {
+  font-family: var(--font-role-annotation);
+}
+.photos-page .t-h1 {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+/* Native `.t-prose` (base.css:235-239) has no web counterpart; the reading role
+   is re-established from the same tokens. The font-size is explicit because the
+   web `.t-body` role would otherwise not apply to a bare <p>. */
+.photos-prose {
+  max-width: var(--prose-max, 68ch);
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed, 1.75);
+  color: var(--text-secondary);
+}
+
+/* shell.css defines .ico (15px) and .ico--sm (13px) but not --lg. */
+.photos-page .ico--lg { width: 18px; height: 18px; }
+
+/* ---- upload controls (photos.js:112-157, :650-659) ----------------------- */
+
+/* Native lays the two selects and the photographer note out as a wrapping
+   `row-3 row-wrap` (photos.js:654) whose items shrink-to-fit. The web `Field`
+   is `flex flex-col` around a `w-full` SelectMenu trigger, so a shrink-to-fit
+   flex row would size the trigger from its own label instead of the track.
+   Native's .formgrid vocabulary (portal.css:451) gives every field a definite
+   column and still collapses to one on a phone. */
+.photos-controls__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  align-items: start;
+  gap: var(--s3);
+  min-width: 0;
+}
+.photos-controls__row > [data-slot='field'] { margin: 0; min-width: 0; }
+.photos-controls__hint { margin: 0; min-width: 0; }
+
+.photos-page .dropzone {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s8) var(--s5);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text-muted);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.photos-page .dropzone__title { font-size: var(--fs-body); font-weight: var(--fw-medium); color: var(--text-primary); }
+.photos-page .dropzone__hint { font-size: var(--fs-caption); }
+.photos-page .dropzone:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.photos-page .dropzone--drag,
+.photos-page .dropzone:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.photos-page .dropzone--drag .dropzone__title,
+.photos-page .dropzone:hover .dropzone__title { color: var(--accent); }
+
+.photos-page .filelist__bar { height: 4px; border-radius: var(--r-full); background: var(--bg-sunken); overflow: hidden; }
+/* --w is written through CSSOM (useCssVars): the CSP forbids style attributes. */
+.photos-page .filelist__fill {
+  width: var(--w, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--dur-3) var(--ease-out);
+}
+
+/* ---- count pills (native .chip + .chip--static) -------------------------- */
+
+/* The frozen `Chip` is a toggle button (aria-pressed); these two pills are
+   read-only counts, so they are spans carrying native's static chip skin. */
+.photos-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+  height: 28px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  cursor: default;
+}
+
+/* ---- folder overview (portal.css:762-771) -------------------------------- */
+
+.photos-page .mediafolder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s4); }
+.photos-page .mediafolder {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  width: 100%;
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--theme-time) var(--theme-curve), box-shadow var(--theme-time), transform var(--theme-time);
+}
+.photos-page .mediafolder__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.photos-page .mediafolder__body { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.photos-page .mediafolder__name { font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photos-page .mediafolder__meta { display: block; }
+.photos-page .mediafolder:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 3px; }
+@media (hover: hover) {
+  .photos-page .mediafolder:hover {
+    border-color: var(--accent-ring);
+    transform: translate(var(--theme-shift), var(--theme-lift));
+    box-shadow: var(--e2);
+  }
+}
+
+/* ---- folder detail: grid + card (portal.css:713-732) --------------------- */
+
+.photos-page .photogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--s4); }
+.photos-page .photocard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+  transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.photos-page .photocard--selected { border-color: var(--accent); box-shadow: var(--e2); }
+.photos-page .photocard__check {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-full);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+/* The checkbox is sr-only inside the label, exactly as native: the frozen
+   `Checkbox` renders a visible text label and an 18px square, which cannot be
+   the 28px circle pinned over the thumbnail. */
+.photos-page .photocard__check:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
+.photos-page .photocard__check:has(:focus-visible) { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+/* 压缩包占了这个位置但不可勾选（不参与精选）。 */
+.photos-page .photocard__check--static { cursor: default; background: var(--bg-sunken); }
+.photos-page .photocard__thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  cursor: zoom-in;
+  overflow: hidden;
+}
+/* 预览图盖住占位图标；加载失败时 img 不再渲染，图标自然露出来。 */
+.photos-page .photocard__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--bg-sunken); }
+.photos-page .photocard__thumb:hover { color: var(--accent); }
+.photos-page .photocard__thumb--download { cursor: pointer; }
+.photos-page .photocard__thumb:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; }
+.photos-page .photocard__body { display: grid; gap: var(--s1); min-width: 0; padding: var(--s3) var(--s4) 0; }
+.photos-page .photocard__name {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Native leaves the row unwrapped, so a card carrying all three status badges
+   plus three icon buttons clips its right edge inside `overflow:hidden` at the
+   210px track. Wrapping keeps every affordance reachable; nothing is dropped. */
+.photos-page .photocard__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3) var(--s3);
+}
+/* Native uses the `row-2` utility here (photos.js:791); the helper emits a
+   dedicated span so the buttons never shrink against the badges. */
+.photos-page .photocard__buttons { display: flex; align-items: center; gap: var(--s2); flex: none; }
+.photos-page .photocard__corner {
+  position: absolute;
+  top: var(--s2);
+  left: var(--s2);
+  z-index: 2;
+  padding: 2px var(--s2);
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+}
+@media (hover: hover) {
+  .photos-page .photocard:hover { border-color: var(--border-hover); box-shadow: var(--e2); }
+}
+
+/* ---- lightbox (portal.css:734-740, NOTES §11.12) -------------------------
+   Native mounts the panel on a scrim whose class IS .photo-lightbox
+   (photo-preview.js:24, overlay.js:52-54 replaces the default .scrim), so the
+   backdrop is a light paper wash — not the dark shared .lightbox that
+   /showcase legitimately keeps. The frozen host renders one modal surface with
+   a header, so the wash goes on the sibling scrim and the surface stays
+   transparent. Every override carries TWO classes: console-support.css is
+   imported after this sheet and its `.lightbox > header button[aria-label='关闭']`
+   is (0,2,1), which a single-class prefix would lose to. */
+
+@keyframes photos-lightbox-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes photos-lightbox-out { from { opacity: 1; } to { opacity: 0; } }
+
+.overlay-scrim:has(~ .overlay-modal.photo-lightbox) {
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+
+.overlay-modal.photo-lightbox {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--s3);
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: var(--s5);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: photos-lightbox-in var(--dur-2) var(--ease-out) both;
+}
+.overlay-modal.photo-lightbox[data-closing='true'] {
+  animation: photos-lightbox-out var(--dur-2) var(--ease-in-out) both;
+}
+.overlay-modal.photo-lightbox > header {
+  align-items: center;
+  gap: var(--s2);
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+.overlay-modal.photo-lightbox > header h2 {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.overlay-modal.photo-lightbox > header .t-label { color: var(--accent); }
+.overlay-modal.photo-lightbox > header button[aria-label='关闭'] {
+  flex: none;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  color: var(--text-secondary);
+}
+.overlay-modal.photo-lightbox > header button[aria-label='关闭']:hover {
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  color: var(--text-primary);
+}
+/* The host's body wrapper is `flex-1 overflow-y-auto px-5 py-4`; the panel owns
+   the scrolling-free geometry, so the wrapper becomes a centring stage. */
+.overlay-modal.photo-lightbox > div {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.photo-lightbox__panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--s3);
+  width: min(1080px, 100%);
+  height: min(840px, 100%);
+  min-height: 0;
+}
+.photo-lightbox__figure {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+}
+/* Absolute + inset:0 + margin:auto is native's geometry; an in-flow grid item
+   would resolve the percentage height against an auto-sized implicit row. */
+.photo-lightbox__img { position: absolute; inset: 0; width: 100%; height: 100%; margin: auto; object-fit: contain; }
+.photo-lightbox__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--e3);
+}
+.photo-lightbox__name {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Native uses the `row-2 row-wrap` utility here (photo-preview.js:21). The web
+   bar drops native's in-bar close button — the frozen host already renders one
+   in the header — and keeps status, retry and download. */
+.photo-lightbox__controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
+
+/* ---- feedback stack (native core/toast.js + components.css:1305-1350) ----
+   A sibling of .photos-page: fixed to the viewport, so it cannot be scoped
+   under the page root. The prefix is unique to this route. */
+
+.photos-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: grid;
+  gap: var(--s2);
+  justify-items: end;
+  width: min(380px, calc(100vw - var(--s8)));
+  pointer-events: none;
+}
+/* The Notice IS the toast card (native .toast): its tone-soft inline skin is
+   replaced by the raised card, while the tone colour stays on the icon. */
+.photos-toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  box-shadow: var(--e3);
+  overflow: hidden;
+  pointer-events: auto;
+  animation: photos-toast-in var(--dur-3) var(--ease-spring);
+}
+.photos-toast > [data-slot='notice'] {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.photos-toast__actions { display: flex; align-items: center; gap: var(--s1); flex: none; }
+/* --dur is written through CSSOM (useCssVars); hovering pauses the animation
+   and the timer together, so the bar never lies about the remaining lifetime. */
+.photos-toast__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  transform-origin: left;
+  background: var(--accent);
+  animation: photos-toast-bar var(--dur, 0ms) linear forwards;
+}
+
+@keyframes photos-toast-in {
+  from { opacity: 0; transform: translateX(18px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes photos-toast-bar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* ---- narrow screens ------------------------------------------------------ */
+
+/* mobile.css:47 — the dock reserves 66px + safe-area at the bottom of .portal
+   (shell.css:303), so the stack has to clear it. */
+@media (max-width: 960px) {
+  .photos-feedback { bottom: calc(var(--mobile-dock-h, 66px) + var(--s3)); }
+}
+
+/* portal.css:593-603 — the frame tightens and text buttons become touch
+   targets. Native's `.formpage .btn` covers exactly the toolbar/batch-bar
+   buttons and the signed-out panel's CTA: the card actions are `.icon-btn`, the
+   picker is a `.dropzone`, and the toast lives outside the frame. */
+@media (max-width: 600px) {
+  .photos-page { padding-block: var(--s6) var(--s12); gap: var(--s6); }
+  .photos-page > header { gap: var(--s3); }
+  .photos-page > header .t-h1 { font-size: 26px; line-height: 1.3; text-wrap: pretty; }
+  .photos-prose { font-size: 14px; line-height: 1.8; }
+  .photos-page .t-caption { overflow-wrap: anywhere; }
+  .photos-page .photos-toolbar [data-slot='button'],
+  .photos-page .photos-batchbar [data-slot='button'],
+  .photos-page [data-slot='panel'] [data-slot='button'] {
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* portal.css:740 — the lightbox bar stacks on phones. */
+@media (max-width: 640px) {
+  .overlay-modal.photo-lightbox { padding: var(--s3); }
+  .photo-lightbox__bar { flex-direction: column; align-items: stretch; gap: var(--s2); }
+  .photo-lightbox__name { flex: none; }
+}
+
+/* portal.css:771 — one folder tile per row on small phones. */
+@media (max-width: 540px) {
+  .photos-page .mediafolder-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* mobile.css:53-54 — coarse pointers get 44px targets for both text and icon
+   buttons; web has no global equivalent, so it is ported page-scoped. */
+@media (hover: none), (pointer: coarse) {
+  .photos-page [data-slot='button'],
+  .photo-lightbox__bar [data-slot='button'] { min-height: 44px; }
+}
+
+/* ---- motion reduction ----------------------------------------------------
+   themes.css:215-236 already collapses every animation/transition with
+   !important for both the OS preference and the app-level switch; these rules
+   also cancel the hover lift, which the global block only resets for
+   [data-motion-card] / [data-motion-row]. */
+
+@media (prefers-reduced-motion: reduce) {
+  .photos-page,
+  .photos-page .photocard,
+  .photos-page .mediafolder,
+  .photos-page .dropzone,
+  .photos-page .filelist__fill,
+  .overlay-modal.photo-lightbox,
+  .photos-toast,
+  .photos-toast__bar {
+    animation: none;
+    transition: none;
+  }
+  .photos-page .mediafolder:hover { transform: none; }
+}
+[data-motion='reduced'] .photos-page,
+[data-motion='reduced'] .photos-page .photocard,
+[data-motion='reduced'] .photos-page .mediafolder,
+[data-motion='reduced'] .photos-page .dropzone,
+[data-motion='reduced'] .photos-page .filelist__fill,
+[data-motion='reduced'] .overlay-modal.photo-lightbox,
+[data-motion='reduced'] .photos-toast,
+[data-motion='reduced'] .photos-toast__bar {
+  animation: none;
+  transition: none;
+}
+[data-motion='reduced'] .photos-page .mediafolder:hover { transform: none; }

@@ -1,0 +1,552 @@
+/* Activity detail (`/events/[eventId]`). Owned by the event-detail implementer;
+   the import in globals.css is added by the main agent, so this file never
+   touches the shared stylesheet.
+
+   Ported from public/styles/{booking,portal,cube,components,base,refinement,
+   activity-workspace}.css for portal/pages/event-detail.js, closed-activity.js
+   and the registration drawer. Rules are deliberately NOT wrapped in @layer:
+   shell.css is emitted as a separate <link> after globals.css, so an unlayered
+   page rule only wins on specificity, and the frozen primitives' Tailwind
+   utilities live in a layer this sheet must outrank.
+
+   Bounds belong to `.shell-container` (shell.css:21-34). Native's root carries
+   `max-width:1480px` and supplies its own 32px inline padding; here the shell
+   already owns both, so nothing below redeclares width or inline padding —
+   that is what keeps the hero rule, the facts and the booking column on one
+   reading edge. Block padding is ported verbatim.
+
+   Already owned elsewhere, deliberately not redeclared: `.dl` / `.dl__row`
+   (console-activity.css:291-293, native-identical), `.activity-registration-table`
+   and `.registry-table` baselines (console-activity.css:1368, 4983),
+   `.feedback-item__content` (console-feedback.css), `.field__label` / `.spacer`
+   / `.ico` (shell.css), `.event-row*` (events.css:581-845). Only the
+   `.special-registry-page` overrides native puts on top of those are restated.
+
+   Every colour and length comes from tokens.css or themes.css. The one native
+   literal, `.qr { background:#fffdfb }`, becomes `var(--canvas-raised)`: all
+   five themes define it as a near-white paper tint, so the credential keeps its
+   scan contrast without hard-coding a palette. No inline style attributes are
+   produced — the bar's geometry travels as `--w` / `--c` through setCssVars. */
+
+/* ---- Page roots ---------------------------------------------------------
+   Native `.view` entrance (components.css:1586). themes.css:216-232 kills it
+   under both the system preference and the in-app motion switch. */
+.ordinary-event-detail {
+  min-width: 0;
+  animation: events-detail-view-in var(--dur-3) var(--ease-out);
+}
+
+@keyframes events-detail-view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* portal.css:936. `.wspad` (console.css:446) is also on this root and would
+   otherwise win the inline padding by load order; the compound selector lifts
+   this to 0,2,0 so the 1120px reading column is deterministic. The shell keeps
+   the inline gutter, so only the block padding is native's. */
+.special-registry-page.wspad {
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+  padding-block: var(--s6) var(--s16);
+  padding-inline: 0;
+  animation: events-detail-view-in var(--dur-3) var(--ease-out);
+}
+.special-registry-page [data-slot='panel'] { min-width: 0; }
+
+/* ---- Editorial heading (booking.css:229-230, portal.css:393) ------------- */
+.pdetail__hero { display: grid; gap: var(--s4); }
+
+.event-editorial-heading {
+  padding-block: var(--s10) var(--s8);
+  border-bottom: 1px solid var(--border);
+}
+.event-editorial-heading h1 {
+  font-family: var(--font-display-editorial);
+  font-size: clamp(32px, 3.3vw, 48px);
+  line-height: 1.35;
+  max-width: 24em;
+  overflow-wrap: anywhere;
+}
+
+/* Native renders a bare `a.t-caption.t-muted.row-2` (event-detail.js:242).
+   The hit area and hover come from `.workflow-back` (cube.css:165-167), the
+   same affordance on the sibling native detail page. */
+.pdetail__back {
+  justify-self: start;
+  width: fit-content;
+  padding: 6px 10px;
+  margin-left: -10px;
+  border-radius: var(--r-sm);
+  transition:
+    color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+.pdetail__back:hover { color: var(--accent); background: var(--accent-soft); }
+.pdetail__back:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
+
+/* closed-activity.tsx uses the frozen ghost Button instead of a bare anchor;
+   only its placement in the hero grid is page-owned. */
+.closed-activity-back { justify-self: start; width: fit-content; }
+
+/* ---- Two-column body (portal.css:382-392 + booking.css:231-233) ----------
+   booking.css narrows the aside from 356px to 350px and lifts the sticky top
+   from 82px to 100px; web's `.phead__inner` is 76px (shell.css:148), so 100px
+   leaves 24px of clearance under the stuck header. */
+.pdetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: var(--s12);
+  align-items: start;
+  padding-block: var(--s8) var(--s20);
+}
+.pdetail__main { display: grid; gap: var(--s8); align-content: start; min-width: 0; }
+.pdetail__aside { position: sticky; top: 100px; display: grid; gap: var(--s4); align-content: start; min-width: 0; }
+
+/* ---- Editorial copy (booking.css:234-235) ------------------------------- */
+.event-editorial-copy { display: grid; gap: var(--s4); }
+.event-editorial-copy p { white-space: pre-line; line-height: 1.85; }
+
+/* Native `.t-prose` (base.css:235-239) has no web counterpart; the reading role
+   is re-established from the same three tokens, as materials-subpages.css:100
+   does. Scoped so the name cannot collide with another slice's prose. */
+.ordinary-event-detail .t-prose {
+  max-width: var(--prose-max);
+  line-height: var(--lh-relaxed);
+  color: var(--text-secondary);
+}
+
+/* components.css:1609 + refinement.css:12. */
+:is(.ordinary-event-detail, .special-registry-page) .workflow-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  line-height: 1.7;
+}
+
+/* ---- Activity facts (portal.css:868-873, 878) --------------------------- */
+.activity-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  margin: 0;
+  padding-block: 4px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.activity-facts__item { min-width: 0; }
+.activity-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.activity-facts dt .ico { width: 16px; height: 16px; }
+.activity-facts dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: var(--fw-semibold);
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.activity-facts dd small { font-size: 13px; font-weight: var(--fw-regular); color: var(--text-secondary); }
+
+/* ---- Section head (components.css:718-725) ------------------------------
+   community.css:370 owns the same name under `.community-view`; this is the
+   detail page's own copy, scoped the same way. */
+.ordinary-event-detail .section-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s4);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+.ordinary-event-detail .section-head__text { display: grid; gap: 2px; min-width: 0; }
+
+/* ---- Session choices (booking.css:241-248) ------------------------------
+   Native radios are kept, so the selected surface and the focus ring are
+   `:has()` selectors on the real input. `--focus-ring` does not exist in web;
+   `--accent-ring` is the same token under its web name. */
+.session-choices { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.session-choices legend { padding: 0 0 var(--s3); }
+.session-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--canvas-raised);
+  cursor: pointer;
+  transition:
+    background-color 180ms ease-out,
+    border-color 180ms ease-out;
+}
+.session-choice:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
+.session-choice:has(input:focus-visible) { outline: 2px solid var(--accent-ring); outline-offset: 3px; }
+.session-choice input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.session-choice__copy { display: grid; gap: 6px; flex: 1; min-width: 0; font-size: 14px; line-height: 1.6; }
+.session-choice__copy > span { font-size: 13px; color: var(--text-secondary); }
+
+/* ---- Participation guidance (cube.css:192-201) -------------------------- */
+.guidance { display: grid; gap: var(--s4); min-width: 0; }
+.guidance__heading { font-size: 16px; line-height: 1.5; font-weight: 650; color: var(--text-primary); }
+.guidance__grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+.guidance__card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: var(--s3) var(--s5);
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+}
+.guidance__card:first-child { border-left: 0; padding-left: 0; }
+.guidance__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: var(--r-lg);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.guidance__icon > .ico { width: 22px; height: 22px; stroke-width: 1.7; }
+.guidance__content { min-width: 0; padding-top: 1px; }
+.guidance__content h4 { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.6; color: var(--text-primary); }
+.guidance__content p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Related activities rail --------------------------------------------
+   portal.css:283-294 is a snap scroller; cube.css:61 turns it into the three
+   column grid the detail page actually shows, and :95 / :114 step it down.
+   The negative inline margin that let the scroller bleed past the reading
+   column is dropped with it — cube.css:61 already sets `margin:0`. */
+.rail {
+  display: grid;
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-columns: auto;
+  gap: 20px;
+  align-items: start;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+}
+.rail > * { scroll-snap-align: start; }
+
+/* ---- Booking panel (booking.css:234-238) -------------------------------- */
+.event-booking-panel {
+  border-top: 3px solid var(--accent);
+  background: var(--art-paper);
+  box-shadow: none;
+}
+.booking-count { display: flex; align-items: baseline; gap: var(--s2); }
+.booking-number {
+  font-size: 48px;
+  line-height: 1.15;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.booking-count > span,
+.booking-outcome { font-size: 14px; color: var(--text-secondary); }
+
+/* base.css:303-308. Only the booking panel renders one on this route. */
+.event-booking-panel .divider { height: 1px; margin: 0; border: 0; background: var(--border); }
+
+/* ---- Composition bar (components.css:1415-1427) ------------------------- */
+.bar-track {
+  display: flex;
+  height: 6px;
+  border-radius: var(--r-full);
+  overflow: hidden;
+  background: var(--skeleton-base);
+}
+.bar-track span {
+  height: 100%;
+  width: var(--w, 0%);
+  background: var(--c, var(--accent));
+  transition: width var(--dur-4) var(--ease-out);
+}
+
+/* ---- Loading ------------------------------------------------------------
+   base.css:362 gives `.sk--block` a 180px floor; these are the shapes the
+   detail page reserves so the first paint does not jump. Native passes such
+   heights inline, which the CSP here forbids. */
+.pdetail-skeleton { min-height: 180px; }
+.pdetail-skeleton--lead { min-height: 220px; }
+.pdetail-skeleton--copy { min-height: 160px; }
+.personal-activity-skeleton { min-height: 200px; }
+.registry-skeleton { min-height: 320px; }
+
+/* ---- Closed activity (closed-activity.js:10-24) -------------------------
+   This page renders `.stack-5` instead of `.pdetail`, so the block padding the
+   grid would have supplied is restated on the root. */
+.closed-activity-detail { padding-block: 0 var(--s20); }
+
+/* The frozen Panel owns the frame; the page only keeps it from overflowing a
+   narrow reading column. */
+.personal-activity-card { min-width: 0; }
+
+/* ---- Transient feedback -------------------------------------------------
+   Native raises a toast. shell.css:343-350 already fixes the portal toast
+   geometry (`.portal-flash`); FeedbackRegion emits its own class, so the same
+   numbers are restated here, plus the close button column. */
+.booking-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - 2 * var(--s5)));
+}
+.booking-feedback [data-slot='notice'] { box-shadow: var(--e3); }
+
+/* ---- Registration drawer ------------------------------------------------
+   The overlay host portals to document.body (overlay/host.tsx:56), so the
+   `.portal .steps` overrides in cube.css:206-210 never reach it. They are
+   restated on `.registration-drawer`, which is always the drawer body. */
+.registration-drawer { min-width: 0; }
+
+.steps { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; row-gap: var(--s3); }
+.steps__item { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.steps__dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  transition: all var(--dur-2) var(--ease-spring);
+}
+.steps__dot .ico { width: 16px; height: 16px; }
+.steps__item[data-state='active'] .steps__dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+.steps__item[data-state='done'] .steps__dot {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+  color: var(--success);
+}
+.steps__name { font-size: 13px; color: var(--text-muted); }
+.steps__item[data-state='active'] .steps__name { color: var(--text-primary); }
+.steps__link { width: 20px; height: 1px; background: var(--border-strong); }
+
+/* Result receipt (components.css:1556-1567). */
+.receipt {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  background: var(--success-soft);
+  border: 1px solid color-mix(in srgb, var(--success) 26%, transparent);
+}
+.receipt__rows { display: grid; gap: var(--s2); }
+.receipt__row { display: flex; gap: var(--s4); font-size: var(--fs-secondary); }
+.receipt__row dt { width: 88px; flex: none; color: var(--text-muted); }
+.receipt__row dd { margin: 0; font-family: var(--font-mono); word-break: break-all; }
+
+/* One-time credential (portal.css:34-53). */
+.qr-block {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s5);
+  align-items: start;
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+}
+.qr {
+  width: 168px;
+  height: 168px;
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  background: var(--canvas-raised);
+  border: 1px solid var(--border);
+}
+
+/* No native counterpart: native shows the code as plain text. The copy
+   affordance is a web addition, so it borrows `.code-block`'s surface
+   (components.css:1486-1495) at button scale. */
+.copyable-code {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+.copyable-code code { min-width: 0; overflow-wrap: anywhere; }
+.copyable-code:hover { border-color: var(--accent); color: var(--accent); }
+.copyable-code:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
+
+/* portal.css:451. */
+.formgrid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--s4);
+}
+
+/* The compose drawer body is a plain stack; only its overflow is page-owned. */
+.activity-feedback-compose { min-width: 0; }
+
+/* ---- Special registry (portal.css:936-948) ------------------------------ */
+.registry-introduction {
+  padding: var(--s4) 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  line-height: 1.7;
+}
+.registry-introduction p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+.registry-profile { padding-block: var(--s3); border-block: 1px solid var(--border); }
+.registry-profile summary { cursor: pointer; font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.registry-profile dl { margin-top: var(--s3); }
+
+.registry-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+
+/* components.css:336 supplies `.field`; the dashed proof box is portal.css:943. */
+.special-registry-page .registry-proof {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+}
+/* booking.css:18-19 — the file picker keeps a real button hit area. */
+.special-registry-page .registry-proof .input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--text-secondary);
+}
+.special-registry-page input[type='file']::file-selector-button {
+  min-height: 44px;
+  margin-right: var(--s3);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--canvas-raised);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.registry-form-submit { display: flex; justify-content: flex-end; }
+
+/* activity-workspace.css:821 + portal.css:945-947, on top of the
+   console-activity.css baselines this page deliberately inherits. */
+.special-registry-page .registry-table { max-width: 100%; overflow-x: auto; }
+.special-registry-page .registry-table table { width: 100%; min-width: 560px; }
+.special-registry-page .registry-table td { padding: var(--s3); vertical-align: middle; white-space: nowrap; }
+.special-registry-page .registry-table input[type='file'] { max-width: 240px; }
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 701px) and (max-width: 1000px) {
+  .guidance__card { padding: var(--s3); gap: 10px; }
+}
+
+/* booking.css:249-256. */
+@media (max-width: 900px) {
+  .pdetail { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+  .pdetail__aside { position: static; }
+  .event-editorial-heading { padding-block: var(--s6) var(--s4); }
+  .session-choice { flex-wrap: wrap; padding: 14px; }
+}
+
+@media (max-width: 700px) {
+  .activity-facts { gap: 20px 16px; }
+  .activity-facts dd { font-size: 15px; }
+  .guidance__grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .guidance__card,
+  .guidance__card:first-child {
+    padding: var(--s3) 0;
+    gap: 14px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .guidance__card:first-child { border-top: 0; }
+  .steps__link { width: 12px; }
+}
+
+/* portal.css:948. */
+@media (max-width: 640px) {
+  .special-registry-page.wspad { padding-block: var(--s4) var(--s16); }
+  .registry-form-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  .registry-form-submit > [data-slot='button'] { width: 100%; }
+  .special-registry-page .registry-proof input { max-width: 100%; }
+}
+
+/* portal.css:51-53. */
+@media (max-width: 560px) {
+  .qr-block { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+}
+
+@media (max-width: 540px) {
+  .rail { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* cube.css:222-226. */
+@media (max-width: 400px) {
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+  .steps__item { flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+  .steps__link { display: none; }
+}
+
+/* shell.css:339 keeps the portal toast clear of the mobile dock. */
+@media (max-width: 960px) {
+  .booking-feedback { bottom: calc(var(--mobile-dock-h, 0px) + 12px); }
+}
+
+/* booking.css:257 + components.css:1427. themes.css already neutralises the
+   entrance and the bar transition globally; these are the two native rules
+   that name a transition outright. */
+@media (prefers-reduced-motion: reduce) {
+  .session-choice,
+  .copyable-code,
+  .pdetail__back { transition: none; }
+  .bar-track span { transition: none; }
+}

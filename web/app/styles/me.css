@@ -1,0 +1,1108 @@
+/* ==========================================================================
+   会员中心 (/me) — port of the member-centre stratum of
+   public/styles/portal-discovery.css.
+
+   Provenance and cascade
+   ----------------------
+   Native loads 30 sheets in the order given by public/index.html:21-49;
+   portal-discovery.css is link #18, so it beats portal.css (#7) and
+   components.css (#4) at equal specificity. Inside portal-discovery.css the
+   member centre is written in three strata and the LAST one wins:
+
+     :205-283  base member toolbar / workspace / hours / records
+     :298-362  mc-hero + mc-stat + mc-sync + mc-timeline + mc-quick
+     :382-423  mc-dashboard ("printed-paper instrument")
+     :431-488  pf-* profile form + mc-dashboard--failed
+     :493-554  "会员中心 v2" redesign — re-skins hero/dashboard/pf at (0,1,0)
+     :558-611  `.member-page …` overrides at (0,2,0) — these win almost everywhere
+     :614-650  pf-preference two-column baseline pass (latest in the sheet)
+
+   Every declaration below is the *winning* one, not the first match. Two
+   native rules lose on specificity and are re-emitted here at higher
+   specificity so the state they encode survives:
+     `.mc-chip--verified`            :318 (0,1,0) < `.member-page .mc-chip` :565
+     `.mc-dashboard--failed …`       :480 (0,2,0) < `.member-page …`        :575/:579
+
+   Token contract
+   --------------
+   No literal colour, radius, font-size, font-weight, duration or easing.
+   Native's `.member-page` block declares a local literal palette
+   (portal-discovery.css:558) which is mapped onto the runtime tokens:
+     --member-red     #b72137 → var(--accent)
+     --member-ink     #222c38 → var(--text-primary)
+     --member-muted   #5f6b78 → var(--text-muted)
+     --member-line    #dfe5e9 → var(--border)
+     --member-surface #fff    → var(--surface-raised)
+     --member-soft    #f4f7f8 → var(--bg-sunken)
+   Odd native lengths are either the nearest --s* token (delta <= 1px) or an
+   exact calc() composed only from --s* tokens (delta >= 2px); the native pixel
+   value is named in the comment. Odd radii map to the nearest --r* token.
+   letter-spacing keeps native's em ratios: there is no tracking token for
+   .16em / .18em / -.01em, and 41 existing declarations in web/app/styles use
+   literal em tracking the same way.
+
+   This sheet is deliberately UNLAYERED (like events-detail.css and
+   portal-submit.css): a @layer wrapper would lose to Tailwind utilities and to
+   components/shell/shell.css, which is linked after globals.css. Selectors are
+   page-scoped under `.member-page` so they win on specificity, not source order.
+   ========================================================================== */
+
+/* ---- page frame ----------------------------------------------------------
+   Native root is `div.view.plaza-page.member-page > div.plaza-frame`
+   (me-birthday.js:333-412). The web root is `div.view.member-page.shell-container`
+   (me-view.tsx) — there is no `.plaza-frame`, so the frame's own grid and
+   padding land on the root. `.plaza-page` has no native rules (marker) and
+   `.shell-container` (shell.css:21) already owns width / max-width /
+   margin-inline / padding-inline. atmosphere.css:6 →
+   `.portal:has(.member-page){background:var(--canvas-workspace)}` is already
+   ported at shell.css:48, so the root paints no background of its own. */
+.member-page {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  /* portal-discovery.css:559 `.member-page .plaza-frame{gap:24px}` */
+  gap: var(--s6);
+  /* :131 `.portal .plaza-frame{padding:32px var(--s8) 72px}` — inline gutter
+     belongs to .shell-container (40px desktop / 16px <=768). */
+  padding-block: var(--s8) calc(var(--s16) + var(--s2)); /* 32px / 72px */
+  animation: me-view-in var(--dur-3) var(--ease-out);
+}
+
+/* components.css:1586 `.view{animation:view-in …}` — page-prefixed so the
+   keyframe name cannot collide with another slice's entrance. */
+@keyframes me-view-in {
+  from { opacity: 0; transform: translateY(var(--s2)); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- toolbar / workspace / tab panels / session actions ------------------ */
+
+/* portal-discovery.css:205 */
+.member-page .member-toolbar,
+.member-page .member-session-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+/* :206 */
+.member-page .member-toolbar p,
+.member-page .member-session-actions p { margin: 0; }
+
+/* :207 */
+.member-page .member-session-actions {
+  border-top: 1px solid var(--border);
+  padding-top: var(--s5);
+}
+
+/* :580 */
+.member-page .member-toolbar { padding: 0 calc(var(--s1) / 2); } /* 0 2px */
+
+/* :208 `gap:24px` → :581 `.member-page .member-workspace{gap:18px}` */
+.member-page .member-workspace {
+  display: grid;
+  min-width: 0;
+  gap: calc(var(--s4) + var(--s1) / 2); /* 18px */
+}
+
+/* :211-212. Tailwind preflight already hides [hidden] with !important inside
+   @layer base; re-emitting native's rule keeps the parity explicit and makes
+   the panel independent of the utility layer. */
+.member-page .member-view {
+  min-width: 0;
+  outline-offset: var(--s1);
+}
+.member-page .member-view[hidden] { display: none !important; }
+
+/* :213 — the loading skeleton is `div.formgrid.profile-fields`
+   (profile-panel.tsx:64); `.formgrid` itself is owned by events-detail.css:421. */
+.member-page .member-view .profile-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5) var(--s6); /* 20px 24px */
+}
+
+/* :216 — QueueRow renders the shared `.queue-row` class (queue.tsx:52), whose
+   geometry lives in base.css:386. */
+.member-page .member-view .queue-row { min-width: 0; }
+
+/* portal.css:637 — the only native rule for this class. 100px = 96 + 4. */
+.member-page .member-anchor { scroll-margin-top: calc(var(--s24) + var(--s1)); }
+
+/* ---- member tabs ---------------------------------------------------------
+   Native `.filter-segments.member-tabs` (member-workspace.js:1-140) with a
+   `.filter-segments__indicator`. The web port uses the frozen Segmented
+   (components/ui/segmented.tsx) with layout="equal" + role="tablist", so the
+   track is `.member-tabs` itself and the thumb/button are reached through
+   their data-slots, exactly as events.css:359-401 does for .discovery-filters.
+   Base: portal-discovery.css:17-22. Override: :582-583. */
+.member-page .member-tabs {
+  display: grid;
+  /* :582 `max-width:none; width:max-content; max-width:100%` — last wins. */
+  width: max-content;
+  max-width: 100%;
+  padding: var(--s1); /* 5px → 4px */
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg); /* 13px */
+  background: var(--bg-sunken); /* #edf1f3 */
+}
+
+/* :18 indicator — inset 4px both sides, so the divisor is the padding box
+   minus 8px. The primitive positions the thumb with the `translate` property
+   (translate-x-[calc(var(--choice)*100%)]), which its own
+   `transition-[transform,width]` does not animate; naming `translate` here
+   restores native's 220ms slide without touching the primitive. */
+.member-page .member-tabs [data-slot='segmented-thumb'] {
+  inset: var(--s1) auto var(--s1) var(--s1);
+  width: calc((100% - var(--s2)) / var(--choices, 4));
+  border-radius: var(--r-md); /* 8px → 9px */
+  background: var(--surface-raised);
+  box-shadow: var(--e1); /* 0 1px 4px rgb(0 0 0 / .09) */
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    width var(--dur-2) var(--ease-out);
+}
+
+/* :19 `font-size:14px` + :583 `min-height:40px; padding-inline:24px` */
+.member-page .member-tabs button {
+  height: auto;
+  min-height: var(--s10);
+  padding-inline: var(--s6);
+  font-size: var(--fs-secondary); /* 14px → 13-15px */
+  color: var(--text-secondary);
+}
+
+/* :210 — tablist uses aria-selected, not aria-checked. 650 → --fw-bold (680). */
+.member-page .member-tabs button[aria-selected='true'] {
+  color: var(--text-primary);
+  font-weight: var(--fw-bold);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* :30 */
+  .member-page .member-tabs button:hover { color: var(--text-primary); }
+}
+
+/* ---- hero ----------------------------------------------------------------
+   :298 base → :493 redesign → :560 `.member-page` override. `display:block`
+   from :493 is never overridden, so the hero is NOT the two-column grid that
+   :298 declares; the grid tracks there are inert and are not ported. */
+.member-page .mc-hero {
+  position: relative; /* :298, never overridden */
+  display: block; /* :493 */
+  overflow: hidden; /* :298 + :560 */
+  padding: var(--s8); /* :560 32px */
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl); /* :560 20px */
+  background: var(--surface-raised); /* :560 --member-surface; the :493 gradient is overridden */
+  color: var(--text-primary);
+  box-shadow: var(--e3); /* :560 `0 12px 36px rgb(31 48 64 / 7%)` */
+}
+
+/* :301 geometry → :561 size/position/tint */
+.member-page .mc-hero__glow {
+  position: absolute;
+  top: -150px;
+  right: -50px;
+  width: 250px;
+  height: 250px;
+  border-radius: var(--r-full); /* 50% */
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+/* :500 */
+.member-page .mc-hero__top {
+  position: relative;
+  z-index: var(--z-base);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: calc(var(--s4) + var(--s1) / 2); /* 18px */
+}
+
+/* :309 → :509. The @700 rule at :369 is dead: :509 is later in the same sheet
+   at equal specificity, so align-items/gap stay centred / 14px at every width. */
+.member-page .mc-hero__identity {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--s3) + var(--s1) / 2); /* 14px */
+  margin: 0;
+  min-width: 0;
+}
+
+/* :310 → :510 → :562 */
+.member-page .mc-hero__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-lg); /* 16px → 13px */
+  background: var(--accent-soft); /* #fbeef0 */
+  color: var(--accent);
+  box-shadow: none;
+}
+/* :312 21px → :511 24px wins */
+.member-page .mc-hero__avatar .ico { width: 24px; height: 24px; }
+
+/* :313 */
+.member-page .mc-hero__identity-text { min-width: 0; }
+
+/* :304 → :512 → :563. The web port renders this as <h1> (member-hero.tsx) so
+   the page has exactly one h1; base.css gives headings the editorial serif and
+   --fw-semibold, both of which native's sans/700 override. */
+.member-page .mc-hero__eyebrow {
+  margin: 0 0 var(--s1); /* 3px → 4px */
+  font-family: var(--font-role-ui); /* --font-sans */
+  font-size: var(--fs-label); /* 10.5px → the 12px auxiliary floor */
+  font-weight: var(--fw-bold); /* 700 → 680 */
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+
+/* :314 → :513 → :564 */
+.member-page .mc-hero__name {
+  display: block;
+  font-size: var(--fs-h2); /* 24px */
+  font-weight: var(--fw-bold); /* 680 */
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+/* :315 → :514 */
+.member-page .mc-hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--s1) * 1.5); /* 6px */
+  margin-top: var(--s2); /* 7px → 8px */
+}
+
+/* :316 → :565 */
+.member-page .mc-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: calc(var(--s1) / 2) var(--s2); /* 2px 9px → 2px 8px */
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--bg-sunken); /* --member-soft */
+  font-size: var(--fs-label);
+  color: var(--text-muted); /* --member-muted */
+  white-space: nowrap;
+}
+
+/* :318 — re-emitted at (0,2,0): native's (0,1,0) loses to `.member-page .mc-chip`
+   above, which would silently erase the verified state. */
+.member-page .mc-chip--verified {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+/* :319 → :515 `margin:0` */
+.member-page .mc-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--s2) + var(--s1) / 2); /* 10px */
+  margin: 0;
+}
+
+/* ---- hours dashboard -----------------------------------------------------
+   :382 instrument → :518 → :566 `.member-page` override (flat soft band, no
+   glass, no conic ring). `position/z-index/width:auto` survive from :518. */
+.member-page .mc-dashboard {
+  position: relative;
+  z-index: var(--z-base);
+  width: auto;
+  max-width: none;
+  margin-top: calc(var(--s6) + var(--s1)); /* :566 28px */
+  padding: calc(var(--s5) + var(--s1) / 2) var(--s6) calc(var(--s4) + var(--s1) / 2); /* 22px 24px 18px */
+  border: 0;
+  border-radius: var(--r-lg); /* 14px → 13px */
+  background: var(--bg-sunken); /* --member-soft */
+  box-shadow: none;
+  backdrop-filter: none;
+}
+/* :567 — the :385 crimson top hairline is removed on member-page. */
+.member-page .mc-dashboard::before { display: none; }
+
+/* :387 → :529 → :568 */
+.member-page .mc-dashboard__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2); /* 9px → 8px */
+  margin: 0 0 calc(var(--s4) + var(--s1) / 2); /* 18px */
+  padding: 0;
+  border: 0;
+}
+
+/* :388 → :530 → :569 */
+.member-page .mc-dashboard__seal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--r-sm); /* 7px → 6px */
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-raised)); /* #f9e6e9 */
+  color: var(--accent);
+}
+/* :390 + :531 */
+.member-page .mc-dashboard__seal .ico { width: 13px; height: 13px; }
+
+/* :391 → :532 → :570 */
+.member-page .mc-dashboard__eyebrow {
+  font-size: var(--fs-secondary); /* 14px → 13-15px */
+  font-weight: var(--fw-bold); /* 650 → 680 */
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+}
+
+/* :392 → :533 → :571 */
+.member-page .mc-dashboard__code {
+  margin-left: auto;
+  font-size: var(--fs-label); /* 10px → the 12px auxiliary floor */
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+}
+
+/* :534 → :572 (the 1px hairline lattice becomes three separate cards) */
+.member-page .mc-dashboard__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3); /* 12px */
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+/* :535 → :573 */
+.member-page .mc-hcard {
+  display: grid;
+  align-content: start;
+  gap: var(--s1); /* 5px → 4px */
+  min-height: 120px;
+  padding: calc(var(--s4) + var(--s1) / 2) var(--s5); /* 18px 20px */
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg); /* 12px → 13px */
+  background: var(--surface-raised);
+}
+
+/* :536 → :574 */
+.member-page .mc-hcard__label {
+  margin: 0;
+  font-size: var(--fs-secondary); /* 13px */
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+/* :537 */
+.member-page .mc-hcard__value {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--s1) / 2); /* 3px → 2px */
+  margin: 0;
+  font-size: var(--fs-h2); /* 26px */
+  font-weight: var(--fw-bold); /* 680 */
+  line-height: var(--lh-tight); /* 1.05 → 1.1 */
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* :538 — `.mc-hcard--lead` has no standalone native rule; it only re-sizes and
+   re-colours the lead figure. --brand-crimson-deep is an immutable brand token
+   and native does NOT theme it here, so it is kept verbatim. */
+.member-page .mc-hcard--lead .mc-hcard__value {
+  font-size: var(--fs-h1); /* 32px */
+  color: var(--brand-crimson-deep);
+}
+
+/* :539 */
+.member-page .mc-hcard__unit {
+  font-size: var(--fs-label); /* 12px */
+  font-weight: var(--fw-medium);
+  color: var(--text-muted);
+}
+
+/* :405 → :540 `.mc-hcard .mc-dashboard__gauge{margin-top:7px}` */
+.member-page .mc-hcard .mc-dashboard__gauge { margin-top: var(--s2); }
+
+/* :406 → :577. `--mc-progress` is written through CSSOM by member-hero.tsx
+   (useCssVars) because CSP is style-src 'self'. */
+.member-page .mc-dashboard__scale {
+  position: relative;
+  height: 5px;
+  border-radius: var(--r-full); /* 5px on a 5px track = pill */
+  /* #e5eaed — one step darker than the --member-soft band it sits on. */
+  background: color-mix(in srgb, var(--text-primary) 8%, var(--bg-sunken));
+  overflow: hidden;
+}
+
+/* :407 → :578 */
+.member-page .mc-dashboard__scale-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--mc-progress, 0%);
+  border-radius: var(--r-full);
+  background: var(--accent);
+  opacity: 1;
+  transition: width var(--dur-4) var(--ease-out); /* .4s */
+}
+
+/* :410 → :541 */
+.member-page .mc-dashboard__gauge-legend {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--s1);
+  font-size: var(--fs-label); /* 10.5px → the 12px auxiliary floor */
+  color: var(--text-muted);
+}
+
+/* :411 → :542 → :579. `padding-top:8px` from :411 survives; only the border,
+   colour and size are overridden. */
+.member-page .mc-dashboard__note {
+  margin: var(--s3) 0 0; /* 11px → 12px */
+  padding-top: var(--s2);
+  border: 0;
+  font-size: var(--fs-label); /* 12px */
+  line-height: var(--lh-normal); /* 1.5 → 1.55 */
+  color: var(--text-muted);
+}
+
+/* :575 — the editorial serif and the clamp() sizes are replaced by the UI sans
+   at a flat 30px on member-page. */
+.member-page .mc-dashboard__total,
+.member-page .mc-dashboard__figure {
+  font-family: var(--font-role-ui);
+  font-size: var(--fs-h2); /* 30px */
+  line-height: var(--lh-tight); /* 1.2 → 1.1 (1.25 on desktop portal) */
+  font-weight: var(--fw-semibold); /* :397 / :404, never overridden */
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+/* :576 (0,3,0) */
+.member-page .mc-hcard--lead .mc-dashboard__total { color: var(--accent); }
+
+/* :480-481 — re-emitted at (0,3,0). Native's (0,2,0) loses to the later
+   `.member-page .mc-dashboard__total` at :575, so the failure state would
+   otherwise render in the normal ink colour and read as a real "0 hours". */
+.member-page .mc-dashboard--failed .mc-dashboard__total,
+.member-page .mc-dashboard--failed .mc-dashboard__figure { color: var(--text-muted); }
+
+/* :482-488 — same specificity trap against :579. */
+.member-page .mc-dashboard--failed .mc-dashboard__note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  color: var(--warning);
+}
+
+/* ---- hours panel: metrics, sync note, timeline, quick links --------------
+   The web port puts `member-hours mc-panel` on a frozen Panel
+   (member-hours.tsx:79). Native's panel chrome — `.member-hours > .panel__head`
+   (:274) and `.member-page .member-view .panel / .panel__head / .panel__body`
+   (:584-586, :609) — has no web counterpart: Panel owns its own header
+   (px-5 py-4) and body (p-5), and re-skinning it would break the frozen
+   primitive contract. Deliberately not ported. `member-hours` is therefore a
+   MARKER in this sheet: :274 is its only native rule and it selects a class the
+   web Panel does not emit. `mc-panel` is the hook that carries the layout. */
+
+/* :323 — the <dl> dissolves so its two `.mc-stat` children become grid items of
+   `.mc-stats` alongside the pending card. Native's :267-273 column treatment
+   (3 tracks + left hairlines) and its @480 pass at :281-283 are entirely
+   superseded by :323-331 in the same sheet, so only `display:contents` survives. */
+.member-page .mc-panel .member-hours__metrics { display: contents; }
+
+/* :322 */
+.member-page .mc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+/* :324 — one selector covers the two metric divs and the pending card. */
+.member-page .mc-stats .mc-stat {
+  min-width: 0;
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+}
+
+/* :327 */
+.member-page .mc-stat dt {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+}
+
+/* :328 */
+.member-page .mc-stat dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s2); /* 7px → 8px */
+  margin: var(--s2) 0 0;
+}
+
+/* :329 — clamp(1.65rem, 2.4vw, 2.1rem) = 26.4-33.6px → --fs-h2 (22-30px). */
+.member-page .mc-stat dd strong,
+.member-page .mc-stat dd b {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+/* :331 */
+.member-page .mc-stat dd span {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+/* :333 — PARITY WITH A NATIVE CASCADE OUTCOME, not an oversight: native's
+   `.mc-stat--pending` is (0,1,0) and loses to `.mc-stats .mc-stat` (0,2,0) at
+   :324, so the pending card keeps the standard border and raised background.
+   The relative specificity is reproduced here (0,2,0 vs 0,3,0). Only the
+   warning-coloured figure below actually paints. See the handoff note. */
+.member-page .mc-stat--pending {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+/* :334 — (0,1,2) ties with `.mc-stat dd b` at :329 and wins on source order. */
+.member-page .mc-stat--pending dd b { color: var(--warning); }
+
+/* :332 — native renders the hint as <p>; the web port uses a second <dd>
+   (member-hours.tsx:107), so `.mc-stat dd` above would lay it out as a baseline
+   flex row. (0,3,1) restores the block reading line. */
+.member-page .mc-stat dd.mc-stat__hint {
+  display: block;
+  margin: var(--s2) 0 0;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+
+/* :336 */
+.member-page .mc-sync {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--s2) + var(--s1) / 2); /* 10px */
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--info-soft);
+  color: var(--text-secondary);
+}
+
+/* :338 + :339 */
+.member-page .mc-sync__icon { flex: none; color: var(--info); }
+.member-page .mc-sync__icon .ico { width: 16px; height: 16px; }
+
+/* :340 */
+.member-page .mc-sync p {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-relaxed);
+}
+
+/* :275 */
+.member-page .member-hours__records {
+  display: grid;
+  gap: var(--s3);
+  border-top: 1px solid var(--border);
+  padding-top: var(--s5);
+}
+
+/* :276 + :343 */
+.member-page .member-hours__record {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding-block: var(--s3);
+  padding-left: calc(var(--s6) + var(--s1) / 2); /* 26px */
+  border-bottom: 1px solid var(--border-soft);
+}
+/* :277 */
+.member-page .member-hours__record:last-child { border-bottom: 0; }
+
+/* :346 — the rail runs from below one node down into the next row's gap.
+   rgba(216,40,63,.22) → --accent-ring (rgba(195,31,53,.22)). */
+.member-page .mc-timeline .member-hours__record::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: calc(var(--s8) - var(--s1) / 2); /* 30px */
+  bottom: calc(-1 * var(--s8) + var(--s1) / 2); /* -30px */
+  width: 2px;
+  background: var(--accent-ring);
+}
+/* :348 — `:last-of-type` is per element type, so the trailing empty-state <div>
+   and the leading <h3> do not disturb it. */
+.member-page .mc-timeline .member-hours__record:last-of-type::before { display: none; }
+
+/* :344 */
+.member-page .mc-timeline__node {
+  position: absolute;
+  left: 2px;
+  top: var(--s5);
+  width: 11px;
+  height: 11px;
+  border-radius: var(--r-full); /* 50% */
+  background: var(--border-strong);
+  box-shadow:
+    0 0 0 var(--s1) var(--surface-raised),
+    0 0 0 calc(var(--s1) + 1px) var(--border);
+}
+/* :349-350 */
+.member-page .member-hours__record[data-mc-state='done'] .mc-timeline__node { background: var(--success); }
+.member-page .member-hours__record[data-mc-state='active'] .mc-timeline__node { background: var(--warning); }
+
+/* :278 */
+.member-page .member-hours__record-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+/* :352 */
+.member-page .mc-quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+/* :353 — ShellLink renders a plain <a> or a next/link <a>; neither carries a
+   data-slot, so the page class is the only hook. */
+.member-page .mc-quick__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--s1) / 2) var(--s3); /* 2px 12px */
+  padding: calc(var(--s3) + var(--s1) / 2) var(--s4); /* 14px 16px */
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out); /* .16s ease → 140ms expo */
+}
+/* :356 */
+.member-page .mc-quick__item:hover {
+  border-color: var(--accent);
+  transform: translateY(calc(-1 * var(--s1) / 2)); /* -2px */
+}
+/* :357 */
+.member-page .mc-quick__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* :358 + :360 */
+.member-page .mc-quick__icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--brand-crimson-deep);
+}
+.member-page .mc-quick__icon .ico { width: 17px; height: 17px; }
+
+/* :361 */
+.member-page .mc-quick__item b {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+}
+
+/* :362 */
+.member-page .mc-quick__note {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+
+/* ---- profile form (pf-*) -------------------------------------------------
+   :431-477 base → :545-548 hairline-card pass → :587-600 `.member-page`
+   overrides → :614-650 the preference baseline pass (latest in the sheet). */
+
+/* :431 gap --s6 → :587 gap 28px. The @700 rule at :468 (gap --s5) is (0,1,0)
+   and loses to :587 (0,2,0), so the form keeps 28px at every width. */
+.member-page .pf-form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--s6) + var(--s1)); /* 28px */
+}
+
+/* :432 + :588 — both resolve to 16px */
+.member-page .pf-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+/* :433 → :589 padding-top 26px */
+.member-page .pf-section + .pf-section {
+  padding-top: calc(var(--s6) + var(--s1) / 2); /* 26px */
+  border-top: 1px solid var(--border);
+}
+
+/* :434 */
+.member-page .pf-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+/* :435 → :548 (13.5px / 650) → :590 (15px / --member-ink). Native and web both
+   render this as <h3>, and native base.css:330 gives headings --font-heading
+   (= --font-role-editorial), which is exactly what web base.css:55 does — so no
+   font-family override is needed here. */
+.member-page .pf-section__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s2); /* 9px → 8px */
+  margin: 0;
+  font-size: var(--fs-title); /* 15px */
+  font-weight: var(--fw-bold); /* 650 → 680 */
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+}
+/* :437 → :591 */
+.member-page .pf-section__title::before {
+  content: '';
+  flex: none;
+  width: var(--s1); /* 4px */
+  height: var(--s4); /* 16px */
+  border-radius: var(--r-xs); /* 2px → 4px */
+  background: var(--accent);
+}
+
+/* :441 → :546 (radius 12px, --surface) → :592 (padding 18px 20px, soft band) */
+.member-page .pf-identity {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: calc(var(--s4) + var(--s1) / 2) var(--s5); /* 18px 20px */
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg); /* 12px → 13px */
+  background: var(--bg-sunken);
+}
+/* :443 — the compact band holds two ReadonlyField primitives, not dt/dd items. */
+.member-page .pf-identity--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* :444-447 (+ :593, which only restates --member-line → --border) */
+.member-page .pf-identity__item { min-width: 0; padding: 0 var(--s4); }
+.member-page .pf-identity__item:first-child { padding-left: 0; }
+.member-page .pf-identity__item:last-child { padding-right: 0; }
+.member-page .pf-identity__item + .pf-identity__item { border-left: 1px solid var(--border); }
+
+/* :448 → :594 (13px / --member-muted) */
+.member-page .pf-identity dt {
+  font-size: var(--fs-secondary); /* 13px */
+  color: var(--text-muted);
+}
+/* :449 → :595 (font-weight 600) */
+.member-page .pf-identity dd {
+  margin: var(--s1) 0 0; /* 5px → 4px */
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold); /* 600 → 590 */
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* :453 → :596 gap 20px 24px. `.formgrid` (events-detail.css:421) supplies the
+   auto-fit fallback used by the loading skeleton; this pins the edited grid to
+   two equal columns. */
+.member-page .member-view .profile-fields.pf-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5) var(--s6);
+  align-items: stretch;
+}
+
+/* :454 — the frozen Field already ships `flex flex-col gap-1.5` (= native's
+   6px), so only align-content is added. Native's :597
+   `grid-template-rows:20px 46px auto` and :598-599's 46px control height and
+   literal input palette are deliberately NOT ported: Field renders label +
+   control + hint + error, and a fixed three-row template would clip the last
+   two. Recorded as an open decision in the handoff. */
+.member-page .pf-grid [data-slot='field'] {
+  align-content: start;
+  min-width: 0;
+}
+
+/* :459 → :546/:547 → :592 → :615 (latest wins: stretch + gap 24px) */
+.member-page .pf-preference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--s6);
+  padding: calc(var(--s4) + var(--s1) / 2) var(--s5); /* 18px 20px */
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg); /* 12px → 13px */
+  background: var(--bg-sunken);
+}
+
+/* :462 → :622. The 20px title row + content row is native's shared baseline
+   (see the comment at :613). Native also puts a single `.field` wrapper inside
+   `.pf-preference__field` (me-birthday.js:185), so the child overflows its 20px
+   track in exactly the same way; the row template is what aligns the labels. */
+.member-page .pf-preference__field,
+.member-page .pf-preference__aside {
+  display: grid;
+  grid-template-rows: var(--s5) minmax(0, 1fr); /* 20px */
+  gap: var(--s2); /* 7px → 8px */
+  min-width: 0;
+}
+
+/* :628 → :642 */
+.member-page .pf-preference__aside-label {
+  font-size: var(--fs-secondary); /* 13px */
+  line-height: var(--s5); /* 20px */
+  color: var(--text-muted);
+}
+
+/* :463 → :633 → :643. Native's 46px min-height matched its 46px input; the
+   frozen Field control is h-10 (40px), so the note matches --s10 instead. */
+.member-page .pf-preference__note {
+  display: flex;
+  align-items: center;
+  min-height: var(--s10); /* 46px → 40px = the Field control height */
+  margin: 0;
+  font-size: var(--fs-secondary); /* 13px */
+  line-height: var(--lh-relaxed); /* 1.6 → 1.7 */
+  color: var(--text-muted);
+}
+
+/* :464 */
+.member-page .pf-footnote {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: var(--lh-relaxed); /* 1.7 */
+  color: var(--text-muted);
+}
+
+/* :465 → :600 */
+.member-page .pf-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--s1);
+}
+
+/* ---- skills panel -------------------------------------------------------- */
+
+/* Native `.wscols` (me-skills.js:198) → admin.css:352, renamed `me-skill-cols`
+   in the web port (skills-panel.tsx). No `--cols` is set on this instance, so
+   the 1.6fr / 1fr default applies. cube.css:73's 24px gap is `.console`-scoped
+   and never reaches the portal. */
+.member-page .me-skill-cols {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: var(--s8);
+  align-items: start;
+  min-width: 0;
+}
+
+/* Native `.t-prose` (base.css:235-239) has no web counterpart; the reading role
+   is re-established from the same three tokens, as events-detail.css:114 and
+   materials-subpages.css:100 do. Scoped so the name cannot collide with another
+   slice's prose. */
+.member-page .t-prose {
+  max-width: var(--prose-max);
+  line-height: var(--lh-relaxed);
+  color: var(--text-secondary);
+}
+
+/* ---- morning card entry --------------------------------------------------
+   `.morning-member-entry` is already defined in morning.css:440 — a verbatim
+   port of native morning.css:676 (`display:flex; padding:20px`) written for
+   native's `section.panel.morning-member-entry`, whose two children are bare
+   divs and whose `.panel` has no padding of its own (components.css:680-685).
+   The web port puts the class on a frozen Panel (warmth-slot.tsx:143) with a
+   single `p-5` body, so the inherited rule would double the padding to 40px.
+   morning.css is not this slice's to edit; the correction is page-scoped and
+   reaches the primitive through its data-slot. */
+.member-page .morning-member-entry[data-slot='panel'] {
+  display: block;
+  padding: 0;
+}
+
+/* ---- feedback toast ------------------------------------------------------
+   No native counterpart: me-birthday.js:22 calls core/toast.js. The web port
+   renders one dismissible role="status" region (me-view.tsx:74-89), so the
+   geometry follows the shell's own toast slot `.portal-flash` (shell.css:343-349)
+   and `.community-feedback` (community.css:479-495): fixed, bottom-right,
+   clearing the mobile dock. NOTE: `.portal-flash` occupies the same slot and is
+   fed by the shell's FeedbackDrawer, so the two can overlap — the same exposure
+   `.community-feedback` and `.submit-feedback` already have. */
+.member-page .me-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - 2 * var(--s5)));
+  animation: me-toast-in var(--dur-3) var(--ease-out);
+}
+.member-page .me-feedback > [data-slot='notice'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e3);
+}
+@keyframes me-toast-in {
+  from { opacity: 0; transform: translateX(calc(var(--s4) + var(--s1) / 2)) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- responsive ----------------------------------------------------------
+   Ported at the breakpoints native actually uses for THESE classes, which are
+   not portal.css's 1180 / 860 / 600: portal-discovery.css uses 900 / 860 / 760 /
+   700 / 480, admin.css uses 1240 and portal.css uses 960. Each override is
+   re-emitted at the page-scoped specificity so it beats the base rule above it
+   (a (0,1,0) native media rule would lose to a (0,2,0) page base rule).
+
+   Deliberately NOT ported, because a later `.member-page` rule kills them:
+     :365 / :414  @900 `.mc-hero` grid tracks (the hero is display:block) and
+                  `.mc-dashboard{width:100%;max-width:440px}` (:566 sets
+                  width:auto / max-width:none at (0,2,0))
+     :369         @700 `.mc-hero__identity` align/gap (:509 is later at equal
+                  specificity, so the centred 14px identity holds at all widths)
+     :418-419     @700 `.mc-dashboard__total/figure` font sizes (:575 wins)
+     :468         @700 `.pf-form{gap:var(--s5)}` (:587 wins)
+     :476         @700 `.pf-preference{align-items:start}` — :615's
+                  `.member-page .pf-preference` is (0,2,0) and keeps `stretch`
+     :281-283     @480 `.member-hours__metrics` gap / padding / figure size
+                  (display:contents + the (0,2,0) card rules supersede them)
+     :584-586,
+     :609         `.member-view .panel*` chrome — the frozen Panel owns it
+     :214-215     `.member-view .state / .state__art` — EmptyState/ErrorState
+                  emit data-slots, not `.state*` classes                        */
+
+/* admin.css:361 — native `.wscols` */
+@media (max-width: 1240px) {
+  .member-page .me-skill-cols { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* portal.css:622 + :865 — native raises `.profile-fields` controls to 48px so
+   they stay tappable and iOS does not zoom on focus. The frozen Field emits
+   [data-slot='field-control'] with `h-10`, not `.input` / `.select`, so the rule
+   is re-targeted. Native's companion `font-size:16px` cannot be expressed with a
+   type token (--fs-body resolves to ~14px at this width); it is left to the
+   Field owner — see the handoff. */
+@media (max-width: 960px) {
+  .member-page .profile-fields [data-slot='field-control'] { min-height: var(--s12); }
+  /* shell.css:302 shows `.mobile-dock` at <=960 and reserves --mobile-dock-h at
+     the bottom of `.portal`, so the toast has to clear it (community.css:573). */
+  .member-page .me-feedback { bottom: calc(var(--mobile-dock-h) + var(--s4)); }
+}
+
+/* portal-discovery.css:550-554 */
+@media (max-width: 860px) {
+  .member-page .mc-dashboard__cards { grid-template-columns: minmax(0, 1fr); }
+  .member-page .mc-hero__top { align-items: flex-start; }
+  .member-page .mc-hero__actions { width: 100%; }
+  .member-page .mc-hero__actions [data-slot='button'] { flex: 1; }
+}
+
+/* :231 `.portal .plaza-frame{padding:20px 16px 48px;gap:24px}` — the inline
+   16px belongs to .shell-container (which switches at 768, 8px off native's
+   760); the gap is already 24px. :247 member toolbar. */
+@media (max-width: 760px) {
+  .member-page { padding-block: var(--s5) var(--s12); }
+  .member-page .member-toolbar {
+    align-items: start;
+    flex-direction: column;
+  }
+}
+
+/* :367-376, :467-477, :601-611, :645-650 */
+@media (max-width: 700px) {
+  .member-page .mc-hero {
+    padding: calc(var(--s5) + var(--s1) / 2) calc(var(--s4) + var(--s1) / 2); /* 22px 18px */
+  }
+  .member-page .mc-hero__avatar { margin-top: calc(var(--s1) / 2); } /* 2px */
+  .member-page .mc-hero__name { font-size: var(--fs-h3); } /* 21px */
+  .member-page .mc-dashboard { padding: calc(var(--s4) + var(--s1) / 2); } /* 18px */
+  .member-page .mc-dashboard__cards { grid-template-columns: minmax(0, 1fr); }
+  .member-page .mc-hcard { min-height: 0; }
+
+  .member-page .mc-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2);
+  }
+  .member-page .mc-stat--pending { grid-column: 1 / -1; }
+  .member-page .mc-sync { padding: calc(var(--s2) + var(--s1) / 2) var(--s3); } /* 10px 12px */
+  .member-page .mc-quick { grid-template-columns: minmax(0, 1fr); }
+  .member-page .member-hours__record {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .member-page .member-tabs { width: 100%; }
+  .member-page .member-tabs button {
+    min-width: 0;
+    padding-inline: var(--s2);
+  }
+
+  .member-page .pf-section__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--s1) / 2); /* 2px */
+  }
+  .member-page .member-view .profile-fields.pf-grid,
+  .member-page .pf-identity,
+  .member-page .pf-identity--compact { grid-template-columns: minmax(0, 1fr); }
+  .member-page .pf-identity__item { padding: var(--s3) 0; }
+  .member-page .pf-identity__item:first-child { padding-top: 0; }
+  .member-page .pf-identity__item:last-child { padding-bottom: 0; }
+  .member-page .pf-identity__item + .pf-identity__item {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .member-page .pf-preference {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--s3) + var(--s1) / 2); /* 14px */
+  }
+  .member-page .pf-preference__aside {
+    grid-template-rows: auto auto;
+    gap: var(--s1);
+  }
+  .member-page .pf-preference__note {
+    align-items: flex-start;
+    min-height: 0;
+  }
+}
+
+/* :260-261 */
+@media (max-width: 480px) {
+  .member-page .member-view .profile-fields { grid-template-columns: minmax(0, 1fr); }
+  .member-page .member-session-actions { align-items: start; }
+}
+
+/* :377-380 + :421-423. themes.css:216-236 already kills every animation and
+   transition under prefers-reduced-motion (and [data-motion='reduced']) with
+   !important; what it cannot cancel is the hover *displacement*, which native
+   removes explicitly at :379. */
+@media (prefers-reduced-motion: reduce) {
+  .member-page { animation: none; }
+  .member-page .me-feedback { animation: none; }
+  .member-page .mc-quick__item:hover { transform: none; }
+}

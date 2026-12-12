@@ -14,6 +14,7 @@
  * cascade resolves atomically, exactly like native's chained render functions.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Edit, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
@@ -68,6 +69,10 @@ export function ReimbursementForm({
   onCancelSupplement,
   onUncertainSubmit,
 }: ReimbursementFormProps & ReimbursementFormExtra) {
+  const pathname = usePathname();
+  // Mounted at both /reimbursements and /materials/reimburse; submit and upload
+  // telemetry must name the route the user is actually on.
+  const route = pathname || '/reimbursements';
   const boot = useMemo(() => deriveBoot(config, activities), [config, activities]);
   const { typedUploads, retainOnServer, supportingFormats, activityGrouping: grouping } = boot;
   const reduced = useReducedMotion();
@@ -136,7 +141,7 @@ export function ReimbursementForm({
       typedUploads,
       retainOnServer,
       grouping,
-      route: '/reimbursements',
+      route,
       sessionName,
       dispatch,
       focusField,
@@ -144,7 +149,7 @@ export function ReimbursementForm({
       onUncertain: onUncertainSubmit,
       readMine: loadMine,
     });
-  }, [state, typedUploads, retainOnServer, grouping, sessionName, focusField, onSubmitted, onUncertainSubmit]);
+  }, [state, typedUploads, retainOnServer, grouping, route, sessionName, focusField, onSubmitted, onUncertainSubmit]);
 
   const textField = (name: string) => (event: { target: { value: string } }) => {
     if (name === FIELD.name) nameTouched.current = true;

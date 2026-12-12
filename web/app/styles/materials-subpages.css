@@ -1,0 +1,401 @@
+/* Materials public subpages (`/materials/borrow`, `/materials/return`,
+   `/materials/rooms`). Owned by the materials-public implementer.
+
+   Ported from public/styles/material-services.css (service nav, upload box,
+   return-photo status), public/styles/portal.css:441-455 (`.formpage`,
+   `.formgrid`, `.fieldset`, `.fieldset__head`) and public/styles/components.css
+   :1556-1568 (`.receipt`). The hub's own sheet (materials.css) is frozen and
+   hub-only, so nothing here redeclares it.
+
+   `/materials/reimburse` deliberately emits nothing new: it reuses the migrated
+   ReimbursementsView, whose classes live in reimbursements.css.
+   `/materials/inbound` is a server-side redirect and paints nothing.
+
+   Bounds and inline gutters belong to `.shell-container` (shell.css); this sheet
+   only adds the 920px reading cap native `.formpage` carries. Every colour is a
+   theme token, so all five portal palettes follow.
+
+   Unlayered on purpose: only base.css uses @layer, and these rules must beat the
+   utility classes the frozen primitives carry.
+
+   `.msub-actions` exists instead of base.css `.row-3` because Tailwind v4 also
+   ships a `row-3` utility (grid-row: 3) in the utilities layer: these rows are
+   children of grids (`.msub-fieldset`, `.stack-6`), so the utility would re-place
+   them. Same reason tasks.css:68-77 documents. */
+
+/* ---- Outlet reservation -------------------------------------------------
+   Native exempts the compact pages from the outlet's full-viewport reservation
+   (events-plaza.css:21). shell.css is shared and frozen, so the exemption is
+   restated here, scoped to these three pages. */
+.portal__outlet:has(.msub-page) {
+  min-height: 0;
+}
+
+/* ---- Page rhythm -------------------------------------------------------- */
+
+.msub-page {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  animation: msub-view-in var(--dur-3) var(--ease-out);
+}
+
+/* Native `.view` entrance (components.css:1586-1587); web has no `.view` rule. */
+@keyframes msub-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* portal.css:441-447 — `.formpage`. Inline padding stays with .shell-container so
+   the subpages align with the plaza above them; only the block padding and the
+   920px reading cap are ported. */
+.msub-formpage {
+  display: grid;
+  align-content: start;
+  gap: var(--s8);
+  width: 100%;
+  max-width: 920px;
+  min-width: 0;
+  margin-inline: auto;
+  padding-block: var(--s10) var(--s20);
+}
+
+.msub-slot,
+.msub-mine {
+  min-width: 0;
+}
+
+/* The materials family reads captions in the annotation (kai) role, as the hub's
+   cards do (materials.css:163-165). Headings keep the frozen editorial role. */
+.msub-page :is(small, figcaption, .t-caption) {
+  font-family: var(--font-role-annotation);
+}
+
+/* ---- header ------------------------------------------------------------- */
+
+.msub-head p {
+  margin: 0;
+}
+/* Own flex row instead of `.row-3` (see the note at the top of this file). */
+.msub-head__eyebrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  min-width: 0;
+}
+.msub-head__title {
+  margin: 0;
+  color: var(--text-primary);
+}
+.msub-head__label {
+  color: var(--text-muted);
+}
+/* Native `.t-prose` (base.css:235-239) has no web counterpart; the reading role is
+   re-established from the same three tokens, as tasks.css:84-90 does. */
+.msub-prose {
+  max-width: var(--prose-max, 68ch);
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed, 1.75);
+  color: var(--text-secondary);
+}
+.msub-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  justify-self: start;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color var(--dur-1) var(--ease-out);
+}
+.msub-back:hover {
+  color: var(--accent);
+}
+.msub-back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+
+/* ---- service nav (material-services.css:1-56) ---------------------------- */
+
+.msub-services {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding-bottom: var(--s3);
+  margin-bottom: var(--s5);
+  border-bottom: 1px solid var(--border);
+}
+.msub-services__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+  text-decoration: none;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+a.msub-services__item:hover {
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+.msub-services__item[data-active='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: var(--fw-semibold);
+}
+.msub-services__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ---- form structure (portal.css:448-455) -------------------------------- */
+
+.msub-formgrid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--s4);
+}
+.msub-fieldset {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.msub-fieldset__head {
+  display: grid;
+  gap: var(--s1);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+.msub-fieldset__head h2,
+.msub-fieldset__head p {
+  margin: 0;
+}
+
+.msub-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.msub-actions--wrap {
+  flex-wrap: wrap;
+}
+
+.msub-skeleton {
+  min-height: 132px;
+}
+
+/* ---- receipt (components.css:1556-1568) --------------------------------- */
+
+.msub-receipt {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  background: var(--success-soft);
+  border: 1px solid color-mix(in srgb, var(--success) 26%, transparent);
+}
+.msub-receipt__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.msub-receipt__rows {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+}
+.msub-receipt__row {
+  display: flex;
+  gap: var(--s4);
+  font-size: var(--fs-secondary);
+}
+.msub-receipt__row dt {
+  width: 88px;
+  flex: none;
+  color: var(--text-muted);
+}
+.msub-receipt__row dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+/* copyableCode (primitives.js:872-896); geometry follows the accepted portal
+   precedent community.css:461-475. */
+.msub-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  max-inline-size: 100%;
+}
+.msub-copy:hover {
+  background: var(--surface);
+}
+.msub-copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.msub-copy code {
+  font-size: var(--fs-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ---- return photo picker (material-services.css:60-118) ------------------ */
+
+.msub-upload {
+  position: relative;
+}
+.msub-upload__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.msub-upload__label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s4);
+  row-gap: var(--s1);
+  padding: var(--s5);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-sunken);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+}
+.msub-upload__label > .ico {
+  grid-row: span 2;
+  color: var(--accent);
+  width: 26px;
+  height: 26px;
+}
+.msub-upload__label:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.msub-upload:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--r-lg);
+}
+.msub-upload[data-busy='true'] {
+  opacity: 0.6;
+}
+.msub-upload[data-busy='true'] .msub-upload__label {
+  cursor: wait;
+}
+.msub-photo-status {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.msub-photo-status > [aria-live] {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* ---- feedback region (native toast; web has no toast primitive) ---------- */
+
+@keyframes msub-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.msub-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - var(--s6)));
+  animation: msub-toast-in var(--dur-3) var(--ease-out);
+}
+.msub-feedback > [data-slot='notice'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e3);
+}
+
+/* ---- narrow screens (material-services.css:120-140) ---------------------- */
+
+@media (max-width: 768px) {
+  .msub-formpage {
+    gap: var(--s6);
+    padding-block: var(--s5) var(--s10);
+  }
+  .msub-feedback {
+    right: var(--s4);
+    bottom: var(--s4);
+    width: calc(100vw - 2 * var(--s4));
+  }
+}
+
+@media (max-width: 600px) {
+  .msub-services {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s1);
+  }
+  .msub-services__item {
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--s2);
+    gap: 6px;
+    font-size: var(--fs-secondary);
+  }
+  .msub-receipt__row {
+    flex-direction: column;
+    gap: var(--s1);
+  }
+  .msub-receipt__row dt {
+    width: auto;
+  }
+}
+
+/* ---- reduced motion ----------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .msub-page,
+  .msub-feedback {
+    animation: none;
+  }
+}
+[data-motion='reduced'] .msub-page,
+[data-motion='reduced'] .msub-feedback,
+.msub-page[data-reduced='true'],
+[data-reduced='true'] .msub-feedback {
+  animation: none;
+}
