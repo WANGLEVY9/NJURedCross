@@ -17,14 +17,10 @@ import { getSessionState } from '@/lib/api';
 import {
   LEGACY_DETAILS_SUMMARY,
   LEGACY_FACTS_LABEL,
-  LEGACY_GUIDE_LEAD,
-  LEGACY_GUIDE_TITLE,
   LEGACY_LOGIN_BODY,
   LEGACY_LOGIN_TITLE,
   LEGACY_PROGRAMS,
   LEGACY_PROGRAM_BADGE,
-  LEGACY_STEPS,
-  LEGACY_SUPPORT,
   type ProgramCopy,
 } from './community-copy';
 import { LegacyJoinDrawer } from './legacy-join-drawer';
@@ -111,35 +107,5 @@ export function LegacyCards({ route, refresh, feedback, navigate }: LegacyCardsP
         route={route}
       />
     </>
-  );
-}
-
-export function LegacySections() {
-  return (
-    <section className="community-guide stack-4">
-      <div className="section-head">
-        <div className="section-head__text">
-          <h2 className="t-h2">{LEGACY_GUIDE_TITLE}</h2>
-        </div>
-      </div>
-      <p className="community-guide__lead">{LEGACY_GUIDE_LEAD}</p>
-      <div className="timeline">
-        {LEGACY_STEPS.map((step) => {
-          const Icon = shellIcon(step.iconName);
-          return (
-            <div className="timeline__item" data-state={step.state || undefined} key={step.title}>
-              <span className="timeline__node">
-                <Icon className="ico" />
-              </span>
-              <div className="timeline__body">
-                <b className="community-guide__step-title">{step.title}</b>
-                <p className="community-guide__step-desc">{step.description}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <p className="community-guide__support">{LEGACY_SUPPORT}</p>
-    </section>
   );
 }

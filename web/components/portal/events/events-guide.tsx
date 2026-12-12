@@ -1,8 +1,11 @@
 /**
  * Participation guide — port of portal/events-showcase.js:36-40. Static copy:
  * the four steps are the same whatever the list above them contains, so the
- * section is never hidden when data or media is missing.
+ * section is never hidden when data or media is missing. Chrome is the shared
+ * PlazaFlow band (Owner round-5: one component across all four plazas).
  */
+import { PlazaFlow } from '@/components/portal/plaza-flow';
+
 const STEPS: readonly (readonly [string, string])[] = [
   ['选择活动', '浏览感兴趣的活动'],
   ['提交报名', '填写并提交报名信息'],
@@ -11,20 +14,5 @@ const STEPS: readonly (readonly [string, string])[] = [
 ];
 
 export function EventsGuide() {
-  return (
-    <aside className="events-guide" aria-label="参与流程">
-      <h2>参与流程</h2>
-      <ol>
-        {STEPS.map(([title, detail], index) => (
-          <li key={title}>
-            <b>{index + 1}</b>
-            <div>
-              <strong>{title}</strong>
-              <span>{detail}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </aside>
-  );
+  return <PlazaFlow label="参与流程" steps={STEPS.map(([title, description]) => ({ title, description }))} />;
 }

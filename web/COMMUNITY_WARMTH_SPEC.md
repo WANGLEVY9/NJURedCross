@@ -700,6 +700,23 @@ enabled 时走 :5122 的另一套。**前端两个分支的 payload 不同**，�
 >   信封/日出/牌扇/气候徽章），不再是要素芯片或浮动角饰；封面插画为居中子元素，
 >   避免整带旋转压到标题。文案常量见 community-copy.ts。
 
+> **Owner 第五轮反馈刻意分歧（2026-12-12，参与流程条全站统一）**：
+> 四个广场（outreach/events/community/materials）底部的「参与流程」条统一为同一个
+> 共享组件 `web/components/portal/plaza-flow.tsx`（`PlazaFlow`），样式集中在
+> `plaza.css` 的 `.plaza-flow*` 块；原生 `service-flow` / `events-guide` /
+> `community-guide` 三套各异 chrome 不再 parity。
+> - 视觉：纸纹渐变带 + 编号纸封节点（plaza-serif）+ 虚线连接轨；桌面横排
+>   （`data-steps` 控制 2/3/4 列），≤900px 转垂直时间线。文案仍各广场自有，仅 chrome 共享。
+> - community：guide 从 legacy 分支内（`LegacySections`，已删除）**提升到 plaza 级**，
+>   `community-view.tsx` 以 `{!loading ? <PlazaFlow …/> : null}` 渲染，birthday 与
+>   legacy 两分支都显示；lead/support 沿用第四轮 `LEGACY_GUIDE_LEAD` / `LEGACY_SUPPORT`。
+> - materials：原本**缺失**该条，本轮补上（`FLOW_STEPS` 四步：选择物资/提交申请/审核登记/归还核销）。
+> - outreach 丢弃「编号进标题 + 图标徽章」quirk；events 四步文案逐字保留。
+> - 三处死 CSS（outreach.css `.service-flow*`、events.css `.events-guide*`、
+>   community.css `.community-guide__lead/step-title/step-desc/support`）已删除。
+> - 修复：≤900 垂直规则需 `.plaza-flow[data-steps] .plaza-flow__steps` 提升 specificity，
+>   否则被桌面 `[data-steps='3']` 列覆盖压住（outreach/community 三步曾不转垂直）。
+
 ### 3.8 装饰层 `page-art`（三套共有）
 
 `attachPageArt(root)`（`public/app/portal/page-art.js:14-29`）：

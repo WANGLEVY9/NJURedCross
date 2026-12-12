@@ -21,6 +21,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { COMMUNITY_SLIDES } from '@njuredcross/shared/plaza-slides';
 import { PlazaHero } from '@/components/portal/plaza-hero';
+import { PlazaFlow } from '@/components/portal/plaza-flow';
 import type { BlessingFeedback } from '@/components/portal/blessing-letter';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { ButtonLink, IconButton } from '@/components/ui/button';
@@ -39,13 +40,17 @@ import {
   HERO_ARIA_LABEL,
   HERO_LABEL,
   HERO_MOTTO,
+  LEGACY_GUIDE_LEAD,
+  LEGACY_GUIDE_TITLE,
   LEGACY_HERO_DESCRIPTION,
   LEGACY_HERO_TITLE,
+  LEGACY_STEPS,
+  LEGACY_SUPPORT,
   LOADING_STATUS_TEXT,
 } from './community-copy';
 import { EMPTY_WARMTH_STATE, loadBirthdayCapability, loadWarmthState, type WarmthState } from './community-data';
 import { ClimateCard, UnoCard } from './game-cards';
-import { LegacyCards, LegacySections } from './legacy-view';
+import { LegacyCards } from './legacy-view';
 import { useCommunityNavigate } from './navigate';
 import { ProgramSkeleton } from './program-cards';
 
@@ -183,7 +188,14 @@ export function CommunityView() {
             navigate={navigate}
           />
         ) : null}
-        {!loading && !birthday ? <LegacySections /> : null}
+        {!loading ? (
+          <PlazaFlow
+            label={LEGACY_GUIDE_TITLE}
+            lead={LEGACY_GUIDE_LEAD}
+            steps={LEGACY_STEPS.map(({ title, description }) => ({ title, description }))}
+            support={LEGACY_SUPPORT}
+          />
+        ) : null}
       </div>
       <CommunityFeedback feedback={feedback} onDismiss={dismiss} />
     </div>

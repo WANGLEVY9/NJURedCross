@@ -582,22 +582,6 @@
 }
 .community-view .timeline__body { display: grid; gap: 3px; padding-top: 1px; min-width: 0; }
 
-/* 「怎样开始参与」 — Owner round-4: a readable lead, per-module steps at body
-   size (not caption), and a calm support line in place of the warning banner. */
-.community-guide__lead { margin: 0; max-inline-size: 62ch; font-size: var(--fs-secondary); line-height: 1.9; color: var(--text-secondary); }
-.community-guide__step-title { font-family: var(--plaza-serif); font-size: 18px; font-weight: 650; letter-spacing: 0; color: var(--text-primary); }
-.community-guide__step-desc { margin: 4px 0 0; max-inline-size: 56ch; font-size: var(--fs-secondary); line-height: 1.85; color: var(--text-secondary); }
-.community-guide__support {
-  margin: 0;
-  padding: 12px 16px;
-  border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 0 8px 8px 0;
-  background: color-mix(in srgb, var(--art-paper) 60%, transparent);
-  color: var(--text-secondary);
-  font-size: var(--fs-caption);
-  line-height: 1.8;
-}
-
 /* ==========================================================================
    6. First paint — skeleton lines and the stagger entrance
    components.css:134-138 + warmth.css:115-120. `.community-loading-line` uses

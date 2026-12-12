@@ -16,6 +16,7 @@
 import { useEffect, useState } from 'react';
 import { MATERIALS_SLIDES } from '@njuredcross/shared/plaza-slides';
 import { PlazaHero } from '@/components/portal/plaza-hero';
+import { PlazaFlow } from '@/components/portal/plaza-flow';
 import { ButtonLink } from '@/components/ui/button';
 import { shellIcon } from '@/components/shell/icons';
 import { timeBrowserPhase } from '@/lib/telemetry';
@@ -24,6 +25,13 @@ import { deriveServiceCards, type ServiceCard } from './services';
 
 const PlusIcon = shellIcon('plus');
 const FileIcon = shellIcon('file');
+
+const FLOW_STEPS = [
+  { title: '选择物资', description: '浏览可借物资与器材，或发起报销。' },
+  { title: '提交申请', description: '填写借用单或报销明细并上传凭证。' },
+  { title: '审核登记', description: '管理员核对实物与金额后出库或受理。' },
+  { title: '归还核销', description: '按时归还并核对数量，报销审核入账。' },
+] as const;
 
 export function MaterialsView() {
   // Derived synchronously so the cards are in the very first paint — they never
@@ -68,6 +76,7 @@ export function MaterialsView() {
         }
       />
       <ServiceCards cards={cards} />
+      <PlazaFlow label="参与流程" steps={FLOW_STEPS} />
     </div>
   );
 }

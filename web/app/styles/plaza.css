@@ -501,3 +501,122 @@
     font-size: 20px;
   }
 }
+
+/* ==========================================================================
+   Shared participation-flow band (all four plazas). Numbered paper seals on a
+   dashed rail; the rail bridges the column gap so it reads as one continuous
+   path. Under 900px it becomes a vertical timeline.
+   ========================================================================== */
+.plaza-flow {
+  margin-top: 8px;
+  padding: 26px 28px 24px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hero-ink) 2.5%, transparent) 3px 4px),
+    linear-gradient(165deg, color-mix(in srgb, var(--art-paper) 88%, #fff), var(--art-paper));
+  box-shadow: 0 14px 34px -26px color-mix(in srgb, var(--hero-ink) 55%, transparent);
+}
+.plaza-flow__head { display: grid; gap: 10px; margin-bottom: 22px; }
+.plaza-flow__label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+.plaza-flow__lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--text-secondary);
+  max-inline-size: 62ch;
+}
+.plaza-flow__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 26px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.plaza-flow[data-steps='2'] .plaza-flow__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.plaza-flow[data-steps='3'] .plaza-flow__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plaza-flow__step { display: grid; min-width: 0; }
+.plaza-flow__rail { display: flex; align-items: center; gap: 12px; }
+.plaza-flow__node {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent);
+  font-family: var(--plaza-serif);
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.plaza-flow__line {
+  flex: 1;
+  height: 0;
+  margin-right: -26px;
+  border-top: 1.5px dashed color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.plaza-flow__step:last-child .plaza-flow__line { display: none; }
+.plaza-flow__title {
+  margin: 14px 0 0;
+  font-family: var(--plaza-serif);
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--hero-ink);
+}
+.plaza-flow__desc {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+.plaza-flow__support {
+  margin: 22px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--art-paper) 60%, transparent);
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+@media (max-width: 900px) {
+  .plaza-flow { padding: 22px 20px 20px; }
+  /* [data-steps] matches the desktop 2/3-column overrides' specificity so the
+     single-column timeline wins here regardless of step count. */
+  .plaza-flow[data-steps] .plaza-flow__steps { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .plaza-flow__step {
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: 14px;
+    padding-bottom: 22px;
+  }
+  .plaza-flow__step:last-child { padding-bottom: 0; }
+  .plaza-flow__rail {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .plaza-flow__line {
+    flex: 1;
+    width: 0;
+    height: auto;
+    margin-right: 0;
+    margin-bottom: -22px;
+    border-top: 0;
+    border-left: 1.5px dashed color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .plaza-flow__title { grid-column: 2; margin: 6px 0 0; }
+  .plaza-flow__desc { grid-column: 2; }
+}

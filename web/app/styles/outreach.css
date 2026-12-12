@@ -14,8 +14,9 @@
        is declared here either: the ≤640 `contain` rule wins on file order inside
        plaza.css, and a second declaration could override it.
      - this file owns the frame rhythm that `.plaza-frame` used to carry, the
-       section / channel / service-flow geometry, and the two typography roles
-       the shared tokens do not apply on this page.
+       section / channel geometry (the flow band is the shared PlazaFlow in
+       plaza.css), and the two typography roles the shared tokens do not apply
+       on this page.
    ========================================================================== */
 
 /* Native lifts the outlet's full-viewport reservation for this page
@@ -151,40 +152,6 @@
   }
 }
 
-/* ---- 流程 --------------------------------------------------------------- */
-
-.service-flow {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 24px;
-  gap: 24px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--bg-sunken);
-}
-.service-flow__item {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 12px;
-}
-.service-flow__step {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  color: var(--accent);
-  background: var(--surface);
-}
-/* The heading is `h2.t-h3`, so the native `.service-flow__item h3` rule is dead
-   and is not ported. This paragraph rule is live: 13px / 1.75. */
-.service-flow__item p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.75;
-}
-
 /* The hero's two actions keep the plaza frame's 44px touch floor
    (portal-discovery.css:179). plaza.css owns their padding, radius and type. */
 .outreach-page .events-hero__actions [data-slot='button'] {
@@ -230,11 +197,6 @@
 @media (max-width: 760px) {
   .outreach-channels {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .service-flow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-    padding: 20px;
   }
 }
 
