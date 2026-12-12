@@ -53,6 +53,7 @@ import {createActivityPreview} from './preview-activity-fixtures.mjs';
 import {createMorningPreview} from './preview-morning-fixtures.mjs';
 import {createMediaSkillsPreview} from './preview-media-skills-fixtures.mjs';
 import {createMaterialsAgentPreview} from './preview-materials-agent-fixtures.mjs';
+import {createPortalMePreview} from './preview-portal-me-fixtures.mjs';
 const consolePhase4c=process.env.PREVIEW_CONSOLE_PHASE4C==='1';
 const specialPreviewEnabled=process.env.PREVIEW_SPECIAL_ACTIVITIES==='1';
 if(specialPreviewEnabled){process.env.WORKFLOW_EVIDENCE_PROVIDER='local';process.env.WORKFLOW_EVIDENCE_DIR=await mkdtemp(join(tmpdir(),'special-preview-evidence-'));}
@@ -388,6 +389,13 @@ const materialsAgentPreview=await createMaterialsAgentPreview({
  hasScope:scope=>previewPermissions.includes(scope),
  json,readJson:previewReadJson,requireCsrf:previewRequireCsrf,audit:async()=>{},
 });
+// 工厂是 async：readFile('../server.js') 后按锚点 vm 切出 /api/portal/me 与三条祝福 GET，必须 await。
+// 只读会员端，不消费 hasScope/readJson/requireCsrf/audit；未登录由切片自写 401。
+const portalMePreview=await createPortalMePreview({
+ base,rows,
+ getSession:()=>signedIn?session:null,
+ json,
+});
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');
 const previewAccountRoute=url.pathname.match(/^\/preview\/account\/([^/]+)$/);
 if(req.method==='GET'&&previewAccountRoute){
@@ -484,6 +492,7 @@ if(communityPreview&&communityPreview.owns(url.pathname)){const communityHandled
 if(morningPreview.owns(url.pathname)){const morningHandled=await morningPreview.handle(req,res,url);if(morningHandled)return;}
 if(mediaSkillsPreview.owns(url.pathname)){const mediaHandled=await mediaSkillsPreview.handle(req,res,url);if(mediaHandled)return;}
 if(materialsAgentPreview.owns(url.pathname)){const materialsAgentHandled=await materialsAgentPreview.handle(req,res,url);if(materialsAgentHandled)return;}
+if(portalMePreview.owns(url.pathname)){const portalMeHandled=await portalMePreview.handle(req,res,url);if(portalMeHandled)return;}
 if(url.pathname==='/api/public/feedback'||url.pathname.startsWith('/api/public/feedback/')||url.pathname==='/api/console/feedback'||url.pathname.startsWith('/api/console/feedback/')){
  return await feedbackRoutes(req,res,url,{
   json,readJson:ctx.readJson,getBase:async()=>base,enforceLimit:()=>{},recordAudit:async()=>{},

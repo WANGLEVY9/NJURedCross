@@ -66,13 +66,14 @@ Radix/shadcn 原语 + Motion/GSAP，公众端达到营销级美术，管理端�
       - [x] 3d 按域实现，`CONSOLE_MIGRATED_ROUTES` **29 条**入册 → commit cf2e4df0
       - [x] 3e 工作流安全修复清单逐条复核（2026-12-12 06:28，主代理只读取证，见下「3e 复核」）
 - [x] Phase 4 /me 会员中心（含 feedback 编辑态）→ commit f4532ea7
-      - [ ] 4a 记录 tab / 温暖连接 tab 的**内容级**验收：等 `portal-me-slice`
-            （`/api/portal/me`、blessings mine/delivered 目前仍 404，见下「内容级验收」）
+      - [x] 4a 记录 tab / 温暖连接 tab 的**内容级**验收：`portal-me-slice` 已落地并接线，
+            `/api/portal/me`（含 `?view=warmth`）+ blessings mine/delivered/sent 全 200 且有内容
 - [ ] Phase 5 全路由验收汇总 → 待 Owner 确认生产切换
       - [x] 5a 61 条原生路由全部被两套注册表覆盖，sweep 61 tested / 0 skipped / 61 pass
-      - [x] 5b 内容级探针 61 checks / 61 pass / 0 fail / 1 skip（唯一 skip 是 4a）
+      - [x] 5b 内容级探针 **77 checks / 77 pass / 0 fail / 0 skip**（4a 闭环后唯一 skip 转 PASS）
       - [ ] 5c 剩余覆盖洞：献血日历 happy path（时钟冻结 2026-10-04）、普通活动详情 in-place、
-            position-roster 挂载态、agent 写端点（刻意 404）、media 写路径（刻意 503）
+            position-roster 挂载态、agent 写端点（刻意 404）、media 写路径（刻意 503）。
+            轮询焦点/滚动保持已补浏览器实证（6/6，见下「3e 复核」），不再是洞。
       - [ ] 5d 向 Owner 汇总 + 逐条切换清单（commit 715fd014）；`migrated-paths.conf` 保持空表
 - [x] Phase 6 `AGENTS.md:9` 已改写为 Next.js 栈条（Owner 2026-12-11 授权覆盖）
       - [ ] 6a `docs/FRONTEND_DESIGN.md` 与 `web/NOTES.md` 随最终验收同步收尾
@@ -2722,3 +2723,64 @@ deviceScaleFactor 2，视口截图共 **28 张**存 `/private/tmp/shots-migratio
   均与 Owner 已确认设计一致。
 - mobile 统计标签换行（「可借用物资品/类」）两端**同样存在** ⇒  parity，非迁移引入的回归，
   本轮不改（Owner 红线：不做过大幅度的版面改动）。
+
+### 献血聚合保留确认（2026-12-12 06:37，只读代码审计）
+
+Goal 要求保留「献血聚合」。在迁移后的公众活动域逐处核实仍在：
+- `components/portal/events/activity-row.tsx:34` 聚合献血项目入口（`blood` on the aggregated programme entrance）。
+- `events-categories.tsx:18` 七分类含「献血车专项: 汇聚热血力量」，点击 toggle 清选逻辑保留。
+- `activity-bits.tsx:300` 献血日历日期选择 `.blood-calendar__date[aria-pressed="true"]` +
+  `.blood-signup-controls input` + `.blood-detail-submit a`；`:378` `blood-wish-row` 按 eventId 键控。
+- `special-registry.tsx` 献血登记：实际献血日期 / 献血量（按献血证数字，与原表口径一致）/
+  献血证截图必填（可遮盖身份证等敏感信息）。
+- `participation-guide.tsx:68` 图片安全边界：仅 `https://` 或 `/assets/blood-guide/<safe-name>`
+  （`[A-Za-z0-9_.-]+`），原生 public 资产不经 Next 资产管线（:44 注释）。
+⇒ 献血聚合、分类图标、URL 可寻址过滤、会话门控均在迁移面保留。献血日历 happy path
+（需 `?time=week-ended` 拨钟到 2026-10-19，且部分由 `tests/browser/blood-week-review.spec.mjs`
+覆盖）归入切片落地后的定向复跑，不在本轮单独拨钟以免干扰 fixture 单全局 session。
+
+### portal-me-slice 复核 + 接线 + 内容级闭环（2026-12-12 06:49）
+
+子代理回执：探针 133/133 PASS、共存 54/54 PASS（3 种构造顺序）。主代理逐行复核
+`scripts/preview-portal-me-fixtures.mjs`（414 行，`node --check` OK），与回执逐条对齐：
+- **工厂 async**（:284），`readFile('../server.js')` 后按锚点 vm 切出生产代码；
+  `productionSlice`（:79-84）锚点缺失即 throw `合成个人中心 fixture 缺少生产代码锚点`，不静默降级。
+- **owns() 精确四条 GET**（:395-398）：`/api/portal/me`、`/api/public/warmth/blessings/{mine,delivered,sent}`
+  （回执里「/delivered」「/sent」是缩写，实际是全路径，**不会劫持根路径**）。非 GET 祝福交回宿主 404（:409）。
+- **deps 只消费 base/rows/getSession/json**（:285）+ 可选 now；不消费 hasScope/readJson/requireCsrf/audit/getAccount。
+- **requirePortalSession 自写 401**（:300-305，code login_required），不挂死。
+- **无落盘/无出网/无真实表**：`client={...base}`（:289）、`avatarService.key:()=>null`（:307，避开真实服务写 `.write-state`）、
+  `process:{env:{}}`（:313，宿主 env 不漏进沙箱）、`reimbursementConfig:{}`；只 readFile server.js，种子只写内存 rows。
+- **合成身份全 `@example.test`**，学号 999996001/002/031 避开兄弟切片号段；accountId≠登录名，查表分支真被走到。
+- **真实碰撞已修**：项目名改 `合成博爱青春义卖集市`（:97），避开影像切片 `合成博爱青春集市`
+  （两边都按 活动ID+活动名称 合并，同名会整行被跳过）。merge-by-business-key + 每次命中 ensureSeeded（:390-403）。
+- 25 段 helper/常量切片 + 真实 lib helper 注入（readCommunityRows/readPagedRows/displayRead/assertCompleteRows/
+  parseAttachmentRefs/normalizePermissions/productionFinancePermissions/reimbursementFeatureEnabled/friendDeliveryDate）。
+
+**主代理接线**（`scripts/preview-workflow.mjs`，独占共享文件）：import（:56）；
+`const portalMePreview=await createPortalMePreview({base,rows,getSession:()=>signedIn?session:null,json});`
+（materialsAgent 之后，**必须 await**，无 env 门控——这些端点原本无条件 404，与 morning/media 同先例）；
+dispatch 在 materialsAgent 之后、`/api/` 404 兜底之前。`node --check` 两文件均 OK。
+
+**接线后宿主冒烟（3121，member 会话）**：`/api/portal/me` 200，account=合成同学·本人 / studentId 999996001，
+stats `{registrations:3,submissions:2,enrollments:2}`；`?view=warmth` 恰回 `{ok,enrollments}` 两键；
+`/mine` stats `{total:5,used:3,limit:3,pending:1,approved:2,revision:1,rejected:1,oneOnOneQuota:1}`；
+`/delivered` 2 条含 withdrawn/report 分支；`/sent` 1 条。与回执逐字一致。
+
+**内容级探针闭环**：`/private/tmp/fixture-happy-path.mjs` 把唯一 SKIP 换成真实断言
+（portal/me 200+stats+三列表非空、warmth 形状、mine/delivered/sent 200+非空、`/me?view=records`
+两端无可见错误且显示 REG-ME-PREVIEW 单号）。**HAPPY_ALL4_RC=0，77 checks / 77 pass / 0 fail / 0 skip**。
+native 与 web 的 `/me?view=records` 都显示 REG-ME-PREVIEW-03/01/02，无「个人记录无法加载」面板
+⇒ native 也认 `?view=records`（me-url.ts:8 那条「member-records 不在 native 映射」指的是锚点 id 映射，不是 view 参数）。
+探针一处缺陷已修：新变量 `sent` 与邀约段重名 → 全部加 `pm` 前缀（非产品缺陷）。
+
+**已知跨切片限制（非本切片所有，记录不冒充已修）**：community 的「参与人员」控制台使用
+`memberByRef` 只认 `synthetic-warmth-1..6`，本切片报名行在那一面会显示空 realName/studentId
+（生产参加表本就不存学号）。修它需改 community 切片，归后续；不影响 /me 会员端 happy path。
+**刻意不覆盖**：POST blessings/report/acknowledge、enrollment submit/withdraw、`/api/public/warmth/interest` GET。
+
+**接线后三门全绿**：内容级 `HAPPY_ALL4_RC=0`（77/77/0/0）；61 路由 sweep `SWEEP_ALL4_RC=0`
+（routes=61 tested=61 skipped=0 pass=61 fail=0，error-state-only=1 仍是刻意关闭的 `/console/reimbursements`，
+新增共享表行未回归任何管理端页）；root 门 `ROOT_VERIFY_ALL4_RC=0`（test:node 3861/3859 pass/0 fail/2 skipped，
+eslint --max-warnings=0 通过）。web/ 本轮零改动 ⇒ 不重跑 check:web、不 rebuild、不重启 standalone 3105
+（BUILD_ID 仍 `1eda8eec5bd7bac8be24a0cb`）。
