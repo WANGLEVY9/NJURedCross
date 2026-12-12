@@ -361,20 +361,6 @@
 .home-redesign .home-crane--0 { left: 43%; top: 35%; width: 145px; }
 .home-redesign .home-crane--0 .home-crane__note { left: 85%; top: -8px; bottom: auto; transform: rotate(2deg); }
 
-/* ---- Service links ------------------------------------------------------- */
-.home-redesign .home-service-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  margin: 0 0 24px;
-  padding: 14px 16px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--surface-raised) 44%, transparent);
-}
-.home-redesign .home-service-links [data-slot='button'] { min-height: 44px; }
-
 /* ---- Stories ------------------------------------------------------------- */
 .home-redesign .home-stories { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; margin: 0; }
 .home-redesign .home-stories > section {
@@ -581,8 +567,6 @@
   .home-redesign .home-cranes h2 { padding-left: 10px; font-size: 24px; }
   .home-redesign .home-cranes__head p { padding-left: 14px; font-size: 12px; }
   .home-redesign .home-cranes__head [data-slot='button'] { min-height: 36px; padding: 8px 10px; font-size: 12px; }
-  .home-redesign .home-service-links { margin-bottom: 16px; padding: 12px; }
-  .home-redesign .home-service-links [data-slot='button'] { flex: 1 1 30%; }
   .home-redesign .home-cranes__sky { height: 290px; margin-top: 12px; }
   .home-redesign .home-crane { width: 70px; }
   .home-redesign .home-crane--5,

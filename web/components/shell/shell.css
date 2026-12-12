@@ -152,7 +152,20 @@
 .phead__auth { flex: none; }
 .pmenu-btn { display: none; order: 1; width: 44px; height: 44px; border-radius: var(--r-full); }
 
-.pnav { display: flex; align-items: center; gap: var(--s1); }
+.pnav { position: relative; display: flex; align-items: center; gap: var(--s1); }
+.pnav__glider {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  width: 0;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform-origin: left center;
+  pointer-events: none;
+  display: none;
+}
 .pnav__icon, .pnav .pnav__utility { display: none; }
 .pnav__link {
   position: relative;
@@ -168,9 +181,15 @@
   color: var(--text-secondary);
   text-decoration: none;
   cursor: pointer;
-  transition: color var(--dur-1) var(--ease-out-expo), background-color var(--dur-1) var(--ease-out-expo);
+  transition: color var(--dur-1) var(--ease-out-expo), background-color var(--dur-1) var(--ease-out-expo), transform var(--dur-1) var(--ease-spring-soft), box-shadow var(--dur-1) var(--ease-out);
 }
-.pnav__link:hover { color: var(--text-primary); background: var(--accent-soft); }
+.pnav__link:hover {
+  color: var(--text-primary);
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.pnav__link:active { transform: translateY(0) scale(0.96); transition-duration: var(--dur-instant); }
 .pnav__link[aria-current='page'] { color: var(--accent); background: var(--accent-soft); font-weight: var(--fw-semibold); }
 .pnav__link[aria-current='page']::after {
   content: '';
@@ -189,6 +208,8 @@
 .theme-trigger__label { display: none; }
 
 @media (min-width: 1181px) {
+  .pnav__glider { display: block; }
+  .pnav__link[aria-current='page']::after { display: none; }
   .pnav__link { padding-inline: clamp(10px, 0.9vw, 16px); font-size: 14px; white-space: nowrap; }
   .pnav__link[href='/me'] { margin-left: 12px; }
   .pnav__link[href='/me']::before { content: ''; position: absolute; left: -8px; height: 20px; border-left: 1px solid var(--border); }
@@ -343,10 +364,12 @@
     text-decoration: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+    transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-spring-soft);
   }
   .mobile-dock__item .ico { width: 22px; height: 22px; }
   .mobile-dock__item[aria-current='page'] { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
-  .mobile-dock__item:active { opacity: 0.7; }
+  .mobile-dock__item[aria-current='page'] .ico { animation: dock-pop var(--dur-3) var(--ease-spring-soft); }
+  .mobile-dock__item:active { transform: scale(0.92); }
   .phead .theme-trigger { min-width: 44px; height: 44px; padding-inline: 8px; }
   .portal-flash { bottom: calc(var(--mobile-dock-h) + 12px); }
 }
@@ -482,13 +505,18 @@
 }
 
 /* ---- Motion / forced colours ---------------------------------------- */
+@keyframes dock-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.14); } 100% { transform: scale(1); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .phead, .pnav__link, .pfoot__arrow { transition: none; }
-  .pnav__link[aria-current='page']::after, .pnav[data-open='true'], .palette, .palette-scrim { animation: none; }
+  .phead, .pnav__link, .pfoot__arrow, .mobile-dock__item { transition: none; }
+  .pnav__link[aria-current='page']::after, .pnav[data-open='true'], .palette, .palette-scrim, .mobile-dock__item[aria-current='page'] .ico { animation: none; }
+  .pnav__glider { display: none; }
 }
 [data-motion='reduced'] .pnav[data-open='true'],
 [data-motion='reduced'] .palette,
-[data-motion='reduced'] .palette-scrim { animation-duration: 1ms; }
+[data-motion='reduced'] .palette-scrim,
+[data-motion='reduced'] .mobile-dock__item[aria-current='page'] .ico { animation-duration: 1ms; }
+[data-motion='reduced'] .pnav__glider { display: none; }
 @media (forced-colors: active) {
   .pnav__link[aria-current='page'], .mobile-dock__item[aria-current='page'] { outline: 1px solid Highlight; }
 }

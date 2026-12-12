@@ -2903,3 +2903,31 @@ startAt/endAt/registrationEnd/sessions）。但详情处理器 `preview-workflow
 对齐原生 `position-access.js`）。献血周生成（`PREVIEW_BLOOD_ATTENDANCE`/`generateBloodWeek`）
 前序已尝试并完全回退，属管理端献血初审预览（`?role=reviewer&time=week-ended`）而非公众排班面，
 本轮不再拨钟以免干扰单全局 session、不陷入死循环。两者向 Owner 明说为真实缺口。
+
+## 8d. 第三轮设计反馈：移除首页横带 + 导航触感升级（2026-12-12，Owner 已确认方向）
+
+Owner 评估后决定：① 首页「我要投稿/宣传广场/活动广场」横带**整条移除**（投稿仍可从宣传广场进入）；
+② 顶部导航**保留不变**，但把广场导航的交互动态与切换体验做得更有触感、去掉「塑料感」。
+
+**塑料感根因（取证）**：hover 瞬时平涂底色、active 下划线每条各自 scaleX 跳入（不在标签间滑动）、
+无按压反馈、`<main>` 路由切换完全无过渡（内容直接 pop）。
+
+**实现（纯 CSS + WAAPI，CSP 安全，不引新依赖；house style 无 motion/react）**：
+- `portal-nav.tsx`：单一共享 `.pnav__glider` 指示条，`useEffect` 测 active link 的 offsetLeft+padding，
+  WAAPI 从旧位弹簧滑到新位（`DUR.slow`/`EASE.spring`），首次 scaleX 淡入；resize 即时重定位；
+  仅桌面（≥1181）显示，移动菜单/reduced-motion 隐藏。
+- `shell.css`：glider 样式；`.pnav__link` hover 抬升 translateY(-1px)+accent 柔影、`:active` scale(0.96) 按压；
+  桌面隐藏旧 `::after`（glider 取代），移动菜单保留；mobile-dock `:active` scale(0.92)+active 图标 `dock-pop` 弹簧；
+  reduced-motion 与 `[data-motion=reduced]` 全量降级。
+- `portal-shell.tsx`：`<main>` 路由切换 opacity-only 淡入（`DUR.base`/`EASE.out`），**不用 transform**
+  （避免重锚 sticky 后代）；切换前 cancel 旧 outlet 动画。
+- `home-view.tsx`/`home.css`：删除 `nav.home-service-links` 及桌面/移动规则与失效图标导入（Plus/Megaphone/Calendar）。
+  Impact→Stories 视觉间距 60px（impact padding 提供），节奏与 banner→impact 一致。HOME_SPEC.md 为 native 契约参照，不动。
+
+**验收**：check:web（typecheck/lint/standalone build）全绿；nav-tactile 探针 **13/13**
+（横带=0、glider 对齐主页/活动/宣传、WAAPI glider+outlet 插桩实证、hover 抬升+柔影、按压 scale、
+移动 glider 隐藏+dock-pop+按压、reduced-motion 隐藏、生产 CSP=0、无意外错误）；
+门户多路由回归 **7/7**（events/outreach/community/materials/me/warmth 渲染+glider 对齐+无溢+无错误态）。
+已知环境项（非回归）：`/assets/volunteers/*` 缺失媒体 404（Owner 待上传，占位块保留未隐藏）；
+`/api/public/warmth/capabilities` 404（合成后端不提供，CONSOLE_COMMUNITY_SPEC.md:86 明载，warmRoute 预热触发）。
+新 BUILD_ID `056fb70f67944be8b5eaac35`，3105 重启、3100 用户入口已刷新。截图 `/private/tmp/shots-home/`。

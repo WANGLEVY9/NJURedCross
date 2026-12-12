@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { HomeBanner } from './home-banner';
@@ -15,8 +14,6 @@ import { LightField } from './light-field';
 import { deriveHomeModel, flattenShowcase, type ShowcaseItem, type ShowcasePayload } from './showcase';
 
 const ArrowRightIcon = shellIcon('arrowRight');
-const MegaphoneIcon = shellIcon('megaphone');
-const CalendarIcon = shellIcon('calendar');
 
 export function HomeView() {
   // The showcase service is independent of the participation statistics and
@@ -70,17 +67,6 @@ export function HomeView() {
         }
       />
       <HomeImpact />
-      <nav className="home-service-links" aria-label="常用服务入口">
-        <ButtonLink href="/submit" variant="primary" icon={Plus}>
-          我要投稿
-        </ButtonLink>
-        <ButtonLink href="/outreach" variant="secondary" icon={MegaphoneIcon}>
-          宣传广场
-        </ButtonLink>
-        <ButtonLink href="/events" variant="secondary" icon={CalendarIcon}>
-          活动广场
-        </ButtonLink>
-      </nav>
       <HomeStories photos={model.photos} stories={model.stories} />
       <HomeCranes />
     </div>

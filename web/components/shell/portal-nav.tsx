@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { SessionState } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { DUR, EASE, prefersReducedMotion } from '@/lib/motion';
 import { PORTAL_HEADER_LINKS, isNavActive } from '@/lib/navigation';
 import { shellIcon } from './icons';
 import { ShellLink } from './shell-link';
@@ -11,6 +13,8 @@ import { warmRoute } from './warm';
 const Quote = shellIcon('quote');
 const Lock = shellIcon('lock');
 const User = shellIcon('user');
+
+const DESKTOP_NAV = '(min-width: 1181px)';
 
 export function PortalNav({
   pathname,
@@ -27,9 +31,72 @@ export function PortalNav({
 }) {
   const consoleAccess = Boolean(session.user?.consoleAccess);
   const utilityHref = consoleAccess ? '/console/overview' : '/console/login';
+  const navRef = useRef<HTMLElement | null>(null);
+  const gliderRef = useRef<HTMLSpanElement | null>(null);
+  const settledRef = useRef<{ left: number; width: number } | null>(null);
+
+  // The active marker is one shared bar that springs between tabs instead of
+  // each link re-drawing its own underline, so switching reads as one motion.
+  useEffect(() => {
+    const nav = navRef.current;
+    const glider = gliderRef.current;
+    if (!nav || !glider) return;
+
+    const place = (animate: boolean) => {
+      const active =
+        window.matchMedia(DESKTOP_NAV).matches && !open
+          ? nav.querySelector<HTMLElement>("[aria-current='page']")
+          : null;
+      if (!active) {
+        glider.style.opacity = '0';
+        settledRef.current = null;
+        return;
+      }
+      const style = getComputedStyle(active);
+      const padLeft = parseFloat(style.paddingLeft) || 0;
+      const padRight = parseFloat(style.paddingRight) || 0;
+      const left = active.offsetLeft + padLeft;
+      const width = Math.max(0, active.offsetWidth - padLeft - padRight);
+      const previous = settledRef.current;
+      glider.style.left = `${left}px`;
+      glider.style.width = `${width}px`;
+      glider.style.opacity = '1';
+      settledRef.current = { left, width };
+      if (!animate || prefersReducedMotion()) return;
+      if (previous) {
+        glider.animate(
+          [
+            { left: `${previous.left}px`, width: `${previous.width}px` },
+            { left: `${left}px`, width: `${width}px` },
+          ],
+          { duration: DUR.slow, easing: EASE.spring },
+        );
+      } else {
+        glider.animate(
+          [
+            { opacity: 0, transform: 'scaleX(0.3)' },
+            { opacity: 1, transform: 'scaleX(1)' },
+          ],
+          { duration: DUR.base, easing: EASE.out },
+        );
+      }
+    };
+
+    place(true);
+    const onResize = () => place(false);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [pathname, open, consoleAccess]);
 
   return (
-    <nav className="pnav" id="portal-navigation" aria-label="主导航" data-open={open ? 'true' : undefined}>
+    <nav
+      className="pnav"
+      id="portal-navigation"
+      aria-label="主导航"
+      data-open={open ? 'true' : undefined}
+      ref={navRef}
+    >
+      <span className="pnav__glider" aria-hidden ref={gliderRef} />
       {PORTAL_HEADER_LINKS.map((item) => {
         const Icon = shellIcon(item.iconName);
         return (

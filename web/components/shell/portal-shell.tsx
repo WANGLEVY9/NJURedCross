@@ -8,6 +8,7 @@ import { Notice } from '@/components/ui/notice';
 import { Drawer } from '@/components/ui/overlay';
 import { ThemePicker } from '@/components/ui/theme-picker';
 import { getSessionState, onSessionChange, refreshSession, type SessionState } from '@/lib/api';
+import { DUR, EASE, prefersReducedMotion } from '@/lib/motion';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
 import { BrandLockup } from './brand-lockup';
 import { CommandPalette } from './command-palette';
@@ -30,6 +31,16 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const [flash, setFlash] = useState<FeedbackResult | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const outletRef = useRef<HTMLElement | null>(null);
+
+  // Route swaps otherwise pop instantly; a short opacity settle reads as a
+  // transition. Opacity only — a transform here would re-anchor sticky descendants.
+  useEffect(() => {
+    const outlet = outletRef.current;
+    if (!outlet || prefersReducedMotion()) return;
+    for (const animation of outlet.getAnimations()) animation.cancel();
+    outlet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.base, easing: EASE.out });
+  }, [pathname]);
 
   useEffect(() => {
     const off = onSessionChange(setSession);
@@ -124,7 +135,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
       <ProfileReminder />
 
-      <main className="portal__outlet" id="main" role="main">
+      <main className="portal__outlet" id="main" role="main" ref={outletRef}>
         {children}
       </main>
 
