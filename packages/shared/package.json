@@ -13,6 +13,10 @@
       "types": "./types/index.d.ts",
       "default": "./src/index.js"
     },
+    "./abort-signals": {
+      "types": "./types/abort-signals.d.ts",
+      "default": "./src/abort-signals.js"
+    },
     "./activity-stage": {
       "types": "./types/activity-stage.d.ts",
       "default": "./src/activity-stage.js"
