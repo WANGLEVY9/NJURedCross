@@ -594,3 +594,172 @@
     color: CanvasText;
   }
 }
+
+/* ==========================================================================
+   千纸鹤寄语审核 — the homepage crane queue, scoped to /console/messages.
+   Additive only: the 红会留言墙 rules above are shared with nothing else here.
+   ========================================================================== */
+
+.crane-review-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  min-width: 0;
+  padding-top: var(--s6);
+  border-top: 1px solid var(--border);
+}
+
+.crane-review__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  min-width: 0;
+}
+
+.crane-review__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.crane-review__summary {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.crane-review {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.crane-review__empty {
+  margin-top: var(--s4);
+}
+
+.crane-review__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+  padding: var(--s6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+.crane-review__item:hover {
+  border-color: var(--accent-ring);
+  transform: translateY(-2px);
+}
+
+.crane-review__item[data-status='待审核'] {
+  background: var(--bg-sunken);
+}
+
+.crane-review__item[data-status='已下架'] {
+  opacity: 0.72;
+}
+
+.crane-review__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.crane-review__mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--accent-soft);
+}
+
+.crane-review__content {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1rem, 1.2vw, 1.1875rem);
+  font-weight: var(--fw-semibold);
+  line-height: 1.85;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.crane-review__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  margin-top: auto;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+
+.crane-review__byline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.crane-review__author {
+  color: var(--text-primary);
+  font-weight: var(--fw-bold);
+  overflow-wrap: anywhere;
+}
+
+.crane-review__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.crane-review__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+}
+
+@media (max-width: 1240px) {
+  .crane-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  .crane-review__item {
+    padding: var(--s4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crane-review__item {
+    transition: none;
+  }
+
+  .crane-review__item:hover {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .crane-review__item {
+    border-color: CanvasText;
+  }
+
+  .crane-review__mark {
+    color: CanvasText;
+  }
+}

@@ -89,6 +89,71 @@ Radix/shadcn 原语 + Motion/GSAP，公众端达到营销级美术，管理端�
             supersede §11.50「唯一覆盖洞」旧判，记录 ordinary 41/41 + portal-me 77/77 +
             poll-focus 6/6 + fixture 回退修复 + 剩余耦合真实缺口 + 生产切换待 Owner、映射表空。
 
+## Phase 7 — Owner 本地体验反馈 round（2026-12-12，自主推进）
+
+Owner 实地浏览 3100 后给出四点反馈，本轮落实（不触生产、映射表仍空）：
+- [x] 7a 照片核查：`/assets/*` 永不迁移 ⇒ 迁移对照片零影响（实测每个 URL migrated3100==native3122）。
+      本地缺图=托管媒体不入 Git（volunteers/、plaza/ 均 gitignore）；已 GET 下载生产 12 张 plaza
+      原图到本地 gitignore 目录（不入库、不改 manifest），本地预览现呈现真实广场照。
+      生产新鲜 GET：plaza12/activity6/封面(微信外链) 正常；**仅 4 张志愿者照 404**（需 Owner 上传，非迁移缺陷）。
+- [x] 7b 首登提示框：去防御性用词 + footer 右对齐/checkbox 对齐（页面级，不动共享 overlay/host.tsx）。
+      根因：共享 Modal footer `flex gap-2` 无 justify-end（host.tsx:117）⇒ 按钮左挤。
+      已验收：title「注册你的平台账号」+ 一句主文案 + 一句 helper；Modal className="auth-reminder"，
+      auth.css `.auth-reminder footer{justify-content:flex-end}` + header 居中 + ≤600px 44px 触控；
+      stack-2 正文组/stack-4 checkbox 分离、左缘一致；26/26 computed+行为断言（1440/390 无溢出、
+      焦点恢复、不再提示持久、去注册→/register?next=%2Fme）；tsc/eslint clean；截图 shots-login/after-*。
+- [x] 7c 会员中心 `/me`：摆脱单列竖窄，改宽幅多列构图（保留 ?view 可寻址/panels-mounted-hidden/反馈/登出）。
+      已验收：framed hero band（身份~38% | 志愿时长~62% + caption bar）+ 桌面 280px sticky 左 rail（垂直 tablist）| 右 tabbed 内容；
+      ≥1240 面板内双列；<1024 rail 横排、<700 单列；role=tablist/tab/tabpanel + roving tabindex + Arrow/Home/End；
+      ?view 经 history.replaceState；四 panel 保持 mounted-hidden；编辑态往返验证；212 computed 断言全过（1440/768/390/320 无溢出）；
+      改 me-view/member-hero/skills-panel/warmth-slot + me.css；截图 shots-me/。
+- [x] 7d 活动管理 `/console/events`：真正重设计排版与组件（对齐页头/工具栏/过滤行/列表/主从面板），
+      不是换底层；保留会话门/只读边界/全部数据加载；列表错误若为 fixture 缺口须取证不伪造。
+      子代理撞 150 轮上限（共享 fixture 单 session 被串行登出打断）→ 主代理接管收尾。
+      切片已落：console-activity.css 恢复定高主从 flex 链（:has() 补 .wsmain→.wsview→.activity-v2）、
+      sticky 工具栏适配 web 中间层 .activity-detail、阶段轨横滚、卡片 hover/selected/数据 chip、sticky 分组头、
+      统计 tiles+RankedBars+chips；directory-filters/statistics-view 接线（CSS 无孤儿）。
+      接管补：① 核心交互缺陷——patchWorkspaceQuery 用 history.replaceState 而 useSearchParams 不刷新
+      （Next 16 实测），选中/筛选停留旧值；改 useSyncExternalStore 订阅 location（popstate+自定义事件），
+      门户 table-state 靠本地 state 不受影响（实证 /events 筛选 14→1 正常）。
+      ② serif 误用：.activity-v2 :is(strong,th,h3,h4) 改 font-ui（卡片标题/表头中性 sans），h1/h2 保留编辑 serif。
+      ③ 报名操作三按钮由整宽居中堆叠改行内工具栏 .activity-roster-actions（legacy-roster-management.tsx+CSS）。
+      ④ 移动 draft-toolbar 由隐藏横滚改 wrap（主操作不再离屏）。
+      验收：console-events-proof 23/23（主从 300px+803px、列表滚动容器、唯一 h1、选中→详情、统计入口+tiles 1/63/44+
+      bars/groups/chips+tag detail、768/390 无溢、390 list→detail+back）；roster-proof 6/6；
+      regression-smoke 8/8（workflow 选中同步/materials/calendar/volunteers/回收站/resizer 拖拽 300→361）。
+      环境级已知：4 张志愿者媒体 404（Owner 待上传）+ preview-admin 无 events 权威 403（fixture 只读边界）；
+      统计入口受 statisticsRegions 门控（super 可见，与原生一致）；CSP inline-style 违规仅 dev next-devtools（生产 0）。
+- 冻结方向：只用既有 tokens+共享原语（不改 ui/**、shell.css、console.css、components.css）；
+  页面级 CSS（auth.css/me.css/console-activity.css）+页面组件；framed 视觉语言、满宽多列、
+  简洁非防御文案、token 动效、reduced-motion；1440/768/390 无横溢、唯一 h1；root verify + check:web 绿。
+- 切片文件所有权不相交：A=login-view.tsx+auth.css；B=_me/*+me.css；C=_activity/{workspace,directory,directory-filters,detail,statistics-view,charts}+console-activity.css。
+  C 冻结：activity-bits(DefinitionList 共享 10+ 页)/calendar-board/volunteers-board/*-api/*-model/use-activity-workspace 数据契约；
+  workspace.tsx 同服 events+workflow，console-activity.css 全局须 scoped  additive；C 须回归 workflow/materials/calendar/volunteers。
+- 验证拓扑：共享 dev 3110（NEXT_DIST_DIR=.next-dev，rewrites /api→3121 /assets→3122，dev 对类型错误 resilient）；
+  三子代理并行编辑不相交文件、统一对 3110 验证；主代理最后做唯一权威 production build + root verify + cp static 重启 standalone 刷新用户 3100。
+- 集成清理项：dev 启动自动给 tsconfig.json 加了 `.next-dev/types` include（tracked 漂移）——提交前用 Edit 还原原始 include，勿一并提交。
+- 7a 复核（新鲜 GET）：生产 plaza4/activity1 全 200，volunteer-01..04.jpg 全 404；本地 3100 plaza 全 200（已补齐）；
+  navigation.ts 无 /assets 迁移路由 ⇒ 迁移媒体中性确证。4 张志愿者照需 Owner 上传 /opt/njuredcross/public/assets/volunteers/ 再 build-public-media（非迁移缺陷）。
+
+## Phase 8 — Owner 第二轮反馈（首页顺序 + 千纸鹤留言重开，2026-12-12）
+
+- [x] 8a 首页顺序：Owner 选定「志愿者行在上、千纸鹤全宽殿后」。home-view.tsx 改为
+      Banner→Impact→service-links→HomeStories(志愿者风采|红会足迹)→HomeCranes(全宽)；
+      home.css .home-cranes margin 改 24px 0 24px（mobile 16px）补 stories→cranes 间隙。
+      探针 6/6：order impact<links<stories<cranes、gap 24/16、1440/390 无横溢；截图 shots-home/。
+- [x] 8b 千纸鹤留言重开（留言→审核→可查看）：后端本已有 submit→待审核→已发布 逻辑；缺管理端审核。
+      新增 lib/community/cranes.js craneAdminRoutes（GET /api/community/cranes 全状态列表；
+      PATCH /:id 仅允许 已发布|已下架，CRANE_REVIEW_STATES 白名单，不改内容/署名，审计 cranes.review）；
+      server.js + fixture 接 community 门禁+CSRF；fixture 增合成待审核种子、PATCH 仅限合成表。
+      管理端 /console/messages（红会留言墙）追加「千纸鹤寄语审核」段（Segmented 待审核/已发布/已下架/全部、
+      通过/下架 confirmAction、ready:false Notice），既有留言墙功能不变；console-support.css scoped 追加。
+      tests/home-cranes.test.mjs 9/9；串行 E2E：member 提交→待审核→admin 通过→匿名首页可见；下架→移除；
+      无效 400/未知 404/无 CSRF 403。生产「停用」根因=无审核面致永远待审核 + NJUTable 表未配置(503)；
+      provisioning=scripts/apply-crane-schema.mjs（独立部署步，未触生产）。截图 shots-crane/。
+- [x] 8c 活动管理重设计（=7d）主代理接管完成并验收（见 7d）。
+- 集成进行中：还原 tsconfig.json dev 漂移 → root verify + 权威 build + cp static 重启 standalone + 刷新 3100 + 提交推送迁移分支。
+
 ## 已验证（Phase 0d，1440 / 768 / 390 / 320 四档）
 
 - 唯一 h1、四档均无横向溢出（scrollWidth == clientWidth）

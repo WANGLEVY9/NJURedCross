@@ -1976,6 +1976,151 @@
   }
 }
 
+/* ==== Events workspace shell — restored native fixed-height master/detail ====
+   The partial port dropped every display/flex/height declaration of
+   activity-workspace.css:13 (.activity-v2, -workspace, -directory, -list,
+   -detail, -heading, -filters), so the two panes stacked as full-width blocks
+   and the filter rows collapsed. Native `height:100%` cannot resolve here
+   because .wsview is auto-height; instead the shell chain is completed with
+   :has() (the same technique console.css already uses for the topbar kbd hint)
+   so .wsmain's definite grid-row height flows down to the page without
+   hard-coded viewport math — mobile dock/safe-area changes are absorbed.
+   This block sits BEFORE the <=960 port so the ported mobile-view rules keep
+   winning at equal specificity. */
+.wsmain:has(> .wsview > .activity-v2) {
+  display: flex;
+  flex-direction: column;
+}
+.wsmain:has(> .wsview > .activity-v2) > .wsview {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.console .activity-v2.wspad {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+/* PageHead renders a bare <header>; native targeted .pagehead. */
+.activity-v2 > header {
+  flex-shrink: 0;
+}
+.activity-v2 > .activity-v2-message {
+  flex-shrink: 0;
+}
+.activity-v2-workspace {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.activity-v2-directory {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.activity-v2-directory-head,
+.activity-v2-directory-section {
+  flex-shrink: 0;
+}
+.activity-v2-directory-results {
+  flex-direction: column;
+}
+.activity-v2-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.activity-v2-filters {
+  display: grid;
+}
+.activity-v2-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.activity-v2-heading {
+  display: flex;
+  flex-shrink: 0;
+}
+.activity-v2-heading ol {
+  display: flex;
+  margin: 0;
+  list-style: none;
+}
+/* web emits an extra .activity-detail layer between the pane and the branch
+   workspace (see the legacy-workspace note near the end of this file). */
+.activity-v2-detail > .activity-detail {
+  flex: 1;
+  min-height: 0;
+}
+.activity-v2-detail > .activity-detail > .activity-draft-workspace {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* With the fixed-height chain restored, the native legacy clamp
+   (activity-workspace.css:192-193) applies again: the toolbar stays put and
+   .activity-legacy-content is the scroll container, so sticky batch actions
+   reference it exactly as native. */
+.activity-v2-detail > .activity-detail > .activity-legacy-workspace {
+  flex: 1;
+  overflow: hidden;
+}
+.activity-v2 .activity-legacy-workspace > .activity-legacy-content {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.activity-v2-detail > [data-slot='empty-state'],
+.activity-v2-directory-results > [data-slot='error-state'],
+.activity-v2-list > [data-slot='empty-state'] {
+  margin: auto;
+}
+
+@media (min-width: 961px) {
+  /* .console .activity-detail drops overflow at <=1100 for the old stacked
+     layout; the restored pane keeps its own scroll between 961 and 1100. */
+  .activity-v2 .activity-v2-detail > .activity-detail {
+    overflow: auto;
+  }
+}
+
+@media (max-width: 960px) {
+  /* Mobile detail: the pane itself scrolls, so every inner clamp is released
+     (native :276-277) and the page head yields its space to the pane heading.
+     High specificity keeps these winning over the later >=801 rules. */
+  .activity-v2[data-mobile-view='detail'] > header {
+    display: none;
+  }
+  .activity-v2[data-mobile-view='detail'] .activity-v2-detail > .activity-detail {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .activity-v2[data-mobile-view='detail'] .activity-detail > :is(.activity-draft-workspace, .activity-registration-workspace, .activity-approval-workspace, .activity-legacy-workspace) {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .activity-v2[data-mobile-view='detail'] .activity-detail :is(.activity-draft-workspace__form, .activity-registration-content, .activity-approval-content, .activity-legacy-content) {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+}
+
 @media(max-width:960px) {
   .console .activity-v2.wspad {
     padding: 12px 10px 8px;
@@ -2515,9 +2660,14 @@
   font-family: inherit;
   letter-spacing: inherit;
 }
-.activity-v2 :is(h1, h2, h3, h4, strong, th) {
+.activity-v2 :is(h1, h2) {
   font-family: var(--font-heading);
   letter-spacing: var(--tracking-heading);
+}
+/* 目录卡片标题、表头与强调数字是数据读法，不是编辑标题：保持控制台中性 sans。 */
+.activity-v2 :is(h3, h4, strong, th) {
+  font-family: var(--font-ui);
+  letter-spacing: var(--tracking-body);
 }
 .activity-v2 :is(h1, h2, h3, h4) {
   text-wrap: balance;
@@ -2868,18 +3018,25 @@
   font-weight: var(--fw-semibold);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stage-ink) 28%, transparent);
 }
-.activity-v2-detail>.activity-draft-workspace>.activity-draft-toolbar,
-.activity-v2-detail>.activity-registration-workspace>.activity-draft-toolbar,
-.activity-v2-detail>.activity-approval-workspace>.activity-draft-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  align-items: center;
-  gap: var(--s2);
-  padding: var(--s2) var(--s4);
-  border-bottom: 1px solid var(--workspace-line);
-  background: var(--surface);
-  min-height: 56px;
+/* web DOM inserts .activity-detail between the pane and the branch workspace,
+   so the native direct-child selectors are adapted with that one layer.
+   Desktop only: the <=960 port deliberately keeps these toolbars static in
+   the pane scroll, and must not be out-specified here. */
+@media (min-width: 961px) {
+  .activity-v2-detail .activity-detail>.activity-draft-workspace>.activity-draft-toolbar,
+  .activity-v2-detail .activity-detail>.activity-registration-workspace>.activity-draft-toolbar,
+  .activity-v2-detail .activity-detail>.activity-approval-workspace>.activity-draft-toolbar,
+  .activity-v2-detail .activity-detail>.activity-legacy-workspace>.activity-draft-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2) var(--s4);
+    border-bottom: 1px solid var(--workspace-line);
+    background: var(--surface);
+    min-height: 56px;
+  }
 }
 .activity-v2 .activity-draft-toolbar>[role=status],
 .activity-v2 .activity-draft-toolbar>.t-caption {
@@ -3181,11 +3338,10 @@
   .activity-v2 .activity-draft-toolbar {
     position: static;
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: var(--s2);
-    overflow-x: auto;
+    overflow-x: visible;
     padding: var(--s2) var(--s3);
-    scrollbar-width: none;
     overscroll-behavior-x: contain;
   }
   .activity-v2 .activity-draft-toolbar::-webkit-scrollbar {
@@ -5400,6 +5556,16 @@
 .activity-roster [hidden] {
   display: none !important;
 }
+/* 导出/批量请假/成功邮件是并列操作，不是纵向表单：行内工具栏，左对齐自然宽。 */
+.activity-roster-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.activity-roster-actions > [data-slot='button'] {
+  flex: 0 0 auto;
+}
 .activity-roster-summary {
   display: flex;
   flex-wrap: wrap;
@@ -5888,11 +6054,11 @@
    `input[type=checkbox]` 在 web 无发射者，对应规则不移植。
    ========================================================================== */
 
-/* 原生 :192-193 用 flex:1 + overflow 把旧版工作区钳在定高详情 pane 内。web 的
-   .activity-v2-detail 是 display:block、高度由内容决定，唯一滚动容器是 .wsmain，
-   钳制依赖的定高 flex 链不存在；强加 overflow:hidden 只会新增一个裁剪上下文并
-   改变 .activity-batch-actions 的 sticky 参照。原生 ≤960 的 :276-277 本来也把
-   钳制解除（flex:0 0 auto; overflow:visible），所以这里只移植列向 flex 与内边距。
+/* 原生 :192-193 用 flex:1 + overflow 把旧版工作区钳在定高详情 pane 内。
+   「Events workspace shell」一节已恢复定高 flex 链（.activity-v2-detail →
+   .activity-detail → 分支工作区），钳制规则随之在该节按 web 的中间层
+   .activity-detail 适配移植；≤960 的移动视图在同节解除钳制（原生 :276-277）。
+   这里保留列向 flex 与内边距作为基础层。
    原生选择器写作 .activity-v2-detail>，web 中间多一层 .activity-detail。 */
 .activity-detail > .activity-legacy-workspace {
   display: flex;
@@ -6346,5 +6512,258 @@ button.blood-week-calendar__row.is-archived.is-selected {
   }
   .activity-info-status {
     align-self: flex-start;
+  }
+}
+
+/* ==========================================================================
+   Events workspace visual polish — authored for the React redesign.
+   Scoped to .activity-v2 / .ac-stat (exclusive emitters: workspace.tsx,
+   directory*.tsx, detail.tsx, statistics-view.tsx). Shared bases (.rank,
+   .donut, .dl, .wsregion, .wscols, .chain) are NOT touched. Geometry that the
+   <=960 port already owns stays inside the desktop media query so the mobile
+   contract keeps winning; only color/elevation/type are shared.
+   ========================================================================== */
+
+/* Page header: title and toolbar share one centered baseline. */
+.activity-v2 > header > div {
+  align-items: center;
+}
+
+/* Stage filter: natural-width segmented control in a scrollable rail, so all
+   eight stages stay readable at the 300px directory width instead of being
+   crammed into equal 37px columns. */
+.activity-v2-stage-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  padding-bottom: 2px;
+}
+.activity-v2-stage-scroll [data-slot='segmented'] {
+  width: max-content;
+  min-width: 100%;
+}
+.activity-v2-stage-filter {
+  gap: var(--s1);
+}
+
+/* Directory cards: quiet resting elevation, category-tinted hover, accent
+   ring when selected. Geometry stays with the existing density layers. */
+.activity-v2 .activity-v2-card {
+  border-color: color-mix(in srgb, var(--category-label-ink, var(--workspace-line)) 12%, transparent);
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.activity-v2 .activity-v2-card:hover {
+  border-color: color-mix(in srgb, var(--category-label-ink, var(--accent)) 38%, transparent);
+  box-shadow: var(--e1);
+}
+.activity-v2 .activity-v2-card:is([aria-pressed='true'], [aria-current='true']) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent), var(--e2);
+}
+.activity-v2 .activity-v2-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Date / session-count read as compact data chips, numeric sans, tabular. */
+.activity-v2 .activity-v2-card__date,
+.activity-v2 .activity-v2-card__count {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--s2);
+  border: 1px solid color-mix(in srgb, var(--category-label-ink, var(--workspace-line)) 18%, transparent);
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  color: var(--text-secondary);
+  font-family: var(--font-data);
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.activity-v2 .activity-v2-card__date {
+  justify-self: end;
+}
+
+@media (min-width: 961px) {
+  /* The back affordance belongs to the collapsed mobile view only; desktop
+     keeps the directory beside the detail pane (native desktop DOM parity). */
+  .activity-v2-heading > .activity-v2-back {
+    display: none;
+  }
+  /* Compact console controls: 36px fields instead of the 40px portal default. */
+  .activity-v2 .activity-v2-directory .field input,
+  .activity-v2 .activity-v2-directory .select-menu__trigger {
+    height: var(--control-h);
+    min-height: 0;
+  }
+  .activity-v2 .activity-v2-directory-section {
+    gap: var(--s2);
+    padding-bottom: var(--s3);
+  }
+  .activity-v2 .activity-v2-filters {
+    gap: var(--s2);
+  }
+  /* Group heads stay visible while their cards scroll past. */
+  .activity-v2 .activity-v2-group__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: var(--s2);
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--workspace-soft) 65%, var(--surface));
+  }
+  .activity-v2 .activity-v2-card {
+    padding: var(--s3);
+  }
+}
+
+@media (max-width: 960px) {
+  .activity-v2-stage-scroll [data-slot='segmented'] button {
+    min-height: 44px;
+  }
+}
+
+/* ---- Category statistics (.ac-stat is exclusive to statistics-view.tsx) ---- */
+.ac-stat__totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--s3);
+  margin: 0;
+}
+.ac-stat__metric {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--e1);
+}
+.ac-stat__metric dt {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.ac-stat__metric dd {
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+.ac-stat__overview {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--e1);
+}
+.ac-stat__overview h3 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.ac-stat__group {
+  box-shadow: var(--e1);
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+.ac-stat__group:hover {
+  border-color: var(--border-strong);
+}
+.ac-stat__group[open] {
+  box-shadow: var(--e2);
+}
+.ac-stat__summary {
+  border-radius: calc(var(--r-md) - 1px);
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.ac-stat__summary:hover {
+  background: var(--surface-muted);
+}
+.ac-stat__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ac-stat__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-left: auto;
+}
+.ac-stat__chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px var(--s2);
+  border-radius: var(--r-full);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+.ac-stat__chip b {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.ac-stat__items [data-slot='button'] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  height: auto;
+  min-height: 0;
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  text-align: left;
+  white-space: normal;
+}
+.ac-stat__item-name {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  color: var(--text-primary);
+}
+.ac-stat__item-metrics {
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.ac-stat__detail {
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--e1);
+}
+.ac-stat__detail h3 {
+  margin: 0;
+}
+
+/* ---- Motion / forced-colors parity for the new surfaces ---- */
+@media (prefers-reduced-motion: reduce) {
+  .activity-v2 .activity-v2-card,
+  .activity-v2 [data-slot='segmented-thumb'],
+  .ac-stat__group,
+  .ac-stat__summary {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .activity-v2 .activity-v2-card:is([aria-pressed='true'], [aria-current='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .activity-v2 .activity-v2-badge,
+  .activity-v2 .activity-v2-card__date,
+  .activity-v2 .activity-v2-card__count,
+  .ac-stat__chip {
+    border: 1px solid CanvasText;
   }
 }

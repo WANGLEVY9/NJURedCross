@@ -238,7 +238,7 @@
 .home-redesign .home-cranes {
   position: relative;
   isolation: isolate;
-  margin: 0 0 24px;
+  margin: 24px 0 24px;
   border: 1px solid var(--border-soft);
   border-radius: var(--r-xl);
   overflow: hidden;
@@ -576,7 +576,7 @@
   .home-redesign .home-impact { padding: 22px 0; }
   .home-redesign .home-impact__item { padding: 0 6px; }
   .home-redesign .home-impact__item span { font-size: 11px; }
-  .home-redesign .home-cranes { margin: 0 0 16px; border-radius: 15px; }
+  .home-redesign .home-cranes { margin: 16px 0 16px; border-radius: 15px; }
   .home-redesign .home-cranes__head { padding: 22px 16px 0; gap: 8px; }
   .home-redesign .home-cranes h2 { padding-left: 10px; font-size: 24px; }
   .home-redesign .home-cranes__head p { padding-left: 14px; font-size: 12px; }

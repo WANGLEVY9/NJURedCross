@@ -131,54 +131,65 @@ export function WarmthSlot({ birthday, extras, enrollments, push, reload, scroll
 
   if (!birthday) {
     return (
-      <div className="stack-5">
-        <EnrollmentsPanel rows={enrollments} legacy push={push} reload={reload} scrollToSection={scrollToSection} />
-        <FavoritesPanel rows={favorites} push={push} reload={reload} />
+      <div className="member-warmth-cols">
+        <div className="stack-5 member-warmth__main">
+          <EnrollmentsPanel rows={enrollments} legacy push={push} reload={reload} scrollToSection={scrollToSection} />
+        </div>
+        <div className="stack-5 member-warmth__side">
+          <FavoritesPanel rows={favorites} push={push} reload={reload} />
+        </div>
       </div>
     );
   }
 
+  /* Desktop: the correspondence column (card entry, invitations, enrollments)
+     beside the keepsake column (wishlist + both blessing ledgers); me.css
+     .member-warmth-cols stacks them below 1240px. Every section stays mounted. */
   return (
-    <div className="stack-5">
-      <Panel className="morning-member-entry">
-        <div className="stack-4">
-          <div>
-            <h3 className="t-h3">早安晚安 · 我的同行名片</h3>
-            <p className="t-caption">编辑资料后提交管理员审核；审核通过前广场继续展示原名片。</p>
+    <div className="member-warmth-cols">
+      <div className="stack-5 member-warmth__main">
+        <Panel className="morning-member-entry">
+          <div className="stack-4">
+            <div>
+              <h3 className="t-h3">早安晚安 · 我的同行名片</h3>
+              <p className="t-caption">编辑资料后提交管理员审核；审核通过前广场继续展示原名片。</p>
+            </div>
+            <div className="row-3 row-wrap">
+              <Button variant="secondary" onClick={() => setSignupOpen(true)}>编辑同行名片</Button>
+              <ButtonLink variant="ghost" href="/morning/plaza">浏览同行广场</ButtonLink>
+            </div>
           </div>
-          <div className="row-3 row-wrap">
-            <Button variant="secondary" onClick={() => setSignupOpen(true)}>编辑同行名片</Button>
-            <ButtonLink variant="ghost" href="/morning/plaza">浏览同行广场</ButtonLink>
-          </div>
-        </div>
-      </Panel>
-      <MorningSignupDrawer
-        open={signupOpen}
-        startEdit
-        onOpenChange={setSignupOpen}
-        onDone={() => void reload()}
-      />
-      <Invitations
-        invitations={extras?.invitations ?? {}}
-        error={extras?.invitationsError ?? null}
-        push={push}
-        reload={reload}
-      />
-      <FavoritesPanel rows={favorites} id="morning-favorites" push={push} reload={reload} scrollToSection={scrollToSection} />
-      <WrittenBlessingsPanel
-        blessings={extras?.blessings ?? []}
-        joined={enrollments.some((item) => item.program === 'birthday' && item.status === '已确认')}
-        onChanged={() => void reload()}
-        feedback={push}
-        route={route}
-      />
-      <ReceivedBlessingsPanel
-        delivered={extras?.delivered ?? []}
-        onChanged={() => void reload()}
-        feedback={push}
-        route={route}
-      />
-      <EnrollmentsPanel rows={enrollments} push={push} reload={reload} scrollToSection={scrollToSection} />
+        </Panel>
+        <MorningSignupDrawer
+          open={signupOpen}
+          startEdit
+          onOpenChange={setSignupOpen}
+          onDone={() => void reload()}
+        />
+        <Invitations
+          invitations={extras?.invitations ?? {}}
+          error={extras?.invitationsError ?? null}
+          push={push}
+          reload={reload}
+        />
+        <EnrollmentsPanel rows={enrollments} push={push} reload={reload} scrollToSection={scrollToSection} />
+      </div>
+      <div className="stack-5 member-warmth__side">
+        <FavoritesPanel rows={favorites} id="morning-favorites" push={push} reload={reload} scrollToSection={scrollToSection} />
+        <WrittenBlessingsPanel
+          blessings={extras?.blessings ?? []}
+          joined={enrollments.some((item) => item.program === 'birthday' && item.status === '已确认')}
+          onChanged={() => void reload()}
+          feedback={push}
+          route={route}
+        />
+        <ReceivedBlessingsPanel
+          delivered={extras?.delivered ?? []}
+          onChanged={() => void reload()}
+          feedback={push}
+          route={route}
+        />
+      </div>
     </div>
   );
 }

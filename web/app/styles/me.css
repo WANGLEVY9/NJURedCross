@@ -2,6 +2,12 @@
    会员中心 (/me) — port of the member-centre stratum of
    public/styles/portal-discovery.css.
 
+   2026-12 layout upgrade: the provenance below still governs the instrument,
+   form and record internals, but the page composition is new — a framed band
+   (`.member-band`, plaza framed-hero language) over a two-column workspace
+   (sticky rail tablist + mounted-hidden tabpanels), with two-column panel
+   internals at >=1240px. See the section comments for the new geometry.
+
    Provenance and cascade
    ----------------------
    Native loads 30 sheets in the order given by public/index.html:21-49;
@@ -48,20 +54,24 @@
    ========================================================================== */
 
 /* ---- page frame ----------------------------------------------------------
-   Native root is `div.view.plaza-page.member-page > div.plaza-frame`
-   (me-birthday.js:333-412). The web root is `div.view.member-page.shell-container`
-   (me-view.tsx) — there is no `.plaza-frame`, so the frame's own grid and
-   padding land on the root. `.plaza-page` has no native rules (marker) and
-   `.shell-container` (shell.css:21) already owns width / max-width /
-   margin-inline / padding-inline. atmosphere.css:6 →
-   `.portal:has(.member-page){background:var(--canvas-workspace)}` is already
-   ported at shell.css:48, so the root paints no background of its own. */
+   2026-12 layout upgrade (Owner review: "还是竖直狭窄的排版"). The page is no
+   longer one narrow vertical stack: `.member-band` carries the framed hero
+   language of plaza.css `.events-hero--framed` (12px frame, copy column +
+   instrument column, hairline caption bar across the foot), and
+   `.member-workspace` is a desktop two-column grid — a sticky rail tablist on
+   the left, the mounted-hidden tabpanels on the right. Record / skill / warmth
+   panels split into two columns of their own at >=1240px.
+
+   The root is `div.view.member-page.shell-container` (me-view.tsx);
+   `.shell-container` (shell.css:21) owns width / max-width / margin-inline /
+   padding-inline, so every band below aligns to the same reading edges.
+   atmosphere.css:6 → `.portal:has(.member-page){background:var(--canvas-workspace)}`
+   is already ported at shell.css:48, so the root paints no background. */
 .member-page {
   display: grid;
   align-content: start;
   min-width: 0;
-  /* portal-discovery.css:559 `.member-page .plaza-frame{gap:24px}` */
-  gap: var(--s6);
+  gap: var(--s8);
   /* :131 `.portal .plaza-frame{padding:32px var(--s8) 72px}` — inline gutter
      belongs to .shell-container (40px desktop / 16px <=768). */
   padding-block: var(--s8) calc(var(--s16) + var(--s2)); /* 32px / 72px */
@@ -75,7 +85,20 @@
   to { opacity: 1; transform: none; }
 }
 
-/* ---- toolbar / workspace / tab panels / session actions ------------------ */
+/* ---- framed band ---------------------------------------------------------
+   One frame around the hero and the caption bar, the same composition as the
+   plazas' framed hero: rounded frame, two columns inside, caption bar at the
+   foot. The hero itself is borderless inside it (see .mc-hero below). */
+.member-page .member-band {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--hero-radius); /* 12px — the plaza frame radius */
+  background: var(--surface-raised);
+  box-shadow: var(--e2);
+}
+
+/* ---- toolbar (caption bar) / workspace / tab panels / session actions ---- */
 
 /* portal-discovery.css:205 */
 .member-page .member-toolbar,
@@ -97,19 +120,29 @@
   padding-top: var(--s5);
 }
 
-/* :580 */
-.member-page .member-toolbar { padding: 0 calc(var(--s1) / 2); } /* 0 2px */
+/* The caption bar closes the framed band: hairline on top, quiet surface,
+   account-service links on the right — the plaza caption-bar composition. */
+.member-page .member-toolbar {
+  padding: var(--s3) var(--s6);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
 
-/* :208 `gap:24px` → :581 `.member-page .member-workspace{gap:18px}` */
+/* :208 → the workspace is the two-column composition: rail + content. */
 .member-page .member-workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   min-width: 0;
-  gap: calc(var(--s4) + var(--s1) / 2); /* 18px */
+  gap: var(--s6);
 }
+
+.member-page .member-content { min-width: 0; }
 
 /* :211-212. Tailwind preflight already hides [hidden] with !important inside
    @layer base; re-emitting native's rule keeps the parity explicit and makes
-   the panel independent of the utility layer. */
+   the panel independent of the utility layer. Panels stay MOUNTED: only this
+   rule hides them, so unsaved form state survives a tab switch. */
 .member-page .member-view {
   min-width: 0;
   outline-offset: var(--s1);
@@ -130,74 +163,166 @@
 /* portal.css:637 — the only native rule for this class. 100px = 96 + 4. */
 .member-page .member-anchor { scroll-margin-top: calc(var(--s24) + var(--s1)); }
 
-/* ---- member tabs ---------------------------------------------------------
-   Native `.filter-segments.member-tabs` (member-workspace.js:1-140) with a
-   `.filter-segments__indicator`. The web port uses the frozen Segmented
-   (components/ui/segmented.tsx) with layout="equal" + role="tablist", so the
-   track is `.member-tabs` itself and the thumb/button are reached through
-   their data-slots, exactly as events.css:359-401 does for .discovery-filters.
-   Base: portal-discovery.css:17-22. Override: :582-583. */
+/* ---- rail tablist ---------------------------------------------------------
+   Replaces the Segmented track with the workspace rail. Same tablist contract
+   (role=tab, aria-selected, aria-controls, roving tabindex, Arrow/Home/End in
+   me-view.tsx) and the same `?view=` write-back through patchQuery. Vertical
+   list on desktop; a horizontal four-up strip below 1024px. */
+.member-page .member-rail {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.member-page .member-rail__label,
+.member-page .member-rail__note {
+  margin: 0;
+  padding-inline: var(--s1);
+}
+
 .member-page .member-tabs {
   display: grid;
-  /* :582 `max-width:none; width:max-content; max-width:100%` — last wins. */
-  width: max-content;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s1);
+  width: 100%;
   max-width: 100%;
-  padding: var(--s1); /* 5px → 4px */
+  padding: var(--s1);
   border: 1px solid var(--border);
   border-radius: var(--r-lg); /* 13px */
-  background: var(--bg-sunken); /* #edf1f3 */
-}
-
-/* :18 indicator — inset 4px both sides, so the divisor is the padding box
-   minus 8px. The primitive positions the thumb with the `translate` property
-   (translate-x-[calc(var(--choice)*100%)]), which its own
-   `transition-[transform,width]` does not animate; naming `translate` here
-   restores native's 220ms slide without touching the primitive. */
-.member-page .member-tabs [data-slot='segmented-thumb'] {
-  inset: var(--s1) auto var(--s1) var(--s1);
-  width: calc((100% - var(--s2)) / var(--choices, 4));
-  border-radius: var(--r-md); /* 8px → 9px */
   background: var(--surface-raised);
-  box-shadow: var(--e1); /* 0 1px 4px rgb(0 0 0 / .09) */
-  transition:
-    translate var(--dur-2) var(--ease-out),
-    width var(--dur-2) var(--ease-out);
+  box-shadow: var(--e1);
 }
 
-/* :19 `font-size:14px` + :583 `min-height:40px; padding-inline:24px` */
-.member-page .member-tabs button {
-  height: auto;
-  min-height: var(--s10);
-  padding-inline: var(--s6);
-  font-size: var(--fs-secondary); /* 14px → 13-15px */
+.member-page .member-tab {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
   color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 
-/* :210 — tablist uses aria-selected, not aria-checked. 650 → --fw-bold (680). */
-.member-page .member-tabs button[aria-selected='true'] {
+.member-page .member-tab__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.member-page .member-tab__icon .ico { width: 16px; height: 16px; }
+
+.member-page .member-tab__text {
+  display: grid;
+  gap: calc(var(--s1) / 2);
+  min-width: 0;
+}
+.member-page .member-tab__text b {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+}
+.member-page .member-tab__text small {
+  font-size: var(--fs-label);
+  line-height: var(--lh-snug);
+  color: var(--text-muted);
+}
+
+.member-page .member-tab[aria-selected='true'] {
+  background: var(--accent-soft);
   color: var(--text-primary);
-  font-weight: var(--fw-bold);
+}
+/* The active mark: a crimson bar on the reading edge, like the pf-section
+   title bar, so the selected tab reads without relying on colour alone. */
+.member-page .member-tab[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--s2);
+  bottom: var(--s2);
+  width: 3px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+}
+.member-page .member-tab[aria-selected='true'] .member-tab__icon {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-raised));
+  color: var(--accent);
+}
+.member-page .member-tab[aria-selected='true'] .member-tab__text b { font-weight: var(--fw-bold); }
+
+.member-page .member-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* :30 */
-  .member-page .member-tabs button:hover { color: var(--text-primary); }
+  .member-page .member-tab:hover { background: var(--bg-sunken); color: var(--text-primary); }
+  .member-page .member-tab[aria-selected='true']:hover { background: var(--accent-soft); }
+}
+
+/* ---- panel-internal columns ----------------------------------------------
+   Each tabpanel uses the content width as a composition, not a single stack:
+   records = hours instrument beside the registration/submission ledger;
+   skills = submission form beside the reviewed-skill ledger; warmth =
+   correspondence column beside the keepsake column. All collapse to one
+   column below 1240px (and the workspace itself below 1024px). */
+.member-page .member-records-cols,
+.member-page .member-skills-cols,
+.member-page .member-warmth-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
+  gap: var(--s5);
+}
+.member-page .member-records-side { min-width: 0; }
+
+/* The software picker reads as a two-column checklist instead of 13 rows. */
+.member-page .me-skill-sw {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s4);
+}
+
+/* Reviewed skills get a hairline card each so the ledger column reads as a
+   stack of records rather than loose paragraphs. */
+.member-page .member-skills__item {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
 }
 
 /* ---- hero ----------------------------------------------------------------
-   :298 base → :493 redesign → :560 `.member-page` override. `display:block`
-   from :493 is never overridden, so the hero is NOT the two-column grid that
-   :298 declares; the grid tracks there are inert and are not ported. */
+   The framed band's two columns: identity copy (~38%) beside the hours
+   instrument (~62%), the same proportion as plaza.css `.events-hero--framed`.
+   The frame, radius and elevation live on `.member-band`; the hero itself is
+   borderless and flush so the caption bar can close the frame. */
 .member-page .mc-hero {
   position: relative; /* :298, never overridden */
-  display: block; /* :493 */
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 62%);
+  align-items: stretch;
+  min-width: 0;
   overflow: hidden; /* :298 + :560 */
-  padding: var(--s8); /* :560 32px */
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl); /* :560 20px */
-  background: var(--surface-raised); /* :560 --member-surface; the :493 gradient is overridden */
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--text-primary);
-  box-shadow: var(--e3); /* :560 `0 12px 36px rgb(31 48 64 / 7%)` */
+  box-shadow: none;
 }
 
 /* :301 geometry → :561 size/position/tint */
@@ -212,22 +337,24 @@
   pointer-events: none;
 }
 
-/* :500 */
-.member-page .mc-hero__top {
+/* Copy column: identity centred vertically, actions at the foot. */
+.member-page .mc-hero__copy {
   position: relative;
   z-index: var(--z-base);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: calc(var(--s4) + var(--s1) / 2); /* 18px */
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s6);
+  min-width: 0;
+  padding: var(--s8);
+  background: var(--surface-raised);
 }
 
-/* :309 → :509. The @700 rule at :369 is dead: :509 is later in the same sheet
-   at equal specificity, so align-items/gap stay centred / 14px at every width. */
+/* :309 → :509. The identity reads top-aligned in the copy column so the
+   eyebrow / name / chips stack keeps its editorial baseline. */
 .member-page .mc-hero__identity {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: calc(var(--s3) + var(--s1) / 2); /* 14px */
   margin: 0;
   min-width: 0;
@@ -263,13 +390,17 @@
   color: var(--accent);
 }
 
-/* :314 → :513 → :564 */
+/* :314 → :513 → :564. The greeting takes the editorial serif voice of the
+   plazas' framed hero instead of the old flat sans line. */
 .member-page .mc-hero__name {
   display: block;
-  font-size: var(--fs-h2); /* 24px */
+  font-family: var(--font-role-editorial);
+  font-size: var(--fs-h2);
   font-weight: var(--fw-bold); /* 680 */
+  line-height: var(--lh-snug);
   letter-spacing: -0.01em;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 /* :315 → :514 */
@@ -310,16 +441,23 @@
 
 /* ---- hours dashboard -----------------------------------------------------
    :382 instrument → :518 → :566 `.member-page` override (flat soft band, no
-   glass, no conic ring). `position/z-index/width:auto` survive from :518. */
+   glass, no conic ring). In the framed band the instrument IS the second
+   column: flush soft panel with a hairline against the copy column, centred
+   vertically so the three cards sit on the copy column's optical centre. */
 .member-page .mc-dashboard {
   position: relative;
   z-index: var(--z-base);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   width: auto;
   max-width: none;
-  margin-top: calc(var(--s6) + var(--s1)); /* :566 28px */
-  padding: calc(var(--s5) + var(--s1) / 2) var(--s6) calc(var(--s4) + var(--s1) / 2); /* 22px 24px 18px */
+  min-width: 0;
+  margin-top: 0;
+  padding: var(--s6);
   border: 0;
-  border-radius: var(--r-lg); /* 14px → 13px */
+  border-left: 1px solid var(--border);
+  border-radius: 0;
   background: var(--bg-sunken); /* --member-soft */
   box-shadow: none;
   backdrop-filter: none;
@@ -673,11 +811,13 @@
   gap: var(--s3);
 }
 
-/* :352 */
+/* :352 — in the records composition the quick entries sit in the narrower
+   hours column, so they read as a single-column list of row links (icon +
+   title + note) rather than three cramped tiles. */
 .member-page .mc-quick {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s2);
 }
 
 /* :353 — ShellLink renders a plain <a> or a next/link <a>; neither carries a
@@ -973,18 +1113,20 @@
 }
 
 /* ---- responsive ----------------------------------------------------------
-   Ported at the breakpoints native actually uses for THESE classes, which are
-   not portal.css's 1180 / 860 / 600: portal-discovery.css uses 900 / 860 / 760 /
-   700 / 480, admin.css uses 1240 and portal.css uses 960. Each override is
-   re-emitted at the page-scoped specificity so it beats the base rule above it
-   (a (0,1,0) native media rule would lose to a (0,2,0) page base rule).
+   The upgrade adds two desktop compositions and keeps native's collapse
+   points for the instrument / form internals (portal-discovery.css uses
+   900 / 860 / 760 / 700 / 480, portal.css 960):
+     >=1024  workspace = sticky rail (280px) + content; hero = copy + instrument
+     >=1240  records / skills / warmth panels split into two columns
+     <=1023  workspace and hero collapse to one column; rail = horizontal strip
+     <=700   instrument cards, form grids and preference band go single column
+   Each override is re-emitted at the page-scoped specificity so it beats the
+   base rule above it (a (0,1,0) native media rule would lose to a (0,2,0) page
+   base rule).
 
    Deliberately NOT ported, because a later `.member-page` rule kills them:
-     :365 / :414  @900 `.mc-hero` grid tracks (the hero is display:block) and
-                  `.mc-dashboard{width:100%;max-width:440px}` (:566 sets
+     :365 / :414  @900 `.mc-dashboard{width:100%;max-width:440px}` (:566 sets
                   width:auto / max-width:none at (0,2,0))
-     :369         @700 `.mc-hero__identity` align/gap (:509 is later at equal
-                  specificity, so the centred 14px identity holds at all widths)
      :418-419     @700 `.mc-dashboard__total/figure` font sizes (:575 wins)
      :468         @700 `.pf-form{gap:var(--s5)}` (:587 wins)
      :476         @700 `.pf-preference{align-items:start}` — :615's
@@ -996,9 +1138,53 @@
      :214-215     `.member-view .state / .state__art` — EmptyState/ErrorState
                   emit data-slots, not `.state*` classes                        */
 
-/* admin.css:361 — native `.wscols` */
-@media (max-width: 1240px) {
-  .member-page .me-skill-cols { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) {
+  .member-page .member-workspace {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: var(--s8);
+  }
+  /* The rail stays in view while the content column scrolls; 92px clears the
+     sticky 76px portal header plus a 16px breathing gap. */
+  .member-page .member-rail {
+    position: sticky;
+    top: calc(var(--s20) + var(--s3));
+  }
+}
+
+@media (min-width: 1240px) {
+  .member-page .member-records-cols { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s6); }
+  .member-page .member-skills-cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--s6); }
+  .member-page .member-warmth-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--s6); }
+}
+
+@media (max-width: 1023px) {
+  .member-page .mc-hero { grid-template-columns: minmax(0, 1fr); }
+  .member-page .mc-hero__copy { padding: var(--s6); }
+  .member-page .mc-dashboard {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Rail becomes a horizontal four-up strip; hints yield to the labels. */
+  .member-page .member-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .member-page .member-tab {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: var(--s1);
+    padding: var(--s2) var(--s1);
+    text-align: center;
+  }
+  .member-page .member-tab__text { justify-items: center; }
+  .member-page .member-tab__text small { display: none; }
+  .member-page .member-tab__text b { font-size: var(--fs-secondary); }
+  .member-page .member-tab[aria-selected='true']::before {
+    left: var(--s2);
+    right: var(--s2);
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 3px;
+  }
 }
 
 /* portal.css:622 + :865 — native raises `.profile-fields` controls to 48px so
@@ -1014,28 +1200,23 @@
   .member-page .me-feedback { bottom: calc(var(--mobile-dock-h) + var(--s4)); }
 }
 
-/* portal-discovery.css:550-554 */
+/* portal-discovery.css:550-554 — the instrument keeps its three cards while
+   the hero is single-column (there is room); only the copy actions stretch. */
 @media (max-width: 860px) {
-  .member-page .mc-dashboard__cards { grid-template-columns: minmax(0, 1fr); }
-  .member-page .mc-hero__top { align-items: flex-start; }
   .member-page .mc-hero__actions { width: 100%; }
   .member-page .mc-hero__actions [data-slot='button'] { flex: 1; }
 }
 
 /* :231 `.portal .plaza-frame{padding:20px 16px 48px;gap:24px}` — the inline
    16px belongs to .shell-container (which switches at 768, 8px off native's
-   760); the gap is already 24px. :247 member toolbar. */
+   760). */
 @media (max-width: 760px) {
   .member-page { padding-block: var(--s5) var(--s12); }
-  .member-page .member-toolbar {
-    align-items: start;
-    flex-direction: column;
-  }
 }
 
 /* :367-376, :467-477, :601-611, :645-650 */
 @media (max-width: 700px) {
-  .member-page .mc-hero {
+  .member-page .mc-hero__copy {
     padding: calc(var(--s5) + var(--s1) / 2) calc(var(--s4) + var(--s1) / 2); /* 22px 18px */
   }
   .member-page .mc-hero__avatar { margin-top: calc(var(--s1) / 2); } /* 2px */
@@ -1050,17 +1231,19 @@
   }
   .member-page .mc-stat--pending { grid-column: 1 / -1; }
   .member-page .mc-sync { padding: calc(var(--s2) + var(--s1) / 2) var(--s3); } /* 10px 12px */
-  .member-page .mc-quick { grid-template-columns: minmax(0, 1fr); }
   .member-page .member-hours__record {
     align-items: start;
     flex-direction: column;
   }
 
-  .member-page .member-tabs { width: 100%; }
-  .member-page .member-tabs button {
-    min-width: 0;
-    padding-inline: var(--s2);
+  .member-page .member-toolbar {
+    align-items: start;
+    flex-direction: column;
   }
+
+  /* admin.css:361 — native `.wscols`; the two skill fields stack on phones. */
+  .member-page .me-skill-cols { grid-template-columns: minmax(0, 1fr); }
+  .member-page .me-skill-sw { grid-template-columns: minmax(0, 1fr); }
 
   .member-page .pf-section__head {
     flex-direction: column;

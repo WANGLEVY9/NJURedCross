@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { fullDateTime, relative } from '@njuredcross/shared/format';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { PageHead } from '@/components/ui/panel';
+import { PageHead, SectionHead } from '@/components/ui/panel';
 import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { useAsyncRegion } from '@/components/ui/async-region';
+import { request } from '@/lib/api';
 import { shake } from '@/lib/motion';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '../icons';
 import { useFlash } from '../flash';
@@ -22,6 +24,9 @@ const PlusIcon = CONSOLE_ICONS.plus ?? FALLBACK_ICON;
 const RefreshIcon = CONSOLE_ICONS.refresh ?? FALLBACK_ICON;
 const QuoteIcon = CONSOLE_ICONS.quote ?? FALLBACK_ICON;
 const CheckIcon = CONSOLE_ICONS.check ?? FALLBACK_ICON;
+const SendIcon = CONSOLE_ICONS.send ?? FALLBACK_ICON;
+const ClockIcon = CONSOLE_ICONS.clock ?? FALLBACK_ICON;
+const ArrowDownIcon = CONSOLE_ICONS.arrowDown ?? FALLBACK_ICON;
 
 const STATUS_ICON: Record<string, LucideIcon> = {
   已发布: CONSOLE_ICONS.check ?? FALLBACK_ICON,
@@ -32,6 +37,51 @@ const STATUS_ICON: Record<string, LucideIcon> = {
 const STATUS_TONE: Record<string, BadgeTone> = { 已发布: 'success', 草稿: 'warning', 已下架: 'neutral' };
 
 const FILTERS = ['已发布', '草稿', '已下架', '全部'].map((value) => ({ value, label: value }));
+
+/* --------------------------------------------------------------------------
+   千纸鹤寄语审核 — the homepage queue (lib/community/cranes.js). Submissions
+   always land as 待审核; only 已发布 rows reach the homepage, and 下架 pulls a
+   row back out. Review changes the state and nothing else.
+   -------------------------------------------------------------------------- */
+
+const CRANE_ROOT = '/api/community/cranes';
+
+type CraneStatus = '待审核' | '已发布' | '已下架';
+
+interface CraneItem {
+  id: string;
+  content: string;
+  author: string;
+  source?: string;
+  status: CraneStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface CranesPayload {
+  ok: boolean;
+  ready: boolean;
+  items: CraneItem[];
+}
+
+const CRANE_FILTERS = ['待审核', '已发布', '已下架', '全部'].map((value) => ({ value, label: value }));
+
+const CRANE_STATUS_TONE: Record<string, BadgeTone> = { 待审核: 'warning', 已发布: 'success', 已下架: 'neutral' };
+
+const CRANE_STATUS_ICON: Record<string, LucideIcon> = {
+  待审核: ClockIcon,
+  已发布: CheckIcon,
+  已下架: ArrowDownIcon,
+};
+
+function readCranes(): Promise<CranesPayload> {
+  return request<CranesPayload>(CRANE_ROOT);
+}
+
+/** cranes.js — moderation sends the target state only; content and 署名 stay untouched. */
+function setCraneStatus(id: string, status: CraneStatus): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`${CRANE_ROOT}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } });
+}
 
 function shakeField(handle: FieldHandle | null): void {
   shake((handle?.control?.closest('[data-slot="field"]') as HTMLElement | null) ?? null);
@@ -207,6 +257,143 @@ function MessageDrawer({
   );
 }
 
+function CraneCard({
+  item,
+  busy,
+  disabled,
+  onReview,
+}: {
+  item: CraneItem;
+  busy: boolean;
+  disabled: boolean;
+  onReview: (item: CraneItem, status: CraneStatus) => void;
+}) {
+  const published = item.status === '已发布';
+  return (
+    <article className="crane-review__item" data-status={item.status}>
+      <header className="crane-review__head">
+        <Badge tone={CRANE_STATUS_TONE[item.status] ?? 'neutral'} icon={CRANE_STATUS_ICON[item.status] ?? FALLBACK_ICON}>
+          {item.status}
+        </Badge>
+        <SendIcon aria-hidden className="crane-review__mark" />
+      </header>
+      <blockquote className="crane-review__content">{item.content}</blockquote>
+      <footer className="crane-review__footer">
+        <div className="crane-review__byline">
+          <b className="crane-review__author">{item.author || '一位南大志愿者'}</b>
+          <p className="t-caption t-muted crane-review__meta">
+            <span title={fullDateTime(item.createdAt)}>提交 {relative(item.createdAt)}</span>
+            {published || item.status === '已下架' ? (
+              <span title={fullDateTime(item.updatedAt)}>· 审核 {relative(item.updatedAt)}</span>
+            ) : null}
+          </p>
+        </div>
+        <div className="crane-review__actions">
+          {published ? null : (
+            <Button variant="primary" size="sm" icon={CheckIcon} loading={busy} disabled={disabled} onClick={() => onReview(item, '已发布')}>
+              通过
+            </Button>
+          )}
+          {item.status === '已下架' ? null : (
+            <Button variant="secondary" size="sm" icon={ArrowDownIcon} loading={busy} disabled={disabled} onClick={() => onReview(item, '已下架')}>
+              下架
+            </Button>
+          )}
+        </div>
+      </footer>
+    </article>
+  );
+}
+
+function CraneReviewSection() {
+  const { notify } = useFlash();
+  const [filter, setFilter] = useState('待审核');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const region = useAsyncRegion<CranesPayload>({ load: readCranes });
+  const { reload } = region;
+  const ready = region.data?.ready ?? false;
+
+  const review = useCallback(
+    async (item: CraneItem, status: CraneStatus) => {
+      const publishing = status === '已发布';
+      const confirmed = await confirmAction({
+        title: `${publishing ? '通过' : '下架'}这条寄语？`,
+        description: publishing
+          ? '通过后寄语会展示在首页「让善意，乘风而行」的纸鹤上。'
+          : '下架后立即从首页移除，内容仍保留在审核列表里。',
+        confirmLabel: publishing ? '通过' : '下架',
+      });
+      if (!confirmed) return;
+      setBusyId(item.id);
+      try {
+        await setCraneStatus(item.id, status);
+        notify({ tone: 'success', title: publishing ? '寄语已发布' : '寄语已下架' });
+        await reload();
+      } catch (error) {
+        notify(supportFailure(error, '寄语状态未更新'));
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [notify, reload],
+  );
+
+  return (
+    <section className="crane-review-section" aria-label="千纸鹤寄语审核">
+      <SectionHead
+        label="首页千纸鹤"
+        title="千纸鹤寄语审核"
+        description="会员在首页写下的寄语先进入待审核；通过后才会化作首页的纸鹤，下架后立即从首页移除。"
+        actions={
+          <Button variant="secondary" icon={RefreshIcon} onClick={() => void reload()}>
+            刷新
+          </Button>
+        }
+      />
+      <SupportRegion region={region} errorTitle="千纸鹤寄语暂时无法加载" skeleton={<SkeletonRows count={2} />}>
+        {(payload) => {
+          const items = payload.items ?? [];
+          const shown = items.filter((item) => filter === '全部' || item.status === filter);
+          const pending = items.filter((item) => item.status === '待审核').length;
+          return (
+            <div className="crane-review__body">
+              {payload.ready ? null : <Notice tone="warning">千纸鹤寄语数据表尚未配置，暂时无法审核寄语。</Notice>}
+              <div className="crane-review__bar">
+                <Segmented items={CRANE_FILTERS} value={filter} onChange={setFilter} ariaLabel="寄语审核状态" />
+                <span className="flex-1" />
+                <span className="t-caption t-muted crane-review__summary" role="status" aria-live="polite" aria-atomic>
+                  {`${pending} 条待审核 · 共 ${items.length} 条寄语 · 当前显示 ${shown.length} 条`}
+                </span>
+              </div>
+              {shown.length ? (
+                <div className="crane-review">
+                  {shown.map((item) => (
+                    <CraneCard
+                      key={item.id}
+                      item={item}
+                      busy={busyId === item.id}
+                      disabled={!ready || (busyId !== null && busyId !== item.id)}
+                      onReview={(row, status) => void review(row, status)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="crane-review__empty">
+                  <EmptyState
+                    icon={SendIcon}
+                    title={filter === '全部' ? '还没有寄语提交' : `暂无${filter}寄语`}
+                    description="会员在首页「写下寄语」提交后会进入待审核，审核通过后展示在首页纸鹤上。"
+                  />
+                </div>
+              )}
+            </div>
+          );
+        }}
+      </SupportRegion>
+    </section>
+  );
+}
+
 export function MessagesView() {
   useSupportPaint();
   const { notify } = useFlash();
@@ -302,6 +489,7 @@ export function MessagesView() {
           );
         }}
       </SupportRegion>
+      <CraneReviewSection />
       <MessageDrawer open={drawerOpen} item={editing} onOpenChange={setDrawerOpen} onSaved={handleSaved} />
     </div>
   );

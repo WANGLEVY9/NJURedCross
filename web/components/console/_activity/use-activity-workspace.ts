@@ -20,8 +20,8 @@
  * Filters live in the URL (§2.6), the directory width in sessionStorage, and
  * scroll/expand state in the components that own it.
  */
-import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import { activityStage, stageLabel } from '@njuredcross/shared/activity-stage';
 import { activityProjects, weekRowContainingDate, type ProjectEvent, type WeekGroupRow } from '@njuredcross/shared/activity-projects';
 import { canonicalActivityCategory } from '@njuredcross/shared/activity-taxonomy';
@@ -159,6 +159,25 @@ export function patchWorkspaceQuery(patch: Record<string, string | null>): void 
   }
   if (!changed) return;
   window.history.replaceState(window.history.state, '', url.pathname + (url.search || '') + url.hash);
+  window.dispatchEvent(new Event(QUERY_CHANGED_EVENT));
+}
+
+/** replaceState 不经过 App Router，useSearchParams 不会刷新；订阅 location 本身。 */
+const QUERY_CHANGED_EVENT = 'njuredcross:workspace-query';
+
+function useLocationSearch(): string {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('popstate', onChange);
+      window.addEventListener(QUERY_CHANGED_EVENT, onChange);
+      return () => {
+        window.removeEventListener('popstate', onChange);
+        window.removeEventListener(QUERY_CHANGED_EVENT, onChange);
+      };
+    },
+    () => window.location.search,
+    () => '',
+  );
 }
 
 export function workspaceHref(pathname: string, patch: Record<string, string | null>): string {
@@ -494,8 +513,7 @@ const EMPTY_DRAFTS: WorkspaceDraftRecord[] = [];
 function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const urlKey = searchParams.toString();
+  const urlKey = useLocationSearch();
   const { refreshTodos: shellRefreshTodos } = useConsoleChrome();
 
   const query = useMemo(() => parseWorkspaceQuery(urlKey), [urlKey]);

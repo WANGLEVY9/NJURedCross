@@ -27,6 +27,7 @@ import { PageHead } from '@/components/ui/panel';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import type { ErrorLike } from '@/lib/api';
+import { RankedBars } from './charts';
 import {
   readActivityStatistics,
   type ActivityStatisticsPayload,
@@ -40,6 +41,23 @@ function metricText(row: StatisticsMetricRow): string {
 }
 
 const CRITERION_SUFFIX = '。报名人数按同一活动中的人员去重，实际参与人次按已核验的报名行计数。';
+
+/** 同口径三指标的紧凑读法：总计 tiles 与分组 chips 共用，数值一律 numeric sans。 */
+function MetricChips({ row }: { row: StatisticsMetricRow }): ReactElement {
+  return (
+    <span className="ac-stat__chips">
+      <span className="ac-stat__chip">
+        举办 <b>{int(row.held)}</b>
+      </span>
+      <span className="ac-stat__chip">
+        报名 <b>{int(row.applicants)}</b>
+      </span>
+      <span className="ac-stat__chip">
+        参与 <b>{int(row.participations)}</b>
+      </span>
+    </span>
+  );
+}
 
 interface DetailState {
   tag: string;
@@ -101,22 +119,51 @@ export function ActivityStatisticsView(): ReactElement {
         {result ? (
           <>
             <Notice tone="info">{`${result.criterion}${CRITERION_SUFFIX}`}</Notice>
-            <p className="t-secondary text-ink-secondary">{metricText(result.totals)}</p>
+            <dl className="ac-stat__totals">
+              <div className="ac-stat__metric">
+                <dt>实际举办活动数</dt>
+                <dd>{int(result.totals.held)}</dd>
+              </div>
+              <div className="ac-stat__metric">
+                <dt>报名人数</dt>
+                <dd>{int(result.totals.applicants)}</dd>
+              </div>
+              <div className="ac-stat__metric">
+                <dt>实际参与人次</dt>
+                <dd>{int(result.totals.participations)}</dd>
+              </div>
+            </dl>
             {groups.length ? (
-              groups.map((group) => (
-                <details key={group.name} className="ac-stat__group">
-                  <summary className="ac-stat__summary">{`${group.name ?? ''} · ${metricText(group)}`}</summary>
-                  <ul className="ac-stat__items">
-                    {(group.items ?? []).map((item) => (
-                      <li key={item.name}>
-                        <Button variant="ghost" onClick={() => void loadTag(item.name ?? '')}>
-                          {`${item.name ?? ''} · ${metricText(item)}`}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ))
+              <>
+                <section className="ac-stat__overview" aria-label="分类举办概览">
+                  <h3 className="t-h3 text-ink">分类举办概览</h3>
+                  <RankedBars
+                    data={groups.map((group) => ({
+                      label: group.name ?? '未命名',
+                      value: Number(group.held) || 0,
+                      extra: `${int(group.applicants)} 人报名 · ${int(group.participations)} 人次参与`,
+                    }))}
+                  />
+                </section>
+                {groups.map((group) => (
+                  <details key={group.name} className="ac-stat__group">
+                    <summary className="ac-stat__summary">
+                      <span className="ac-stat__name">{group.name ?? ''}</span>
+                      <MetricChips row={group} />
+                    </summary>
+                    <ul className="ac-stat__items">
+                      {(group.items ?? []).map((item) => (
+                        <li key={item.name}>
+                          <Button variant="ghost" onClick={() => void loadTag(item.name ?? '')}>
+                            <span className="ac-stat__item-name">{item.name ?? ''}</span>
+                            <span className="ac-stat__item-metrics">{metricText(item)}</span>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ))}
+              </>
             ) : (
               <EmptyState title="暂无分类统计" description="当前口径下没有可分组的活动。" />
             )}

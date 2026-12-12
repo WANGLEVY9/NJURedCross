@@ -21,7 +21,7 @@ import {createWorkspaceSubmissions} from '../lib/events/workspace-submissions.js
 import {createWorkspaceWorkflowBridge} from '../lib/events/workspace-workflow-bridge.js';
 import {createWorkspaceApprovalRouting} from '../lib/events/workspace-approval-routing.js';
 import {messageRoutes,MESSAGE_TABLE,MESSAGE_COLUMNS} from '../lib/community/messages.js';
-import {craneRoutes,CRANE_TABLE,CRANE_COLUMNS} from '../lib/community/cranes.js';
+import {craneRoutes,craneAdminRoutes,CRANE_TABLE,CRANE_COLUMNS} from '../lib/community/cranes.js';
 import {FEEDBACK_TABLE,FEEDBACK_COLUMNS,feedbackActivityChoices,feedbackRoutes} from '../lib/feedback/index.js';
 /** Isolated browser QA: synthetic in-memory rows; no .env, SMTP or SeaTable. */
 import http from 'node:http';
@@ -83,7 +83,7 @@ const previewWorkspaceDrafts=createWorkspaceDrafts({...workspaceDraftStore,queue
 const projectPeoplePreview=process.env.PREVIEW_PROJECT_PEOPLE==='1'?await previewWorkspaceDrafts.create({requestId:'synthetic-project-people-preview',content:{qqGroup:'123456789',name:'合成活动 · 立项与审批人员示例',region:'nanjing',category:'生命中心',projectOwnerId:'synthetic-organizer',responsibleId:'synthetic-organizer',responsibleIds:['synthetic-organizer'],reviewerIds:['synthetic-super','synthetic-default-jin','synthetic-default-yuan'],bookingMode:'unified',date:'2030-01-01',endDate:'2030-01-01',start:'09:15',end:'11:45',deadline:'2029-12-31T18:00',location:'合成活动室',capacity:'20',serviceHours:'2.5',trainingHours:'0',travelHours:'0',work:'合成服务',notice:'合成通知，仅供本地演示。'}},'synthetic-organizer'):null;
 let seq=0;const rows=Object.fromEntries(Object.values(WF).map(t=>[t,[]]));
 rows[ORDINARY_GROUP_TABLE]=[];
-rows[CRANE_TABLE]=[{_id:'synthetic-crane-approved',寄语ID:'CRANE-synthetic-approved',内容:'合成测试寄语：每一次行动，都让善意更近一步。',署名:'合成纸鹤',来源:'首页千纸鹤',状态:'已发布',创建人:'synthetic-member',创建时间:'2026-10-12T02:00:00.000Z',更新人:'synthetic-member',更新时间:'2026-10-12T02:00:00.000Z'}];
+rows[CRANE_TABLE]=[{_id:'synthetic-crane-approved',寄语ID:'CRANE-synthetic-approved',内容:'合成测试寄语：每一次行动，都让善意更近一步。',署名:'合成纸鹤',来源:'首页千纸鹤',状态:'已发布',创建人:'synthetic-member',创建时间:'2026-10-12T02:00:00.000Z',更新人:'synthetic-member',更新时间:'2026-10-12T02:00:00.000Z'},{_id:'synthetic-crane-pending',寄语ID:'CRANE-synthetic-pending',内容:'合成待审寄语：愿每一次急救培训，都让更多人敢伸手。',署名:'合成小纸鹤',来源:'首页千纸鹤',状态:'待审核',创建人:'synthetic-member',创建时间:'2026-10-12T03:00:00.000Z',更新人:'synthetic-member',更新时间:'2026-10-12T03:00:00.000Z'}];
 const base={async getMetadata(){return{tables:Object.keys(rows).map(name=>({name,columns:name===MESSAGE_TABLE?MESSAGE_COLUMNS.map(name=>({name,type:'text'})):name===CRANE_TABLE?CRANE_COLUMNS.map(name=>({name,type:'text'})):name===FEEDBACK_TABLE?FEEDBACK_COLUMNS.map(name=>({name,type:'text'})):[]}))};},async listRows(t,_v,_o,_c,s=0,n=500){return structuredClone(rows[t].slice(s,s+n));},async appendRow(t,row){const r={...row,_id:`synthetic-${++seq}`};rows[t].push(r);return {_id:r._id};},async updateRow(t,id,patch){Object.assign(rows[t].find(r=>r._id===id),patch);}};
 rows['活动报名总表']=[{_id:'legacy1',活动类别:'志愿服务',活动名称:'校园生命教育宣传',报名日期:'2026-10-10',报名时段:'下午',岗位:'宣传岗',姓名:'仅合成',学号:'999990003'}];rows['登记审批']=[{_id:'app1',活动名称:'秋季急救培训',活动类别:'急救培训',活动日期:'2026-10-12'}];
 rows['市血液献血车排班表（模板表）']=[{_id:'template',序号:'周一',点位:'新街口中央',活动时间:'上午 11~15点'}];
@@ -527,6 +527,8 @@ if(url.pathname==='/api/public/cranes'){
  return await craneRoutes(req,res,url,{base,session:signedIn?session:null,json,readJson:ctx.readJson,audit:ctx.audit});
 }
 if(url.pathname==='/api/community/messages'||url.pathname.startsWith('/api/community/messages/')){if(!signedIn)return json(res,401,{ok:false});if(!previewPermissions.includes('community'))return json(res,403,{ok:false});if(req.method!=='GET'&&!ctx.requireCsrf(req,res))return;return await messageRoutes(req,res,url,{base,session,json,readJson:ctx.readJson,audit:ctx.audit});}
+// 千纸鹤寄语审核：与留言墙同一道社区门禁，PATCH 只改合成 CRANE_TABLE 行的状态。
+if(url.pathname==='/api/community/cranes'||url.pathname.startsWith('/api/community/cranes/')){if(!signedIn)return json(res,401,{ok:false});if(!previewPermissions.includes('community'))return json(res,403,{ok:false});if(req.method!=='GET'&&!ctx.requireCsrf(req,res))return;return await craneAdminRoutes(req,res,url,{base,session,json,readJson:ctx.readJson,audit:ctx.audit});}
 if(url.pathname==='/api/public/tasks'||url.pathname.startsWith('/api/public/tasks/')){
  if(!signedIn)return json(res,401,{ok:false,code:'login_required',message:'请先登录。'});
  return await publicTaskRoutes(req,res,url,{json,readJson:ctx.readJson,getBase:async()=>base,recordAudit:async()=>{},enforceLimit:()=>{},requirePortalSession:()=>signedIn?session:null,requireCsrf:ctx.requireCsrf,ownsBusinessRef:(s,ref)=>ref===s.username,businessAccountRef:s=>s.username,accountStars:previewAccountStars,tables:TASK_PREVIEW_TABLES,config:{}});

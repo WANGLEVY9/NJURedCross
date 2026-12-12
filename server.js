@@ -51,7 +51,7 @@ import { readPagedRows } from './lib/http/paged-rows.js';
 import { updateRows, deleteRows } from './lib/http/batch-write.js';
 import { validateAttendancePhoto } from './lib/events/photo-validation.js';
 import { messageRoutes, MESSAGE_TABLE } from './lib/community/messages.js';
-import { craneRoutes } from './lib/community/cranes.js';
+import { craneRoutes, craneAdminRoutes } from './lib/community/cranes.js';
 import { birthdayDeliveryQuota } from './lib/community/birthday-delivery.js';
 import { friendBlessingTarget, friendSchemaReady, assertFriendSchema, deliverFriendBlessings, shanghaiDate as friendDeliveryDate } from './lib/community/friend-blessings.js';
 import { birthdayRolloutConfig, inspectBirthdaySchema } from './lib/community/birthday-rollout.js';
@@ -6069,6 +6069,8 @@ if (url.pathname.startsWith('/api/public/')) {
 
     const client = await getBase();
     if(url.pathname==='/api/community/messages'||url.pathname.startsWith('/api/community/messages/'))return await messageRoutes(req,res,url,{base:client,session,json,readJson,audit:recordAudit});
+    // 千纸鹤寄语审核：community scope + CSRF already enforced by the console boundary above.
+    if(url.pathname==='/api/community/cranes'||url.pathname.startsWith('/api/community/cranes/'))return await craneAdminRoutes(req,res,url,{base:client,session,json,readJson,audit:recordAudit});
 
     if (req.method === 'GET' && url.pathname === '/api/materials/overview') {
       return json(res, 200, await materialWorkflow.overview(materialPortalActor(session)));

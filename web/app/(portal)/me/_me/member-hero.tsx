@@ -2,7 +2,8 @@
 
 /**
  * 会员中心 hero — port of public/app/portal/member-hero.js:31-109.
- * Identity on the left, a printed-style hours instrument below. The failure
+ * Identity copy on the left, the printed-style hours instrument as the second
+ * column of the framed band (me.css `.member-band`). The failure
  * state is deliberately distinct from "0 小时": the numbers stay on screen and
  * the note offers 重新读取, which bypasses every read cache with ?fresh=.
  */
@@ -72,7 +73,10 @@ export function MemberHero() {
   return (
     <header className="mc-hero">
       <span className="mc-hero__glow" aria-hidden />
-      <div className="mc-hero__top">
+      {/* Framed band copy column (me.css): identity first, actions at the foot.
+          The hours instrument is the second column; the caption bar that closes
+          the frame is the sibling .member-toolbar in me-view.tsx. */}
+      <div className="mc-hero__copy">
         <div className="mc-hero__identity">
           <span className="mc-hero__avatar" aria-hidden>
             <UserIcon className="ico" />

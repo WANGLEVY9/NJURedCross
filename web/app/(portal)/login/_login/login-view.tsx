@@ -304,8 +304,9 @@ export function LoginView() {
         onOpenChange={(open) => {
           if (!open) closeReminder();
         }}
-        title="首次登录请注册"
+        title="注册你的平台账号"
         width={440}
+        className="auth-reminder"
         footer={
           <>
             {/* Native routes every close through onClose (login.js:201-204), so the
@@ -324,8 +325,10 @@ export function LoginView() {
         }
       >
         <div className="stack-4">
-          <p className="auth-prose">首次使用活动平台，请先使用校园邮箱注册账号，再登录报名活动和查看参与记录。</p>
-          <p className="t-caption t-muted">已有平台账号可直接登录。平台账号需单独注册，请使用注册时设置的密码。</p>
+          <div className="stack-2">
+            <p className="auth-prose">第一次来？用校园邮箱注册账号，即可报名活动、借用物资，并随时查看参与记录。</p>
+            <p className="t-caption t-muted">已有账号直接用注册时设置的密码登录。</p>
+          </div>
           <Checkbox label="不再提示" checked={remember} onCheckedChange={(value) => setRemember(value === true)} />
         </div>
       </Modal>

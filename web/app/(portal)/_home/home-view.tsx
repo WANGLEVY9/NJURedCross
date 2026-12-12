@@ -70,7 +70,6 @@ export function HomeView() {
         }
       />
       <HomeImpact />
-      <HomeCranes />
       <nav className="home-service-links" aria-label="常用服务入口">
         <ButtonLink href="/submit" variant="primary" icon={Plus}>
           我要投稿
@@ -83,6 +82,7 @@ export function HomeView() {
         </ButtonLink>
       </nav>
       <HomeStories photos={model.photos} stories={model.stories} />
+      <HomeCranes />
     </div>
   );
 }

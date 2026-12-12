@@ -782,12 +782,14 @@ export function LegacyRosterManagement({
   return (
     <Panel title="报名管理" description={finalized ? '报名结果与通知状态分开显示。' : ''}>
       <div className="activity-roster" data-editing={String(editing)}>
-        {capabilities.exportRegistration ? <RegistrationDownloadButton event={event} selectWeeks={selectWeeks} /> : null}
-        {capabilities.batchLeave ? (
-          <BatchLeaveButton getRows={() => (canReviewLeave(event) && !committing ? [...registrations] : [])} refresh={refresh} />
-        ) : null}
-        {regional && capacityState.full ? <Badge tone="warning">报名中 · 报名已满</Badge> : null}
-        <Button onClick={() => setMailEditorOpen(true)}>{review?.confirmedAt ? '查看成功邮件' : '编辑成功邮件（可选）'}</Button>
+        <div className="activity-roster-actions">
+          {capabilities.exportRegistration ? <RegistrationDownloadButton event={event} selectWeeks={selectWeeks} /> : null}
+          {capabilities.batchLeave ? (
+            <BatchLeaveButton getRows={() => (canReviewLeave(event) && !committing ? [...registrations] : [])} refresh={refresh} />
+          ) : null}
+          {regional && capacityState.full ? <Badge tone="warning">报名中 · 报名已满</Badge> : null}
+          <Button onClick={() => setMailEditorOpen(true)}>{review?.confirmedAt ? '查看成功邮件' : '编辑成功邮件（可选）'}</Button>
+        </div>
         {hasDraft ? <Notice tone="info">有历史暂存结果尚未公布。可逐条发布并通知，或撤销暂定后重新处理；不会自动批量发送。</Notice> : null}
         <div className="activity-roster-summary">
           <span>{`推荐录取 ${event['容量']} 人`}</span>

@@ -164,6 +164,22 @@
   animation: none;
 }
 
+/* ---- first-login reminder dialog (/login) --------------------------------
+   Scoped by the Modal `className="auth-reminder"`: the surface is portalled
+   outside .auth-page, so the page prefix cannot reach it. The frozen
+   OverlayHost packs footer actions left (`flex items-center gap-2`); the house
+   dialog convention right-aligns them, restored here without touching the
+   shared host. */
+.auth-reminder footer {
+  justify-content: flex-end;
+}
+/* The shared header is items-start for eyebrow + title stacks; this reminder
+   carries a single title line, so centre it against the 36px close control
+   instead of leaving the two optically offset. */
+.auth-reminder header {
+  align-items: center;
+}
+
 /* ---- mobile (native portal.css:594-607, inside the <=600px block) -------- */
 @media (max-width: 600px) {
   .auth-page {
@@ -202,6 +218,11 @@
   }
   .auth-page [data-slot='panel'] [data-slot='button'].h-11 {
     min-height: 52px;
+  }
+  /* The reminder dialog is portalled outside .auth-page, so it needs its own
+     copy of the same 44px touch floor. */
+  .auth-reminder footer [data-slot='button'] {
+    min-height: 44px;
   }
   /* Numbered steps are mobile-only in native; desktop stays a plain list. */
   .auth-steps {

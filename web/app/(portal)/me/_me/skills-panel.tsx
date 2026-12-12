@@ -131,11 +131,13 @@ export function SkillsPanel({ push }: { push: BlessingFeedbackSink }) {
     <section id="member-skills" className="stack-4 member-anchor">
       <h2 className="t-h2">我的技能</h2>
       <p className="t-prose">提交你的技能与经验，管理员审核后会写入技能星级；星级会用在「任务申领」里，方便发布人找到合适的人。</p>
-      <div className="stack-4">
-        {loading && !loaded ? <SkeletonBlock className="h-40" /> : null}
-        {error ? <Notice tone="info">技能信息暂时无法加载。</Notice> : null}
-        {data ? (
-          <>
+      {loading && !loaded ? <SkeletonBlock className="h-40" /> : null}
+      {error ? <Notice tone="info">技能信息暂时无法加载。</Notice> : null}
+      {data ? (
+        /* Desktop: the submission form and the reviewed-skill ledger sit side by
+           side (me.css .member-skills-cols); below 1240px they stack. */
+        <div className="member-skills-cols">
+          <div className="stack-4 member-skills__form">
             <div className="row-3 row-wrap">
               <span className="t-caption t-faint">我的技能星级：</span>
               <Badge tone={data.stars ? 'accent' : 'neutral'} icon={StarIcon}>
@@ -190,7 +192,7 @@ export function SkillsPanel({ push }: { push: BlessingFeedbackSink }) {
                   <span>常用软件（可多选）</span>
                   <span className="text-caption font-normal text-error">必填</span>
                 </span>
-                <div className="stack-2">
+                <div className="me-skill-sw">
                   {SKILL_SOFTWARE_FALLBACK.map((software) => (
                     <Checkbox
                       key={software}
@@ -239,36 +241,36 @@ export function SkillsPanel({ push }: { push: BlessingFeedbackSink }) {
                 <Button type="submit" variant="primary" icon={SendIcon} loading={submitting}>提交技能</Button>
               </div>
             </form>
+          </div>
+          <div className="stack-3 member-skills__list">
+            <p className="t-label">已提交的技能</p>
             {skills.length ? (
-              <div className="stack-3">
-                <p className="t-label">已提交的技能</p>
-                {skills.map((skill, index) => (
-                  <div className="stack-2" key={skill.id || index}>
-                    <div className="row-3 row-wrap">
-                      <span className="t-body">{skill.name}</span>
-                      <Badge tone="neutral" icon={StarIcon}>{`${skill.selfStars ?? 0} 星`}</Badge>
-                      <Badge
-                        className="ml-auto"
-                        tone={skill.status === '已通过' ? 'success' : skill.status === '已驳回' ? 'error' : 'warning'}
-                      >
-                        {skill.status}
-                      </Badge>
-                    </div>
-                    {skill.softwares?.length ? (
-                      <p className="t-caption t-secondary">{`常用软件：${skill.softwares.join('、')}`}</p>
-                    ) : null}
-                    <p className="t-caption t-secondary">{skill.description || '（无说明）'}</p>
-                    {skill.reviewNote ? <p className="t-caption t-faint">{`审核意见：${skill.reviewNote}`}</p> : null}
+              skills.map((skill, index) => (
+                <div className="stack-2 member-skills__item" key={skill.id || index}>
+                  <div className="row-3 row-wrap">
+                    <span className="t-body">{skill.name}</span>
+                    <Badge tone="neutral" icon={StarIcon}>{`${skill.selfStars ?? 0} 星`}</Badge>
+                    <Badge
+                      className="ml-auto"
+                      tone={skill.status === '已通过' ? 'success' : skill.status === '已驳回' ? 'error' : 'warning'}
+                    >
+                      {skill.status}
+                    </Badge>
                   </div>
-                ))}
-              </div>
+                  {skill.softwares?.length ? (
+                    <p className="t-caption t-secondary">{`常用软件：${skill.softwares.join('、')}`}</p>
+                  ) : null}
+                  <p className="t-caption t-secondary">{skill.description || '（无说明）'}</p>
+                  {skill.reviewNote ? <p className="t-caption t-faint">{`审核意见：${skill.reviewNote}`}</p> : null}
+                </div>
+              ))
             ) : (
               <Notice tone="neutral">还没有提交过技能。填好上面的表单即可提交，等待管理员审核。</Notice>
             )}
-          </>
-        ) : null}
-        {refreshError ? <ErrorState title="技能信息暂时无法加载" error={refreshError} onRetry={() => void reload()} /> : null}
-      </div>
+          </div>
+        </div>
+      ) : null}
+      {refreshError ? <ErrorState title="技能信息暂时无法加载" error={refreshError} onRetry={() => void reload()} /> : null}
     </section>
   );
 }
