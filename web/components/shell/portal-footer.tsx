@@ -1,5 +1,6 @@
 'use client';
 
+import { ShieldCheck } from 'lucide-react';
 import { PORTAL_BRAND, PORTAL_FOOTER_BAR, PORTAL_FOOTER_GROUPS, isFooterActive } from '@/lib/navigation';
 import { BrandLockup } from './brand-lockup';
 import { ShellLink } from './shell-link';
@@ -35,12 +36,12 @@ export function PortalFooter({ pathname }: { pathname: string }) {
         ))}
       </div>
       <div className="pfoot__bar shell-container">
-        <p className="t-caption">{PORTAL_FOOTER_BAR.organisation}</p>
-        <a className="pfoot__link t-caption" href={PORTAL_FOOTER_BAR.icpHref} target="_blank" rel="noopener noreferrer">
-          {PORTAL_FOOTER_BAR.icp}
+        <p className="pfoot__org t-caption">{PORTAL_FOOTER_BAR.organisation}</p>
+        <a className="pfoot__icp" href={PORTAL_FOOTER_BAR.icpHref} target="_blank" rel="noopener noreferrer">
+          <ShieldCheck aria-hidden className="pfoot__icp-ico" />
+          <span>{PORTAL_FOOTER_BAR.icp}</span>
         </a>
-        <span className="spacer" />
-        <p className="t-caption pfoot__values">{PORTAL_FOOTER_BAR.values}</p>
+        <p className="pfoot__values t-caption">{PORTAL_FOOTER_BAR.values}</p>
       </div>
     </footer>
   );

@@ -149,9 +149,7 @@ export function FeedbackDrawer({
     ? '该中心当前没有可反馈的活动。'
     : selected?.locations?.length
       ? `服务地点：${selected.locations.join('、')}`
-      : !activityCenter
-        ? '可不选中心，直接选择或搜索关联活动。'
-        : '反馈提交后会直接发送给该活动的负责人。';
+      : '选择或搜索要反馈的活动。';
 
   const submit = async () => {
     setFormError(null);
@@ -236,8 +234,9 @@ export function FeedbackDrawer({
       onController={setController}
       eyebrow="南京大学红十字会 · 问题反馈"
       title="告诉我们哪里可以做得更好"
-      description="请选择问题所属分类；活动反馈可先按中心筛选，也可直接选择或搜索活动。"
+      description="你的每一条反馈，都会让这里更好一点。"
       width={560}
+      className="feedback-drawer"
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -251,12 +250,6 @@ export function FeedbackDrawer({
       }
     >
       <div className="feedback-compose">
-        <Notice tone="info">
-          {authenticated
-            ? '活动类反馈会直接发送给所选活动的负责人；管理员完成后，解决方案会发送到你在“会员中心 › 通知偏好”中设置的收信邮箱。'
-            : '活动类反馈会直接发送给所选活动的负责人；管理员完成后，解决方案会发送到你填写的处理结果接收邮箱。请勿填写密码、身份证号等敏感信息。'}
-        </Notice>
-
         <div className="feedback-compose__field" data-feedback-category="true">
           <p className="field__label">
             <span>问题分类</span>
@@ -413,7 +406,6 @@ export function FeedbackDrawer({
             autoComplete="email"
             inputMode="email"
             placeholder="name@smail.nju.edu.cn"
-            hint="管理员完成处理后，解决方案会发送到该邮箱。"
             value={email}
             onInput={(event) => setEmail(event.target.value)}
           />

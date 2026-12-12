@@ -22,13 +22,15 @@ const ArrowRightIcon = shellIcon('arrowRight');
 export function UnoCard() {
   return (
     <article className="community-program community-program--uno" id={UNO_CARD.id}>
+      <div className="program__cover" aria-hidden="true">
+        <div className="community-art community-art--uno">
+          <span className="community-art__paper" />
+          <span className="community-art__seal" />
+        </div>
+      </div>
       <div className="community-program__top">
         <span>{UNO_CARD.top}</span>
         <SparkleIcon className="ico" />
-      </div>
-      <div className="community-art community-art--uno" aria-hidden="true">
-        <span className="community-art__paper" />
-        <span className="community-art__seal" />
       </div>
       <div className="community-program__copy">
         <h2>{UNO_CARD.name}</h2>
@@ -62,16 +64,18 @@ export function ClimateCard() {
   const [failed, setFailed] = useState(false);
   return (
     <article className="community-program community-program--climate" id={CLIMATE_CARD.id}>
+      <div className="program__cover" aria-hidden="true">
+        <div className="community-art community-art--climate" data-failed={failed ? 'true' : undefined}>
+          {/* Q18: the bare path, no fingerprint and no assetSuffix, so SSR and
+              hydration agree byte for byte. next/image would rewrite the URL. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={CLIMATE_LOGO} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
+          {failed ? <span className="community-art__missing">气候哨兵</span> : null}
+        </div>
+      </div>
       <div className="community-program__top">
         <span>{CLIMATE_CARD.top}</span>
         <SparkleIcon className="ico" />
-      </div>
-      <div className="community-art community-art--climate" aria-hidden="true" data-failed={failed ? 'true' : undefined}>
-        {/* Q18: the bare path, no fingerprint and no assetSuffix, so SSR and
-            hydration agree byte for byte. next/image would rewrite the URL. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={CLIMATE_LOGO} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
-        {failed ? <span className="community-art__missing">气候哨兵</span> : null}
       </div>
       <div className="community-program__copy">
         <h2>{CLIMATE_CARD.name}</h2>

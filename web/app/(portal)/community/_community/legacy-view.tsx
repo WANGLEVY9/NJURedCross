@@ -12,21 +12,19 @@ import { useState } from 'react';
 import { loginHref, type BlessingFeedbackSink } from '@/components/portal/blessing-letter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Notice } from '@/components/ui/notice';
 import { shellIcon } from '@/components/shell/icons';
 import { getSessionState } from '@/lib/api';
 import {
   LEGACY_DETAILS_SUMMARY,
   LEGACY_FACTS_LABEL,
-  LEGACY_GUIDE_CAPTION,
+  LEGACY_GUIDE_LEAD,
   LEGACY_GUIDE_TITLE,
   LEGACY_LOGIN_BODY,
   LEGACY_LOGIN_TITLE,
   LEGACY_PROGRAMS,
   LEGACY_PROGRAM_BADGE,
   LEGACY_STEPS,
-  LEGACY_WARNING_BODY,
-  LEGACY_WARNING_TITLE,
+  LEGACY_SUPPORT,
   type ProgramCopy,
 } from './community-copy';
 import { LegacyJoinDrawer } from './legacy-join-drawer';
@@ -62,47 +60,47 @@ export function LegacyCards({ route, refresh, feedback, navigate }: LegacyCardsP
 
   return (
     <>
-      {LEGACY_PROGRAMS.map((item) => {
-        const Icon = shellIcon(item.iconName);
-        return (
-          <div className="program" key={item.id}>
-            <span className="program__icon">
-              <Icon className="ico ico--lg" />
-            </span>
-            <div className="program__body">
-              <div className="row-3 row-wrap">
-                <h2 className="t-h3">{item.name}</h2>
-                <Badge tone="success" icon={CheckIcon}>
-                  {LEGACY_PROGRAM_BADGE}
-                </Badge>
-              </div>
-              <p className="t-secondary">{item.summary}</p>
-              <details className="program-details">
-                <summary>
-                  <span>{LEGACY_DETAILS_SUMMARY}</span>
-                  <ChevronDownIcon className="ico ico--sm" />
-                </summary>
-                <div className="warmth__facts">
-                  <div className="stack-2">
-                    <p className="t-label">{LEGACY_FACTS_LABEL}</p>
-                    <ul className="bullets">
-                      {item.collects.map((fact) => (
-                        <li key={fact}>
-                          <CheckIcon className="ico ico--sm" />
-                          <span>{fact}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </details>
+      {LEGACY_PROGRAMS.map((item) => (
+        <article className={`program program--${item.id}`} key={item.id}>
+          <div className="program__cover" aria-hidden="true">
+            <div className={`community-art community-art--${item.id}`}>
+              <span className="community-art__paper" />
+              <span className="community-art__seal" />
             </div>
-            <Button variant="primary" iconAfter={ArrowRightIcon} onClick={() => join(item)}>
-              {`加入${item.name}`}
-            </Button>
           </div>
-        );
-      })}
+          <div className="program__body">
+            <div className="row-3 row-wrap">
+              <h2 className="t-h3">{item.name}</h2>
+              <Badge tone="success" icon={CheckIcon}>
+                {LEGACY_PROGRAM_BADGE}
+              </Badge>
+            </div>
+            <p className="t-secondary">{item.summary}</p>
+            <details className="program-details">
+              <summary>
+                <span>{LEGACY_DETAILS_SUMMARY}</span>
+                <ChevronDownIcon className="ico ico--sm" />
+              </summary>
+              <div className="warmth__facts">
+                <div className="stack-2">
+                  <p className="t-label">{LEGACY_FACTS_LABEL}</p>
+                  <ul className="bullets">
+                    {item.collects.map((fact) => (
+                      <li key={fact}>
+                        <CheckIcon className="ico ico--sm" />
+                        <span>{fact}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+          <Button variant="primary" iconAfter={ArrowRightIcon} onClick={() => join(item)}>
+            {`加入${item.name}`}
+          </Button>
+        </article>
+      ))}
       <LegacyJoinDrawer
         key={program.id}
         program={program}
@@ -118,36 +116,30 @@ export function LegacyCards({ route, refresh, feedback, navigate }: LegacyCardsP
 
 export function LegacySections() {
   return (
-    <>
-      <section className="stack-4">
-        <div className="section-head">
-          <div className="section-head__text">
-            <h2 className="t-h2">{LEGACY_GUIDE_TITLE}</h2>
-            <p className="t-caption">{LEGACY_GUIDE_CAPTION}</p>
-          </div>
+    <section className="community-guide stack-4">
+      <div className="section-head">
+        <div className="section-head__text">
+          <h2 className="t-h2">{LEGACY_GUIDE_TITLE}</h2>
         </div>
-        <div className="timeline">
-          {LEGACY_STEPS.map((step) => {
-            const Icon = shellIcon(step.iconName);
-            return (
-              <div className="timeline__item" data-state={step.state || undefined} key={step.title}>
-                <span className="timeline__node">
-                  <Icon className="ico" />
-                </span>
-                <div className="timeline__body">
-                  <div className="row-2 row-wrap">
-                    <b className="t-secondary">{step.title}</b>
-                  </div>
-                  <p className="t-caption">{step.description}</p>
-                </div>
+      </div>
+      <p className="community-guide__lead">{LEGACY_GUIDE_LEAD}</p>
+      <div className="timeline">
+        {LEGACY_STEPS.map((step) => {
+          const Icon = shellIcon(step.iconName);
+          return (
+            <div className="timeline__item" data-state={step.state || undefined} key={step.title}>
+              <span className="timeline__node">
+                <Icon className="ico" />
+              </span>
+              <div className="timeline__body">
+                <b className="community-guide__step-title">{step.title}</b>
+                <p className="community-guide__step-desc">{step.description}</p>
               </div>
-            );
-          })}
-        </div>
-      </section>
-      <Notice tone="warning" title={LEGACY_WARNING_TITLE}>
-        {LEGACY_WARNING_BODY}
-      </Notice>
-    </>
+            </div>
+          );
+        })}
+      </div>
+      <p className="community-guide__support">{LEGACY_SUPPORT}</p>
+    </section>
   );
 }

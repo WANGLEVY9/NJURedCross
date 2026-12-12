@@ -196,56 +196,182 @@
    the same, so the indent is the only decoration — do not re-add discs. */
 .community-program__privacy ul { padding-left: 20px; }
 
-/* ---- paper ornaments (warmth.css:69-75) ----
-   `community-art__paper` is an empty span in native too (warmth.js:25,
-   uno-card.js:71): no sheet rules it, and the paper read comes from the
-   variant's own background/border and `::before`. Kept as a hook, not decorated. */
+/* ---- paper covers & ornaments ----
+   Each programme carries a small pure-CSS paper illustration (no raster assets,
+   so it themes with --art-paper / --hero-ink). In the art cards it is a corner
+   ornament; in the legacy tiles it is centred inside a `.program__cover` band.
+   Layer order is explicit because ::before/::after interleave with the spans. */
 .community-art {
   pointer-events: none;
   position: absolute;
-  right: 30px;
-  top: 74px;
-  width: 152px;
-  height: 124px;
-  opacity: 0.55;
+  right: 26px;
+  top: 64px;
+  width: 132px;
+  height: 108px;
+  opacity: 0.9;
 }
-.community-art--birthday { transform: rotate(-12deg); border: 1px solid #b78e83; background: #f9efe5; border-radius: 2px; }
+/* birthday — envelope with a peeking letter, wax seal and postmark */
+.community-art--birthday {
+  transform: rotate(-7deg);
+  border: 1px solid #c9a08f;
+  background: linear-gradient(160deg, #fdf6ec, #f4e6d4);
+  border-radius: 3px;
+  box-shadow: 0 12px 26px -16px rgba(90, 50, 40, 0.55);
+}
+.community-art--birthday .community-art__paper {
+  position: absolute;
+  z-index: 0;
+  left: 12%;
+  right: 12%;
+  top: -16%;
+  height: 62%;
+  background: #fffdf8;
+  border: 1px solid #e6d5c2;
+  border-radius: 2px;
+  box-shadow: 0 2px 6px -3px rgba(90, 50, 40, 0.4);
+}
+.community-art--birthday .community-art__paper::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 26%;
+  height: 2px;
+  background: #e3d0bc;
+  box-shadow: 0 8px 0 #e3d0bc, 0 16px 0 #ecdcc9;
+}
 .community-art--birthday::before {
   content: '';
   position: absolute;
+  z-index: 1;
   inset: 0;
-  background: #e9d1c3;
+  background: linear-gradient(180deg, #f0dcc8, #e7cfb8);
   clip-path: polygon(0 0, 100% 0, 50% 62%);
 }
 .community-art--birthday .community-art__seal {
   position: absolute;
-  width: 24px;
-  height: 24px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: #aa4b55;
-  left: calc(50% - 12px);
-  top: 62%;
+  left: calc(50% - 13px);
+  top: 56%;
+  background: radial-gradient(circle at 35% 30%, #c86a72, #a03a48 70%);
+  box-shadow: 0 2px 5px -2px rgba(90, 20, 30, 0.6), inset 0 0 0 2px rgba(255, 255, 255, 0.18);
 }
-.community-art--morning { border-bottom: 1px solid #aeb0a4; }
-.community-art--morning::before {
+.community-art--birthday::after {
   content: '';
   position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 120px;
-  height: 60px;
-  border-radius: 120px 120px 0 0;
-  background: #dfb780;
-}
-.community-art--morning .community-art__seal {
-  position: absolute;
+  z-index: 2;
+  right: 8%;
+  top: 10%;
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  top: 0;
-  left: 0;
-  box-shadow: 8px 5px 0 0 #e9e1cf;
+  border: 1.5px dashed rgba(120, 80, 70, 0.5);
 }
+/* morning — a sun rising over a horizon on warm paper, two soft clouds */
+.community-art--morning {
+  border: 1px solid #cdb488;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #fdeed6 0%, #f8e4c4 58%, #f0dab6 100%);
+  box-shadow: 0 12px 26px -16px rgba(120, 90, 40, 0.5);
+  overflow: hidden;
+}
+.community-art--morning::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -34%;
+  width: 74%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #f8cf7a, #e8a94e 72%);
+}
+.community-art--morning::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26%;
+  height: 1.5px;
+  background: rgba(150, 110, 60, 0.55);
+  box-shadow: 0 5px 0 -1px rgba(150, 110, 60, 0.28);
+}
+.community-art--morning .community-art__seal {
+  position: absolute;
+  left: 12%;
+  top: 14%;
+  width: 22px;
+  height: 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 14px 6px 0 -2px rgba(255, 255, 255, 0.55);
+}
+/* uno — a fan of three cards behind the red deck (overrides uno-entry.css) */
+.community-art--uno {
+  transform: rotate(6deg);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.community-art--uno::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 8% 16%;
+  border-radius: 8px;
+  background: #f6c445;
+  border: 1.5px solid #d9a520;
+  transform: rotate(7deg) translate(6px, 2px);
+  opacity: 0.9;
+}
+.community-art--uno::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 8% 16%;
+  border-radius: 8px;
+  background: #2f8f5b;
+  border: 1.5px solid #226b43;
+  transform: rotate(16deg) translate(12px, 6px);
+  opacity: 0.8;
+}
+.community-art--uno .community-art__paper {
+  position: absolute;
+  z-index: 1;
+  inset: 8% 16%;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #fff, #fdeef0);
+  border: 1.5px solid #d8283f;
+  box-shadow: 0 10px 22px -14px rgba(160, 30, 50, 0.5);
+  transform: rotate(-6deg);
+}
+.community-art--uno .community-art__seal {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 30px;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  border-radius: 50%;
+  background: #d8283f;
+  box-shadow: inset 0 0 0 2px #fff, 0 3px 8px -3px rgba(160, 30, 50, 0.6);
+}
+/* climate — the logo framed in a green paper badge (overrides climate-entry.css) */
+.community-art--climate {
+  display: grid;
+  place-items: center;
+  border: 1px solid #bcd6c4;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(47, 143, 91, 0.05) 3px 4px),
+    radial-gradient(circle at 50% 38%, #eef6f0, #d8e8dd);
+  box-shadow: 0 12px 26px -16px rgba(32, 81, 58, 0.45);
+}
+.community-art--climate img { width: 62px; height: 80px; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(32, 81, 58, 0.22)); }
 /* Owner red line: a 404 on the climate logo must not remove the card or leave a
    broken-image glyph. The <img> is hidden and a labelled block takes its place;
    the copy, status and action are untouched. */
@@ -299,27 +425,55 @@
    grid is inside `.plaza-frame`) → events-plaza.css:294 at ≥1200.
    ========================================================================== */
 .community-view .program {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 20px;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: none;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hero-ink) 2.5%, transparent) 3px 4px),
+    linear-gradient(165deg, color-mix(in srgb, var(--art-paper) 88%, #fff), var(--art-paper));
+  box-shadow: 0 14px 34px -26px color-mix(in srgb, var(--hero-ink) 55%, transparent);
   min-width: 0;
+  overflow: hidden;
 }
-.community-view .program__icon {
-  width: 48px;
-  height: 48px;
+/* The paper cover band: a framed illustration header, not a plain icon chip. */
+.community-view .program__cover {
+  position: relative;
   display: grid;
   place-items: center;
-  border-radius: 14px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  flex: none;
+  height: 150px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hero-ink) 3%, transparent) 3px 4px),
+    linear-gradient(160deg, color-mix(in srgb, var(--canvas-raised) 92%, #fff), var(--art-paper));
+  overflow: hidden;
 }
+.community-view .program__cover .community-art--birthday,
+.community-view .program__cover .community-art--morning,
+.community-view .program__cover .community-art--uno,
+.community-view .program__cover .community-art--climate {
+  position: relative;
+  inset: auto;
+  width: 220px;
+  height: 118px;
+  opacity: 1;
+}
+/* The game entries keep the corner-ornament copy margin only while the art
+   floats; once it sits in a cover band the reserved space is reclaimed. */
+.community-view .community-program--uno,
+.community-view .community-program--climate {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hero-ink) 2.5%, transparent) 3px 4px),
+    linear-gradient(165deg, color-mix(in srgb, var(--art-paper) 88%, #fff), var(--art-paper));
+}
+.community-view .community-program--uno .community-program__copy,
+.community-view .community-program--climate .community-program__copy { margin: 18px 0 22px; }
+.community-view .program .t-h3 { font-size: 21px; margin: 0; }
 .community-view .program__body { display: grid; gap: 14px; width: 100%; min-width: 0; }
 .community-view .program__body > p { line-height: 1.85; margin: 0; }
 /* portal-discovery.css:186 + cube.css:145 — the action is pinned to the tile
@@ -428,6 +582,22 @@
 }
 .community-view .timeline__body { display: grid; gap: 3px; padding-top: 1px; min-width: 0; }
 
+/* 「怎样开始参与」 — Owner round-4: a readable lead, per-module steps at body
+   size (not caption), and a calm support line in place of the warning banner. */
+.community-guide__lead { margin: 0; max-inline-size: 62ch; font-size: var(--fs-secondary); line-height: 1.9; color: var(--text-secondary); }
+.community-guide__step-title { font-family: var(--plaza-serif); font-size: 18px; font-weight: 650; letter-spacing: 0; color: var(--text-primary); }
+.community-guide__step-desc { margin: 4px 0 0; max-inline-size: 56ch; font-size: var(--fs-secondary); line-height: 1.85; color: var(--text-secondary); }
+.community-guide__support {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--art-paper) 60%, transparent);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  line-height: 1.8;
+}
+
 /* ==========================================================================
    6. First paint — skeleton lines and the stagger entrance
    components.css:134-138 + warmth.css:115-120. `.community-loading-line` uses
@@ -511,6 +681,8 @@
   html:not([data-motion='reduced']) .community-art { transition: transform 220ms ease-out; }
   html:not([data-motion='reduced']) .community-program--birthday:hover .community-art { transform: rotate(-6deg) translateY(-4px); }
   html:not([data-motion='reduced']) .community-program--morning:hover .community-art { transform: translateY(-4px); }
+  html:not([data-motion='reduced']) .community-view .program:hover .program__cover .community-art--birthday { transform: rotate(-3deg) translateY(-3px); }
+  html:not([data-motion='reduced']) .community-view .program:hover .program__cover .community-art--morning { transform: translateY(-3px); }
 }
 
 /* events-plaza.css:293-306 — this is the rule that actually wins the native
@@ -520,6 +692,11 @@
   .community-page:has(> .community-programs > .program) { gap: 22px; }
   .community-view .community-programs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
   .community-view .community-programs .program { padding: 22px; gap: 14px; }
+  .community-view .program__cover { height: 132px; }
+  .community-view .program__cover .community-art--birthday,
+  .community-view .program__cover .community-art--morning,
+  .community-view .program__cover .community-art--uno,
+  .community-view .program__cover .community-art--climate { width: 190px; height: 104px; }
   .community-view .program__body { gap: 10px; }
   .community-view .program__body > p { line-height: 1.65; }
   .community-view .community-program { padding: 22px; }
@@ -527,7 +704,7 @@
   .community-view .community-program h2 { font-size: 25px; margin-bottom: 12px; }
   .community-view .community-program__copy > p { font-size: 16px; line-height: 1.6; }
   .community-view .community-program__description { font-size: 13px; line-height: 1.65; margin-top: 14px; }
-  .community-view .community-art { width: 100px; height: 82px; top: 52px; right: 22px; opacity: 0.3; }
+  .community-view .community-art { width: 116px; height: 95px; top: 50px; right: 20px; opacity: 0.9; }
   .community-view .community-program__participation { padding-top: 16px; flex-wrap: wrap; }
   .community-view .community-program__privacy { margin-top: 12px; }
 }
@@ -535,13 +712,18 @@
 /* events-plaza.css:311-316 — wide enough for all four entries side by side. */
 @media (min-width: 1500px) {
   .community-view .community-programs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .community-view .community-art { width: 78px; height: 64px; top: 46px; right: 16px; }
+  .community-view .community-art { width: 100px; height: 82px; top: 44px; right: 14px; opacity: 0.9; }
+  .community-view .program__cover { height: 120px; }
+  .community-view .program__cover .community-art--birthday,
+  .community-view .program__cover .community-art--morning,
+  .community-view .program__cover .community-art--uno,
+  .community-view .program__cover .community-art--climate { width: 170px; height: 94px; }
   .community-view .community-program h2 { font-size: 22px; }
 }
 
 /* warmth.css:94-97 */
 @media (max-width: 1100px) {
-  .community-art { width: 100px; right: 20px; opacity: 0.3; }
+  .community-art { width: 100px; right: 20px; opacity: 0.8; }
   .community-program { padding: 26px 24px 20px; }
 }
 

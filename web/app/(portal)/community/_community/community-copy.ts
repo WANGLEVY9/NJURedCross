@@ -162,17 +162,19 @@ export const reportAckLabel = (label: string) => `确认已阅这条举报的结
 export const REPORT_ACK_DONE_TITLE = '已确认';
 export const REPORT_ACK_DONE_BODY = '这条举报不再置顶显示，记录仍保留在「我收到的生日祝福」里。';
 
-/** warmth-legacy.js:235-242. */
+/** warmth-legacy.js:235-242 — rewritten per Owner round-4 feedback: explain the
+    plaza's purpose and how to join each module, at a readable size. The old
+    defensive warning banner is replaced by a calm support line. */
 export const LEGACY_GUIDE_TITLE = '怎样开始参与';
-export const LEGACY_GUIDE_CAPTION = '选择计划，完成登记，在会员中心查看你的参与记录。';
+export const LEGACY_GUIDE_LEAD =
+  '内建广场把红会的日常善意，做成可以随手参与的小计划。选一种你喜欢的方式开始，审核与转达交给平台。';
 export const LEGACY_STEPS = [
-  { title: '选择喜欢的计划', description: '生日祝福或早安晚安，按自己的节奏参与。', state: 'done', iconName: 'heart' },
-  { title: '填写参与信息', description: '留下昵称、联系邮箱与希望接收的频率。', state: 'active', iconName: 'user' },
-  { title: '期待同伴的问候', description: '在邮件里接收祝福，随时在会员中心调整参与状态。', state: '', iconName: 'mail' },
+  { title: '生日祝福 · 写下一封信', description: '留下生日的月与日，写下祝福。经人工审核后，平台会在同学生日当天转达这份心意。', state: 'done', iconName: 'heart' },
+  { title: '早安晚安 · 结一段同行', description: '提交一张同行名片介绍自己。审核通过后，按兴趣认识同学，发起私密的好友邀约。', state: 'active', iconName: 'handshake' },
+  { title: '桌游小聚 · 打开即玩', description: '南小红UNO 与气候哨兵无需登录，打开即玩；联机房间数据仅在内存，重启即清空。', state: '', iconName: 'sparkle' },
 ] as const;
-export const LEGACY_WARNING_TITLE = '遇到问题怎么办';
-export const LEGACY_WARNING_BODY =
-  '如果你在参与过程中感到不适，或收到任何不恰当的内容，请立刻联系管理员举报。举报会暂停相关发送并进入人工处置流程。';
+export const LEGACY_SUPPORT =
+  '参与全程自愿，可随时在会员中心调整或退出；遇到不恰当的内容，可在信件详情或问题反馈中举报。';
 export const LEGACY_PROGRAM_BADGE = '自愿加入';
 export const LEGACY_DETAILS_SUMMARY = '参与信息说明';
 export const LEGACY_FACTS_LABEL = '会用到的信息';

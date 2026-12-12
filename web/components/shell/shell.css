@@ -315,19 +315,46 @@
 .pfoot__link:hover .pfoot__arrow,
 .pfoot__link:focus-visible .pfoot__arrow,
 .pfoot__link[aria-current='page'] .pfoot__arrow { opacity: 1; transform: translate(0, 0); }
-/* portal-discovery.css:118 — colour already comes from .pfoot__bar > .t-caption. */
+/* portal-discovery.css:118 — the filing badge sits dead-centre in the bar; the
+   organisation and values flank it. A shield marks the ICP record. */
 .pfoot__values { letter-spacing: .18em; }
 .pfoot__bar {
   padding-block: var(--s4) var(--s8);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--s4);
-  flex-wrap: wrap;
   border-top: 1px solid var(--border);
 }
 .pfoot__bar > .t-caption { margin: 0; color: var(--text-secondary); }
+.pfoot__org { justify-self: start; }
+.pfoot__values { justify-self: end; margin: 0; }
+.pfoot__icp {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: var(--fs-caption);
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+  transition: color var(--dur-1) linear, border-color var(--dur-1) linear, box-shadow var(--dur-1) var(--ease-out);
+}
+.pfoot__icp:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 4px 14px -10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.pfoot__icp-ico { width: 15px; height: 15px; color: var(--accent); opacity: .8; }
 @media (max-width: 860px) {
   .pfoot__inner { grid-template-columns: minmax(0, 1fr); gap: var(--s6); padding-block: var(--s8) var(--s6); }
+  .pfoot__bar { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--s3); text-align: center; }
+  .pfoot__org, .pfoot__values { justify-self: center; }
 }
 
 /* ---- Mobile dock ----------------------------------------------------- */
@@ -488,20 +515,45 @@
 }
 
 /* ---- Feedback compose ------------------------------------------------ */
-.feedback-compose { display: grid; gap: 20px; }
-.feedback-compose__field { display: grid; gap: 9px; }
+.feedback-drawer header {
+  position: relative;
+  background: color-mix(in srgb, var(--art-paper, var(--surface)) 55%, var(--surface-raised));
+}
+.feedback-drawer header::after {
+  content: '';
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent 72%);
+  opacity: 0.45;
+}
+.feedback-compose { display: grid; gap: 22px; }
+.feedback-compose__field { display: grid; gap: 10px; }
 .feedback-compose__activity { display: grid; gap: var(--s3); justify-items: start; }
 .feedback-compose__activity-fields { display: grid; gap: 16px; width: 100%; }
-.feedback-compose [data-slot='segmented'] { width: 100%; }
-.feedback-compose [data-slot='segmented'] button { min-width: 0; height: 40px; padding-inline: 8px; }
-.feedback-compose__counter { margin: 0; text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.feedback-compose__counter[data-limit='reached'] { color: var(--error); }
+.feedback-compose [data-slot='segmented'] { width: 100%; padding: 4px; border-radius: 12px; background: var(--surface); border-color: var(--border-soft); }
+.feedback-compose [data-slot='segmented'] button { min-width: 0; height: 42px; padding-inline: 8px; border-radius: 9px; font-size: var(--fs-secondary); }
+.feedback-compose [data-slot='segmented'] button[aria-checked='true'] { color: var(--accent); font-weight: var(--fw-semibold); }
+.feedback-compose textarea { min-height: 176px; line-height: 1.8; }
+.feedback-compose__counter {
+  justify-self: end;
+  margin: -8px 0 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.feedback-compose__counter[data-limit='reached'] { color: var(--error); border-color: color-mix(in srgb, var(--error) 40%, transparent); }
 .field__label { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-caption); font-weight: var(--fw-medium); color: var(--text-secondary); }
 .field__req { color: var(--accent); font-size: var(--fs-label); }
 .field__error { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: var(--fs-caption); color: var(--error); }
 .field__error[hidden] { display: none; }
 @media (max-width: 768px) {
-  .feedback-compose [data-slot='segmented'] button { height: 44px; }
+  .feedback-compose [data-slot='segmented'] button { height: 46px; }
 }
 
 /* ---- Motion / forced colours ---------------------------------------- */

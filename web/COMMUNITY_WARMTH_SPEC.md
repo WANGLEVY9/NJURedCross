@@ -688,6 +688,18 @@ enabled 时走 :5122 的另一套。**前端两个分支的 payload 不同**，�
 
 **legacy 没有**：举报横幅、私人信箱台、祝福面板、关怀条。
 
+> **Owner 第四轮反馈刻意分歧（2026-12-12，覆盖 L2/L3 与 legacy 封面）**：
+> 原生 parity 契约在此被 Owner 明确改写，不再以 native warmth-legacy.js 为准。
+> - L2 guide 重写为「说明广场作用 + 各模块如何参加」：新增 lead
+>   `LEGACY_GUIDE_LEAD`，三步改为 `生日祝福·写下一封信 / 早安晚安·结一段同行 /
+>   桌游小聚·打开即玩`（`LEGACY_STEPS`），字号放大（step-title 用 plaza-serif 18px、
+>   step-desc fs-secondary/1.85）。原 `p.t-caption` 副标题移除。
+> - L3 警告 notice 移除，替换为平静的支持行 `LEGACY_SUPPORT`（左 accent 边 + 纸 tint）。
+>   与全站「去防御性/解释性文案」一致（首登框、反馈抽屉 notice 同轮移除）。
+> - legacy 瓷砖与两张游戏卡新增纸质封面带 `.program__cover`（纯 CSS 插画居中：
+>   信封/日出/牌扇/气候徽章），不再是要素芯片或浮动角饰；封面插画为居中子元素，
+>   避免整带旋转压到标题。文案常量见 community-copy.ts。
+
 ### 3.8 装饰层 `page-art`（三套共有）
 
 `attachPageArt(root)`（`public/app/portal/page-art.js:14-29`）：
