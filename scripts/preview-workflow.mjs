@@ -50,6 +50,9 @@ import {assertWorkspaceResponsible} from '../lib/events/workspace-responsible.js
 import {createOutreachPreview,OUTREACH_PREVIEW_EMAIL} from './preview-outreach-fixtures.mjs';
 import {createCommunityPreview} from './preview-community-fixtures.mjs';
 import {createActivityPreview} from './preview-activity-fixtures.mjs';
+import {createMorningPreview} from './preview-morning-fixtures.mjs';
+import {createMediaSkillsPreview} from './preview-media-skills-fixtures.mjs';
+import {createMaterialsAgentPreview} from './preview-materials-agent-fixtures.mjs';
 const consolePhase4c=process.env.PREVIEW_CONSOLE_PHASE4C==='1';
 const specialPreviewEnabled=process.env.PREVIEW_SPECIAL_ACTIVITIES==='1';
 if(specialPreviewEnabled){process.env.WORKFLOW_EVIDENCE_PROVIDER='local';process.env.WORKFLOW_EVIDENCE_DIR=await mkdtemp(join(tmpdir(),'special-preview-evidence-'));}
@@ -360,6 +363,31 @@ const activityPreview=consolePhase4c?await createActivityPreview({
  getSession:()=>signedIn?session:null,
  getPermissions:()=>previewPermissions,
 }):null;
+// 早安晚安域不设 env 门控：这些端点原本无条件 404，挂载不改 capabilities，也不翻转 legacy 分支。
+const morningPreview=createMorningPreview({
+ base,rows,
+ getSession:()=>signedIn?session:null,
+ getAccount:()=>({...account,role:session.role,username:session.username}),
+ hasScope:scope=>previewPermissions.includes(scope),
+ json,readJson:previewReadJson,requireCsrf:previewRequireCsrf,audit:async()=>{},
+});
+// 影像库与会员技能同样不设门控：Box 请求由 config.njuboxFetch 在进程内应答（box.js:132），不出网。
+const mediaSkillsPreview=createMediaSkillsPreview({
+ base,rows,
+ getSession:()=>signedIn?session:null,
+ getAccount:()=>({...account,role:session.role,username:session.username}),
+ json,readJson:previewReadJson,requireCsrf:previewRequireCsrf,audit:async()=>{},
+ realNameForRef:ref=>approvalAccounts.find(row=>row.accountId===ref||row.username===ref)?.realName||'',
+ thumbBytes:async()=>readFile(fileURLToPath(new URL('./fixtures/demo-attendance.png',import.meta.url))),
+});
+// 工厂是 async：打开 :memory: store 并用真实 submit/review 播种归还记录，必须 await。
+const materialsAgentPreview=await createMaterialsAgentPreview({
+ base,rows,
+ getSession:()=>signedIn?session:null,
+ getAccount:()=>({...account,role:session.role,username:session.username}),
+ hasScope:scope=>previewPermissions.includes(scope),
+ json,readJson:previewReadJson,requireCsrf:previewRequireCsrf,audit:async()=>{},
+});
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');
 const previewAccountRoute=url.pathname.match(/^\/preview\/account\/([^/]+)$/);
 if(req.method==='GET'&&previewAccountRoute){
@@ -453,6 +481,9 @@ if(url.pathname==='/api/volunteer/workflow/sources'&&process.env.PREVIEW_SOURCE_
 const ctx={getWorkspaceRoleStore:async()=>previewRoleStore,sendHoursMail:async()=>({ok:true,transport:"smtp"}),getWorkspaceBridge:async()=>previewWorkspaceBridge,getWorkspaceSubmissions:async()=>previewWorkspaceSubmissions,getWorkspaceRoster:async()=>workspaceRoster,getWorkspaceProfileData:async()=>workspaceProfileData,getWorkspaceDrafts:async()=>previewWorkspaceDrafts,approvalRouting:{...approvalRouting,assertHoursReviewer:async(event,actor)=>bloodAttendancePreview&&JSON.parse(event['报名页配置']||'{}').source?.kind==='generated_blood'?workspaceApprovalRouting.assertHoursReviewer(event,actor):approvalRouting.assertReviewer(event,actor),describe:async(events,actor,role)=>Promise.all(events.map(async event=>(await (JSON.parse(event['报名页配置']||'{}').source?.kind==='generated_blood'?workspaceApprovalRouting.describeSourceRegistration([event],actor):(regionalEvent(event)?workspaceApprovalRouting:approvalRouting).describe([event],actor,role)))[0]))},getDirectory:async()=>approvalAccounts,json,requireConsoleAccess:()=>hasConsolePreviewAccess()?session:null,requirePortalSession:()=>signedIn?session:null,requireCsrf:(_req,response)=>{if(_req.headers['x-csrf-token']===session.csrf)return true;json(response,403,{ok:false,code:'csrf_failed'});return false;},getWorkflow:async()=>workflow,getAccount:async()=>specialPreviewEnabled?{...account,role:session.role,status:'启用'}:account,actor:()=>session.username,realNameForRef:ref=>approvalAccounts.find(row=>row.accountId===ref||row.username===ref)?.realName||'',audit:async()=>{},readJson:async request=>{let body='';for await(const chunk of request)body+=chunk;return JSON.parse(body||'{}');}};
 if(outreachPreview&&outreachPreview.owns(url.pathname)){const outreachHandled=await outreachPreview.handle(req,res,url);if(outreachHandled)return;}
 if(communityPreview&&communityPreview.owns(url.pathname)){const communityHandled=await communityPreview.handle(req,res,url);if(communityHandled)return;}
+if(morningPreview.owns(url.pathname)){const morningHandled=await morningPreview.handle(req,res,url);if(morningHandled)return;}
+if(mediaSkillsPreview.owns(url.pathname)){const mediaHandled=await mediaSkillsPreview.handle(req,res,url);if(mediaHandled)return;}
+if(materialsAgentPreview.owns(url.pathname)){const materialsAgentHandled=await materialsAgentPreview.handle(req,res,url);if(materialsAgentHandled)return;}
 if(url.pathname==='/api/public/feedback'||url.pathname.startsWith('/api/public/feedback/')||url.pathname==='/api/console/feedback'||url.pathname.startsWith('/api/console/feedback/')){
  return await feedbackRoutes(req,res,url,{
   json,readJson:ctx.readJson,getBase:async()=>base,enforceLimit:()=>{},recordAudit:async()=>{},

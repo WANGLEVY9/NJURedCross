@@ -2,7 +2,7 @@
 
 工作区：`/Users/laurantwang/Documents/ChatGPT/NJURedCross-modernization`
 分支：`feat/frontend-modernization`（不推送生产 main）
-本文件是**未跟踪的本地工作记忆**，不提交进源码。
+本文件已跟踪在迁移分支上（`docs(plan)` 提交），只记录工作记忆，不含任何生产秘密。
 
 ## Goal
 
@@ -47,30 +47,35 @@ Radix/shadcn 原语 + Motion/GSAP，公众端达到营销级美术，管理端�
 - [x] Phase 1a′ shared 契约冻结：5 个 subpath 转发 + parity 测试接进 `check:web`
       → commit 5ee53277（14/14 绿，web 门 + 原生六门均 exit 0）
 - [x] Phase 1b home 试点端到端（规格 `web/HOME_SPEC.md`）— 八门全绿 + 浏览器实证（见下）
-- [ ] Phase 2 公众端 fan-out：events / outreach / community / materials / morning
+- [x] Phase 2 公众端 fan-out：events / outreach / community / materials / morning
       - [x] 2a′ EVENTS / OUTREACH / MATERIALS / HOME 四份规格已落盘并审定
       - [x] 2a″ COMMUNITY 规格拆两半：`COMMUNITY_WARMTH_SPEC.md`（/community+/warmth，§12 25 裁定）
             与 `COMMUNITY_MORNING_SPEC.md`（/morning 家族四路由，§6–§12 由主代理补完，D1–D11）
-      - [x] 2b events / outreach / materials 实现落盘并核验（events 四档五主题全绿，见「已验证」）
-      - [ ] 2c events 样式补齐（`events-styles` Agent 运行中）
-      - [x] 2d 共享生日祝福层（Agent 撞上限后主代理接管补完，见「已验证（共享祝福层）」）
-      - [ ] 2e morning 家族实现（`morning-impl` Agent 运行中）
-      - [ ] 2f community/warmth 实现 fan-out — **必须等 2d 落地**，不得复制祝福层
-      - [ ] 2g 提交本批次 + 把已验收路由加进 `MIGRATED_ROUTES`
-            共享管线已先串行冻结：`globals.css` 预接六个页面样式表 import，页面 css 先建空壳；
-            页面 `page.tsx` **不再** import 自己的 css；Agent 只跑 scoped eslint，
-            不跑 build/dev/npm ci；`MIGRATED_ROUTES` 由主代理验收后加。
-- [ ] Phase 3 管理端（`public/app/console/**` 20737 行 / ~50 文件，远超公众端）
-      - [x] 3a 地基契约冻结（主代理）：shared `./console-sections`、`lib/console-access.ts`、
+      - [x] 2b events / outreach / materials 实现落盘并核验（events 四档五主题全绿）
+      - [x] 2c events 样式补齐
+      - [x] 2d 共享生日祝福层（Agent 撞上限后主代理接管补完）
+      - [x] 2e morning 家族实现（含早安页头等价，见 commit 9a7ab132）
+      - [x] 2f community/warmth 实现（复用 2d 祝福层，未复制）
+      - [x] 2g 已验收路由入册 `MIGRATED_ROUTES`（**30 条 portal** + `MIGRATED_DYNAMIC`
+            覆盖 `/morning/plaza/:id`、`/events/:id`）→ commit 49f543f6 / f4532ea7
+- [x] Phase 3 管理端（`public/app/console/**` 20737 行 / ~50 文件）
+      - [x] 3a 地基契约冻结：shared `./console-sections`、`lib/console-access.ts`、
             `SessionUser` 补 financePermissions/localPreview、`console.css` 预接
-      - [ ] 3b console 壳层 + `(console)` 路由组 + scope 门控 + `/console/overview` 试点
-            （`console-foundation` Agent 运行中，产出 `CONSOLE_FOUNDATION_SPEC.md`）
-      - [ ] 3c 按域拆规格并行（**五个域**，见下「管理端域划分」；单 Agent 覆盖全 console 必撞 150 回合上限）
-      - [ ] 3d 按域 fan-out 实现，工作流安全修复随迁移落地（见下清单）
-- [ ] Phase 4 /me 会员中心（含 feedback 编辑态）
+      - [x] 3b console 壳层 + `(console)` 路由组 + scope 门控 + `/console/overview` 试点
+      - [x] 3c 按域拆规格并行（五个域）
+      - [x] 3d 按域实现，`CONSOLE_MIGRATED_ROUTES` **29 条**入册 → commit cf2e4df0
+      - [x] 3e 工作流安全修复清单逐条复核（2026-12-12 06:28，主代理只读取证，见下「3e 复核」）
+- [x] Phase 4 /me 会员中心（含 feedback 编辑态）→ commit f4532ea7
+      - [ ] 4a 记录 tab / 温暖连接 tab 的**内容级**验收：等 `portal-me-slice`
+            （`/api/portal/me`、blessings mine/delivered 目前仍 404，见下「内容级验收」）
 - [ ] Phase 5 全路由验收汇总 → 待 Owner 确认生产切换
-- [ ] Phase 6 迁移落地后同步更新 `AGENTS.md` / `docs/FRONTEND_DESIGN.md` 的
-      「原生 JS/CSS」约定（Owner 已授权覆盖）
+      - [x] 5a 61 条原生路由全部被两套注册表覆盖，sweep 61 tested / 0 skipped / 61 pass
+      - [x] 5b 内容级探针 61 checks / 61 pass / 0 fail / 1 skip（唯一 skip 是 4a）
+      - [ ] 5c 剩余覆盖洞：献血日历 happy path（时钟冻结 2026-10-04）、普通活动详情 in-place、
+            position-roster 挂载态、agent 写端点（刻意 404）、media 写路径（刻意 503）
+      - [ ] 5d 向 Owner 汇总 + 逐条切换清单（commit 715fd014）；`migrated-paths.conf` 保持空表
+- [x] Phase 6 `AGENTS.md:9` 已改写为 Next.js 栈条（Owner 2026-12-11 授权覆盖）
+      - [ ] 6a `docs/FRONTEND_DESIGN.md` 与 `web/NOTES.md` 随最终验收同步收尾
 
 ## 已验证（Phase 0d，1440 / 768 / 390 / 320 四档）
 
@@ -2495,3 +2500,195 @@ position-roster 挂载态。这些需要真实后端数据或 Owner 提供的 fi
 - 早安 D3 字族与 tracking（`--font-brand-serif` + letter-spacing 0）、
   D2 badge（native `plazaHeader` 丢弃调用方 meta，web 渲染）。
 - 早安页头已按 D6 补齐 `plazaHeader` 等价卡片（本轮修复，非分歧）。
+
+## 迭代：补合成后端 fixture，关闭「只能验错误态」的覆盖洞（2026-12-12 06:02）
+
+sweep 全绿只证明「渲染正确、身份正确」，不证明业务 happy path：fixture 缺口让
+`/morning/plaza/:cardId` 整条 SKIP，`/photos`、`/me` 技能 tab、物资借用/归还、
+`/console/agent` 只能验错误态。本轮补 fixture，**复用真实 handler**，不手写假 payload。
+
+- **取证**：`SearchWorkspace` 查明各端点的真实 handler、ctx 键与表形状。它读的是主
+  checkout，已逐文件 `diff` 确认 `server.js`、`lib/morning/{plaza,api}.js`、
+  `lib/attachment/{media,tasks}.js`、`lib/materials/public-api.js`、`lib/agent/api.js`
+  与 worktree **完全相同**，行号可直接迁移；只有 `scripts/preview-workflow.mjs` 有
+  105 行分支差异（已提交的 fixture 模块增量，不是未提交改动）。
+- **冻结契约（三切片共用）**：
+  `createXPreview({base,rows,getSession,getAccount,hasScope,json,readJson,requireCsrf,audit})`
+  → `{owns(pathname), handle(req,res,url)}`，命中写响应返回 true，否则 false。
+  接线点：实例化在 `preview-workflow.mjs:362` 之后、dispatch 在 `:455` 之后、
+  必要时加进 `:419` 的 `modulePreview` 屏蔽判断。惯例照
+  `preview-{outreach,community,activity}-fixtures.mjs`。
+- **文件所有权（disjoint）**：
+  | 切片 | 唯一拥有的新文件 | 自验端口 |
+  | --- | --- | --- |
+  | morning | `scripts/preview-morning-fixtures.mjs` | 3131 |
+  | materials+agent | `scripts/preview-materials-agent-fixtures.mjs` | 3132 |
+  | media+skills | `scripts/preview-media-skills-fixtures.mjs` | 3133 |
+  主代理独占 `preview-workflow.mjs` 接线、门禁、提交；切片不得改其他文件、
+  不得跑 verify/build、不得重启长跑服务。
+- **已传达的假绿陷阱**：`morningPlazaSnapshotStore` 缺
+  `getOrCreate/listFavorites/addFavorite/removeFavorite` 任一即在入口 503；
+  广场详情只返回「他人且已发布」名片；`materials.listLoans` 先校验 actor 的
+  `emailVerified/studentId/realName`，缺字段就返回空；media/skills 按
+  `businessAccountRef(session)` 过滤本人。**空列表一律不算通过**。
+- **安全边界**：`sendMail` noop、Box 用替身、agent 用 `lib/agent/mock-model.js`；
+  全内存合成、重启即恢复；不写真实业务表、不发邮件、不访问网络、不含真实学生信息。
+- **本轮不做**：`/api/portal/me` 与 warmth `blessings/{mine,delivered}` 是 `server.js`
+  内联闭包（无导出，测试用 `vm` 抽取），复用风险高，仍作为覆盖洞向 Owner 明说；
+  献血日历 happy path 需可报名周 fixture（时钟冻结 `2026-10-04`），本轮不动。
+- **服务**：standalone 3105 撞 600000ms 后台上限被停（sweep 已在停前跑完，结果有效），
+  已用 2h 上限重启（`b289na6tb`）。fixture 后端 3121 随后也撞 2h 上限被停
+  （`baxfp4wa8` 重启）；基线探针因此 `ECONNREFUSED` 未跑任何断言就崩，
+  **不是探针缺陷也不是产品缺陷**。已给探针加 preflight：后端不可达时打印
+  `PREFLIGHT_FAIL` + `HAPPY_EXIT=1` 明确退出，不再抛未捕获异常。
+  教训：长跑服务到期是常态，探针必须先验活再断言。
+- **基线（补 fixture 前，`/private/tmp/happy-before.log`）**：
+  `HAPPY_PATH checks=33 pass=11 fail=22 skip=1`，`HAPPY_BEFORE_RC=1`。
+  22 条 FAIL 全部是同一根因——后端返回 `合成界面测试不提供此接口`（404）：
+  morning cards/card/favorites/invitations、media、skills、materials
+  catalog/loans/returns、agent status/history；页面侧 `/photos`、`/me`、
+  `/console/agent`、`/console/materials/returns` 因此落在错误态。
+  skip 1 = morning 详情（无卡片 id 可解析）。
+  **这证明缺口是 fixture 而非迁移回归**，也给出补完后的对照分母。
+  探针 `/private/tmp/fixture-happy-path.mjs`：API 非空 + 页面非错误态 +
+  广场/详情必须显示 fixture 名片昵称；空列表一律判 FAIL。
+
+### morning 切片已接线并验收（2026-12-12 06:13）
+
+- **逐行复核产出**（不只信回执）：`scripts/preview-morning-fixtures.mjs` 复用真实
+  `morningRoutes → morningTagRoutes → morningInvitationRoutes → morningPlazaRoutes`
+  （与 `server.js:5842` 同序），`morningPlazaSnapshotStore` 用真实
+  `openMorningPlazaSnapshotStore(':memory:')`（四方法齐全，异步打开、失败即本域 503），
+  `sendMail` noop、`enforcePublicLimit` noop、邀约 secret 是固定合成串、
+  `publicBaseUrl` 取请求 Host（不读生产 env）。名册全合成（`@example.test`、999996xxx）。
+  `actor` 用名册 `accountId`（===username），即生产 `businessAccountRef` 查不到账号行时
+  的回退语义——**不用注入 `getAccount()` 的固定 accountId，否则 member/admin 塌成同一身份**。
+  刻意不复刻 `WARMTH_MORNING_ENABLED` 的 503（预览的目的就是让它可用）。
+- **接线**（主代理独占该文件）：import 在 `:52` 后；实例化在 `activityPreview` 之后、
+  `const server=` 之前；dispatch 在 community 之后。**不设 env 门控**：这些端点原本
+  无条件 404，模块不改 capabilities、不翻转 legacy 分支；`:419` 的 `modulePreview`
+  屏蔽判断无需改（`scripts/fixtures/admin-modules.mjs` 无 `/api/morning/` 项）。
+  后端重启为 `bc8w9lq5n`（3121，2h 上限）。
+- **结果**：`HAPPY_PATH checks=44 pass=27 fail=17 skip=0`（`/private/tmp/happy-morning.log`）。
+  分母 33→44 是因为 morning 详情不再 SKIP，多出 11 条断言。morning 全绿：
+  cards 200/5 张他人已发布、详情 `MNG-PREVIEW-E` 200、**两 surface 的
+  `/morning/plaza` 与 `/morning/plaza/MNG-PREVIEW-E` 都脱离错误态并显示昵称
+  「合成同学·戊」**、own card/favorites/invitations 均 200。
+  这条此前完全不可达的路由现在两端都能验内容，而不只是验错误态。
+- **复核中发现并修掉两个探针缺陷（不是产品缺陷）**：
+  1. `invitations/mine` 的真实 payload 是 `{ok,sent[],received[]}`
+     （`lib/morning/invitations.js:432`，实测 sent=2 / received=3），
+     探针原来找 `invitations`/`items` 因而误判空。已改为分别断言 sent/received 非空，
+     并加断言「received 中存在 `actionToken`」——那是真实
+     `createInvitationToken`/`invitationTokenHash` 校验通过的证据。
+  2. 带 tab 的页面会把**未激活 tab 的错误面板**留在 DOM 里。`/me` web 的
+     `个人记录无法加载` 就是隐藏面板（`innerText` 无命中，`querySelector` 有），
+     根因是 `/api/portal/me` 仍 404（内联闭包，本轮不做）。探针改为区分
+     `errorVisible`（rect 有面积）与 `hiddenErrors`，页面级断言只看可见错误态，
+     隐藏面板如实打印；`/me` 记录 tab 另记一条 **SKIP + 原因**，不冒充通过也不冒充回归。
+- **顺带取证**：native `/photos` 是**真的可见错误态**（`innerText` 命中
+  「照片列表加载失败，请重试。」与 toast 区「合成界面测试不提供此接口」），
+  只是 native 不用 `[data-slot="error-state"]` 标记，所以 `err=null` 而 `hasErrorText=true`。
+  两端同根因，等 media 切片。
+- **剩余 17 条 FAIL 的归属**：media/skills/materials/agent 四域 API 共 11 条 +
+  `/photos` 两端 2 条 + `/console/agent` web 1 条 + `/console/materials/returns` web 1 条
+  + 上述 invitations 误判 1 条（已修）。全部落在两个在途切片的文件域内。
+
+### 在途切片的接线前复核（主代理，只读）
+
+- **media+skills 的合成云盘确实不出网**：`lib/attachment/box.js:132`
+  `fetch: (...args) => observedFetch('njubox', config.njuboxFetch || globalThis.fetch, ...args)`
+  ——注入点是真的，模块拦下全部 Box 请求在进程内应答；`:280`
+  `cacheable = typeof config?.njuboxFetch !== 'function'` 说明注入 mock 时目录缓存自动关闭。
+  Box origin 用保留域 `box.preview.invalid`，写路径（建目录/上传/删除）明确 503 而非假装成功。
+- **dispatch 位置安全**：`preview-workflow.mjs` 原本没有任何 `/api/public/media` API 路由，
+  只有 `:336`/`:395` 的静态图片路径集合，所以新模块不会抢已有响应。
+- **归属过滤走真实分支**：media 切片刻意让 `accountId !== username`
+  （`synthetic-media-member` vs `preview-member`），并混用两种上传人写法，
+  这样 `businessAccountRef` 的查表分支真被走到，而不是退化成恒等映射。
+- **待整合时处理的复核项**：media 切片的合成邮箱用了真实域名
+  `999995001@smail.nju.edu.cn`（学号是合成的 999995xxx）。虽然不含真实学生信息，
+  但与 morning 切片的 `@example.test` 不一致，整合时统一改成合成域，避免源码里出现
+  看似真实的南大邮箱。文件在切片在途期间不改（所有权纪律），回执后由主代理修。
+- **materials+agent 切片**：复用真实 `createMaterialsService` /
+  `createProductionMaterialWorkflow` / `publicMaterialRoutes` / `materialManagementRoutes` /
+  `agentRoutes`，agent 模型是 `createMockAgentModel()`，actor 带
+  `emailVerified:true`+`studentId`+`realName`（避开 `listLoans` 缺字段返回空的假绿陷阱），
+  另 import 了 `node:vm`（可能在抽取内联闭包，回执后确认覆盖到哪）。
+- **门禁命令**：root `npm run verify` = `check` + `check:browser-contracts` + `lint` + `test`
+  （`test:node` 跑 `tests/*.test.mjs`，120s 超时）。只有 `tests/browser/blood-week-review.spec.mjs`
+  引用 `preview-workflow`，没有任何测试断言 morning 端点应当 404。
+- **morning 接线后的回归检查**：61 路由 sweep 复跑中（`b02fi5ybz`，
+  `/private/tmp/sweep-morning.log`，marker `SWEEP_MORNING_RC`）。关注点是新增 6 张表会改变
+  `base.getMetadata()` 的表清单，可能影响枚举表的管理端页面。
+
+### 三个切片全部接线后的内容级验收（2026-12-12 06:25）
+
+- **接线完成**：`preview-workflow.mjs` 依次 import + 实例化 + dispatch
+  `createMorningPreview`（同步）、`createMediaSkillsPreview`（同步）、
+  `createMaterialsAgentPreview`（**async，必须 await**：它要打开 `:memory:` store
+  并用真实 submit/review 播种归还记录）。三者都不设 env 门控——这些端点原本无条件 404，
+  挂载不改 capabilities，也不翻转 legacy 分支。`:419` 的 `modulePreview` 屏蔽表
+  （admin-modules.mjs 只键 `/api/materials/overview`、`/api/materials/flows`）无需改。
+- **sweep（morning 单独接线时）**：`SWEEP_MORNING_RC=0`，61 routes / **61 tested / 0 skipped /
+  61 pass / 0 fail**（此前是 60 tested / 1 skip）。`/morning/plaza/:cardId` 从「不可达」变成被覆盖。
+- **内容级探针的三处缺陷都是探针错、不是产品错**，逐条取证后修正：
+  1. invitations payload 是 `{ok, sent[], received[]}`（`lib/morning/invitations.js:432`），
+     不是 `{invitations}`；改为分别断言 sent/received 非空 + `actionToken` 存在。
+  2. catalog 是**裸数组**（6 项），不是 `{items}`；并补 `name`+`remaining` 字段断言。
+  3. **catalog 属于 `/materials/borrow`，不属于 `/materials`**
+     （`web/app/(portal)/materials/borrow/_borrow/borrow-data.ts:73`）。
+     `/materials` 是广场落地页，断言打错路由必然 FAIL。取证脚本
+     `/private/tmp/diag-materials.mjs` 记录了两端四个子路由的 API 调用与 innerText。
+- **新增的真实内容断言**（空列表一律不算通过）：
+  - `/materials/borrow` 两端显示库存名（急救箱（合成）/马甲/血压计（合成））。
+  - `/materials/return` 两端显示未还借用单号（`REQ-synthetic-loan-open` 等）
+    与归还登记号（`RT-9783F8FE4B`、`RT-260D6A61A3`）。
+    returns 的 payload key 是 **`records`**，不是 `returns`；loans 是 `{ok, loans, registrationReady}`，
+    行内单号字段是 `code`（`id` 是 `synthetic-loan-*`）。
+  - `/photos` 两端显示 fixture 活动名「合成生命教育宣传」。
+- **结果**：`HAPPY_ALL3_RC=0`，**61 checks / 61 pass / 0 fail / 1 skip**
+  （基线 33/11/22/1 → morning 接线 44/27/17/0 → 三模块 46/45/1/1 → 修形状 51/49/2/1 → 修路由 61/61/0/1）。
+  唯一 SKIP 是真实覆盖洞：`/api/portal/me` 与 warmth blessings `mine`/`delivered`
+  仍是 `server.js` 内联闭包，`/me` 两个 tab 在 web 端是**隐藏**错误面板
+  （`个人记录无法加载`、`温暖连接记录无法加载`），native 端不渲染该面板。
+- **media 邮箱域名已统一**：`preview-media-skills-fixtures.mjs` 的 4 个合成账号邮箱
+  从南大真实域改为 `@example.test`（学号本就是合成的 999995xxx）。该字段在本模块内
+  **未被任何 handler 消费**，纯元数据。
+  复核发现 `smail.nju.edu.cn` 在 `scripts/` 下共 **40 处 / 10 个文件**
+  （test-identity-flow、smoke-identity、preview-outreach/community-fixtures 等），
+  是仓库既有的合成身份写法，**不是违规**；因此本轮只改新文件、不动既有 10 个文件
+  （其中身份流程脚本可能真的校验南大邮箱域，改了会破坏测试）。这是一处**刻意分歧**，记录在此。
+- **下一切片已启动**（`portal-me-slice`，独占新文件 `scripts/preview-portal-me-fixtures.mjs`，
+  自验端口 3134）：用 materials 切片已证明可行的 `vm` 抽取手法覆盖
+  `server.js:5314-5361`（`/api/portal/me`，含 `?view=warmth` 只回 `{ok,enrollments}` 的分支）
+  与 `:4856`/`:4887`/`:4954`（blessings mine/delivered/sent）。
+  已核实 `scripts/preview-morning-invitations.mjs` **并未接进宿主**，
+  所以它那份「mine 回空数组」的桩不影响线上预览，blessings 目前确实是 404。
+- **在途门禁**：root `npm run verify`（`b14zj952y`，marker `ROOT_VERIFY_RC`）与
+  61 路由 sweep 复跑（`b2ebhoqrw`，marker `SWEEP_ALL3_RC`）——上一次 sweep 只在 morning
+  接线后跑过，media/materials 接线后必须复跑。本轮不改 `web/`，故不重新 build、
+  不重启 standalone 3105（BUILD_ID 仍 `1eda8eec5bd7bac8be24a0cb`）。
+- **root 门结果**：`ROOT_VERIFY_RC=0`；`check` 1580 JS 模块 + 206 Markdown **0 errors**；
+  `eslint . --max-warnings=0` 通过；`test:node` **3861 tests / 3859 pass / 0 fail / 2 skipped**。
+  `web/` 本轮零改动（`git status` 只有 `scripts/` 与本文件），故不重跑 `check:web`/不重新 build。
+- **三模块全接线后的 sweep 复跑**：`SWEEP_ALL3_RC=0` / `SWEEP_EXIT=0`，
+  **routes=61 tested=61 skipped=0 pass=61 fail=0**，`error-state-only=1`
+  （刻意关闭的 `/console/reimbursements`，不是回归）。新增表没有影响枚举表的管理端页面。
+
+### 3e 复核：管理端工作流安全清单逐条取证（2026-12-12 06:28，只读）
+
+对照本文件「管理端随迁移必须补的工作流安全」六条，在 `web/` 实现里逐条核实：
+
+| 条目 | 结论 | 证据 |
+| --- | --- | --- |
+| 6 处 `window.prompt`/`confirm` → `confirmAction`/`requestText` | **已落地** | `web/` 代码里 `window.prompt|confirm|alert` **零命中**（只在规格文档与注释里被引用）。`components/ui/overlay/actions.tsx:4` 是两个共享 async prompt；`_outreach/queues/skills.tsx`（第 1、2 处）、`claims.tsx`（第 3 处）、`media.tsx`（第 4、5 处）、`_outreach/showcase/list-panel.tsx:6`（第 6 处）逐处对应。星级那处按规格用 `_outreach/queues/star-drawer.tsx`（数字校验），不是 requestText |
+| `.queue__action` 补 `:focus-within` | **已落地** | `app/styles/base.css:411-414` 注释直书原生缺口（`components.css:886` 只有 hover），选择器 `[data-slot='row']:focus-within [data-slot='row-action']`；`console-outreach.css:849` 表格行动作同修 |
+| 轮询整表重建 → 增量 | **已落地（机制等价）** | `finance.tsx:108-113` 与 `activity-calendar-board.tsx:117-130` 都是**可见性感知**轮询（hidden 暂停，focus/visibilitychange 恢复）；行身份用 shared `financeRowKey`，`summary/order-table.tsx:190` `getKey={financeRowKey}`（注释：Rows are keyed so focus survives reloads）；`finance.tsx:121-129` 按有效键集**修剪**选中项而非清空，未变时复用同一 Set 实例 |
+| 弱错误态 → `ErrorState` + retry | **已落地** | `components/ui/error-state.tsx:38` `data-slot="error-state"`；`components/console/**` **45 文件 / 150 处**引用 |
+| `shell.js:51` 预加载映射指错模块 | **无对应缺陷** | 原生那条是「预热 `materials.js` 死代码、路由实际加载 `materials-preview.js`」。Next 侧不存在手写预热映射；`components/console/routes.ts:44` 注册 `/console/materials`，`:72` 其数据依赖正确指向 `/api/materials/overview`。死代码 `events.js`/`materials.js`/`workflow.js` 未迁移 |
+| `STAGE_META` 与 `data-stage` 是两套有意词汇，不得收敛 | **语义保持** | `_activity/directory.tsx:160-161`：颜色键于**粗桶** `data-stage={row.stage}`，文本优先**精确** `row.statusLabel || row.stage || '未分类'`；`console-activity.css:2751-2763` 仍只覆盖 4 桶（待审批/报名中/进行中/时长审核）；粗桶来自 shared 第 19 个 export `@njuredcross/shared/activity-workspace`（`use-activity-workspace.ts:30`） |
+
+**尚未取证的一点**（不冒充已验证）：轮询刷新时**焦点与滚动位置**的实际保持只验证了
+键控机制与注释契约，没有做浏览器级「刷新前后 activeElement / scrollTop 不变」的实证。
+归入 5c 覆盖洞，与 position-roster 挂载态一起补。
