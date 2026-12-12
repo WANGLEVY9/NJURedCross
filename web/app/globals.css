@@ -20,24 +20,43 @@
 /* Page-owned stylesheets. Pre-wired so parallel page implementers never edit
    this shared file; each starts as a header comment and grows in its own domain. */
 @import './styles/events.css';
+@import './styles/events-detail.css';
 @import './styles/outreach.css';
 @import './styles/materials.css';
+@import './styles/materials-subpages.css';
 /* Shared letter surface, consumed by both the community hub and the member
    centre; imported before the pages so a page rule can still override it. */
 @import './styles/blessing.css';
 @import './styles/community.css';
 @import './styles/morning.css';
+/* Member centre. After morning.css: it corrects, page-scoped, the Panel padding
+   morning.css:440 applies to the shared morning entry. */
+@import './styles/me.css';
 @import './styles/tasks.css';
 @import './styles/showcase.css';
+/* Static portal pages and the auth surfaces. Both port native `.formpage`
+   under their own prefix, so they share no selectors. */
+@import './styles/site.css';
+@import './styles/auth.css';
+@import './styles/portal-submit.css';
+/* Photo library. Must stay ahead of console-support.css: the photo lightbox
+   overrides carry two classes so the shared `.lightbox` header rules, which load
+   later at equal-or-higher specificity, still win where they should. */
+@import './styles/portal-photos.css';
 @import './styles/reimbursements.css';
 @import './styles/reimbursements-form.css';
+@import './styles/games-climate.css';
+@import './styles/games-uno.css';
 /* Operations console surface. Pre-wired for the console implementers. */
 @import './styles/console.css';
 /* Console module pages, one stylesheet per domain so parallel implementers keep
    disjoint ownership. Imported after the shell so a module can override it. */
 @import './styles/console-activity.css';
 @import './styles/console-ops.css';
+@import './styles/console-agent.css';
+@import './styles/console-agent-editors.css';
 @import './styles/console-community.css';
+@import './styles/console-morning.css';
 @import './styles/console-outreach.css';
 @import './styles/console-materials.css';
 @import './styles/console-feedback.css';
@@ -46,3 +65,4 @@
 @import './styles/console-reimbursements-finance.css';
 @import './styles/console-reimbursements-summary.css';
 @import './styles/console-reimbursements-ledger.css';
+@import './styles/console-data.css';

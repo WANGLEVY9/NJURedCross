@@ -49,10 +49,29 @@ export const MIGRATED_ROUTES: ReadonlySet<string> = new Set([
   '/tasks',
   '/showcase',
   '/reimbursements',
+  '/materials/borrow',
+  '/materials/return',
+  '/materials/reimburse',
+  '/materials/rooms',
+  /* Server-side redirect to /materials/return; registered so the deep link hits
+     the Next redirect rather than falling through to nginx. */
+  '/materials/inbound',
+  '/about',
+  '/status',
+  '/login',
+  '/register',
+  '/verify-email',
+  '/reset-password',
+  '/change-password',
+  '/games/climate',
+  '/games/uno',
+  '/submit',
+  '/photos',
+  '/me',
 ]);
 
-/** `/morning/plaza/[cardId]` is the only dynamic portal route, and it has no children. */
-const MIGRATED_DYNAMIC = /^\/morning\/plaza\/[^/]+$/;
+/** The two dynamic portal routes (main.js:146, :156); neither has children. */
+const MIGRATED_DYNAMIC = /^\/(?:morning\/plaza|events)\/[^/]+$/;
 
 /** Accepts a full href: query and hash never decide whether a route migrated. */
 export function isMigrated(href: string): boolean {

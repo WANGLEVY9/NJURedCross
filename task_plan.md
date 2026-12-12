@@ -331,7 +331,12 @@ activity-approval 55、mail-settings 37）→ 它们归 **ops**，不归 activit
 
 ## 已知合成后端缺口
 
-- `/api/auth/account` 404（仅 `PREVIEW_SPECIAL_ACTIVITIES=1` 时存在）
+- `/api/auth/account` **200，无条件**（2026-12-12 更正）。此前记的「404，仅
+  `PREVIEW_SPECIAL_ACTIVITIES=1` 时存在」来自**主检出**那份 428 行的
+  `scripts/preview-workflow.mjs`（`:351` 被 `specialPreviewEnabled` 门控）。
+  worktree 这份是 507 行，`:404` 无条件返回，实测 `realName:'合成测试同学'`、
+  `studentId:'999990001'`。**探针跑错检出会造出整片假缺口**——先 `ps -o command= -p <pid>`
+  确认后端跑的是哪个检出，再相信它的 404。
 - `/api/telemetry/client` 204（端点存在）
 - `/api/public/showcase` **已补齐**（本轮）：`scripts/fixtures/showcase-base.mjs` 复用真实
   `showcaseFromRow`/`groupBySection`/`safeExternalUrl`，12 行展示 + 7 行投稿 →
@@ -1738,3 +1743,120 @@ CSS 所有权：各切片只新建自己的 `web/app/styles/<slice>.css`；`glob
   ⇒ 未登录渲染「需要登录」面板，**不是路由重定向**。已在两份 brief 里写明，防止切片擅自改成 PortalGate。
 - `mediaUpload` 的 `let loaded = 0` 确认从不递增（core/api.js:854）——**原生潜在缺陷，已忠实照搬为 `const loaded = 0`**，
   不在迁移中顺手"修"。eslint 的 `prefer-const` 正好逼出这个选择。
+
+---
+
+## 迭代日志 · 2026-12-12（串行冻结门已提交 + 全站路由普查 + auth 切片接管）
+
+### 提交记录
+
+`e1232582`「feat(web): 冻结鉴权、上传与 AI 助手契约，供剩余路由并行实现」
+14 files / 968 insertions / 4 deletions，已推送 `00e7408b..e1232582`。
+只含主代理自有文件（lib/auth.ts、lib/upload.ts、_ops/agent-model.ts、account-menu.tsx、
+shared 三个四件套 + package.json + task_plan.md）。**13 个切片的在途目录全部仍未跟踪，未被卷入。**
+`git diff -- web/tsconfig.json` 为空。
+
+### 🔴 全站路由普查（本轮新建立的分母，此前一直没有权威清单）
+
+原生 `public/app/main.js:143-204` 共 **61 条路由**（公众端 32 + 管理端 29）。
+两张 strangler 注册表现已入册 **38 条**（portal 12 静态 + 1 动态正则；console 25）。
+**61 = 38 已入册 + 21 切片在途 + 2 无人认领。** 算式闭合，无遗漏。
+
+在途 21 条：
+- 公众端 18：`/events/:eventId`、`/materials/{borrow,return,reimburse,rooms,inbound}`、
+  `/games/{uno,climate}`、`/submit`、`/photos`、`/status`、`/about`、
+  `/login`、`/register`、`/verify-email`、`/reset-password`、`/me`、`/change-password`
+- 管理端 3：`/console/community/morning`、`/console/agent`、`/console/data`
+
+**🔴 2 条无人认领的路由（本轮发现，此前 13 切片表漏了它们）：**
+
+1. **`/workflow-events`**（main.js:144 → `portal/pages/workflow-events.js`，131 行但行长极密，22 个 import）。
+   这是**献血工作流的公众端班次报名页**：班次日历、心愿清单（满员提醒）、报名提交、
+   请假/签到、报名记录（active/history）、参与须知。`portalSection()` 已把它归到 `/events`。
+   **不能现在 fan-out**：它依赖的 `closed-activity`、`participation-guide`、`attendance-photo`
+   三个 helper 正被 events-public 切片写进**它自己的** `web/app/(portal)/events/[eventId]/_eventId/`；
+   另有 6 个 helper（`activity-personal-card`、`booking-presentation`、`blood-calendar`、
+   `ordinary-sessions`、`registration-presentation`、`workflow-links`）web 侧完全不存在。
+   ⇒ **必须等 events-public 交付后**，由主代理把三个共用 helper 提升到
+   `web/components/portal/events/`（主代理自有的共享目录），再实现本页。现在开片会撞文件所有权。
+2. **`/console/login`**（main.js:178 → `console/pages/login.js`，157 行，guard `redirectIfSignedIn`）。
+   依赖 auth 切片的 `login/_login/{auth-bits,auth-flow,signed-in-gate}`。
+   ⇒ **等 auth 交付后由主代理实现**（薄壳复用同一批原语），不另开片。
+
+**结论：13 切片 ≠ 全站。剩余 2 条是 wave-2 尾巴，归主代理，按依赖顺序排在 events-public / auth 之后。**
+
+### auth 切片撞 150 回合上限 → 主代理接管
+
+通知 status=failed（`Reached the maximum turn limit (150)`，175 tool uses / 998s）。
+**按纪律不信 failed 状态，盘点磁盘**：五个路由目录全部已写盘，共 1876 行——
+`login/`（page 16 + auth-bits 130 + auth-flow 73 + signed-in-gate 118 + login-view 335）、
+`register/`（16 + 397）、`reset-password/`（11 + 243）、`verify-email/`（11 + 225）、
+`change-password/`（20 + 297）。
+**缺的是收尾而非实现**：`web/app/styles/auth.css` 不存在，`/tmp/handoff-auth.md` 不存在。
+⇒ 它是在「写 CSS + 自核验」阶段耗尽回合的。主代理接管：跑 scoped tsc/eslint → 补 auth.css →
+globals.css 入册 → 注册表入册 → 浏览器验收。
+
+---
+
+## 当前状态（2026-12-12 03:51）
+
+### 路由覆盖：61/61，有脚本可核对
+
+`node /tmp/route-inventory.mjs` → `native=61 / page.tsx=62 / registered=59 静态+2 动态`，
+缺页 0、未注册 0、多余注册 0。分母取自 `public/app/main.js` 的 `defineRoutes([` 表。
+`web` 全站 `tsc --noEmit` **exit 0**。
+
+### 已提交（迁移分支，尚未推送）
+
+- `e1232582` 冻结鉴权 / 上传 / AI 助手契约
+- `ef18d011` 修模块晚加载导致的资料失效 + SelectMenu 受控告警（`/me`+`/photos` 85/85，
+  `/console/login` 邻域门 60/60）
+- `8a7fa0e7` 补全遥测路由脱敏闭集（页面 27→0、接口 94→2 掩码；native 13/13、
+  shared parity 187/187）
+
+推送刻意推迟：`scripts/check-web.mjs` 要 `npm ci` + 停 dev，而在途切片还在写盘。
+
+### 在途
+
+- `slice-workflow-css`：写 `web/app/styles/portal-workflow-events.css`。
+  `/workflow-events` 的 TSX 已齐且类型干净，但**84 个类在 web 侧零规则**
+  （65 个可从 native `booking.css`/`calendar.css`/`cube.css` 移植，19 个新组件要新设计）。
+  该切片只拥有这一个新文件；`globals.css` 入册由主代理做。
+
+### 下一步（按序）
+
+1. CSS 落地 → 剥注释重扫缺口归零 → PostCSS parse sweep → `globals.css` 入册
+   → `/workflow-events` 浏览器验收（含 390/1440 无横向溢出、五主题换肤）。
+2. 全部切片静默后：停 dev → `scripts/check-web.mjs` 六步 → root `npm run verify` → 推送。
+3. 汇总 61 条验收结果 + 下列待决项，**待 Owner 确认生产切换**。
+
+### 待 Owner 决策 / 须知（不自主执行）
+
+- **生产切换**：nginx 逐路由 include、systemd Next 兄弟服务、receiver 补丁、
+  Actions 变量、serving 模型 A。shipped include 默认空，现网不受影响。
+- **AGENTS.md 与 `docs/FRONTEND_DESIGN.md`** 仍写「保持原生 JS/CSS」，
+  已被 Owner 本轮授权覆盖，迁移完成后须同步改写。
+- **遥测闭集是 native 共享单一来源**：`8a7fa0e7` 改的是 native 生产也在用的文件，
+  纯增量、有回归测试，但发布时会同时影响 native 指标维度。
+- **原生 browser 测试与 strangler 冲突**：`tests/browser/admin-login.spec.mjs`、
+  `navigation.spec.mjs:6`、`route-styles.spec.mjs:57`、`scripts/smoke-public.mjs:24`
+  都断言原生 `/console/login` 的 DOM。生产切换该路径时必须同步改写或排除。
+- **4 张志愿者照片**生产真 404、无上传通道；板块保留不隐藏（Owner 红线）。
+
+### 已确证但刻意未改的分歧（留待专门原语 pass）
+
+① web 无 native 的 in-tab 读缓存与 in-flight GET dedupe，预热结果被丢弃；
+② web 无跨路由存活的 toast host（`njurc:toast-handoff` 无人读取）；
+③ `focusOnDesktop` 用 `(min-width:861px) and (pointer:fine)`，原生用 `innerWidth > 960`；
+④ `.auth-signature` 用 `--tracking-label`(0.08em) 而非原生 .3em；
+⑤ 登出后 `leaveTo('/console/login')` 整页加载而非 SPA navigate；
+⑥ me.css 四项待决（倾向保留忠实）。
+
+### 合成后端覆盖缺口（按 worktree 那份 507 行脚本重核）
+
+404：`/api/public/media`（含 `/picks`、`/activities`）、`/api/portal/me`、
+`/api/portal/skills`、`/api/public/warmth/blessings/{mine,delivered}`、
+`/api/morning/invitations/mine`、`/api/morning/favorites`。
+⇒ `/photos` 影像库、`/me` 的参与记录 / 技能 / 温暖连接三个 tab 只能验错误态。
+52 个 BS-* 全 409；注册 / 验证 / 改密 6 端点 404；agent status/history 404；
+`/api/health` tables 为空。这些在探针里单列 `fixture` 桶，不算应用缺陷。

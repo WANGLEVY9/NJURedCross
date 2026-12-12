@@ -120,7 +120,7 @@ export default function ConsoleEventsPage() {
 | `/console/reimbursements/ledger` | reimbursement-ledger.js | `requireFinanceConsole` | `'finance'` |
 | `/console/data` | data.js | `requireConsoleScope('data')` | `{ scope: 'data' }` |
 | `/console/audit` | audit.js | `requireConsoleScope('settings')` | `{ scope: 'settings' }` |
-| `/console/login` | login.js | `redirectIfSignedIn` | **不迁**（留在原生） |
+| `/console/login` | login.js | `redirectIfSignedIn` | **已迁**，但**不用 ConsoleGate**：`SignedInGate surface="console"`，且住在无壳的 `(console-auth)` 组（原生 `chrome:false`，shell.js:741-757） |
 
 **三个容易踩的坑（已取证）**：
 
@@ -213,7 +213,10 @@ type ConsoleVerdict = true | string;   // string = 要跳去的 href
   （登出、授权变更、CSRF 刷新）时**重跑判定**（`gate.tsx:131-133`）。
   需要在业务里读状态就用它；只是挡门就用 `<ConsoleGate>`。
 - 判定结果指向已迁移路由用 `router.replace`，否则 `leaveTo`（`gate.tsx:123-124`）。
-  `/console/login` 与 `/me` 未迁移，所以那两个 verdict 一定整页离开。
+  `/console/login` 已迁移（`(console-auth)` 组，客户端导航会整块换掉 ConsoleShell）；
+  `/me` 未迁移，那个 verdict 仍整页离开。
+  例外：`account-menu.tsx` 登出后**刻意** `leaveTo('/console/login')`，
+  用一次整页加载丢掉所有模块级客户端缓存（会话、预热集合）。
 - **`forbidden=<scope>` 落在 `/console/overview`**：ops 域要读这个 query 并给出可见的说明，
   不能静默吞掉（原生就是这么提示的）。
 - **服务端仍是每次读写的权威**。这些谓词只决定「显示什么 / 跳去哪」，

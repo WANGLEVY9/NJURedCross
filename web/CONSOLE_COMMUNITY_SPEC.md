@@ -540,7 +540,7 @@ web/app/styles/console-community.css   # 域样式表（当前 6 行 stub，Slic
 | `/console/messages` | `main.js:184` → `messages.js`，guard `scope:'community'` | **已迁移**（`_support/messages-view.tsx`），不重复实现 |
 | `/warmth`、`/community`、`/morning/*` | portal | 公众端 surface，由 `COMMUNITY_WARMTH_SPEC.md`/`COMMUNITY_MORNING_SPEC.md` 覆盖。本域「公众端项目页」/空态「查看公众端页面」链接 href `/warmth` → **整页加载**（ConsoleLink 普通 `<a>`） |
 | `/console/overview?forbidden=community` | gate verdict（FOUNDATION §4） | ops 域读 `forbidden` 给可见说明，非本域 |
-| `/console/login`、`/me` | gate 未登录/无 consoleAccess 跳转 | 未迁移，整页离开（FOUNDATION §4） |
+| `/console/login`、`/me` | gate 未登录/无 consoleAccess 跳转 | `/console/login` 已迁移（`(console-auth)` 无壳组）→ `router.replace`；`/me` 未迁移 → 整页离开（FOUNDATION §4） |
 
 ---
 

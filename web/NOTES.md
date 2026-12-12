@@ -1582,3 +1582,103 @@ wave5 首轮唯一失败是 `super:leave-attention` 缺 `.activity-pending-tasks
 ③—⑦ 节全部没跑、覆盖率断言也没执行——**单点崩溃会吞掉其余覆盖，看起来像「只失败了两条」**。
 现在所有可能缺元素的读取走 `text/attr/value` 三个带 5s 超时 + `.catch` 的助手，
 缺元素只让它自己那条断言失败。
+
+## 11.56 路由覆盖 61/61；脱敏闭集补词；`/workflow-events` 缺整张样式表
+
+**① 61/61 有了可核对的分母。** 之前「61 条」是数出来的，没有脚本。
+`/tmp/route-inventory.mjs` 现在从 `public/app/main.js` 的 `defineRoutes([` 表取权威分母，
+和 `web/app/**/page.tsx` 的实际路由、两套注册表三方对账：
+`native=61 / page.tsx=62 / registered=59 静态 + 2 动态模式`，
+缺页 0、未注册 0、注册表里没有而 native 没有的 0。
+
+写这个脚本连踩两次提取器坑，都值得记：
+- 锚点猜成 `const routes`，实际是 `defineRoutes([`。**先读声明再写提取器**，
+  和 §11.55 的 `MIGRATED_ROUTES` 命中注释是同一类错。
+- 路径推导 `rel.split('/').filter(s => !/^\(.*\)$/.test(s))` 保留了开头的空串，
+  `join('/')` 已带一个 `/`，再前置 `'/'` 就成了 `//admin`，于是**60 条全部误报缺页**。
+  加 `s &&` 过滤空串后归零。报「几乎全缺」时先怀疑推导，不要怀疑仓库。
+
+**② 脱敏闭集是个真缺口，而且是 native 预存在的。**
+`public/app/shared/telemetry-route.js` 是 native 生产与 web 共用的单一来源。
+补词前：27 个已注册页面路由、94 个接口字面量塌成 `:id`。
+`/materials/borrow`、`/materials/return`、`/materials/inbound` 报成同一个 `/materials/:id`，
+慢的借用表单和慢的归还表单在指标上分不开——这正是 `docs/TELEMETRY.md` 要求的能力。
+按域补词后页面 27→0、接口 94→2。
+
+余下 2 条是 `/api/v1`、`/api/v2`，**刻意不收**：它们是 SeaTable 网关自有前缀
+（`lib/events/registration-migration.js:28`），不是本应用的路由，后面跟的 dtableUuid 本就该脱敏。
+
+补词只让**等于该词的字面段**通过，所以学号、UUID、验证码、token 照旧脱敏。
+新增两个回归测试锁住这条不变量（`tests/observability.test.mjs`）：
+一条断言新覆盖的路由各自独立，一条断言同样位置上的私有标识仍被掩码。
+native 13/13、shared parity 187/187 无回归。
+
+残留风险要如实说：事件 ID 是公开 slug（`preview-first-aid` 这种），
+理论上某个 slug 恰好等于词表里的词就会漏过掩码。这不是本次引入的——
+`preview`、`state`、`games` 早就在词表里——且 slug 本身是公开 URL，不涉私密数据，
+只会让某个指标多一个维度值。
+
+**③ `/workflow-events` 的 TSX 齐了，样式表整张没写。**
+切片撞 150 轮上限，落盘 8 个文件（view 32.5KB）、`tsc --noEmit` 全站 exit 0，
+但 `web/app/styles/portal-workflow-events.css` 不存在。
+`/tmp/workflow-css-gap.mjs` 扫出 **84 个类在 web 侧零规则**：
+65 个 native 有规则可移植（`booking.css` / `calendar.css` / `cube.css`），
+19 个是切片新建组件（`booking-week-picker__*` 等）native 也没有，要新设计。
+
+两个扫描口径教训：
+- `.workflow-back` 在 web 里只出现在 `events-detail.css:74` 的**注释**里。
+  扫 CSS 必须先剥注释，否则「有规则」是假的。
+- 只扫 `web/app/styles/` 会漏掉 `web/components/shell/shell.css`，
+  于是 `.spacer`、`.ico--sm`、`.sr-only` 被误报成缺口。扫描范围要覆盖全部 CSS 目录。
+
+**「tsc 绿 + 文件齐」不等于页面能看。** 类型检查看不见 CSS 缺失，
+这类缺口只有按类名对账才暴露得出来。
+
+## 11.57 /workflow-events 功能验收 44/44；献血日历在本地 fixture 上不可达
+
+`/tmp/workflow-events-probe.mjs` 44 断言全绿（PROBE_EXIT=0）：URL 保真、单 h1、
+四种标题分支（含 `?week=soon` 走未校验值，与 native :130 一致）、返回链接、
+刷新按钮、records-only 分支与日历链接、`records=history` 保参、
+分类切换走 replaceState（history.length 10→10）、五主题换肤
+（`--accent` #b91c37→#175f9d）、390 无横向溢出，各节 0 应用错误 / 0 CSP / 0 意外 HTTP。
+
+### 三条 false red 的共同根因：断言没对着真实 render 写
+
+- 页面**默认自动选中首个班次**，渲染的是 `.workflow-event-detail`
+  （shift-detail.tsx:186 的 Panel），不是列表。`.ordinary-sessions` /
+  `.blood-calendar` 在默认视图里根本不存在。
+- 能驱动 `patchWorkflowQuery` 的只有三处：view :474 普通班次、:484 献血班次、
+  :516 记录分类。前两者要列表在场，本地不可达；**分类按钮只在 `?view=records`
+  下渲染**（records.tsx:101-115，文案「正在进行」「历史报名」），是唯一可达的
+  replaceState 驱动点。
+- 用整页 innerText 匹配点位名会命中**下方报名记录区**（记录里合法地写着献血点位）。
+  断言必须 scope 到日历区，不能扫全页。
+
+### 献血日历 happy path 本地不可达（fixture 限制，不是页面缺陷）
+
+取证链：
+
+1. `/api/public/workflow/events` 82 条里 `blood` truthy = **0**；
+   名字含「献血」的两条是 `registryType` 专项登记
+   （province-service / component-donation），被 `loadWorkflowEvents` 过滤。
+2. `publiclyListedWorkflowEvent`（public-workflow.js:31-41）对 blood 直接
+   `return registrationOpen(row, now)`，而 `registrationOpen`
+   （activity-management.js:52-59）要求 `状态==='报名中'`。
+3. 管理端目录里 **98 条 BS- 排班全部 `已结束`**，包含新生成的周次。
+   所以无论 `?week=` 指到哪一周，公开列表都不会有献血班次。
+4. `discoveryEvents` 里那条 `preview-blood`（preview-workflow.mjs:426，`blood:true`）
+   只挂在 `/api/public/events`，**不在**页面读的 `/api/public/workflow/events`；
+   且它没有 `blood.weekStart`，进不了周日历。
+
+试过的两条路（都已回退，`scripts/preview-workflow.mjs` 无改动）：
+
+- `PREVIEW_BLOOD_ATTENDANCE=1`：把 clock 推到 2026-10-12T16:00，公开列表仍 0 条 blood。
+- 临时加 `PREVIEW_BLOOD_OPEN_WEEK=1` 调 `generateBloodWeek({weeksAhead:3,publishAt:null})`：
+  确实写入 49 个合成座位（周次 2026-10-19），但生成的行状态仍是 `已结束`，
+  公开列表依旧 0 条。**flag 无效即回退，不留不可用的开关。**
+
+结论：`blood-calendar.tsx`（16KB）与 `booking-week-picker.tsx`（11KB）
+是本次迁移最大的两个新组件，目前**只验过空态**。
+`/tmp/wf-blood-probe.mjs` 已写好（28 断言，含周选择器、七列、班次选中
+replaceState、上一周/下一周、390 溢出），一旦 fixture 能产出可报名的献血周即可直接跑。
+**这是 61/61 验收里唯一实质性的覆盖洞，须在向 Owner 汇总时明说。**
