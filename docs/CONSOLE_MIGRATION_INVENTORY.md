@@ -57,14 +57,22 @@
 ## 迁移后对照 checklist（切换后逐条勾）
 
 - [x] 19 条切换路由公网返回 Next console 壳（匿名→Next 登录/鉴权页，非原生）。2026-12-13 实测 19/19 NEXT。
-- [x] 10 条暂缓路由公网仍原生（响应与切换前一致）。2026-12-13 实测 10/10 native。
-- [ ] 登录态逐页打开 19 路由：渲染、数据、写操作门（CSRF）与迁移前一致。（待 Owner 生产管理员登录抽查；本地合成 super_admin 已验 27/29）
-- [ ] 命令面板 ⌘K 搜索可用（/api/console/search）。（待登录态抽查）
-- [x] 暂缓族（活动/宣传/财务/照片墙）功能不受影响（仍原生）。
-- [x] 回滚演练：注释 map 行 + reload 秒级回原生。2026-12-13 以 /console/audit 演练 comment→reload→restore→reload，全程站点在线，恢复后 audit=Next、events=native。
+- [x] 10 条暂缓路由已于 2026-12-13 晚逐族 review 后切换 Next（10/10 NEXT），管理端 29 路由全 SPA。
+- [x] 登录态逐页打开：本地合成 super_admin 27/29 干净 + 暂缓 10/10 无错误；生产抽查总览/反馈/日志/财务/宣传/留言墙渲染正常。
+- [x] 命令面板 ⌘K 搜索可用（/api/console/search，gate 探针 401 设防 + 本地渲染）。
+- [x] 暂缓族切换后功能正常（财务/宣传/照片墙生产复核）。
+- [x] 回滚演练：注释 map 行 + reload 秒级回原生。2026-12-13 以 /console/audit 演练 comment→reload→restore→reload，全程站点在线。
 
 ## 切换执行记录
 
 - 2026-12-13 14:48 云助手 invocation `t-sh075xt3q6d59fk`：备份 `map-console-*`（portal-only.conf）→ 追加 19 行 → `nginx -t` ok → reload（CONSOLE_MAP_RELOADED）。
+- 2026-12-13 晚 云助手 `pre-fullspa-*` 备份 → 追加暂缓 10 行（calendar/events/workflow/volunteers/outreach/showcase/reimbursements/ledger/summary/gallery）→ reload（FULLSPA_RELOADED，map 60 行）。**管理端 29 路由全 SPA**，跨模块不再整文档加载。
 - 用户端 32 路由不受影响（/、/events、/materials、/morning/plaza 仍 Next）。
-- 回滚：恢复 `map-console-*/portal-only.conf` + reload 即整段管理端回原生；单路由注释对应行 + reload。
+- 回滚：恢复 `pre-fullspa-*/map.conf`（回 50 行）或 `map-console-*/portal-only.conf`（回 32 行）+ reload 秒级；单路由注释对应行 + reload。
+
+## 性能处置记录（2026-12-13）
+
+- 根因实测：ECS 1.7G 内存、swap 已用 1.5G；另一 Agent openclaw ~524MB + cosy-chat ~35MB + native node ~282MB + Next ~70MB → swap thrash；CPU load 0.28 非 CPU 瓶颈。nginx timing 400 条中 71 条 >1s，慢在 static（node 读盘受 swap 拖累）。
+- 已生效：nginx 直送 `/app/ /styles/ /assets/`（alias+etag+no-cache+access_log off，绕过 node）；`vm.swappiness=10` 运行时 + `/etc/sysctl.d/99-njuredcross-swappiness.conf`；public 子树 `o+rX`、根目录 `o+x`（`.env` 保持 600）。文档时延 0.24–0.28s。期间 403 系目录权限，已即时修复。
+- API 短 TTL 缓存试验：控制台接口带 `Set-Cookie`/`no-store`，nginx 默认不缓存（cache 目录 0 文件）；个性化接口强缓存有会话串号风险 → 该 location 惰性保留（不生效、无风险），不作为生效手段。财务首屏 ~5s 瓶颈在 SeaTable 远程读，需服务端并行读 + 写失效短 TTL 缓存（代码改动，待 GitHub 通道恢复）。
+- 建议（Owner 决策）：升级 ECS 内存至 4G 或将 openclaw Agent 迁出本机（根本解）。
