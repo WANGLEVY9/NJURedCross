@@ -56,9 +56,15 @@
 
 ## 迁移后对照 checklist（切换后逐条勾）
 
-- [ ] 19 条切换路由公网返回 Next console 壳（匿名→Next 登录/鉴权页，非原生）。
-- [ ] 10 条暂缓路由公网仍原生（响应与切换前一致）。
-- [ ] 登录态逐页打开 19 路由：渲染、数据、写操作门（CSRF）与迁移前一致。
-- [ ] 命令面板 ⌘K 搜索可用（/api/console/search）。
-- [ ] 暂缓族（活动/宣传/财务/照片墙）功能不受影响（仍原生）。
-- [ ] 回滚演练：注释 map 行 + reload 秒级回原生。
+- [x] 19 条切换路由公网返回 Next console 壳（匿名→Next 登录/鉴权页，非原生）。2026-12-13 实测 19/19 NEXT。
+- [x] 10 条暂缓路由公网仍原生（响应与切换前一致）。2026-12-13 实测 10/10 native。
+- [ ] 登录态逐页打开 19 路由：渲染、数据、写操作门（CSRF）与迁移前一致。（待 Owner 生产管理员登录抽查；本地合成 super_admin 已验 27/29）
+- [ ] 命令面板 ⌘K 搜索可用（/api/console/search）。（待登录态抽查）
+- [x] 暂缓族（活动/宣传/财务/照片墙）功能不受影响（仍原生）。
+- [x] 回滚演练：注释 map 行 + reload 秒级回原生。2026-12-13 以 /console/audit 演练 comment→reload→restore→reload，全程站点在线，恢复后 audit=Next、events=native。
+
+## 切换执行记录
+
+- 2026-12-13 14:48 云助手 invocation `t-sh075xt3q6d59fk`：备份 `map-console-*`（portal-only.conf）→ 追加 19 行 → `nginx -t` ok → reload（CONSOLE_MAP_RELOADED）。
+- 用户端 32 路由不受影响（/、/events、/materials、/morning/plaza 仍 Next）。
+- 回滚：恢复 `map-console-*/portal-only.conf` + reload 即整段管理端回原生；单路由注释对应行 + reload。
