@@ -390,6 +390,92 @@
   text-align: center;
 }
 
+/* uno — composed table scene to match the birthday/morning paper quality:
+   a felt mat under the fanned deck, corner pips on the top card. Explicit
+   z-order because the mat must sit behind the fan, not over it. */
+.community-art--uno .community-art__mat {
+  position: absolute;
+  z-index: 0;
+  inset: -6% -8%;
+  transform: rotate(-3deg);
+  border-radius: 10px;
+  border: 1px solid #226b43;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.1), transparent 60%),
+    linear-gradient(160deg, #2f8f5b, #226b43);
+  box-shadow: 0 14px 28px -16px rgba(20, 60, 40, 0.6), inset 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+.community-art--uno::before { z-index: 1; }
+.community-art--uno::after { z-index: 1; }
+.community-art--uno .community-art__paper {
+  z-index: 2;
+  box-shadow: 0 10px 22px -14px rgba(160, 30, 50, 0.5), inset 0 0 0 3px rgba(216, 40, 63, 0.08);
+}
+.community-art--uno .community-art__pip {
+  position: absolute;
+  z-index: 3;
+  left: 24%;
+  top: 16%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d8283f;
+  box-shadow: 50px 46px 0 #d8283f;
+  transform: rotate(-6deg);
+}
+.community-art--uno .community-art__seal { z-index: 4; }
+
+/* climate — a sky/sea paper scene framing the logo as an emblem on a badge,
+   instead of a bare logo on a flat tint. */
+.community-art--climate { overflow: hidden; }
+.community-art--climate::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  width: 70px;
+  height: 88px;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  background: linear-gradient(170deg, #fffdf8, #eef4ee);
+  border: 1px solid #bcd6c4;
+  border-radius: 6px;
+  box-shadow: 0 8px 18px -12px rgba(32, 81, 58, 0.5);
+}
+.community-art--climate::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  right: 10%;
+  top: 10%;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6d878, #e8a94e 72%);
+}
+.community-art--climate .community-art__sky {
+  position: absolute;
+  z-index: 0;
+  left: 10%;
+  top: 14%;
+  width: 26px;
+  height: 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 16px 6px 0 -2px rgba(255, 255, 255, 0.6);
+}
+.community-art--climate .community-art__horizon {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  bottom: 16%;
+  height: 2px;
+  background: rgba(47, 143, 91, 0.5);
+  box-shadow: 0 5px 0 -1px rgba(47, 143, 91, 0.25);
+}
+.community-art--climate img { position: relative; z-index: 1; }
+
 /* ==========================================================================
    4. Mail desk, mailboxes, care footer — warmth.css:76-87
    ========================================================================== */

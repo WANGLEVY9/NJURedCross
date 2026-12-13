@@ -19,6 +19,10 @@ export function ServiceCards({ cards }: { cards: readonly ServiceCard[] }) {
           const { Icon, Arrow } = card;
           const body = (
             <>
+              <span className={`plaza-art plaza-art--${card.href.split('/').pop()}`} aria-hidden="true">
+                <span className="plaza-art__paper" />
+                <span className="plaza-art__seal" />
+              </span>
               <span className="square-card__icon">
                 <Icon className="ico ico--lg" aria-hidden="true" />
               </span>

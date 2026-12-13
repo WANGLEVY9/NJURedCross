@@ -24,7 +24,9 @@ export function UnoCard() {
     <article className="community-program community-program--uno" id={UNO_CARD.id}>
       <div className="program__cover" aria-hidden="true">
         <div className="community-art community-art--uno">
+          <span className="community-art__mat" />
           <span className="community-art__paper" />
+          <span className="community-art__pip" />
           <span className="community-art__seal" />
         </div>
       </div>
@@ -66,6 +68,8 @@ export function ClimateCard() {
     <article className="community-program community-program--climate" id={CLIMATE_CARD.id}>
       <div className="program__cover" aria-hidden="true">
         <div className="community-art community-art--climate" data-failed={failed ? 'true' : undefined}>
+          <span className="community-art__sky" />
+          <span className="community-art__horizon" />
           {/* Q18: the bare path, no fingerprint and no assetSuffix, so SSR and
               hydration agree byte for byte. next/image would rewrite the URL. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}

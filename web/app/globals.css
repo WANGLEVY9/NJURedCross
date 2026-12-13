@@ -26,6 +26,7 @@
 @import './styles/portal-fidelity.css';
 @import './styles/outreach.css';
 @import './styles/materials.css';
+@import './styles/plaza-card-art.css';
 @import './styles/materials-subpages.css';
 /* Shared letter surface, consumed by both the community hub and the member
    centre; imported before the pages so a page rule can still override it. */

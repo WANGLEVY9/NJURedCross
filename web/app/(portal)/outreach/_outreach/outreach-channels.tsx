@@ -25,6 +25,10 @@ export function OutreachChannels({ channels }: { channels: readonly OutreachChan
       <div className="outreach-channels">
         {channels.map(({ title, description, detail, href, Icon }) => (
           <ShellLink key={href} href={href} className="outreach-channel">
+            <span className={`plaza-art plaza-art--${href.split('/').pop()}`} aria-hidden="true">
+              <span className="plaza-art__paper" />
+              <span className="plaza-art__seal" />
+            </span>
             <span className="outreach-channel__icon">
               <Icon className="ico ico--lg" />
             </span>
