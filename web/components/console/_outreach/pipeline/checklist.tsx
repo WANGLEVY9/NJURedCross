@@ -55,7 +55,7 @@ export function ReviewChecklist({
         <div className="checklist__head">
           <div className="stack-1">
             <p className="checklist__title">审核检查清单</p>
-            <p className="checklist__sub">{`勾选即代表该项已确认合格；共 ${total} 项，分 ${groups.length} 组。`}</p>
+            <p className="checklist__sub">{`共 ${total} 项 · ${groups.length} 组`}</p>
           </div>
           <span className="checklist__count t-data" aria-live="polite" data-complete={complete}>
             <b>{`${done} / ${total}`}</b>

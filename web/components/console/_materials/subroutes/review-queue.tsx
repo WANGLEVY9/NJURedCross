@@ -4,7 +4,7 @@
  * 归还核对 / 入库申请核对共享队列（S3 独占）—— spec §3.5
  *
  * 两页同构，一个组件 + 两份配置（review-config.ts）。原生结构：
- * materialServices('intake') → pageHead → asyncRegion(panel)。
+ * pageHead → asyncRegion(panel)。
  *
  * - MR:27 / MB:27 `registrationReady === false` → 整个面板换成 neutral Notice。
  * - MR:16 / MB:16 状态筛选是客户端过滤（队列本身一次性读全）。
@@ -14,7 +14,6 @@
  */
 import { useState, type ReactElement } from 'react';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '@/components/console/icons';
-import { ServicesNav } from '../services-nav';
 import { AsyncRegion, ReloadAction } from '@/components/ui/async-region';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
@@ -113,7 +112,6 @@ function ReviewPanel({ config, data, reload }: ReviewPanelProps): ReactElement {
 export function ReviewQueue({ config }: { config: ReviewConfig }): ReactElement {
   return (
     <div className="wspad mt-review">
-      <ServicesNav active="intake" />
       <PageHead
         label={config.head.label}
         title={config.head.title}

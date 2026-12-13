@@ -2,7 +2,6 @@ import { h } from '../../core/dom.js';
 import { consoleApi } from '../../core/api.js';
 import { button, field, notice, receipt, pageHead, definitionList } from '../../ui/primitives.js';
 import { confirmAction } from '../../ui/overlay.js';
-import { materialServices } from '../../shared/material-services.js';
 import { materialEmpty, materialSection } from '../../shared/material-ui.js';
 import { openInventoryCreateDrawer } from '../materials-lifecycle.js';
 import { integerInput, inventoryLifecycleEnabled, inventoryOperationAllowed, MOVEMENT_REASONS, movementApplications, returnProgress } from '../materials-model.js';
@@ -63,9 +62,9 @@ export default async function intakePage({ query = new URLSearchParams() } = {})
     } }); } catch (error) { status.replaceChildren(notice(error.message, { tone: 'error' })); }
   } });
   newMaterialActions.append(create, h('p', { class: 't-caption', text: '目录中没有这类物资？新增资料与首次入库一次完成。已有同类物资请直接补充库存。' }));
-  const node = h('div', { class: 'view wspad wspad--wide material-intake-page' }, materialServices('intake', { console: true }),
+  const node = h('div', { class: 'view wspad wspad--wide material-intake-page' },
     pageHead({ label: '物资服务', title: '出入库登记', description: '选择入库或出库，关联借用记录，核对实物后更新库存与借用状态。',
-      actions: [button({ label: '核对用户归还', variant: 'secondary', href: '/console/materials/returns' }), button({ label: '刷新记录', variant: 'ghost', onClick: refresh }), button({ label: '查看共用台账', variant: 'ghost', href: '/console/materials' })] }),
+      actions: [button({ label: '核对用户归还', variant: 'secondary', href: '/console/materials/returns' }), button({ label: '刷新记录', variant: 'ghost', onClick: refresh })] }),
     modeNotice, h('div', { class: 'material-intake-layout' },
       h('section', { class: 'panel material-scan-form' }, h('div', { class: 'panel__body' }, form)),
       h('section', { class: 'panel material-registration' }, h('div', { class: 'panel__body stack-5' },

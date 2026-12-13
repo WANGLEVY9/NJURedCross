@@ -129,6 +129,58 @@
 }
 
 /* ==========================================================================
+   Page chrome — editorial masthead, tab rail, data grid (console density)
+   ========================================================================== */
+
+/* Masthead: the serif title already carries the editorial voice; a hairline
+   rule and a little air below it separate the page head from the working
+   canvas, the way the portal's section heads do. */
+.outreach-desk > header {
+  padding-bottom: var(--s5);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The nine-tab strip reads as navigation on a faint rail, not a form control. */
+.outreach-toolbar {
+  padding-block: var(--s1);
+}
+
+.outreach-toolbar > [data-slot='segmented'] {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--e1);
+}
+
+/* Data grid: a touch more row air than the shared 8px and a clearer header
+   band, still console-dense. Scoped to the outreach desk so other domains
+   keep their frozen rhythm. */
+.outreach-desk [data-slot='table'] thead th {
+  padding-block: var(--s3);
+  background: var(--surface-muted);
+}
+
+.outreach-desk [data-slot='table'] tbody td {
+  padding-block: 10px;
+}
+
+.outreach-desk [data-slot='table'] tbody tr[data-clickable='true']:hover {
+  background: var(--accent-soft);
+}
+
+/* Reading surface in the drawer: a paper-like inset block for the submission
+   body, serif reading face at a comfortable measure, framed by a hairline. */
+.review-preview .content-preview {
+  font-family: var(--font-role-editorial);
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed);
+  color: var(--text-primary);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  max-height: 40vh;
+}
+
+/* ==========================================================================
    Kanban board — the stage view of the same campaigns
    ========================================================================== */
 
@@ -259,28 +311,88 @@
    Review drawer — preview left, decisions right
    ========================================================================== */
 
-/* Native gave the workspace its own 16px 20px 24px padding because the native
-   workspace drawer body had none. The web drawer body already carries px-5
-   py-4 (and .form-workspace adds nothing), so only the split is ported. */
+/* Two clear columns: the work reads on the left, the decision is built on the
+   right. The gap plus the right column's inset keeps a calm gutter between
+   them without wasting the 1120px canvas. */
 .review-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: var(--s8);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: var(--s6);
   align-items: start;
 }
 
+/* Left column is a self-contained reading surface: it sticks while the right
+   column scrolls, so the work stays in view beside the decision. */
 .review-preview {
   align-self: start;
   position: sticky;
   top: 0;
-  max-height: 72vh;
+  max-height: 76vh;
   overflow: auto;
+  min-width: 0;
 }
 
 .review-decisions {
   min-width: 0;
   padding-left: var(--s6);
   border-left: 1px solid var(--border);
+}
+
+/* Column title: editorial serif over a hairline rule — the portal's section
+   voice at console density. */
+.review-col__head {
+  padding-bottom: var(--s3);
+  margin-bottom: var(--s5);
+  border-bottom: 1px solid var(--border);
+}
+
+.review-col__head .t-h3 {
+  color: var(--text-primary);
+}
+
+.review-col__body {
+  min-width: 0;
+}
+
+.review-section {
+  min-width: 0;
+}
+
+/* The decision block anchors the foot of the right column: a faint panel makes
+   the final choice + note read as the conclusion the primary button acts on. */
+.review-decision {
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-muted);
+}
+
+/* Each opinion row is a light card so multiple rows stay separable. */
+.review-opinion {
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+/* Full contact (admin only): name over the mailbox, numeric face for the email. */
+.outreach-contact {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.outreach-contact__name {
+  font-weight: var(--fw-medium);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.outreach-contact__email {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 /* ==========================================================================

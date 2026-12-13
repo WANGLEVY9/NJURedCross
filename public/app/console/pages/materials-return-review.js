@@ -2,7 +2,6 @@ import { h } from '../../core/dom.js';
 import { request, materialManagementApiRoot } from '../../core/api.js';
 import { button, field, checkbox, notice, pageHead, definitionList, badge } from '../../ui/primitives.js';
 import { openDrawer } from '../../ui/overlay.js';
-import { materialServices } from '../../shared/material-services.js';
 import { materialEmpty } from '../../shared/material-ui.js';
 import { asyncRegion } from '../lib.js';
 
@@ -56,6 +55,6 @@ export default async function returnReviewPage() {
       finally { busy = false; [approve, note.control, checked.control].forEach(control => { control.disabled = false; }); reject.disabled = Boolean(item.flowId || item.processing); }
     }
   }
-  return { title: '归还核对', node: h('div', { class: 'view wspad wspad--wide' }, materialServices('intake', { console: true }),
+  return { title: '归还核对', node: h('div', { class: 'view wspad wspad--wide' },
     pageHead({ label: '出入库登记', title: '归还核对', description: '核对用户交回的实物与照片，确认后更新库存和原借用单的待还数量。', actions: [button({ label: '返回出入库登记', href: '/console/materials/intake', variant: 'secondary' })] }), data) };
 }

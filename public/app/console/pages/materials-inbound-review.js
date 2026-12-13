@@ -2,7 +2,6 @@ import { h } from '../../core/dom.js';
 import { request, materialManagementApiRoot } from '../../core/api.js';
 import { button, field, checkbox, notice, pageHead, definitionList, badge } from '../../ui/primitives.js';
 import { openDrawer } from '../../ui/overlay.js';
-import { materialServices } from '../../shared/material-services.js';
 import { materialEmpty } from '../../shared/material-ui.js';
 import { asyncRegion } from '../lib.js';
 
@@ -53,6 +52,6 @@ export default async function inboundReviewPage() {
       finally { busy = false; [approve, reject, note.control, checked.control].forEach(control => { control.disabled = false; }); }
     }
   }
-  return { title: '入库申请核对', node: h('div', { class: 'view wspad wspad--wide' }, materialServices('intake', { console: true }),
+  return { title: '入库申请核对', node: h('div', { class: 'view wspad wspad--wide' },
     pageHead({ label: '物资管理', title: '入库申请核对', description: '处理此前保留的入库待核对记录；新的采购与捐赠请使用扫码出入库入口。', actions: [button({ label: '扫码出入库', href: '/console/materials/intake', variant: 'secondary' })] }), data) };
 }

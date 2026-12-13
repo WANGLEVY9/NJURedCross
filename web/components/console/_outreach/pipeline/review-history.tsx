@@ -21,7 +21,7 @@ import { DELIVERY_LABELS, type ChecklistItem, type DeliveryRecord, type ReviewCh
 
 function DeliveryLine({ delivery }: { delivery: DeliveryRecord | null }) {
   if (!delivery?.status) {
-    return <p className="t-caption t-faint">投递结果未记录（该轮退回发生在本功能上线前，无法追溯是否送达）。</p>;
+    return <p className="t-caption t-faint">投递结果未记录。</p>;
   }
   const recipients = (Array.isArray(delivery.recipients) ? delivery.recipients : [])
     .map((item) => item.to)

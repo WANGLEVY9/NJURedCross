@@ -138,7 +138,6 @@ export function ResultDrawer({
           label="发布链接"
           name="publishedLink"
           placeholder="https://…"
-          hint="记录对外可访问的地址，便于日后核对。"
           className={status === 'failed' ? 'hidden' : undefined}
         />
         <Field
@@ -155,7 +154,6 @@ export function ResultDrawer({
             {hiddenError}
           </Notice>
         ) : null}
-        <Notice tone="warning">发布失败时，可重新登记发布结果。</Notice>
       </div>
     </Drawer>
   );

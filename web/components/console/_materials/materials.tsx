@@ -34,7 +34,6 @@ import {
   type MaterialsTab,
 } from './model';
 import { MaterialsSummary } from './summary';
-import { ServicesNav } from './services-nav';
 import { TasksRegion, ApplicationsRegion } from './applications/regions';
 import { FlowsRegion } from './flows/flows-region';
 import { InventoryRegion } from './stock/inventory-region';
@@ -94,7 +93,6 @@ export function MaterialsConsole(): ReactElement {
 
   return (
     <div className="wspad mt-shell">
-      <ServicesNav active="loan" />
       <PageHead
         label="物资中心"
         title="物资管理"

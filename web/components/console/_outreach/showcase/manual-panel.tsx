@@ -83,7 +83,7 @@ export function ManualPanel({ category, onDone }: { category: string; onDone: ()
   return (
     <div className="stack-3">
       <Notice tone="info" icon={Info}>
-        线上抓取公众号常被反爬拦下（服务器在境外，微信只回「环境异常」页）。抓不到时用下面的手动通道：标题 + 封面图地址照样能入库并落到云盘。
+        抓取失败时，可手动补全标题与封面图地址入库。
       </Notice>
       <div className="row-3 row-wrap">
         <Button variant="ghost" icon={Pencil} aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((value) => !value)}>
@@ -106,7 +106,6 @@ export function ManualPanel({ category, onDone }: { category: string; onDone: ()
           label="封面图地址（可留空）"
           name="manual-cover"
           placeholder="https://mmbiz.qpic.cn/..."
-          hint="在微信里长按封面图 → 复制图片地址；服务器能把这张图下载并存到云盘。"
         />
         <div className="row-3 row-wrap">
           <Button variant="secondary" icon={Check} onClick={submit}>

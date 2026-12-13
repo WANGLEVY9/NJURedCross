@@ -1,7 +1,6 @@
 import { h } from '../../core/dom.js';
 import { button, field, checkbox, notice, pageHead } from '../../ui/primitives.js';
 import { openDrawer, confirmAction } from '../../ui/overlay.js';
-import { materialServices } from '../../shared/material-services.js';
 import { reimbursementsApi as api, reimbursementAmount } from '../../shared/reimbursements-api.js';
 import { bundleDetails, requestInfo } from '../../shared/reimbursement-details.js';
 import { createInvoiceChecks, invoiceCheckSummary } from '../../shared/invoice-checks.js';
@@ -14,7 +13,7 @@ import { initialReviewEditor } from '../reimbursement-initial-editor.js';
 
 export default async function reimbursementsPage() {
   const initialConfig = await api.config();
-  if (initialConfig.available === false) return { title: '报销材料审核', node: h('div', { class: 'view wspad' }, materialServices('finance', { console: true }),
+  if (initialConfig.available === false) return { title: '报销材料审核', node: h('div', { class: 'view wspad' },
     pageHead({ label: '财务报销', title: '报销材料审核' }), notice(initialConfig.message, { tone: 'neutral' })) };
   const query = new URLSearchParams(location.search);
   const initialQueue = initialConfig.workflow?.permissions?.includes('initial') && (query.get('view') === 'initial' || query.has('request'));
@@ -154,7 +153,7 @@ export default async function reimbursementsPage() {
     }
   }
   return { title: '财务报销', crumb: '报销审核', node: h('div', { class: 'view wspad wspad--wide finance-review-workspace console-operations-redesign' },
-    materialServices('finance', { console: true }), pageHead({ label: '物资服务', title: '报销材料审核', description: '查看原件与合并材料，记录人工核对结果和审核意见。',
+    pageHead({ label: '物资服务', title: '报销材料审核', description: '查看原件与合并材料，记录人工核对结果和审核意见。',
       actions: [initialConfig.workflow?.permissions?.some(p => ['final', 'view', 'payment'].includes(p)) ? button({ label: '终审财务工作台', variant: 'secondary', href: '/console/reimbursements' }) : null, summaryLink, ledgerLink] }), data),
     dispose: () => { disposed = true; stopWatching(); unsubscribe(); checks.dispose(); details.forEach(detail => detail.dispose()); } };
 }

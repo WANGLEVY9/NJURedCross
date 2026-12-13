@@ -194,7 +194,7 @@ export function OutreachDispatcher() {
       <PageHead
         label="内容流水线 · 审核与排期"
         title="审核内容，安排发布"
-        description="征集、审核、排期与发布结果登记在一条流水线上。外部渠道仍由人工确认发布，平台负责记录与追溯。"
+        description="征集、审核、排期与发布结果登记在一条流水线上。"
         actions={
           <ButtonLink href="/submit" variant="secondary" iconAfter={ExternalLink}>
             公众端投稿页

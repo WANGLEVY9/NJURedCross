@@ -1,7 +1,6 @@
 import { h } from '../../core/dom.js';
 import { getSessionState, requestBlob } from '../../core/api.js';
 import { button, field, checkbox, notice, pageHead } from '../../ui/primitives.js';
-import { materialServices } from '../../shared/material-services.js';
 import { reimbursementsApi as api, reimbursementAmount } from '../../shared/reimbursements-api.js';
 import { LEDGER_COLUMNS, ITEM_LEDGER_COLUMNS } from '../../shared/reimbursement-ledger-fields.js';
 import { openPaymentRegistration } from '../reimbursement-payment.js';
@@ -88,7 +87,7 @@ export default async function ledgerPage() {
     } catch (error) { if (!disposed && id === sequence) status.replaceChildren(notice(error.message, { tone: 'error' })); }
   }
   for (const entry of [activity, state, from, to, search]) entry.control.addEventListener('change', load);
-  const node = h('div', { class: 'view wspad wspad--wide finance-ledger-workspace console-operations-redesign' }, materialServices('finance', { console: true }),
+  const node = h('div', { class: 'view wspad wspad--wide finance-ledger-workspace console-operations-redesign' },
     pageHead({ label: '财务报销', title: '报销台账与明细导出', description: '按活动、状态及活动日期查看申请与打款登记。',
       actions: [button({ label: '返回工作台', variant: 'secondary', href: '/console/reimbursements' })] }), financeNavigation('records'),
     h('section', { class: 'panel material-ledger-panel' }, h('div', { class: 'panel__body stack-4' }, h('div', { class: 'formgrid' }, activity, state, from, to, search),

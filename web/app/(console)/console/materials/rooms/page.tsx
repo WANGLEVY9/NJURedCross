@@ -3,7 +3,6 @@
 import { ConsoleGate } from '@/components/console/gate';
 import { ConsoleMeta } from '@/components/console/chrome';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '@/components/console/icons';
-import { ServicesNav } from '@/components/console/_materials/services-nav';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHead, Panel } from '@/components/ui/panel';
 
@@ -23,7 +22,6 @@ export default function ConsoleMaterialsRoomsPage() {
     <ConsoleGate guard={{ scope: 'materials' }}>
       <ConsoleMeta title="场地借用" crumb="场地借用" />
       <div className="wspad mt-review">
-        <ServicesNav active="venue" />
         <PageHead label="物资服务" title="场地借用" description="管理校内活动室借用与预约安排。" />
         <Panel className="mt-review-panel">
           <EmptyState

@@ -28,12 +28,6 @@ import { outreachApi } from '../api';
 import { notifyOutreach, reportWriteFailure } from '../bits';
 import { CHANNELS, PUBLISH_FORMS, type OutreachCampaign, type PublishForm } from '../model';
 
-function formHint(value: string): string {
-  return value === '小绿书'
-    ? '小绿书走「对接人初审 → 审核人终审」两级审核，篇幅短、以图文卡片为主。'
-    : '大推文走常规两级审核，正文与排版完整。发布形式会写入任务，便于统计。';
-}
-
 export function ScheduleDrawer({
   item,
   onClosed,
@@ -142,7 +136,6 @@ export function ScheduleDrawer({
             ariaLabel="发布形式"
             onChange={(value) => setPublishForm(value as PublishForm)}
           />
-          <p className="t-caption">{formHint(publishForm)}</p>
         </div>
         <div className="outreach-formgrid">
           <Field ref={channelRef} label="发布渠道" name="channel" options={[...CHANNELS]} defaultValue="site" />
@@ -153,7 +146,7 @@ export function ScheduleDrawer({
           <Checkbox
             name="manual"
             label="我理解平台不会自动向外部渠道发送"
-            description="排期只会创建一条「待人工发布」任务。实际发布仍由运营同学在对应渠道完成，并回到平台登记结果。"
+            description="排期仅创建「待人工发布」任务，实际发布由人工完成。"
             checked={manual}
             onCheckedChange={(value) => setManual(value === true)}
           />

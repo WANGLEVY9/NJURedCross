@@ -42,7 +42,6 @@ import { movement, overview as fetchOverview, scan, schema as fetchSchema, type 
 import type { InventoryItem, MaterialsSnapshot } from '../model';
 import { Receipt } from '../bits';
 import { PhotoField } from '../applications/photo-field';
-import { ServicesNav } from '../services-nav';
 import { StockDrawerHost, openInventoryCreateDrawer } from '../stock/stock-drawers';
 import {
   DIRECTION_OPTIONS,
@@ -589,7 +588,6 @@ export function IntakeConsole({ linkedApplicationId }: { linkedApplicationId: st
 
   return (
     <div className="wspad mt-intake">
-      <ServicesNav active="intake" />
       <PageHead
         label="物资服务"
         title="出入库登记"
@@ -602,9 +600,6 @@ export function IntakeConsole({ linkedApplicationId }: { linkedApplicationId: st
             <Button variant="ghost" icon={RefreshIcon} disabled={locked} onClick={() => void refresh()}>
               刷新记录
             </Button>
-            <ButtonLink variant="ghost" href="/console/materials">
-              查看共用台账
-            </ButtonLink>
           </>
         }
       />

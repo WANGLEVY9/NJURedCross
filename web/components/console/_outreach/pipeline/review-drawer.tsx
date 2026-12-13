@@ -67,7 +67,7 @@ const DECISIONS = [
   { value: 'return', label: '退回修改' },
 ] as const;
 
-const RETURN_LIMIT = '当前级别已提过一轮修改意见（同一级限一轮）；若对方没收到，请在下方「审核记录」里重发，不必再退一次';
+const RETURN_LIMIT = '同一级已退回过一次，不能再次退回；可在下方「审核记录」里重发意见邮件。';
 
 function assigneeLine(person?: { name?: string; email?: string } | null): string {
   return person?.name ? `${person.name}${person.email ? ` · ${person.email}` : ' · 邮箱未配置'}` : '未配置，暂停审核';
@@ -161,13 +161,6 @@ export function ReviewDrawer({ config, onClosed }: { config: ReviewDrawerConfig;
   }, []);
 
   const filledOpinions = opinions.filter((row) => row.position || row.problem || row.requirement);
-
-  const reviewHint =
-    decision === 'approve'
-      ? checklist.length
-        ? `通过前须逐项确认全部检查项（已确认 ${checked.size}/${checklist.length}）；末级通过后进入渠道排期，仍需人工确认才对外发布。`
-        : '通过前须逐项确认全部检查项；末级通过后进入渠道排期，仍需人工确认才对外发布。'
-      : '退回后投稿人会收到《审核意见》邮件（正文 + Word 附件）；同一级最多退回一次，对方未收到可在下方审核记录中重发。';
 
   /* ---- 意见 Word（D2：全量模板 + checked；D4：requestBlob）---- */
   const downloadOpinion = useCallback(async () => {
@@ -391,50 +384,61 @@ export function ReviewDrawer({ config, onClosed }: { config: ReviewDrawerConfig;
       }
     >
       <div className="review-workspace">
-        <section className="review-preview stack-4">
-          <h2 className="t-h3">作品与来源</h2>
-          {config.meta}
-          <div className="content-preview t-secondary">{config.content || '（无正文）'}</div>
-          {config.attachments ? (
-            <AttachmentsArea submissionId={config.attachments.submissionId} count={config.attachments.count} />
-          ) : null}
+        <section className="review-preview">
+          <header className="review-col__head">
+            <h2 className="t-h3">作品与来源</h2>
+          </header>
+          <div className="review-col__body stack-5">
+            {config.meta}
+            <div className="review-section stack-2">
+              <p className="t-label">正文</p>
+              <div className="content-preview t-secondary">{config.content || '（无正文）'}</div>
+            </div>
+            {config.attachments ? (
+              <AttachmentsArea submissionId={config.attachments.submissionId} count={config.attachments.count} />
+            ) : null}
+          </div>
         </section>
 
-        <section className="review-decisions stack-4">
-          <h2 className="t-h3">审核与处理</h2>
-          {chainSlot}
-          {chain ? (
-            <ReviewHistory chain={chain} checklist={checklist} contentId={flow.contentId} title={config.title} onChain={setChain} />
-          ) : null}
-          {categorySlot}
-          {assigneeSlot}
-          {isArticle ? (
-            <EditorSlot isInitial={isInitial} editor={manualEditor} onEditor={setManualEditor} slotRef={editorSlotRef} />
-          ) : null}
-          <p role="alert" aria-live="polite" className="t-caption flex items-center gap-1.5 text-error" hidden={!editorError}>
-            {editorError ? (
-              <>
-                <AlertCircle aria-hidden className="size-3.5" />
-                <span>{editorError}</span>
-              </>
+        <section className="review-decisions">
+          <header className="review-col__head">
+            <h2 className="t-h3">审核与处理</h2>
+          </header>
+          <div className="review-col__body stack-5">
+            {chainSlot}
+            {chain ? (
+              <ReviewHistory chain={chain} checklist={checklist} contentId={flow.contentId} title={config.title} onChain={setChain} />
             ) : null}
-          </p>
-          <Field
-            ref={dateRef}
-            label="预期发布时间"
-            name="expectedPublishDate"
-            type="date"
-            required
-            hint="终审通过后自动写入「新媒体审核表」的「预期发布时间」列。"
-            className={isFinal ? undefined : 'hidden'}
-          />
+            <div className="review-section stack-3">
+              {categorySlot}
+              {assigneeSlot}
+            </div>
+            {isArticle ? (
+              <EditorSlot isInitial={isInitial} editor={manualEditor} onEditor={setManualEditor} slotRef={editorSlotRef} />
+            ) : null}
+            <p role="alert" aria-live="polite" className="t-caption flex items-center gap-1.5 text-error" hidden={!editorError}>
+              {editorError ? (
+                <>
+                  <AlertCircle aria-hidden className="size-3.5" />
+                  <span>{editorError}</span>
+                </>
+              ) : null}
+            </p>
+            <Field
+              ref={dateRef}
+              label="预期发布时间"
+              name="expectedPublishDate"
+              type="date"
+              required
+              className={isFinal ? undefined : 'hidden'}
+            />
 
-          <div className="stack-4">
             {checklistSlot}
-            <div className="stack-2">
-              <p className="t-label">修改意见（选填，逐条填写；会写入《审核意见》Word 的意见表）</p>
+
+            <div className="review-section stack-2">
+              <p className="t-label">修改意见（选填）</p>
               {opinions.map((row, index) => (
-                <div className="stack-2" key={index}>
+                <div className="review-opinion stack-2" key={index}>
                   <div className="row-2 row-between">
                     <span className="t-caption t-faint">{`意见 ${index + 1}`}</span>
                     <Button
@@ -478,36 +482,34 @@ export function ReviewDrawer({ config, onClosed }: { config: ReviewDrawerConfig;
                 添加一条意见
               </Button>
             </div>
-          </div>
 
-          <div className="flex flex-col gap-1.5" data-slot="field">
-            <p className="t-label text-ink-secondary">最终决策</p>
-            <Segmented
-              items={[...DECISIONS]}
-              value={decision}
-              role="radiogroup"
-              ariaLabel="审核结果"
-              onChange={(value) => {
-                // D10：清单不可用时「审核通过」选不动（Segmented 无 disabled item）。
-                if (value === 'approve' && checklistUnavailable && checklistRegion.error) {
-                  setChecklistError('审核链或检查清单尚未就绪，请刷新或联系管理员配置。');
-                  return;
-                }
-                setDecision(value === 'return' ? 'return' : 'approve');
-                if (value === 'return') setChecklistError(null);
-              }}
-            />
-            <p className="t-caption">{reviewHint}</p>
+            <div className="review-decision stack-3">
+              <p className="t-label">最终决策</p>
+              <Segmented
+                items={[...DECISIONS]}
+                value={decision}
+                role="radiogroup"
+                ariaLabel="审核结果"
+                onChange={(value) => {
+                  // D10：清单不可用时「审核通过」选不动（Segmented 无 disabled item）。
+                  if (value === 'approve' && checklistUnavailable && checklistRegion.error) {
+                    setChecklistError('审核链或检查清单尚未就绪，请刷新或联系管理员配置。');
+                    return;
+                  }
+                  setDecision(value === 'return' ? 'return' : 'approve');
+                  if (value === 'return') setChecklistError(null);
+                }}
+              />
+              <Field
+                ref={noteRef}
+                label="审核意见"
+                name="note"
+                multiline
+                rows={4}
+                placeholder="通过时可以留空；退回修改必须写明具体意见"
+              />
+            </div>
           </div>
-
-          <Field
-            ref={noteRef}
-            label="审核意见"
-            name="note"
-            multiline
-            rows={4}
-            placeholder="通过时可以留空；退回修改必须写明具体意见"
-          />
         </section>
       </div>
     </Drawer>

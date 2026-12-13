@@ -159,7 +159,7 @@ export function BoardRegion({ overview, refreshTodos, registerReload, campaignTa
                 />
               </div>
             ) : (
-              <Notice tone="info">这条内容还没有审核记录。审核结果保存在服务端本地记录中，与 SeaTable 原始内容隔离。</Notice>
+              <Notice tone="info">还没有审核记录。</Notice>
             )}
             {item.publication ? (
               <div className="stack-3">
@@ -183,7 +183,7 @@ export function BoardRegion({ overview, refreshTodos, registerReload, campaignTa
           <div className="stack-3">
             {isLegacySource(item) ? (
               <Notice tone="info" icon={Info}>
-                此条目来自历史来源（策划案 / 纪念品大赛），未纳入 v3 多级审核，因此不提供审核入口。
+                历史来源条目，暂不支持在线审核。
               </Notice>
             ) : (
               <Button variant="primary" size="sm" block icon={Eye} onClick={() => setReviewItem(item)}>
@@ -216,7 +216,7 @@ export function BoardRegion({ overview, refreshTodos, registerReload, campaignTa
     if (target) {
       showInspector(target);
     } else {
-      notify({ tone: 'warning', title: '当前看板未找到对应内容', message: '记录可能已变化，或你暂时没有查看权限。' });
+      notify({ tone: 'warning', title: '当前看板未找到对应内容', message: '记录可能已变化。' });
     }
     onCampaignHandled();
   }, [campaignTarget, data, notify, onCampaignHandled, showInspector]);
@@ -256,10 +256,6 @@ export function BoardRegion({ overview, refreshTodos, registerReload, campaignTa
                 />
               </MetricRow>
 
-              <Notice tone="neutral" icon={Info}>
-                {`来源：${payload.sources.join('、')}。审核与排期记录保存在服务端本地，等正式宣传表结构确认后再迁移。`}
-              </Notice>
-
               <ol className="desk-pipeline" aria-label="宣传流水线各阶段计数">
                 {BOARD_COLUMNS.map((column) => (
                   <li key={column.key}>
@@ -270,75 +266,61 @@ export function BoardRegion({ overview, refreshTodos, registerReload, campaignTa
               </ol>
 
               {payload.campaigns.length ? (
-                <div className="desk-split">
-                  <div className="desk-main">
-                    <div className="operations-content">
-                      <div className="operations-toolbar">
-                        <Segmented
-                          items={[...PRESENTATIONS]}
-                          value={presentation}
-                          role="radiogroup"
-                          ariaLabel="内容呈现"
-                          onChange={(value) => setPresentation(value === 'board' ? 'board' : 'list')}
-                        />
-                        <Segmented items={stageItems} value={stage} role="radiogroup" ariaLabel="内容阶段" onChange={setStage} />
-                      </div>
-                      {presentation === 'list' ? (
-                        <DataTable<OutreachCampaign>
-                          columns={COLUMNS}
-                          rows={rows}
-                          getKey={(item) => item.id}
-                          searchPlaceholder="搜索标题、投稿人或栏目"
-                          searchKeys={['title', 'author', 'type']}
-                          onRowClick={showInspector}
-                          buildRowAction={(item) => (
-                            <Button variant="secondary" size="sm" onClick={() => showInspector(item)}>
-                              查看内容
-                            </Button>
-                          )}
-                        />
-                      ) : rows.length ? (
-                        <div className="board board--adaptive desk-board">
-                          {BOARD_COLUMNS.map((column) => {
-                            const items = rows.filter(column.match);
-                            // 空列不渲染：上面的计数条已保留全部阶段（:1216）。
-                            if (!items.length) return null;
-                            return (
-                              <section className="board__col" key={column.key}>
-                                <header className="board__head">
-                                  <h2 className="t-label">{column.label}</h2>
-                                  <Badge tone={column.tone} count>
-                                    {String(items.length)}
-                                  </Badge>
-                                </header>
-                                <div className="board__items">
-                                  {items.map((item) => (
-                                    <button type="button" className="board__card" key={item.id} onClick={() => showInspector(item)}>
-                                      <b>{item.title}</b>
-                                      <span className="t-caption">{`${item.author} · ${item.type}`}</span>
-                                      <span className="t-caption t-clamp-2">{item.summary || '暂无摘要'}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </section>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <EmptyState icon={Check} title="这一阶段没有内容" description="选择其他阶段继续查看。" />
-                      )}
-                    </div>
+                <div className="operations-content">
+                  <div className="operations-toolbar">
+                    <Segmented
+                      items={[...PRESENTATIONS]}
+                      value={presentation}
+                      role="radiogroup"
+                      ariaLabel="内容呈现"
+                      onChange={(value) => setPresentation(value === 'board' ? 'board' : 'list')}
+                    />
+                    <Segmented items={stageItems} value={stage} role="radiogroup" ariaLabel="内容阶段" onChange={setStage} />
                   </div>
-                  <aside className="desk-side" aria-label="审核规则">
-                    <section>
-                      <h2>审核链</h2>
-                      <p>文字 2 级、文创 3 级。退回修改同一级最多一次；末级通过后仍需人工确认渠道发布。</p>
-                    </section>
-                    <section>
-                      <h2>阶段口径</h2>
-                      <p>看板按真实审核链状态归类，列表与阶段计数保持一致；外部渠道发布由人工登记结果。</p>
-                    </section>
-                  </aside>
+                  {presentation === 'list' ? (
+                    <DataTable<OutreachCampaign>
+                      columns={COLUMNS}
+                      rows={rows}
+                      getKey={(item) => item.id}
+                      searchPlaceholder="搜索标题、投稿人或栏目"
+                      searchKeys={['title', 'author', 'type']}
+                      onRowClick={showInspector}
+                      buildRowAction={(item) => (
+                        <Button variant="secondary" size="sm" onClick={() => showInspector(item)}>
+                          查看内容
+                        </Button>
+                      )}
+                    />
+                  ) : rows.length ? (
+                    <div className="board board--adaptive desk-board">
+                      {BOARD_COLUMNS.map((column) => {
+                        const items = rows.filter(column.match);
+                        // 空列不渲染：上面的计数条已保留全部阶段（:1216）。
+                        if (!items.length) return null;
+                        return (
+                          <section className="board__col" key={column.key}>
+                            <header className="board__head">
+                              <h2 className="t-label">{column.label}</h2>
+                              <Badge tone={column.tone} count>
+                                {String(items.length)}
+                              </Badge>
+                            </header>
+                            <div className="board__items">
+                              {items.map((item) => (
+                                <button type="button" className="board__card" key={item.id} onClick={() => showInspector(item)}>
+                                  <b>{item.title}</b>
+                                  <span className="t-caption">{`${item.author} · ${item.type}`}</span>
+                                  <span className="t-caption t-clamp-2">{item.summary || '暂无摘要'}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </section>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <EmptyState icon={Check} title="这一阶段没有内容" description="选择其他阶段继续查看。" />
+                  )}
                 </div>
               ) : (
                 <EmptyState

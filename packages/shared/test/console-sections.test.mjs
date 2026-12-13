@@ -13,7 +13,7 @@ import {
 
 test('the forward is the native list, not a copy', () => {
   assert.equal(CONSOLE_SECTIONS, NATIVE_SECTIONS);
-  assert.equal(CONSOLE_SECTIONS.length, 13);
+  assert.equal(CONSOLE_SECTIONS.length, 15);
 });
 
 test('sub-pages resolve to their owning section', () => {
@@ -25,6 +25,8 @@ test('sub-pages resolve to their owning section', () => {
     ['/console/workflow', '/console/events'],
     ['/console/showcase', '/console/outreach'],
     ['/console/materials/returns', '/console/materials'],
+    ['/console/materials/intake', '/console/materials/intake'],
+    ['/console/materials/rooms', '/console/materials/rooms'],
     ['/console/overview', '/console/overview'],
   ];
   for (const [pathname, expected] of cases) {

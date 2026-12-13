@@ -64,7 +64,17 @@ export function PublicRegion({ refreshTodos, registerReload, submissionTarget, o
       { key: 'title', label: '标题', strong: true },
       { key: 'category', label: '类型' },
       { key: 'signature', label: '署名' },
-      { key: 'contact', label: '联系人' },
+      {
+        key: 'contact',
+        label: '联系人',
+        value: (row) => `${row.contact} ${row.contactEmail}`,
+        render: (row) => (
+          <span className="outreach-contact">
+            <span className="outreach-contact__name">{row.contact}</span>
+            <span className="outreach-contact__email t-data">{row.contactEmail}</span>
+          </span>
+        ),
+      },
       { key: 'status', label: '状态', render: (row) => <StatusFor value={row.status} /> },
       { key: 'submittedAt', label: '提交时间', render: (row) => fullDateTime(row.submittedAt) },
     ],
@@ -95,7 +105,7 @@ export function PublicRegion({ refreshTodos, registerReload, submissionTarget, o
 
   const targetNotice = missingTarget ? (
     <Notice tone="info" icon={Info}>
-      当前投稿列表中没有找到这条记录。记录可能已变化，或你暂时没有查看权限。
+      未找到这条投稿记录。
     </Notice>
   ) : null;
 
@@ -148,7 +158,13 @@ export function PublicRegion({ refreshTodos, registerReload, submissionTarget, o
                 items={[
                   ['投稿编号', <CopyableId key="id" value={reviewRow.id} />],
                   ['署名方式', reviewRow.signature],
-                  ['联系人', `${reviewRow.contact} · ${reviewRow.contactEmail}`],
+                  [
+                    '联系人',
+                    <span key="contact" className="outreach-contact">
+                      <span className="outreach-contact__name">{reviewRow.contact}</span>
+                      <span className="outreach-contact__email t-data">{reviewRow.contactEmail}</span>
+                    </span>,
+                  ],
                   ['肖像授权', reviewRow.portraitConfirm ? '已确认' : '未涉及/未确认'],
                   ['附件', reviewRow.attachmentCount ? `${reviewRow.attachmentCount} 个（见下方附件区）` : '无'],
                   ['提交时间', fullDateTime(reviewRow.submittedAt)],

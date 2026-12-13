@@ -345,8 +345,9 @@ export interface PublicSubmission {
   signature: string;
   excerpt?: string;
   content?: string;
-  /** Already masked server-side; never echo back as a full value. */
+  /** Admin projection returns the full contact name; public endpoints stay masked. */
   contact: string;
+  /** Full contact mailbox in the admin projection (console-only). */
   contactEmail: string;
   portraitConfirm?: boolean;
   attachmentCount?: number;

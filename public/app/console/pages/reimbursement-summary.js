@@ -4,7 +4,6 @@ import { reimbursementCategoryOptions, reimbursementActivityCategory } from '../
 import { getAccountProfile } from '../../core/api.js';
 import { button, field, checkbox, pageHead, notice, definitionList } from '../../ui/primitives.js';
 import { openDrawer, confirmAction } from '../../ui/overlay.js';
-import { materialServices } from '../../shared/material-services.js';
 import { materialEmpty, materialSection } from '../../shared/material-ui.js';
 import { reimbursementsApi as api, reimbursementAmount, operationKey } from '../../shared/reimbursements-api.js';
 import { pdfPreview } from '../../shared/pdf-preview.js';
@@ -30,7 +29,7 @@ export default async function summaryPage() {
   const mayReadActivity = !useWorkspace || initialConfig.workflow.permissions.some(permission => ['final', 'view'].includes(permission));
   if (initialConfig.available === false || !mayReadActivity) {
     return { title: '活动终审', node: h('div', { class: 'view wspad console-operations-redesign' },
-      materialServices('finance', { console: true }), pageHead({ title: '活动终审' }),
+      pageHead({ title: '活动终审' }),
       initialConfig.available === false ? notice(initialConfig.message, { tone: 'neutral' })
         : notice('活动终审资料面向终审与财务查看账号开放。', { tone: 'warning', title: '当前账号没有活动终审查看权限' }),
       button({ label: '返回财务管理', href: '/console/reimbursements', variant: 'secondary' })) };
@@ -371,7 +370,7 @@ export default async function summaryPage() {
   }
 
   return { title: '活动报销汇总', crumb: '活动报销汇总', node: h('div', { class: 'view wspad wspad--wide material-summary finance-operations-surface console-operations-redesign' },
-    materialServices('finance', { console: true }), pageHead({ label: '财务报销', title: '活动终审', description: '核定支出并预览报销材料。需要修改的申请可以直接退回初审。',
+    pageHead({ label: '财务报销', title: '活动终审', description: '核定支出并预览报销材料。需要修改的申请可以直接退回初审。',
       actions: [button({ label: '返回活动列表', variant: 'secondary', href: '/console/reimbursements?view=activities' })] }), useWorkspace ? financeNavigation('activities') : null, data), dispose: () => { disposed = true; } };
 }
 

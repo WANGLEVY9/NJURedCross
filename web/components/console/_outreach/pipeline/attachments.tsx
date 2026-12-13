@@ -123,7 +123,7 @@ export function AttachmentsArea({ submissionId, count }: { submissionId: string;
           return (
             <div className="stack-2">
               {payload.storageConfigured === false ? (
-                <Notice tone="warning">对象存储未配置，下载链接暂不可用；文件名、校验与上传记录仍可核对。</Notice>
+                <Notice tone="warning">对象存储未配置，下载链接暂不可用。</Notice>
               ) : null}
               <div className="attach-list">
                 {records.map((record) => (

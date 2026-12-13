@@ -1,7 +1,6 @@
 import { h } from '../../core/dom.js';
 import { button, field, notice, pageHead } from '../../ui/primitives.js';
 import { openDrawer } from '../../ui/overlay.js';
-import { materialServices } from '../../shared/material-services.js';
 import { reimbursementsApi as api, reimbursementAmount } from '../../shared/reimbursements-api.js';
 import { bundleDetails, requestInfo } from '../../shared/reimbursement-details.js';
 import { watchMaterialChanges, announceMaterialChange } from '../../shared/materials-sync.js';
@@ -205,7 +204,7 @@ export default async function financePage({ view: initialView, workflow } = {}) 
   for (const entry of [category, activity, state, groupBy]) entry.control.addEventListener('change', () => { picked.clear(); render(); });
   search.control.addEventListener('input', () => { picked.clear(); render(); });
   groupBy.hidden = active === 'activities' || active === 'records';
-  const node = h('div', { class: 'view wspad wspad--wide finance-workspace finance-operations-surface console-operations-redesign' }, materialServices('finance', { console: true }),
+  const node = h('div', { class: 'view wspad wspad--wide finance-workspace finance-operations-surface console-operations-redesign' },
     pageHead({ label: '财务报销', title: '终审财务工作台', description: '按活动查看支出条目，整理报销材料并跟进到账与打款。', actions: [workflow?.permissions?.includes('initial') ? button({ label: '初审材料审核', variant: 'secondary', href: '/console/reimbursements?view=initial' }) : null, button({ label: 'Excel 总表与明细导出', variant: 'secondary', href: '/console/reimbursements/ledger' })] }),
     financeNavigation(active), h('section', { class: 'panel' }, h('div', { class: 'panel__body stack-4' },
       h('div', { class: 'finance-filters' }, category, activity, state, search, groupBy),

@@ -6721,8 +6721,11 @@ if (url.pathname.startsWith('/api/public/')) {
           signature: item.signature,
           excerpt: String(item.content || '').slice(0, 220),
           content: item.content,
-          contact: maskedApplicant(item.contactName),
-          contactEmail: maskedEmail(item.contactEmail),
+          // 管理端核对需要完整姓名 + 邮箱：本投影只服务持 outreach 权限的控制台会话
+          // （requireConsoleAccess），公众端 /api/public/*、/api/portal/me 不返回这两列，
+          // 公众侧掩码口径不变。
+          contact: String(item.contactName || '').trim() || '未填写',
+          contactEmail: String(item.contactEmail || '').trim() || '未填写',
           portraitConfirm: item.portraitConfirm,
           attachmentCount: Array.isArray(item.attachmentIds) ? item.attachmentIds.length : 0,
           status: item.status,

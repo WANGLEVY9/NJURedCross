@@ -15,8 +15,10 @@ test('ordered management sections share stable routes', () => {
     '活动管理',
     '宣传管理',
     '内建管理',
-    '物资管理',
     '财务管理',
+    '物资管理',
+    '出入库登记',
+    '场地借用',
     '红会留言墙',
     '红会照片墙',
     '工作助手',
@@ -25,7 +27,7 @@ test('ordered management sections share stable routes', () => {
 
   assert.equal(
     new Set(CONSOLE_SECTIONS.map(section => section.path)).size,
-    13,
+    15,
   );
 
   assert.equal(consoleSection('/console/agent').path, '/console/agent');
@@ -41,9 +43,18 @@ test('legacy tools highlight their owning section and do not match unrelated pre
   assert.equal(consoleSection('/console/volunteers').path, '/console/events');
   assert.equal(consoleSection('/console/workflow').path, '/console/events');
   assert.equal(consoleSection('/console/events-invalid'), null);
-  for (const path of ['/console/materials/intake', '/console/materials/returns']) {
+  for (const path of ['/console/materials/intake', '/console/materials/intake/detail']) {
+    assert.equal(consoleSection(path).path, '/console/materials/intake');
+  }
+  for (const path of ['/console/materials/rooms', '/console/materials/rooms/detail']) {
+    assert.equal(consoleSection(path).path, '/console/materials/rooms');
+  }
+  for (const path of ['/console/materials', '/console/materials/returns', '/console/materials/inbound']) {
     assert.equal(consoleSection(path).path, '/console/materials');
   }
+  // 未知 materials 子路径不归入新模块，按「其余归物资管理」回落。
+  assert.equal(consoleSection('/console/materials/intake-invalid').path, '/console/materials');
+  assert.equal(consoleSection('/console/materials/rooms-invalid').path, '/console/materials');
   for (const path of ['/console/reimbursements', '/console/reimbursements/summary']) {
     assert.equal(consoleSection(path).path, '/console/reimbursements');
   }
@@ -75,4 +86,9 @@ test('finance navigation follows the independent finance assignment', () => {
   assert.ok(sections.includes('/console/reimbursements'));
   assert.equal(sections.includes('/console/materials'), false);
   assert.deepEqual(visibleConsoleSections(scope => scope === 'materials').map(section => section.path).includes('/console/reimbursements'), false);
+  const materialsPaths = visibleConsoleSections(scope => scope === 'materials').map(section => section.path);
+  assert.ok(materialsPaths.includes('/console/materials/intake'));
+  assert.ok(materialsPaths.includes('/console/materials/rooms'));
+  assert.equal(sections.includes('/console/materials/intake'), false);
+  assert.equal(sections.includes('/console/materials/rooms'), false);
 });

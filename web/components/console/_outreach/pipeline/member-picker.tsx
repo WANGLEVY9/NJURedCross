@@ -86,7 +86,7 @@ export function EditorSlot({
           value={
             editor?.name
               ? `${editor.name} · ${editor.studentId || '学号未登记'}${editor.faculty ? ` · ${editor.faculty}` : ''}`
-              : '初审时未登记——终审建行会缺美编姓名/学号，请退回让对接人补登记。'
+              : '初审未登记美编。'
           }
         />
       </div>
@@ -108,7 +108,6 @@ export function EditorSlot({
         label="美编登记（初审含美编招募）"
         name="editorQuery"
         placeholder="输入姓名或学号，如 汤艺暄 / 251880248"
-        hint="按姓名或学号在名册中精确匹配；同名会列出候选人，按学号选人。名册查不到即「未注册」，需先补录名册。"
       />
       <div className="row-wrap row-2">
         <Button variant="secondary" size="sm" icon={Search} loading={searching} onClick={() => void search()}>

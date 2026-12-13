@@ -21,7 +21,6 @@ import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
 import { integerInput, returnProgress, returnPreview, flowsCsv, inventoryLifecycleEnabled, inventoryOperationAllowed, applicationActions } from '../materials-model.js';
 import { openInventoryCreateDrawer, openAvailabilityDrawer } from '../materials-lifecycle.js';
-import { materialServices } from '../../shared/material-services.js';
 import { watchMaterialChanges } from '../../shared/materials-sync.js';
 
 function applicationStatus(status) {
@@ -1285,7 +1284,6 @@ export default async function materialsPage(context, shell) {
   const node = h(
     'div',
     { class: 'view wspad wspad--wide operations-module material-management-page console-operations-redesign' },
-    materialServices('loan', { console: true }),
     pageHead({
       label: '物资中心',
       title: '物资管理',
