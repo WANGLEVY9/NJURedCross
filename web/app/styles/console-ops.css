@@ -345,19 +345,41 @@
   line-height: 1;
 }
 
-/* Metric figures must never overflow their card: dense multi-column rows use a
-   smaller display size and let the unit wrap instead of clipping digits. */
+/* Metric figures read as whole numbers: never break digits or stack labels.
+   Dense console rows use a smaller display size, keep the figure on one line,
+   and drop the unit to its own line so narrow cards never clip or wrap. */
 .ops-overview [data-slot='metric-value'],
 .feedback-metrics [data-slot='metric-value'] {
   font-size: var(--fs-title);
-  line-height: 1.15;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow-wrap: normal;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 .ops-overview [data-slot='metric'] > div:nth-child(2),
 .feedback-metrics [data-slot='metric'] > div:nth-child(2) {
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
+}
+.ops-overview [data-slot='metric'] > p,
+.feedback-metrics [data-slot='metric'] > p {
+  white-space: nowrap;
+}
+/* Inventory stats read calmer as a 2x2 block than four cramped columns. */
+.ops-overview .ops-dashboard [data-slot='metric-row'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ops-health__metric {
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+}
+.ops-health__metric dd {
+  white-space: nowrap;
+}
+.ops-health__figure {
+  flex-wrap: wrap;
 }
 
 /* ---- Inventory lists (native overview-lists) ----------------------------- */
