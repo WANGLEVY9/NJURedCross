@@ -40,6 +40,13 @@ async function checkPage(path) {
   const { response, body, contentType } = await request(path);
   assert(response.status === 200, `${path} returned ${response.status}`);
   assert(contentType.includes('text/html'), `${path} did not return HTML`);
+  // Strangler 自动识别：路由一旦在 nginx 侧切到 Next（同域分流），页面正文必然
+  // 引用 /_next/static 资产，此时按 Next 契约断言；否则按原生 #root 契约断言。
+  // 存在的理由：路由切换（Owner 改 nginx）与 CI 变量 NEXT_MIGRATED_PATHS
+  // 的更新由不同人、不同步完成——/console/login 切到 Next 后变量未同步，
+  // 本冒烟曾长期按原生契约判它「缺 application root」而恒红。以页面实际形态
+  // 判定归属，既不让已迁移路由假红，也不放宽任何一套契约（两套断言都要全过）。
+  if (String(body).includes('/_next/static/')) return await checkNextPage(baseUrl, path);
   assert(body.includes('id="root"'), `${path} is missing the application root`);
   assert(response.headers.get('content-security-policy')?.includes("script-src 'self'"), `${path} is missing the self-only script CSP`);
   assert(response.headers.get('x-frame-options') === 'DENY', `${path} is missing clickjacking protection`);
