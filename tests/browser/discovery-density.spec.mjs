@@ -53,7 +53,9 @@ test('blood and ordinary programmes share row layout and actions across themes',
   expect(styles[0]).toEqual(styles[1]);
   for(const row of await page.locator('.event-row').all()){
    expect(await row.locator('.event-row__facts > [data-fact]').evaluateAll(els=>els.map(el=>el.dataset.fact))).toEqual(['date','location','sessions']);
-   await expect(row.locator('[data-fact="date"]')).toContainText(/2026-\d{2}-\d{2} — 2026-\d{2}-\d{2}/);
+   // 血车行的区间来自 bloodPublicWeek()（两周后的周一至周日），年份随日历滚动；
+   // 跨年周（如 2026-12-28 — 2027-01-03）两端年份不同，断言只校验日期区间格式。
+   await expect(row.locator('[data-fact="date"]')).toContainText(/\d{4}-\d{2}-\d{2} — \d{4}-\d{2}-\d{2}/);
    const spacing=await row.locator('.event-row__facts').evaluate(el=>{
     const location=el.querySelector('[data-fact="location"]'),arrangement=el.querySelector('[data-fact="sessions"]');
     return {excess:location.getBoundingClientRect().height-Math.max(...[...location.children].map(child=>child.getBoundingClientRect().height)),gap:arrangement.getBoundingClientRect().top-location.getBoundingClientRect().bottom};
