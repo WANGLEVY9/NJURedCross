@@ -34,7 +34,6 @@ import {
   type MaterialsOverviewPayload,
 } from './ops-api';
 import {
-  OpsFacts,
   OpsForbiddenNotice,
   OpsLinkButton,
   OpsRegion,
@@ -146,11 +145,10 @@ function Board({ payload }: { payload: TodoPayload }) {
 
 function ActivityHealth({ payload }: { payload: ActivityOverviewPayload }) {
   const result = payload.result || payload;
-  const primary: Array<[string, number | undefined, string]> = [
-    ['活动总数', result.events, '个'],
-    ['报名中', result.open, '个'],
-    ['进行中', result.running, '个'],
-    ['待审批活动', result.pendingApproval, '个'],
+  const chips: Array<[string, number, string]> = [
+    ['报名中', result.open ?? 0, 'accent'],
+    ['进行中', result.running ?? 0, 'info'],
+    ['待审批', result.pendingApproval ?? 0, 'warning'],
   ];
   const details: Array<[string, number | undefined, string]> = [
     ['报名总数', result.registrations, '人次'],
@@ -161,35 +159,33 @@ function ActivityHealth({ payload }: { payload: ActivityOverviewPayload }) {
     ['待核时长', result.pendingHours, '条'],
   ];
   return (
-    <>
-      <div className="ops-health">
-        <div className="ops-health__summary">
-          <p className="ops-health__eyebrow t-label">活动概览</p>
-          <p className="ops-health__figure">
-            <strong className="font-data tabular-nums">{result.events ?? 0}</strong>
-            <span className="t-secondary t-muted">个活动</span>
-          </p>
-          <p className="ops-health__note t-secondary t-muted">
-            {`其中 ${result.open ?? 0} 个报名中、${result.running ?? 0} 个进行中、${result.pendingApproval ?? 0} 个待审批。`}
-          </p>
-        </div>
-        <dl className="ops-health__metrics">
-          {primary.map(([label, value, unit]) => (
-            <div className="ops-health__metric" key={label}>
-              <dt className="t-caption t-muted">{label}</dt>
-              <dd>
-                <strong className="font-data tabular-nums">{value ?? 0}</strong>
-                <span className="t-caption t-muted">{unit}</span>
-              </dd>
-            </div>
+    <div className="ops-health2">
+      <div className="ops-health2__lead">
+        <p className="ops-health2__figure">
+          <strong className="font-data tabular-nums">{result.events ?? 0}</strong>
+          <span className="t-secondary t-muted">个活动</span>
+        </p>
+        <ul className="ops-health2__chips">
+          {chips.map(([label, value, tone]) => (
+            <li key={label} data-tone={tone}>
+              <span>{label}</span>
+              <b className="font-data tabular-nums">{value}</b>
+            </li>
           ))}
-        </dl>
+        </ul>
       </div>
-      <OpsFacts
-        className="ops-facts--grid"
-        items={details.map(([label, value, unit]) => ({ label, value: `${value ?? 0} ${unit}` }))}
-      />
-    </>
+      <dl className="ops-health2__facts">
+        {details.map(([label, value, unit]) => (
+          <div key={label}>
+            <dt className="t-caption t-muted">{label}</dt>
+            <dd>
+              <b className="font-data tabular-nums">{value ?? 0}</b>
+              <span className="t-caption t-muted">{unit}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -197,23 +193,35 @@ function MaterialsHealth({ payload }: { payload: MaterialsOverviewPayload }) {
   const stats = payload.stats ?? {};
   const overdue = (payload.overdue ?? []).slice(0, 3);
   const lowStock = (payload.lowStock ?? []).slice(0, 3);
+  const tiles: Array<[string, number, string, string]> = [
+    ['库存品类', stats.categoryCount ?? 0, '种', ''],
+    ['当前可用', stats.totalCurrentQuantity ?? 0, '件', ''],
+    ['逾期未还', stats.overdueCount ?? 0, '单', stats.overdueCount ? 'error' : ''],
+    ['低库存', stats.lowStockCount ?? 0, '项', stats.lowStockCount ? 'warning' : ''],
+  ];
   return (
-    <>
-      <MetricRow columns={4}>
-        <SummaryMetric label="库存品类" value={stats.categoryCount ?? 0} unit="种" />
-        <SummaryMetric label="当前可用" value={stats.totalCurrentQuantity ?? 0} unit="件" />
-        <SummaryMetric label="逾期未还" value={stats.overdueCount ?? 0} unit="单" tone={stats.overdueCount ? 'error' : ''} />
-        <SummaryMetric label="低库存" value={stats.lowStockCount ?? 0} unit="项" tone={stats.lowStockCount ? 'warning' : ''} />
-      </MetricRow>
-      <div className="ops-lists">
+    <div className="ops-stock2">
+      <div className="ops-stock2__tiles">
+        {tiles.map(([label, value, unit, tone]) => (
+          <div key={label} className="ops-stock2__tile" data-tone={tone}>
+            <span className="ops-stock2__dot" aria-hidden />
+            <p className="t-caption t-muted">{label}</p>
+            <p className="ops-stock2__value">
+              <b className="font-data tabular-nums">{value}</b>
+              <span className="t-caption t-muted">{unit}</span>
+            </p>
+          </div>
+        ))}
+      </div>
+      <div className="ops-stock2__lists">
         <div>
-          <h3 className="ops-board__title t-label">逾期未还</h3>
+          <h3 className="t-label">逾期未还</h3>
           {overdue.length ? (
-            <ul className="ops-list">
+            <ul className="ops-stock2__list">
               {overdue.map((item, index) => (
                 <li key={`${item.purpose ?? '未填写用途'}-${index}`}>
                   <span className="t-clamp-1">{item.purpose || '未填写用途'}</span>
-                  <span className="t-caption t-muted">{`${item.overdueDays ?? 0} 天`}</span>
+                  <b className="font-data tabular-nums">{`${item.overdueDays ?? 0} 天`}</b>
                 </li>
               ))}
             </ul>
@@ -222,13 +230,13 @@ function MaterialsHealth({ payload }: { payload: MaterialsOverviewPayload }) {
           )}
         </div>
         <div>
-          <h3 className="ops-board__title t-label">低库存</h3>
+          <h3 className="t-label">低库存</h3>
           {lowStock.length ? (
-            <ul className="ops-list">
+            <ul className="ops-stock2__list">
               {lowStock.map((item, index) => (
                 <li key={`${item.name || item.code || '未命名'}-${index}`}>
                   <span className="t-clamp-1">{item.name || item.code || '未命名'}</span>
-                  <span className="t-caption t-muted">{`${item.currentQuantity ?? 0} / ${item.initialQuantity ?? 0}`}</span>
+                  <b className="font-data tabular-nums">{`${item.currentQuantity ?? 0} / ${item.initialQuantity ?? 0}`}</b>
                 </li>
               ))}
             </ul>
@@ -237,7 +245,7 @@ function MaterialsHealth({ payload }: { payload: MaterialsOverviewPayload }) {
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

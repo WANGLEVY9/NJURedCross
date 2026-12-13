@@ -382,6 +382,214 @@
   flex-wrap: wrap;
 }
 
+/* ---- Overview dashboard refactor: one border language, flat tinted tiles,
+   clear figure hierarchy, equal-height panels. Replaces the nested bordered
+   boxes (Panel > inner box > summary divider) with a single hairline per card. */
+.ops-overview .ops-dashboard {
+  align-items: stretch;
+}
+.ops-overview .ops-dashboard [data-slot='panel'] {
+  display: flex;
+  flex-direction: column;
+}
+.ops-overview .ops-dashboard [data-slot='panel'] > :last-child {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.ops-health2,
+.ops-stock2 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  flex: 1;
+  min-width: 0;
+}
+.ops-health2__lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.ops-health2__figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: 0;
+}
+.ops-health2__figure strong {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.01em;
+}
+.ops-health2__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ops-health2__chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-sunken);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.ops-health2__chips li::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.ops-health2__chips li[data-tone='info']::before {
+  background: var(--info, var(--accent));
+}
+.ops-health2__chips li[data-tone='warning']::before {
+  background: var(--warning);
+}
+.ops-health2__chips b {
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.ops-health2__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+  margin: auto 0 0;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+.ops-health2__facts > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ops-health2__facts dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.ops-health2__facts dd b {
+  font-size: 18px;
+  font-weight: var(--fw-semibold);
+}
+
+.ops-stock2__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+}
+.ops-stock2__tile {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  min-width: 0;
+}
+.ops-stock2__tile[data-tone='error'] {
+  background: color-mix(in srgb, var(--error-soft, #fdecec) 55%, var(--surface));
+}
+.ops-stock2__tile[data-tone='warning'] {
+  background: color-mix(in srgb, var(--warning-soft, #fdf3e0) 55%, var(--surface));
+}
+.ops-stock2__dot {
+  position: absolute;
+  top: var(--s3);
+  right: var(--s3);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.7;
+}
+.ops-stock2__tile[data-tone='error'] .ops-stock2__dot {
+  background: var(--error);
+}
+.ops-stock2__tile[data-tone='warning'] .ops-stock2__dot {
+  background: var(--warning);
+}
+.ops-stock2__value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+}
+.ops-stock2__value b {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: var(--fw-bold);
+}
+.ops-stock2__tile[data-tone='error'] .ops-stock2__value b {
+  color: var(--error);
+}
+.ops-stock2__lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+  margin-top: auto;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+.ops-stock2__lists h3 {
+  margin: 0 0 var(--s2);
+}
+.ops-stock2__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.ops-stock2__list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.ops-stock2__list li b {
+  color: var(--text-primary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Top metric cards: single hairline + domain accent bar, stronger figure. */
+.ops-overview [data-slot='metric'] {
+  border-top: 3px solid var(--accent);
+  box-shadow: none;
+}
+.ops-overview [data-slot='metric-value'] {
+  font-size: 28px;
+}
+.ops-overview .ops-task {
+  transition: background 160ms ease-out;
+}
+.ops-overview .ops-task:hover {
+  background: var(--bg-sunken);
+}
+@media (max-width: 720px) {
+  .ops-health2__facts,
+  .ops-stock2__lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ops-health2__figure strong {
+    font-size: 32px;
+  }
+}
+
 /* ---- Inventory lists (native overview-lists) ----------------------------- */
 
 .ops-lists {
