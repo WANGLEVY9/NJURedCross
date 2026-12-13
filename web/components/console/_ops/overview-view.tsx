@@ -45,6 +45,7 @@ import {
   useOpsGo,
   useOpsPaint,
 } from './ops-bits';
+import { actionLabel, targetLabel } from './audit-labels';
 
 const RefreshIcon = CONSOLE_ICONS.refresh ?? FALLBACK_ICON;
 const BellIcon = CONSOLE_ICONS.bell ?? FALLBACK_ICON;
@@ -139,9 +140,6 @@ function Board({ payload }: { payload: TodoPayload }) {
           ))}
         </div>
       </div>
-      {payload.stats.hiddenTests ? (
-        <p className="t-caption t-muted">{`已隐藏 ${payload.stats.hiddenTests} 条测试/演示记录，避免占满待办队列。`}</p>
-      ) : null}
     </>
   );
 }
@@ -256,8 +254,8 @@ function RecentAudit({ payload }: { payload: AuditRecentPayload }) {
     <OpsTimeline
       items={entries.map((entry, index) => ({
         key: entry.id || `${entry.at ?? ''}-${index}`,
-        title: entry.action,
-        description: `${entry.actorName || entry.actor} · ${entry.target ?? '—'}`,
+        title: actionLabel(entry.action, entry.board),
+        description: `${entry.actorName || entry.actor || '匿名'} · ${targetLabel(entry.action, entry.target, entry.board)}`,
         at: entry.at,
         state: entry.result === 'success' ? 'done' : 'blocked',
         badge: entry.result === 'success' ? null : <OpsResultBadge result={entry.result} />,
@@ -309,7 +307,7 @@ export function OverviewView() {
                     value={total}
                     unit="项"
                     tone={total ? 'warning' : ''}
-                    hint={payload.stats.hiddenTests ? `已隐藏 ${payload.stats.hiddenTests} 条测试记录` : '按板块聚合在下方'}
+                    hint="按板块聚合在下方"
                   />
                   <SummaryMetric label="活动待处理" value={activityCount} unit="项" tone={activityCount ? 'warning' : ''} hint="审批、草稿与时长核对" />
                   <SummaryMetric label="物资待处理" value={materialsCount} unit="项" tone={materialsCount ? 'error' : ''} hint="逾期、审批与库存预警" />

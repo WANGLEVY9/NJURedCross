@@ -345,6 +345,21 @@
   line-height: 1;
 }
 
+/* Metric figures must never overflow their card: dense multi-column rows use a
+   smaller display size and let the unit wrap instead of clipping digits. */
+.ops-overview [data-slot='metric-value'],
+.feedback-metrics [data-slot='metric-value'] {
+  font-size: var(--fs-title);
+  line-height: 1.15;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ops-overview [data-slot='metric'] > div:nth-child(2),
+.feedback-metrics [data-slot='metric'] > div:nth-child(2) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 /* ---- Inventory lists (native overview-lists) ----------------------------- */
 
 .ops-lists {

@@ -41,6 +41,8 @@ export interface FeedbackItem {
   ownerMailStatus?: string;
   solution?: string;
   resolutionMailStatus?: string;
+  contactEmail?: string;
+  contactName?: string;
 }
 
 export interface FeedbackPayload {

@@ -27,6 +27,13 @@ import { useConsoleChrome } from '../chrome';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '../icons';
 import { readAuditLogs, type AuditBoard, type AuditEntry, type AuditLogsPayload } from './ops-api';
 import { OpsFacts, OpsLinkButton, OpsRegion, OpsResultBadge, rangeStart, useOpsPaint } from './ops-bits';
+import { actionLabel, targetLabel } from './audit-labels';
+
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: '超级管理员',
+  platform_admin: '平台管理员',
+  member: '成员',
+};
 
 const RefreshIcon = CONSOLE_ICONS.refresh ?? FALLBACK_ICON;
 const ActivityIcon = CONSOLE_ICONS.activity ?? FALLBACK_ICON;
@@ -108,27 +115,29 @@ export function AuditLogView() {
   const showDetail = (entry: AuditEntry) => {
     const metadata = entry.metadata ?? {};
     openInspector({
-      eyebrow: '审计',
-      title: entry.action || '操作详情',
-      subtitle: `${entry.actorName || entry.actor} · ${fullDateTime(entry.at)}`,
+      eyebrow: '操作详情',
+      title: actionLabel(entry.action, boardLabel(boards, entry.board)),
+      subtitle: `${entry.actorName || entry.actorEmail || '匿名'} · ${fullDateTime(entry.at)}`,
       body: (
         <div className="flex flex-col gap-4">
           <OpsFacts
             items={[
               { label: '时间', value: entry.at ? fullDateTime(entry.at) : '—' },
-              { label: '操作人', value: entry.actor },
-              { label: '角色', value: entry.role || '—' },
+              { label: '操作人', value: entry.actorName || entry.actorEmail || '匿名' },
+              { label: '角色', value: ROLE_LABELS[entry.role ?? ''] || entry.role || '—' },
               { label: '板块', value: boardLabel(boards, entry.board) },
-              { label: '对象', value: entry.target || '—' },
+              { label: '对象', value: targetLabel(entry.action, entry.target, boardLabel(boards, entry.board)) },
               { label: '结果', value: <OpsResultBadge result={entry.result} /> },
-              { label: 'IP', value: entry.ip || '—' },
             ]}
           />
           {Object.keys(metadata).length ? (
-            <pre className="ops-metadata">{JSON.stringify(metadata, null, 2)}</pre>
-          ) : (
-            <p className="t-caption t-muted">这次操作没有附加参数。</p>
-          )}
+            <OpsFacts
+              items={Object.entries(metadata)
+                .filter(([, value]) => value !== null && value !== undefined && value !== '')
+                .slice(0, 8)
+                .map(([key, value]) => ({ label: key.replace(/[_.]/g, ' '), value: String(value) }))}
+            />
+          ) : null}
         </div>
       ),
       footer: (
@@ -150,15 +159,15 @@ export function AuditLogView() {
       label: '操作人',
       render: (row) => (
         <span className="ops-actor">
-          <strong className="t-strong">{row.actorName || row.actor}</strong>
-          {row.actorName ? <span className="t-caption t-muted">{row.actorEmail || row.actorAccount || row.actor}</span> : null}
+          <strong className="t-strong">{row.actorName || row.actorEmail || '匿名'}</strong>
+          {row.actorName && row.actorEmail ? <span className="t-caption t-muted">{row.actorEmail}</span> : null}
         </span>
       ),
     },
-    { key: 'role', label: '角色', render: (row) => <span className="t-caption">{row.role || '—'}</span> },
+    { key: 'role', label: '角色', render: (row) => <span className="t-caption">{ROLE_LABELS[row.role ?? ''] || row.role || '—'}</span> },
     { key: 'board', label: '板块', render: (row) => <Badge tone="neutral">{boardLabel(boards, row.board)}</Badge> },
-    { key: 'action', label: '动作', mono: true, render: (row) => <code className="t-data">{row.action}</code> },
-    { key: 'target', label: '对象', render: (row) => <span className="t-caption t-clamp-1">{row.target || '—'}</span> },
+    { key: 'action', label: '动作', render: (row) => <span className="t-secondary">{actionLabel(row.action, boardLabel(boards, row.board))}</span> },
+    { key: 'target', label: '对象', render: (row) => <span className="t-caption t-clamp-1">{targetLabel(row.action, row.target, boardLabel(boards, row.board))}</span> },
     { key: 'result', label: '结果', sortable: false, render: (row) => <OpsResultBadge result={row.result} /> },
   ];
 

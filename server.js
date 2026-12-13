@@ -5791,6 +5791,15 @@ async function dispatchApi(req, res, url) {
         canViewActivity: async (activityId, session, account) => (
           canViewFeedbackActivity(await getBase(), activityId, session, account)
         ),
+        contactNameFor: async (row) => {
+          const all = [...accountsByUsername.values()];
+          const id = String(row['提交人标识'] || '');
+          const byId = id ? all.find((candidate) => candidate.accountId === id) : null;
+          const email = String(row['反馈人邮箱'] || '').trim().toLowerCase();
+          const byMail = !byId && email ? all.find((candidate) => String(candidate.email || '').trim().toLowerCase() === email) : null;
+          const account = byId || byMail;
+          return account ? (account.realName || account.displayName || account.username || '') : '';
+        },
         managementUrl: `${publicBaseUrl}/console/feedback`,
       });
     }
