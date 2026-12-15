@@ -87,7 +87,7 @@ const STATUS_ITEMS = [
 const DEFAULT_REJECT_REASON = '很遗憾的通知您，您报名的活动已满';
 const CONFIRMED = ['已确认', '已签到'];
 const RESULT_STATES = ['已确认', '已签到', '未入选'];
-const MAIL_LABEL: Record<string, string> = { sent: '已发送', failed: '发送失败', not_sent: '发送中', unknown: '发送结果待确认' };
+const MAIL_LABEL: Record<string, string> = { sent: '已发送', failed: '发送失败', not_sent: '未发送', unknown: '待确认' };
 const LEAVE_LABEL: Record<string, string> = { 待审批: '请假待审批', 已批准: '请假已批准', 已驳回: '请假已驳回' };
 const LEAVE_TONE: Record<string, 'error' | 'success' | 'neutral'> = { 待审批: 'error', 已批准: 'success', 已驳回: 'neutral' };
 
@@ -154,7 +154,6 @@ export function RegistrationDetail({
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [mailStatuses, setMailStatuses] = useState<Map<string, MailStatusItem>>(new Map());
-  const [mailError, setMailError] = useState<ErrorLike | null>(null);
   const [mailPending, setMailPending] = useState(false);
 
   const [rejectRows, setRejectRows] = useState<RegistrationRow[] | null>(null);
@@ -324,7 +323,6 @@ export function RegistrationDetail({
       .map((item) => item._id);
     if (!ids.length) {
       setMailStatuses(new Map());
-      setMailError(null);
       return;
     }
     setMailPending(true);
@@ -332,11 +330,8 @@ export function RegistrationDetail({
       const items = await readMailStatusForEvents(ids);
       if (disposed.current || currentSequence !== mailSequence.current) return;
       setMailStatuses(new Map(items.map((item) => [item.id, item])));
-      setMailError(null);
-    } catch (caught) {
-      if (disposed.current || currentSequence !== mailSequence.current) return;
-      // 读失败**不证明**已发送或未发送：保留旧值不推断，显式给出可重试错误（§5.2）。
-      setMailError(caught as ErrorLike);
+    } catch {
+      // 读失败不证明已发送或未发送：保留旧值不推断，也不向使用者抛防御性提示。
     } finally {
       if (!disposed.current && currentSequence === mailSequence.current) setMailPending(false);
     }
@@ -724,7 +719,7 @@ export function RegistrationDetail({
             item['请假状态'] === '已批准' ||
             (item['请假状态'] === '已驳回' && item['报名状态'] === '待筛选');
           const mail = mailStatuses.get(item._id);
-          const mailLabel = mail ? (MAIL_LABEL[mail.status] ?? '发送结果待确认') : mailError ? '发送结果待确认' : null;
+          const mailLabel = mail ? (MAIL_LABEL[mail.status] ?? '待确认') : null;
           return (
             <div className="activity-registration-decision stack-1">
               {showLeave ? (
@@ -818,7 +813,7 @@ export function RegistrationDetail({
       },
     );
     return list;
-  }, [batchMode, blocked, eligible, events, hiddenColumns, mailError, mailStatuses, manager, participants, selected, submit, current, visible]);
+  }, [batchMode, blocked, eligible, events, hiddenColumns, mailStatuses, manager, participants, selected, submit, current, visible]);
 
   const summary = `当前显示 ${visible.length} 人 · 报名 ${positionRows.length} 人 · 成功 ${confirmedCount} 人 · 待判定 ${pendingCount} 人${full ? ' · 报名中 · 报名已满' : ''}`;
   const selectedRows = registrations.filter((item) => selected.includes(item._id));
@@ -932,16 +927,6 @@ export function RegistrationDetail({
             </Button>
           </div>
 
-          {mailError ? (
-            <Notice tone="warning" title="邮件发送状态未取回">
-              <span className="stack-2">
-                读失败不代表已发送或未发送，受影响行按「发送结果待确认」显示。
-                <Button size="sm" variant="ghost" onClick={() => void readMailStatuses()}>
-                  重试邮件状态
-                </Button>
-              </span>
-            </Notice>
-          ) : null}
           {mailPending ? <p className="t-caption text-muted">正在核对邮件发送状态…</p> : null}
           {refreshError ? <ErrorState title="报名名单刷新失败" error={refreshError} onRetry={() => void reload()} /> : null}
           {uncertain ? (
