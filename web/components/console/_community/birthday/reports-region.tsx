@@ -18,7 +18,6 @@ import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MetricRow } from '@/components/ui/metric';
-import { Notice } from '@/components/ui/notice';
 import { Segmented } from '@/components/ui/segmented';
 import { StatusFor } from '@/components/ui/status-indicator';
 import { SummaryMetric } from '@/components/ui/async-region';
@@ -154,7 +153,6 @@ export function ReportsRegion({ region, scheduleTodos }: ReportsRegionProps) {
                   </Button>
                 )}
               />
-              <Notice tone="neutral" icon={ShieldIcon}>受理成立会把该条祝福从祝福库撤下（不再参与匹配或投递）。</Notice>
             </div>
           );
         }}

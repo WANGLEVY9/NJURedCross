@@ -70,7 +70,6 @@ interface FieldDefinition {
 
 const HINTS: Partial<Record<HoursValueKey, string>> = {
   dates: '每个日期和时段单独一行。',
-  serviceHours: '0 小时记录不计入汇总和导出。',
   work: '填写本次实际完成的服务内容。',
 };
 
@@ -179,7 +178,7 @@ export function ServiceDateList({ lines, onChange, disabled = false, error = nul
           ＋ 添加日期
         </Button>
       </div>
-      <p className="t-caption t-muted">每次服务一行，可保留日期后的时段。清空多余行即可移除；未修改的时段原样保留。</p>
+      <p className="t-caption t-muted">每次服务一行，可保留日期后的时段。清空多余行即可移除。</p>
       <p role="alert" aria-live="polite" hidden={!error} className="t-caption flex items-center gap-1.5 text-error">
         {error ?? ''}
       </p>
@@ -313,7 +312,7 @@ export function BulkHoursFields({
 
   return (
     <div className="stack-3">
-      <p className="t-caption t-muted">只勾选需要统一修改的字段；未勾选字段会保留每条记录原值。</p>
+      <p className="t-caption t-muted">只勾选需要统一修改的字段。</p>
       <p role="alert" aria-live="polite" hidden={!error} className="field__error t-caption text-error">
         {error ?? ''}
       </p>

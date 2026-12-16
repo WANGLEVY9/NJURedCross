@@ -699,7 +699,7 @@ export function IntakeConsole({ linkedApplicationId }: { linkedApplicationId: st
                   新增物资并入库
                 </Button>
                 <p className="t-caption t-muted">
-                  目录中没有这类物资？新增资料与首次入库一次完成。已有同类物资请直接补充库存。
+                  目录中没有这类物资？新增资料与首次入库一次完成。
                 </p>
               </div>
             ) : null}
@@ -713,16 +713,10 @@ export function IntakeConsole({ linkedApplicationId }: { linkedApplicationId: st
               {noCandidates ? (
                 <Notice tone="neutral">
                   {returning
-                    ? '暂无可登记归还的借出记录。历史记录缺少原物资或出库数量时，需先在借用台账核查。'
+                    ? '暂无可登记归还的借出记录，请先在借用台账核查。'
                     : '暂无待出库记录，请先完成借用审批。'}
                 </Notice>
               ) : null}
-            </div>
-            <div className="mt-intake__tip">
-              <b className="t-secondary text-ink">借用备货与归还</b>
-              <p className="t-caption t-muted">
-                借用出库：待出库 → 借出中，扣减库存。借用归还：实物入库后恢复库存；全部归还后结清原借用单。
-              </p>
             </div>
           </div>
         </Panel>
@@ -771,7 +765,6 @@ export function IntakeConsole({ linkedApplicationId }: { linkedApplicationId: st
                       min={0}
                       step={1}
                       value={loss}
-                      hint="只结算借用责任，不增加库存。"
                       disabled={locked}
                       error={errors.loss ?? null}
                       onInput={(event) => {

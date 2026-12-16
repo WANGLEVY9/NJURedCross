@@ -334,7 +334,7 @@ function AttendancePhoto({ registrationId }: { registrationId: string }): ReactE
   if (error || failed || !data) {
     return (
       <div className="stack-2">
-        <Notice tone="warning">照片暂时无法加载，不能据此判断是否到场。</Notice>
+        <Notice tone="warning">照片暂时无法加载。</Notice>
         <Button onClick={retryNow}>重新加载照片</Button>
       </div>
     );
@@ -446,7 +446,7 @@ function AttendanceDrawerBody({
     if (savingRef.current) return false;
     if (done.current) return true;
     if (JSON.stringify(draftValues(form)) === JSON.stringify(draftValues(initial)) && !reason.trim()) return true;
-    return (await confirmAction({ title: '放弃未提交的服务信息？', description: '已提交记录不受影响。', confirmLabel: '放弃修改' })) === true && !savingRef.current;
+    return (await confirmAction({ title: '放弃未提交的服务信息？', confirmLabel: '放弃修改' })) === true && !savingRef.current;
   }, [form, initial, reason]);
 
   useEffect(() => {
@@ -612,7 +612,7 @@ function AttendanceDrawerBody({
             ) : null}
             <h3 className="t-h3">旧签到表关联记录</h3>
             {data.legacy.length ? null : (
-              <p className="t-caption">未找到可唯一关联的旧表签到记录；这不代表同学一定未到场。请按姓名、学号、活动、日期、时段和岗位在原表核对。</p>
+              <p className="t-caption">未找到可唯一关联的旧表签到记录。请按姓名、学号、活动、日期、时段和岗位在原表核对。</p>
             )}
             {data.legacy.map((record, index) => (
               <div className="stack-3" key={`${record.time}-${index}`}>
@@ -636,7 +636,7 @@ function AttendanceDrawerBody({
                 {warning}
               </Notice>
             ))}
-            <p className="t-caption">查看记录不会确认签到。原表照片可能需要登录 NJUTable。</p>
+            <p className="t-caption">原表照片可能需要登录 NJUTable。</p>
           </>
         ) : null}
       </div>
@@ -646,7 +646,7 @@ function AttendanceDrawerBody({
           {showSupplement ? (
             <>
               <h3 className="t-h3">上传签到凭证</h3>
-              <p className="t-caption">核对同学实际到场后，上传现场照片或纸质签到凭证。保存凭证不会自动批准时长。</p>
+              <p className="t-caption">核对同学实际到场后，上传现场照片或纸质签到凭证。</p>
               <input
                 ref={photo}
                 type="file"
@@ -671,7 +671,7 @@ function AttendanceDrawerBody({
       {enabled ? (
         <section className="attendance-inspector-section stack-3">
           <h3 className="t-h3">{manual ? '核实到场与负责人初审' : '实际服务信息'}</h3>
-          {manual ? <Notice tone="neutral">没有线上签到记录时，可由负责人核实实际到场并填写说明后初审。时长仍需终审。</Notice> : null}
+          {manual ? <Notice tone="neutral">没有线上签到记录，请核实实际到场并填写说明。</Notice> : null}
           <HoursFields draft={form} onChange={setForm} disabled={saving} error={formError} namePrefix={`attendance-${registration._id}`} />
           {manual ? (
             <Field
@@ -695,7 +695,7 @@ function AttendanceDrawerBody({
             onCheckedChange={(next) => setChecked(next === true)}
           />
           <Notice tone="neutral">
-            {supportsHoursSubmission(event) ? '先保存本人的实际时长，完整处理名单后再提交整份时长表。' : '提交进入待复核，不会自动批准时长。'}
+            {supportsHoursSubmission(event) ? '先保存本人的实际时长，完整处理名单后再提交整份时长表。' : '提交后进入待复核。'}
           </Notice>
           <div aria-live="polite">{feedback ? <Notice tone="warning">{feedback}</Notice> : null}</div>
         </section>
@@ -761,7 +761,7 @@ function ManualBatchDrawerBody({ items, manualIds, registrations, requests, onCo
 
   return (
     <div className="stack-4">
-      <Notice tone="warning">{`本次初审 ${items.length} 人，其中 ${manualIds.size} 人没有线上签到凭证。请逐一核实到场；提交后仍需终审。`}</Notice>
+      <Notice tone="warning">{`本次初审 ${items.length} 人，其中 ${manualIds.size} 人没有线上签到凭证。请逐一核实到场。`}</Notice>
       <ul className="stack-2 list-disc pl-5">
         {items.map((item) => {
           const person = registrations.find((row) => row._id === item.id);
@@ -1199,7 +1199,7 @@ function ServiceWorkspace({ event, events = [event], registrations, ledger, onSa
     }
     const confirmed = await confirmAction({
       title: `确认 ${items.length} 人的到场与实际时长？`,
-      description: '请先逐人核对签到依据。提交后仅进入时长复核，不代表时长已批准。',
+      description: '请先逐人核对签到依据。提交后进入时长复核。',
       confirmLabel: '确认签到并录入',
     });
     if (!confirmed) return;
@@ -1401,7 +1401,7 @@ function ServiceWorkspace({ event, events = [event], registrations, ledger, onSa
       <div aria-live="polite" className="stack-2">
         {result?.succeeded && !result.failed ? (
           <Notice tone="success">
-            {`${result.succeeded} 人已核验并保存时长；${supportsHoursSubmission(event) ? '全部处理后提交整份时长表。' : '本批可直接进入时长审核，其他人员仍可继续报名审核和录入。'}`}
+            {`${result.succeeded} 人已核验并保存时长；${supportsHoursSubmission(event) ? '全部处理后提交整份时长表。' : '本批可进入时长审核。'}`}
           </Notice>
         ) : null}
         {result?.failed ? (

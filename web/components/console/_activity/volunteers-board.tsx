@@ -118,7 +118,6 @@ export function VolunteersBoard() {
       notify({
         tone: 'warning',
         title: '当前队列未找到对应记录',
-        message: '记录可能已处理、不在当前展示范围内，或你暂时没有查看权限。',
       });
       return;
     }
@@ -167,7 +166,7 @@ export function VolunteersBoard() {
     <div className="activity-volunteers stack-6">
       <PageHead
         title="服务记录核对"
-        description="把「登记审批 → 活动报名 → 活动签到 → 时长录入 → 个人档案」这条链路的完成情况放在一个页面里，并定位其中的缺口。"
+        description="核对志愿服务链路的完成情况，定位缺口。"
         actions={<ReloadAction reload={reload} label="刷新数据" />}
       />
       <nav className="console-project-tabs" aria-label="活动管理视图">
@@ -249,7 +248,7 @@ export function VolunteersBoard() {
               <ActivityRegion
                 label="链路缺口"
                 title={gapEvents.length ? `${gapEvents.length} 个活动存在缺口` : '链路没有发现缺口'}
-                description="报名、签到与时长之间的不一致会在这里被定位，需要人工核对。"
+                description="报名、签到与时长之间的不一致，需人工核对。"
                 actions={<ReloadAction reload={reload} />}
               >
                 {gapEvents.length ? (
@@ -283,7 +282,7 @@ export function VolunteersBoard() {
               <ActivityRegion
                 label="待核对时长"
                 title={payload.hoursQueue.length ? `${payload.hoursQueue.length} 条服务时长待复核` : '没有待核对的服务时长'}
-                description={`依据「活动报名总表」的志愿时长、录入状态和签到关联。共 ${payload.stats.hoursQueue} 条待处理，当前展示最近 ${payload.hoursQueue.length} 条；准备状态由平台校验生成，并非审批结论。`}
+                description={`共 ${payload.stats.hoursQueue} 条待处理，当前展示最近 ${payload.hoursQueue.length} 条。`}
               >
                 {payload.hoursQueue.length ? (
                   <DataTable<VolunteerHoursRow>
@@ -300,7 +299,6 @@ export function VolunteersBoard() {
                   <EmptyState
                     icon={CheckIcon}
                     title="当前没有待处理时长"
-                    description="这不代表学校系统已完成入账；具体以源表录入记录和对账结果为准。"
                   />
                 )}
               </ActivityRegion>

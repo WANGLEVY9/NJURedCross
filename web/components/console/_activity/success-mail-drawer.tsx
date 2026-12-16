@@ -44,7 +44,7 @@ const SUBJECT_MAX = 120;
 const TEXT_MAX = 5000;
 
 const MODES = [
-  { value: 'default', label: '使用平台默认邮件', description: '无需额外配置，沿用平台结果通知。' },
+  { value: 'default', label: '使用平台默认邮件', description: '沿用平台结果通知。' },
   { value: 'custom', label: '使用自定义邮件', description: '补充活动群号、集合安排与注意事项。' },
 ];
 
@@ -550,16 +550,16 @@ export function SuccessMailDrawer({
         ? '请先核对最新名单'
         : !editable
           ? '当前仅可查看'
-          : '默认邮件，无需额外配置';
+          : '平台默认邮件';
   const summaryText = frozen
-    ? '邮件内容已冻结，重新调整名单也不会解锁模板。'
+    ? '邮件内容已冻结。'
     : committed
-      ? '本次仅保存模板，没有发送邮件。关闭后可返回名单继续操作。'
+      ? '草稿已保存，尚未发送。'
       : refreshRequired
         ? '上次操作后的名单未刷新完成，请重新加载后再编辑。'
         : !editable
           ? '活动或名单当前状态不允许修改模板。'
-          : '平台会生成报名结果通知。需要添加活动群号或参与安排时，可选择自定义邮件。';
+          : '需要添加活动群号或参与安排时，可选择自定义邮件。';
   const status = busy
     ? committed
       ? '邮件已保存，正在刷新名单…'
@@ -774,7 +774,7 @@ export function SuccessMailDrawer({
                 <dd className="m-0">纯文本邮件，保留段落与换行。</dd>
               </dl>
               <p className="t-caption t-muted border-l-2 border-line-strong pl-3.5 leading-[1.8]">
-                保存草稿不会发送邮件。录取后，可在报名名单中查看发送状态；发送状态不代表收件箱已送达。
+                保存草稿不会发送邮件。录取后，可在报名名单中查看发送状态。
               </p>
             </details>
           </div>
@@ -786,7 +786,7 @@ export function SuccessMailDrawer({
           >
             <div className="row-between row-base mb-4">
               <strong className="text-body">邮件预览</strong>
-              <span className="text-caption t-muted">仅预览 · 不会发送</span>
+              <span className="text-caption t-muted">仅预览</span>
             </div>
             <article className="min-h-80 rounded-lg border border-line bg-surface-raised px-6 py-7 break-words">
               <h3 className="t-h3 mb-5">{preview.subject}</h3>

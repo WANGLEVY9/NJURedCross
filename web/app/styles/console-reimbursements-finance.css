@@ -69,6 +69,8 @@
   align-items: center;
   justify-content: space-between;
   min-width: 0;
+  /* Stable height so the refresh busy state never shifts the table below. */
+  min-height: 2.25rem;
 }
 
 .rb-finance .rb-finance__totals {
@@ -123,11 +125,21 @@
   outline-offset: -3px;
 }
 
+/* Fixed layout + per-column widths: money, date and operations never jitter
+   when a poll swaps row content. Auto columns (活动/支出项目) share the rest.
+   Scoped to the items/payments grid (data-view) — the payment and funding
+   drawers reuse .rb-finance__table for small summary tables and must keep the
+   original auto layout and 52rem floor. */
 .rb-finance .rb-finance__table {
   width: 100%;
   min-width: 52rem;
   border-collapse: collapse;
   font-size: var(--fs-secondary);
+}
+
+.rb-finance .rb-finance__table[data-view] {
+  min-width: 66rem;
+  table-layout: fixed;
 }
 
 .rb-finance .rb-finance__table th,
@@ -139,34 +151,68 @@
 }
 
 .rb-finance .rb-finance__table thead th {
+  background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface-raised));
+  border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-size: var(--fs-caption);
   font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
-.rb-finance .rb-finance__table tbody tr:last-child td {
-  border-bottom: 0;
+/* Row hover micro-tint. The selected rule comes after so a picked row keeps
+   its accent fill even under the pointer (equal specificity, source order). */
+.rb-finance .rb-finance__table tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
 }
 
 .rb-finance .rb-finance__table tbody tr[data-selected='true'] td {
   background: var(--surface-accent-soft);
 }
 
+.rb-finance .rb-finance__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .rb-finance .rb-finance__group th {
+  padding: var(--s2) var(--s3);
   border-top: 1px solid var(--border);
-  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-sunken);
   text-align: left;
 }
 
+.rb-finance .rb-finance__group-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
 .rb-finance .rb-finance__group-label {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-primary);
   font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__group-count {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .rb-finance .rb-finance__pick-col {
   width: 2.75rem;
   text-align: center;
+}
+
+.rb-finance .rb-finance__money-col {
+  width: 7rem;
+  text-align: right;
 }
 
 .rb-finance .rb-finance__money {
@@ -175,8 +221,96 @@
   white-space: nowrap;
 }
 
+.rb-finance .rb-finance__category-col {
+  width: 5.5rem;
+}
+
+.rb-finance .rb-finance__status-col {
+  width: 7.5rem;
+}
+
+.rb-finance .rb-finance__status {
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__person-col {
+  width: 5.5rem;
+}
+
+.rb-finance .rb-finance__date-col {
+  width: 6rem;
+}
+
+.rb-finance .rb-finance__date {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Operations: right-aligned, fixed width, single line. The next-step button
+   leads, secondary actions follow, overflow lives in the ObjectMenu trigger. */
+.rb-finance .rb-finance__ops-col {
+  width: 15rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__table[data-view='payments'] .rb-finance__ops-col {
+  width: 12rem;
+}
+
+.rb-finance .rb-finance__ops {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.rb-finance .rb-finance__ops > [data-slot='button'] {
+  flex: none;
+}
+
+/* Long activity/expense/applicant text: one line, ellipsis, title carries the
+   full value. Inside the fixed grid 100% resolves against the column. */
+.rb-finance .rb-finance__clamp {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rb-finance .rb-finance__grid {
   min-width: 0;
+}
+
+/* DataTable grids (活动终审 / 报销单记录): same hover language as the item
+   grid; the frozen component keeps its own selected/hover classes. */
+.rb-finance .rb-finance__grid tr[data-row-key] > td {
+  transition: background-color 150ms ease-out;
+}
+
+.rb-finance .rb-finance__grid tr[data-row-key]:hover > td {
+  background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
+}
+
+.rb-finance .rb-finance__grid tr[data-selected='true'] > td {
+  background: var(--surface-accent-soft);
+}
+
+.rb-finance .rb-finance__grid .rb-finance__ops-cell {
+  width: 14rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Auto-layout grid: the clamp needs a definite cap, not a percentage. */
+.rb-finance .rb-finance__grid .rb-finance__clamp {
+  max-width: 20rem;
+}
+
+.rb-finance .rb-finance__batch-actions {
+  align-items: center;
 }
 
 /* ---- Activity records --------------------------------------------------- */

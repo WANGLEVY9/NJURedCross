@@ -1284,7 +1284,7 @@ export function RegistrationDetail({
       >
         <div className="stack-3">
           <p className="t-secondary text-ink-secondary">
-            {`本次 ${notifyState?.items.length ?? 0} 人，可发送 ${notifyState?.items.filter((item) => !item.reason).length ?? 0} 人；需核对 ${notifyState?.items.filter((item) => item.reason).length ?? 0} 人。只通知当前岗位和筛选结果，不改变报名结果。`}
+            {`本次 ${notifyState?.items.length ?? 0} 人，可发送 ${notifyState?.items.filter((item) => !item.reason).length ?? 0} 人；需核对 ${notifyState?.items.filter((item) => item.reason).length ?? 0} 人。`}
           </p>
           {notifyError ? (
             <p className="t-secondary text-error" role="alert">

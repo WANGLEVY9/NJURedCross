@@ -235,17 +235,6 @@
   margin-top: var(--s3);
 }
 
-.mt-intake__tip {
-  display: grid;
-  gap: var(--s2);
-  padding-top: var(--s4);
-  border-top: 1px solid var(--line);
-}
-
-.mt-intake__tip p {
-  margin: 0;
-}
-
 .mt-intake__form [aria-live]:empty {
   display: none;
 }

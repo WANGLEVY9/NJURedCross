@@ -35,7 +35,7 @@ function HoursPreviewBody({ row }: { row: VolunteerHoursRow }) {
   return (
     <div className="stack-4">
       <Notice tone={data.ready ? 'info' : 'warning'}>
-        {data.ready ? '来源记录具备生成候选的必要字段，仍需人工核对。' : '来源记录未通过校验，请先处理阻塞项。'}
+        {data.ready ? '候选已生成，请人工核对。' : '来源记录未通过校验，请先处理阻塞项。'}
       </Notice>
       {data.items.map((item) =>
         item.ready ? (
@@ -72,7 +72,7 @@ export function HoursPreviewDrawer({ row, onClose }: { row: VolunteerHoursRow | 
       eyebrow="志愿时长"
       title="录入前核对"
       width={560}
-      description="依据活动报名总表和双向签到关联生成；本次预览不写入任何表。"
+      description="依据活动报名总表与签到关联生成候选。"
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

@@ -112,7 +112,17 @@ export function ActivitiesTable({
 }) {
   const columns = useMemo<DataTableColumn<ActivityRow>[]>(
     () => [
-      { key: 'name', label: '活动名称', strong: true, value: (row) => row.name },
+      {
+        key: 'name',
+        label: '活动名称',
+        strong: true,
+        value: (row) => row.name,
+        render: (row) => (
+          <span className="rb-finance__clamp" title={row.name}>
+            {row.name}
+          </span>
+        ),
+      },
       { key: 'category', label: '活动类别', value: (row) => row.category },
       { key: 'date', label: '活动日期', value: (row) => row.date },
       { key: 'count', label: '条目数', align: 'right', value: (row) => row.items.length },
@@ -123,8 +133,9 @@ export function ActivitiesTable({
         key: 'actions',
         label: '操作',
         sortable: false,
+        className: 'rb-finance__ops-cell',
         render: (row) => (
-          <span className="row-2 row-wrap">
+          <span className="rb-finance__ops">
             <ButtonLink size="sm" variant="secondary" href={summaryHref(row.id)}>
               进入活动终审
             </ButtonLink>
@@ -163,7 +174,17 @@ export function ActivitiesTable({
 export function RecordsTable({ rows, canEdit, canPay, onFunding }: { rows: ActivityRow[]; canEdit: boolean; canPay: boolean; onFunding: (batch: FinanceBatch) => void }) {
   const columns = useMemo<DataTableColumn<ActivityRow>[]>(
     () => [
-      { key: 'name', label: '活动名称', strong: true, value: (row) => row.name },
+      {
+        key: 'name',
+        label: '活动名称',
+        strong: true,
+        value: (row) => row.name,
+        render: (row) => (
+          <span className="rb-finance__clamp" title={row.name}>
+            {row.name}
+          </span>
+        ),
+      },
       { key: 'category', label: '活动类别', value: (row) => row.category },
       { key: 'count', label: '条目数', align: 'right', value: (row) => row.items.length },
       { key: 'total', label: '申请总额', align: 'right', value: (row) => row.totalCents, render: (row) => reimbursementAmount(row.totalCents) },
@@ -173,6 +194,7 @@ export function RecordsTable({ rows, canEdit, canPay, onFunding }: { rows: Activ
       {
         key: 'paid',
         label: '打款进度',
+        align: 'right',
         value: (row) => row.paidCents,
         render: (row) => `${row.paidCount}/${row.items.length} 项 · ${reimbursementAmount(row.paidCents)}`,
       },
@@ -192,14 +214,14 @@ export function RecordsTable({ rows, canEdit, canPay, onFunding }: { rows: Activ
                       batch.funding?.receivedDate ? ` / ${reimbursementAmount(batch.funding.receivedCents ?? 0)}` : ''
                     }`}
                   </p>
-                  <span className="row-2 row-wrap">
+                  <span className="row-2 row-wrap rb-finance__batch-actions">
                     {batch.status === 'draft' && canEdit ? (
-                      <ButtonLink size="sm" href={summaryHref(row.id, batch.id)}>
+                      <ButtonLink size="sm" variant="primary" href={summaryHref(row.id, batch.id)}>
                         继续终审
                       </ButtonLink>
                     ) : null}
                     {batch.status === 'approved' && canPay ? (
-                      <Button size="sm" onClick={() => onFunding(batch)}>
+                      <Button size="sm" variant="secondary" onClick={() => onFunding(batch)}>
                         材料／到账登记
                       </Button>
                     ) : null}

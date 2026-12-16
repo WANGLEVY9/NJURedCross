@@ -98,7 +98,7 @@ function ReportInfo({ report, onOpenMember }: { report: ReportRow; onOpenMember:
       </div>
       {(report.authorReportCount ?? 0) >= 2 ? (
         <Notice tone="warning" title="多次被举报">
-          {`该作者已被举报 ${report.authorReportCount} 次，建议核实后拉黑（拉黑会一并踢出计划并邮件告知本人）。`}
+          {`该作者已被举报 ${report.authorReportCount} 次，建议核实后拉黑。`}
         </Notice>
       ) : null}
     </>
@@ -271,7 +271,7 @@ export function ReportDrawer({ report, onDone, onOpenChange, onOpenMember, onNex
         acknowledgedAt: null,
       }));
       onDone();
-      notifyCommunity({ tone: 'success', title: '举报处理已更新', message: '举报人重新确认前，该结果会继续显示在置顶提醒中。' });
+      notifyCommunity({ tone: 'success', title: '举报处理已更新' });
       setPhase('processed');
     } catch (error) {
       notifyCommunity(communityFailure(error, '处理未完成'));
@@ -319,7 +319,7 @@ export function ReportDrawer({ report, onDone, onOpenChange, onOpenMember, onNex
       <div className="stack-4">
         <Notice tone="success" title="处理完成">
           {`${done.action === 'handle' ? '已受理并撤下该祝福' : '已驳回该举报'}：举报 ${view.id}。${
-            done.next ? '还有待处理的举报，可以直接继续。' : '没有其他待处理的举报了，本次处理流程结束。'
+            done.next ? '还有待处理的举报，可以直接继续。' : '没有其他待处理的举报。'
           }`}
         </Notice>
         {done.nextFailed ? <Notice tone="neutral">未能确认是否还有下一条待处理举报，可回到列表刷新后查看。</Notice> : null}
@@ -349,7 +349,6 @@ export function ReportDrawer({ report, onDone, onOpenChange, onOpenMember, onNex
       <div className="stack-4">
         <ReportInfo report={view} onOpenMember={openMember} />
         {noteField}
-        <Notice tone="warning">受理成立会把该条祝福从祝福库撤下（不再参与匹配或投递）。</Notice>
       </div>
     );
     footer = (
@@ -381,7 +380,6 @@ export function ReportDrawer({ report, onDone, onOpenChange, onOpenMember, onNex
           />
         </div>
         {noteField}
-        <Notice tone="warning">修改处理结果会同步更新举报人可见的结论；受理会撤下祝福，改为驳回会恢复仍在库中的祝福。</Notice>
       </div>
     );
     footer = (

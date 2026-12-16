@@ -183,7 +183,7 @@ export function movementReceipt(args: {
   if (result.syncPending) rows.push(['申请同步', '流水已登记，请到共用台账重试同步，勿重复登记']);
   return {
     title: result.duplicate
-      ? '本次登记已有记录，库存未重复变更'
+      ? '本次登记已有记录'
       : `${reasonLabel(reason)}已${production ? '' : '在本地'}登记`,
     rows,
   };
@@ -197,7 +197,7 @@ export function createdReceipt(item: InventoryItem): ReceiptData {
       ['物资', item.name],
       ['类别码', item.code],
       ['当前库存', `${item.quantity} ${item.unit}`],
-      ['后续操作', '本次数量已登记，可直接用于借用；同一批物资无需再次入库。'],
+      ['后续操作', '本次数量已登记，可直接用于借用。'],
     ],
   };
 }
