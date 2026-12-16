@@ -227,7 +227,7 @@ def deploy(stream):
             stage = Path(temporary)
             with tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz') as archive:
                 members = archive.getmembers()
-                if len(members) > 1000 or sum(m.size for m in members) > MAX_SIZE:
+                if len(members) > 20000 or sum(m.size for m in members) > MAX_SIZE:
                     raise ValueError('Release content exceeds limit')
                 if any(not m.isfile() or (m.name != 'manifest.json' and not runtime_path(m.name)) for m in members):
                     raise ValueError('Unexpected archive entry')
