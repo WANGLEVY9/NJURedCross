@@ -3004,3 +3004,9 @@ syncBloodBooking 只写 待审核/成功/可报名，平台功能不写底表停
 修复：use-activity-workspace 新增 `useWorkspaceSearchParams()`（复用既有 useLocationSearch 订阅），legacy-detail 改用它；
 rosterView/hoursView/scheduleTask 原地切换随之全部恢复。badcase 学则路停点卡片出处＝管理端排班看板（rosterView=board）。
 既有 blood-registration-board.spec.mjs 已钉住该契约，随本修复回归通过。
+
+## 8k. 宣传管理投稿人实名（2026-12-19，Owner 指示）
+
+`/api/outreach/overview`（管理会话接口）原先 buildCampaignRows 对策划案/文创征集作者做 maskedApplicant 脱敏；
+公众端内容投稿 author 恒空。改为：策划案/文创作者取原始姓名（空值「未填写」），公众端投稿取 contactName（联系人实名）。
+公众端脱敏投影不动；console 与 public 口径分离已在注释注明。无测试钉住旧脱敏，verify 全量回归。

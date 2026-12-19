@@ -3221,6 +3221,7 @@ async function safeRows(client, tableName, maxRows = 5000) {
  * Collects the legacy content sources into one review queue. Extracted so
  * that writing a review conclusion can snapshot the source title without
  * re-deriving the whole overview. 课程反馈投稿模块已于 v2 彻底移除。
+ * 控制台投稿人实名（Owner 2026-12-19）：本接口需管理会话，与公众端脱敏投影分离。
  */
 async function buildCampaignRows(client) {
   const [planning, submissions] = await Promise.all([
@@ -3230,8 +3231,8 @@ async function buildCampaignRows(client) {
   return {
     counts: { planning: planning.length, creative: submissions.length },
     rows: [
-      ...planning.map((row) => ({ id: `planning:${row._id}`, type: '策划案', title: String(row['策划案名称'] || row['团队名称'] || '未命名策划'), status: '已收集', source: '博爱青春策划案 线下答辩', author: maskedApplicant(row['负责人'] || row['团队负责人'] || row['答辩人姓名'] || row['姓名']), submittedAt: row['提交时间'] || row['创建时间'] || row._ctime || row._mtime || null, summary: String(row['策划案简介'] || row['项目简介'] || row['策划案内容'] || '暂无摘要'), authorization: String(row['授权'] || row['是否同意公开'] || '未采集') })),
-      ...submissions.map((row) => ({ id: `creative:${row._id}`, type: '文创征集', title: String(row['文创名称'] || row['参赛类别'] || '未命名作品'), status: '已收集', source: '博爱青春纪念品大赛', author: maskedApplicant(row['作者'] || row['姓名'] || row['学号'] || row['负责人']), submittedAt: row['提交时间'] || row['创建时间'] || row._ctime || row._mtime || null, summary: String(row['作品简介'] || row['设计理念'] || row['参赛说明'] || '暂无摘要'), authorization: String(row['授权'] || row['是否同意公开'] || '未采集') })),
+      ...planning.map((row) => ({ id: `planning:${row._id}`, type: '策划案', title: String(row['策划案名称'] || row['团队名称'] || '未命名策划'), status: '已收集', source: '博爱青春策划案 线下答辩', author: String(row['负责人'] || row['团队负责人'] || row['答辩人姓名'] || row['姓名'] || '').trim() || '未填写', submittedAt: row['提交时间'] || row['创建时间'] || row._ctime || row._mtime || null, summary: String(row['策划案简介'] || row['项目简介'] || row['策划案内容'] || '暂无摘要'), authorization: String(row['授权'] || row['是否同意公开'] || '未采集') })),
+      ...submissions.map((row) => ({ id: `creative:${row._id}`, type: '文创征集', title: String(row['文创名称'] || row['参赛类别'] || '未命名作品'), status: '已收集', source: '博爱青春纪念品大赛', author: String(row['作者'] || row['姓名'] || row['学号'] || row['负责人'] || '').trim() || '未填写', submittedAt: row['提交时间'] || row['创建时间'] || row._ctime || row._mtime || null, summary: String(row['作品简介'] || row['设计理念'] || row['参赛说明'] || '暂无摘要'), authorization: String(row['授权'] || row['是否同意公开'] || '未采集') })),
     ],
   };
 }
@@ -3256,7 +3257,7 @@ async function getOutreachOverview(client, { notificationsOnly = false } = {}) {
       title: shape.title || '未命名投稿',
       status: chain.done ? '已通过' : chain.status,
       source: '公众端内容投稿',
-      author: shape.author || '',
+      author: shape.contactName || shape.author || '',
       submittedAt: shape.submittedAt || null,
       summary: shape.summary || '',
       authorization: shape.authorization || '已采集',
