@@ -3675,6 +3675,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--s2);
+  margin-left: auto;
 }
 /* 固定列宽：消除 auto 布局把余量塞给「报名/请假」造成的大片空白，
    「操作」列固定宽右对齐，不再被推到视觉最右与内容脱节。 */
