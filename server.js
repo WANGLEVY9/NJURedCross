@@ -7525,7 +7525,7 @@ server.listen(port, () => {
     let managementWarming=false;
     const managementWarm=async()=>{if(managementWarming)return;managementWarming=true;try{
       const w=await getWorkflow(),base=await getVolunteerBase();
-      await withDisplayReads(async()=>{await Promise.all([w.overview(),readAuthorityEvents(base)]);});
+      await withDisplayReads(async()=>{await Promise.all([w.overview(),w.catalog(),readAuthorityEvents(base)]);});
     }catch(error){console.warn('Management snapshot refresh deferred');}finally{managementWarming=false;}};
     const managementWarmTimer=setInterval(()=>{if(backgroundGate.allow())void observer.dependency('background','refresh',managementWarm);},25_000);managementWarmTimer.unref();registerShutdownCleanup(server,()=>clearInterval(managementWarmTimer));
     void observer.dependency('background','refresh',managementWarm);

@@ -3025,3 +3025,5 @@ catalog/drafts/capabilities 仍受账号与名单快照 5s 窗口反复冷读影
 热点分解（实测）：catalog-projection 691ms + describeForAuthority 952ms；drafts service.list 1599ms。
 处置：activity-api 增加 8s 导航读缓存（按账号隔离、错误即弃、fresh 强制直读），跨页往返不再每次重取 catalog/drafts；
 写后 runLoad({fresh:true}) 语义不变。此前服务端三件套（展示读清单/权限证据缓存/周期预热+15s账号窗口）已上线。
+冷启动补齐：预热加入 w.catalog()；describeForAuthority 与 drafts service.list 各加 8s 展示缓存
+（sentinel client 键；草稿写操作按 ['workspace-drafts'] 标签精确失效）。往返导航已无 catalog/drafts 请求。
