@@ -803,17 +803,29 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
     patchWorkspaceQuery({ scheduleTask: task === defaultTask ? null : task });
   }, [busy, defaultTask]);
 
-  // 原生 stopBlood（:166-174）
+  // 原生 stopBlood（:166-174）；停点成功后服务端自动通知已报名者（notified 回执）。
   const stopBlood = () => {
+    let notified: { sent: number; failed: number; total: number } | null = null;
     openReasonDrawer({
-      title: '停点并显示原因',
-      confirmLabel: '确认停点',
+      title: '停点并通知已报名者',
+      confirmLabel: '确认停点并通知',
       fieldLabel: '停点原因',
       vacancy: false,
       errorTitle: '停点未完成',
-      run: (reason) => stopBloodSession(current._id, reason),
+      run: async (reason) => {
+        const r = await stopBloodSession(current._id, reason);
+        notified = (r as { result?: { notified?: { sent: number; failed: number; total: number } } })?.result?.notified
+          ?? (r as { notified?: { sent: number; failed: number; total: number } })?.notified
+          ?? null;
+        return r;
+      },
       success: async () => {
-        notify({ tone: 'success', title: '班次已停点' });
+        const n = notified;
+        notify({
+          tone: 'success',
+          title: '班次已停点',
+          message: n ? `已通知 ${n.sent}/${n.total} 位已报名者${n.failed ? `，${n.failed} 位发送失败` : ''}` : undefined,
+        });
         await reloadAndSync();
       },
     });
@@ -1001,8 +1013,8 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
       onClick: (_control, saving, unsaved) => scheduleSource.open(() => refreshScheduleSource(saving, unsaved)),
     });
   }
-  if (canManage && stage === 'registering' && config.blood && config.source?.kind !== 'generated_blood') {
-    controls.push({ key: 'stop', label: '停点', onClick: stopBlood });
+  if (canManage && stage === 'registering' && config.blood) {
+    controls.push({ key: 'stop', label: '停点', onClick: () => stopBlood() });
   }
   if (!parallel && stage === 'registering' && (config.ordinary || config.blood) && canManage) {
     controls.push({ key: 'close', label: '报名截止', variant: 'primary', onClick: () => void closeProjectRegistration() });
