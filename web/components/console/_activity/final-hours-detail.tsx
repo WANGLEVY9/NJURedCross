@@ -58,6 +58,7 @@ import {
   type ManualHoursInput,
   type SupplementDirectoryItem,
 } from './roster-api';
+import { useInformationPreview } from './information-detail';
 
 export interface FinalHoursDetailProps extends ActivityDetailProps {
   actionsNode?: ReactNode;
@@ -115,6 +116,7 @@ export function FinalHoursDetail({
   const narrow = useMediaQuery('(max-width: 720px)');
   const download = useRosterDownload();
   const Surface = narrow ? Sheet : Drawer;
+  const previewInformation = useInformationPreview(eventId, event);
 
   const load = useCallback(({ fresh }: { fresh: boolean }) => readFinalHours(eventId, { fresh }), [eventId]);
   const { data, error, loading, loaded, refreshError, reload } = useAsyncRegion<FinalHoursPayload>({ load });
@@ -614,11 +616,16 @@ export function FinalHoursDetail({
   return (
     <div className="activity-registration-workspace activity-final-hours-workspace stack-4">
       <div className="activity-draft-toolbar row-2 row-wrap">
-        {onPreviewInformation ? (
-          <Button variant="ghost" onClick={() => event && onPreviewInformation(event)}>
-            活动信息查看
-          </Button>
-        ) : null}
+        <Button
+          variant="ghost"
+          onClick={() => {
+            if (!event) return;
+            if (onPreviewInformation) onPreviewInformation(event);
+            else void previewInformation();
+          }}
+        >
+          活动信息查看
+        </Button>
         {onEditInformation ? (
           <Button variant="ghost" onClick={() => event && onEditInformation(event, () => void reload())}>
             活动信息修改

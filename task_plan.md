@@ -2976,3 +2976,5 @@ Owner 评估后决定：① 首页「我要投稿/宣传广场/活动广场」�
   registration/running/final-hours/draft-form 四处按此重排；draft 信息按钮 secondary→ghost；
   献血车平行看板的信息入口保留在更多操作菜单（既有语义）。
 - 验收：check:web 绿；verify 待跑；部署后生产核对通知 Modal、目录卡片、三阶段工具条。
+- 补充：进行中/已结束视图原缺「活动信息查看」入口；新增共享 `useInformationPreview`（information-detail），
+  两视图补 ghost 信息入口，四阶段信息入口与预览弹窗统一。check:web 与 verify 复跑全绿后随增量提交部署。

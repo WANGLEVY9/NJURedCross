@@ -15,6 +15,7 @@
  * read-only snapshot, never an editor (§5.4 row 4, NOTES §11.12).
  */
 import { useMemo, type ReactNode } from 'react';
+import { useCallback } from 'react';
 import {
   normalizeWorkspaceDraft,
   workspaceResponsibleIds,
@@ -30,7 +31,8 @@ import { AsyncRegion } from '@/components/ui/async-region';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { openModal } from '@/components/ui/overlay';
 import { activityConfig, readActivityInformation } from './draft-api';
-import { NoticeDocument } from './activity-bits';
+import { DefinitionList, NoticeDocument } from './activity-bits';
+import { useFlash } from '@/components/console/flash';
 import type { ActivityRow, CatalogEvent } from './workspace-model';
 
 /**
@@ -368,4 +370,35 @@ export function previewContent(content: unknown): WorkspaceDraft | null {
   } catch {
     return null;
   }
+}
+
+/** 各阶段共用的只读信息预览入口：读 information 投影 → 合规 Modal，通知自动排版。 */
+export function useInformationPreview(eventId: string, fallback: CatalogEvent | null | undefined) {
+  const { notify } = useFlash();
+  return useCallback(async () => {
+    try {
+      const payload = await readActivityInformation(eventId);
+      const target = (payload.events ?? []).find((item) => item._id === eventId) ?? fallback;
+      const shown = (value: unknown) => String(value ?? '') || '未填写';
+      openModal({
+        title: '活动信息',
+        width: 1100,
+        footer: null,
+        body: (
+          <DefinitionList
+            items={[
+              ['活动名称', shown(target?.['活动名称'])],
+              ['日期', shown(target?.['报名日期'])],
+              ['时段', shown(target?.['报名时段'])],
+              ['地点', shown(target?.['地点'])],
+              ['工作内容', shown(target?.['工作内容'])],
+              ['通知', <NoticeDocument key="notice" text={String(target?.['通知草稿'] || '')} />],
+            ]}
+          />
+        ),
+      });
+    } catch (error) {
+      notify({ tone: 'error', title: '活动信息加载失败', message: (error as Error)?.message });
+    }
+  }, [eventId, fallback, notify]);
 }
