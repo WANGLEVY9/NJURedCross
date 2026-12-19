@@ -2946,3 +2946,10 @@ Owner 评估后决定：① 首页「我要投稿/宣传广场/活动广场」�
 - 文档：WORKFLOW.md / API.md 更新停点语义。
 
 **验收**：定向 7/7；blood/workflow 回归 152/152；check:web 与 verify 待跑；部署后生产截图核对抽屉与部分停点。
+
+**验收结果（2026-12-19）**：verify 3875 例 0 失败；check:web 绿；提交 cebf5cb2 推送 main；
+打包直送部署回执 deployedCommit=cebf5cb2、web/local/publicHealth=true、备份 main-20261219T060849442677Z-cebf5cb；
+服务器清单 commit 一致；匿名 POST stop/resume-stop 均 401（路由存在且 gated）。
+生产 CUA 验收：更多操作→停点 打开范围抽屉，13 个班次按日期×点位×时段列出，已结束置灰、
+底表停点班次显示「停点」、开放班次显示「报名中·已报名 n·将通知 n」，预选当前班次（12/19 周六浦口弘阳广场下午），
+原因必填、未填时确认按钮禁用；未执行真实停点（避免向真实志愿者发信）。
