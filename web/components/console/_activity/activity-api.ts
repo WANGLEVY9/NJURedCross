@@ -12,7 +12,7 @@
  *   /api/volunteer/overview           → server.js:3169 getVolunteerOverview
  *   /api/volunteer/hours-preview      → lib/events/volunteer-workflow.js:68
  */
-import { ApiError, request } from '@/lib/api';
+import { ApiError, getSessionState, request } from '@/lib/api';
 import type { CalendarEvent } from '@njuredcross/shared/activity-calendar';
 import type { WorkspaceDraft } from '@njuredcross/shared/activity-workspace';
 import type { CatalogEvent, DraftRecord } from './workspace-model';
@@ -248,13 +248,30 @@ export interface ManagementToolsPayload {
 }
 
 /** D1 — the directory projection. Occupancy is deliberately not part of it. */
+const navigationReads = new Map<string, { at: number; promise: Promise<unknown> }>();
+
+/** 跨页往返的短窗口复用：写后 runLoad({fresh:true}) 仍直读权威源；按账号隔离。 */
+function cachedNavigationRead<T>(key: string, ttlMs: number, load: () => Promise<T>, fresh = false): Promise<T> {
+  if (fresh) return load();
+  const actor = getSessionState().user?.username || 'anonymous';
+  const cacheKey = `${actor}|${key}`;
+  const hit = navigationReads.get(cacheKey);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.promise as Promise<T>;
+  const promise = load().catch((error) => {
+    navigationReads.delete(cacheKey);
+    throw error;
+  });
+  navigationReads.set(cacheKey, { at: Date.now(), promise });
+  return promise as Promise<T>;
+}
+
 export function readActivityCatalog(_options: WorkspaceReadOptions = {}): Promise<CatalogPayload> {
-  return request<CatalogPayload>(ACTIVITY_CATALOG_ENDPOINT);
+  return cachedNavigationRead('catalog', 8_000, () => request<CatalogPayload>(ACTIVITY_CATALOG_ENDPOINT), _options.fresh === true);
 }
 
 /** D2 — drafts plus the `canSubmit` half of the capability merge. */
 export function readWorkspaceDrafts(_options: WorkspaceReadOptions = {}): Promise<DraftListPayload> {
-  return request<DraftListPayload>(WORKSPACE_DRAFTS_ENDPOINT);
+  return cachedNavigationRead('workspace-drafts', 8_000, () => request<DraftListPayload>(WORKSPACE_DRAFTS_ENDPOINT), _options.fresh === true);
 }
 
 /** D3 — 503 `{code:'workspace_not_enabled'}` when the draft service is closed. */

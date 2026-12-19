@@ -3022,3 +3022,6 @@ isDisplayRequest 漏了 management-tools/final-hours/workspace-removal（其权�
 补充（第二轮实测后）：management-tools 2.4→0.91s、final-hours 1.77→0.46s、removal 1.29→0.38s；
 catalog/drafts/capabilities 仍受账号与名单快照 5s 窗口反复冷读影响，accountRefreshTtlMs 默认 5s→15s（与权限证据窗口对齐）。
 为定位 catalog/drafts/capabilities 的剩余耗时，给 catalog-projection、drafts-service、drafts-list、capability-roster 加独立分段计时（observer operations 白名单同步扩充）。
+热点分解（实测）：catalog-projection 691ms + describeForAuthority 952ms；drafts service.list 1599ms。
+处置：activity-api 增加 8s 导航读缓存（按账号隔离、错误即弃、fresh 强制直读），跨页往返不再每次重取 catalog/drafts；
+写后 runLoad({fresh:true}) 语义不变。此前服务端三件套（展示读清单/权限证据缓存/周期预热+15s账号窗口）已上线。
