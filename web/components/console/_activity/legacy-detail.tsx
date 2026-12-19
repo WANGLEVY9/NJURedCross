@@ -822,6 +822,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
         window: blood?.start && blood?.end ? `${blood.start.slice(11, 16)}–${blood.end.slice(11, 16)}` : '',
         status: textOf(session['状态']),
         platformStopped: Boolean(sessionConfig.stopPoint),
+        sourceStopped: textOf(session['状态']) === '停点' && !sessionConfig.stopPoint,
         registrants: mine.length,
         notifyCount: mine.filter((row) => textOf(row['请假状态']) !== '待审批').length,
       };
@@ -835,13 +836,14 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
           ? currentTarget && !['已结束', '已归档', '已删除'].includes(currentTarget.status)
             ? [currentTarget.id]
             : []
-          : targets.filter((item) => item.platformStopped).map((item) => item.id),
+          : targets.filter((item) => item.platformStopped || item.sourceStopped).map((item) => item.id),
       submit: async (reason, ids) => {
         const response =
           mode === 'stop' ? await stopBloodSession(current._id, reason, ids) : await resumeBloodSession(current._id, ids);
-        const result = (response as { result?: { notified?: { sent: number; failed: number; total: number }; count?: number } })
-          ?.result;
-        return { notified: result?.notified ?? null, count: result?.count };
+        const result = (response as {
+          result?: { notified?: { sent: number; failed: number; total: number }; count?: number; restoredSourceRows?: number },
+        })?.result;
+        return { notified: result?.notified ?? null, count: result?.count, restoredSourceRows: result?.restoredSourceRows };
       },
       onDone: reloadAndSync,
     });
@@ -1041,7 +1043,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
   if (
     canManage &&
     config.source?.kind === 'generated_blood' &&
-    sessions.some((item) => Boolean(activityConfig(item).stopPoint))
+    sessions.some((item) => Boolean(activityConfig(item).stopPoint) || textOf(item['状态']) === '停点')
   ) {
     controls.push({ key: 'resume-stop', label: '恢复停点', onClick: () => openStopPoint('resume') });
   }

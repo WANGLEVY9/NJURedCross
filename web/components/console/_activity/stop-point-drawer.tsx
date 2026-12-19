@@ -22,6 +22,8 @@ export interface StopPointTarget {
   status: string;
   /** 平台停点决策（区别于底表整班停点），恢复模式只认它。 */
   platformStopped: boolean;
+  /** 底表岗位行停点（含周次模板继承），恢复时写回可报名。 */
+  sourceStopped: boolean;
   registrants: number;
   notifyCount: number;
 }
@@ -30,7 +32,7 @@ export interface StopPointRequest {
   mode: 'stop' | 'resume';
   targets: readonly StopPointTarget[];
   preselected: readonly string[];
-  submit: (reason: string, ids: string[]) => Promise<{ notified?: { sent: number; failed: number; total: number } | null; count?: number }>;
+  submit: (reason: string, ids: string[]) => Promise<{ notified?: { sent: number; failed: number; total: number } | null; count?: number; restoredSourceRows?: number }>;
   onDone: () => Promise<void> | void;
 }
 
@@ -46,7 +48,7 @@ function weekdayOf(date: string): string {
 }
 
 function eligible(target: StopPointTarget, mode: 'stop' | 'resume'): boolean {
-  if (mode === 'resume') return target.platformStopped;
+  if (mode === 'resume') return target.platformStopped || target.sourceStopped;
   return !['已结束', '已归档', '已删除'].includes(target.status);
 }
 
@@ -106,13 +108,16 @@ function StopPointBody({ holder, request, notify }: BodyProps): ReactElement {
       const result = await request.submit(reason.trim(), chosen.map((row) => row.id));
       guardRef.current?.markSaved();
       const notified = result?.notified;
+      const restored = result?.restoredSourceRows;
       notify({
         tone: 'success',
         title: request.mode === 'stop' ? `已停点 ${result?.count ?? chosen.length} 个班次` : `已恢复 ${result?.count ?? chosen.length} 个班次`,
         message:
           request.mode === 'stop' && notified
             ? `已通知 ${notified.sent}/${notified.total} 位已报名者${notified.failed ? `，${notified.failed} 位发送失败` : ''}`
-            : undefined,
+            : request.mode === 'resume' && restored
+              ? `底表停点岗位已恢复可报名 ${restored} 个`
+              : undefined,
       });
       try {
         await request.onDone();
@@ -153,7 +158,7 @@ function StopPointBody({ holder, request, notify }: BodyProps): ReactElement {
       <Notice tone={request.mode === 'stop' ? 'warning' : 'info'}>
         {request.mode === 'stop'
           ? '停点只作用于勾选的班次（日期×点位×时段）：这些班次停止报名与签到，并自动邮件通知其已报名者；其余班次照常。'
-          : '恢复后所选班次重新开放报名与签到，停点说明清除；已发出的停点通知不会撤回。'}
+          : '恢复后所选班次重新开放报名与签到，停点说明清除，底表停点岗位恢复为可报名；已发出的停点通知不会撤回。'}
       </Notice>
       <div className="row-2 row-wrap">
         <Button size="sm" disabled={!selectable.length} onClick={() => setSelected(new Set(selectable.map((row) => row.id)))}>
@@ -184,7 +189,7 @@ function StopPointBody({ holder, request, notify }: BodyProps): ReactElement {
                     {`${row.date.slice(5).replace('-', '/')} ${weekdayOf(row.date)} · ${row.location} · ${row.slot}${row.window ? ` ${row.window}` : ''}`}
                   </span>
                 }
-                description={`${row.status}${row.platformStopped ? '（平台停点）' : ''} · 已报名 ${row.registrants} 人${request.mode === 'stop' && usable ? ` · 将通知 ${row.notifyCount} 人` : ''}`}
+                description={`${row.status}${row.platformStopped ? '（平台停点）' : row.sourceStopped ? '（底表停点）' : ''} · 已报名 ${row.registrants} 人${request.mode === 'stop' && usable ? ` · 将通知 ${row.notifyCount} 人` : ''}`}
               />
             </div>
           );

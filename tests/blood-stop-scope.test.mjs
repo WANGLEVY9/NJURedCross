@@ -165,3 +165,21 @@ test('stop endpoint notifies only the selected sessions registrants',async()=>{
  const resume=await workflowRoutes({method:'POST',headers:{}},{},new URL(`http://synthetic/api/volunteer/workflow/events/${s1._id}/resume-stop`),{...ctx,readJson:async()=>({ids:[s1._id]})});
  assert.equal(resume.status,200);assert.equal(resume.result.count,1);
 });
+test('resume also restores source-table stopped rows and keeps occupied identities',async()=>{
+ const store=createActivityLifecycleStore();
+ const f=fixture({activityLifecycleStore:store,approvalRouting:routing});
+ f.base.getRow=async(table,id)=>structuredClone(f.tables[table].find(r=>r._id===id));
+ const {s1,s2,s3}=await sessions(f.w);
+ f.tables[BLOOD_SOURCE_TABLE][0].报名结果='停点';
+ f.tables[BLOOD_SOURCE_TABLE][1].报名结果='已停点';
+ f.tables[BLOOD_SOURCE_TABLE][1].网站报名ID='code-1';
+ f.tables[BLOOD_SOURCE_TABLE][1].网站账号ID='stop-user-1';
+ const result=await f.w.resumeStop(s1._id,{ids:[s1._id,s2._id],actor:'admin'});
+ assert.equal(result.restoredSourceRows,2);
+ assert.equal(f.tables[BLOOD_SOURCE_TABLE][0].报名结果,'可报名');
+ assert.equal(f.tables[BLOOD_SOURCE_TABLE][1].报名结果,'可报名');
+ assert.equal(f.tables[BLOOD_SOURCE_TABLE][1].网站报名ID,'code-1');
+ const events=(await f.w.read()).events;
+ for(const id of [s1._id,s2._id,s3._id])assert.equal(events.find(e=>e._id===id)['状态'],'报名中');
+ store.close();
+});
