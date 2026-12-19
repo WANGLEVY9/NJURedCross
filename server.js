@@ -7372,7 +7372,7 @@ if (url.pathname.startsWith('/api/public/')) {
         dataAccess: genericDataAccess(name),
       }));
       const runtime = permissions.includes('settings')
-        ? { cache: displayReadCacheStats(), queue: jobQueue.stats(), latency: latencyLedger.snapshot() }
+        ? { cache: displayReadCacheStats(), queue: jobQueue.stats(), latency: latencyLedger.snapshot(), stages: observer.runtime().stages }
         : undefined;
       return json(res, 200, { ok: true, server: serverUrl, configuredTable: configuredTable || null, tableCount: allTables.length, metadataVisible, tables, volunteerSourceConfigured: Boolean(volunteerBase), ...(runtime ? { runtime } : {}) });
     }
