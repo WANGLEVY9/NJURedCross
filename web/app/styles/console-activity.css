@@ -2569,6 +2569,157 @@
 .activity-pending-tasks[hidden] {
   display: none;
 }
+/* 报名待办：跨岗位汇总、可直接审批的清单（不再只是一行计数）。 */
+.activity-pending-tasks--list {
+  padding: 0;
+  overflow: hidden;
+  font-weight: 400;
+}
+.activity-pending-tasks__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s2);
+  padding: 10px 12px;
+}
+.activity-pending-tasks__head .t-caption {
+  margin-left: auto;
+}
+.activity-pending-tasks__scroll {
+  max-height: 280px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.activity-pending-tasks__table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+}
+.activity-pending-tasks__table th,
+.activity-pending-tasks__table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  text-align: left;
+  vertical-align: middle;
+}
+.activity-pending-tasks__table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-muted);
+}
+.activity-pending-tasks__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.activity-pending-tasks__actions-col {
+  text-align: right;
+}
+.activity-pending-tasks__actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+/* 岗位与状态共用一个筛选面板、同一 Segmented 组件，仅色系区分。 */
+.activity-registration-filterbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.activity-registration-filterbar__group {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.activity-registration-filterbar__label {
+  flex-shrink: 0;
+  width: 2.5em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.activity-registration-filterbar__scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.activity-registration-filterbar .activity-registration-leave-hint {
+  padding-top: 2px;
+  border-top: 1px dashed var(--border);
+}
+.activity-registration-segment--position [data-slot='segmented-thumb'] {
+  background: var(--info-soft);
+  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--info) 35%, transparent);
+}
+.activity-registration-segment--position [aria-selected='true'] {
+  color: var(--info);
+}
+.activity-registration-segment--status [data-slot='segmented-thumb'] {
+  background: var(--accent-soft);
+  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.activity-registration-segment--status [aria-checked='true'] {
+  color: var(--accent);
+}
+.segmented-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 700;
+}
+/* 报名名单表格：固定列宽＋双行岗位时间＋状态徽标纵排＋操作贴右。 */
+.activity-registration-table--review table {
+  table-layout: fixed;
+  min-width: 960px;
+}
+.activity-registration-table--review:not(.activity-final-hours-table) td:last-child {
+  min-width: 0;
+}
+.activity-registration-table--review td {
+  overflow-wrap: anywhere;
+}
+.activity-registration-table--review .activity-registration-decision {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  white-space: normal;
+}
+.activity-registration-table--review .activity-registration-decision > .activity-registration-pending {
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  color: var(--warning);
+}
+.activity-registration-table--review tbody tr:hover td {
+  background: var(--surface-muted);
+}
+.activity-registration-table--review .activity-registration-row-actions {
+  justify-content: flex-end;
+}
+.activity-registration-session {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.activity-registration-session__position {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
 .activity-running-review-table th:first-child,
 .activity-running-review-table td:first-child {
   white-space: nowrap;

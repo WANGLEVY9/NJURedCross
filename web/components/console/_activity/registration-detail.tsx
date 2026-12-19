@@ -114,6 +114,21 @@ function positionLabel(event: CatalogEvent | null | undefined, index: number): s
   return textOf(event?.['岗位']) || textOf(event?.['活动名称']) || `岗位 ${index + 1}`;
 }
 
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+/** 班次秒级时段（12:00:00–16:00:00）压到分钟，日期补星期，供双行单元格使用。 */
+function positionTimeOf(events: readonly CatalogEvent[], item: RegistrationRow): { position: string; meta: string } {
+  const parent = parentOf(events, item);
+  const date = String(item['报名日期'] || parent?.['报名日期'] || '');
+  const parsed = new Date(`${date}T00:00:00+08:00`);
+  const weekday = date && !Number.isNaN(parsed.getTime()) ? WEEKDAYS[parsed.getDay()] : '';
+  const slot = String(item['报名时段'] || parent?.['报名时段'] || '').replace(/(\d{2}:\d{2}):00/g, '$1');
+  return {
+    position: textOf(parent?.['岗位']) || textOf(item['岗位']) || '—',
+    meta: [date && `${date}${weekday ? ` ${weekday}` : ''}`, slot].filter(Boolean).join(' · '),
+  };
+}
+
 interface NotifyBatch {
   eventId: string;
   ids: string[];
@@ -302,7 +317,8 @@ export function RegistrationDetail({
   const full = jobs.some(
     (item) => item['活动ID'] === activePosition && item['状态'] === '报名中' && registrationCapacity(item, positionRows).full,
   );
-  const pendingTodo = registrations.filter(eligible).length;
+  const pendingRows = useMemo(() => registrations.filter(eligible), [registrations, eligible]);
+  const pendingTodo = pendingRows.length;
   const pendingLeaveCount = manager() ? (leaveCounts.get(activePosition) ?? 0) : 0;
   const capabilities = registrationCapabilities(event ?? {});
   const blocked = busy || uncertain;
@@ -669,13 +685,13 @@ export function RegistrationDetail({
 
   const columns = useMemo<DataTableColumn<RegistrationRow>[]>(() => {
     const list: DataTableColumn<RegistrationRow>[] = [
-      { key: '序号', label: '序号', width: '56px', value: (item) => visible.indexOf(item) + 1 },
+      { key: '序号', label: '序号', className: 'w-14', value: (item) => visible.indexOf(item) + 1 },
     ];
     if (batchMode) {
       list.push({
         key: '选择',
         label: '选择',
-        width: '56px',
+        className: 'w-12',
         render: (item) => (
           <Checkbox
             label={<span className="sr-only">{`选择${item['姓名'] || '报名人'}`}</span>}
@@ -693,6 +709,7 @@ export function RegistrationDetail({
       list.push({
         key,
         label: key,
+        className: key === '姓名' ? 'w-28' : key === '学号' ? 'w-32' : key === '部门' ? 'w-32' : 'w-24',
         sortable: key === '姓名' || key === '学号',
         value: (item) => (key === '部门' ? departmentOf(item, participants) : item[key]) || '—',
       });
@@ -701,18 +718,20 @@ export function RegistrationDetail({
       {
         key: '岗位与时间',
         label: '岗位与时间',
-        value: (item) => {
-          const parent = parentOf(events, item);
+        render: (item) => {
+          const { position, meta } = positionTimeOf(events, item);
           return (
-            [parent?.['岗位'] || item['岗位'], item['报名日期'] || parent?.['报名日期'], item['报名时段'] || parent?.['报名时段']]
-              .filter(Boolean)
-              .join(' · ') || '—'
+            <div className="activity-registration-session">
+              <span className="activity-registration-session__position">{position}</span>
+              {meta ? <span className="t-caption text-muted tabular-nums">{meta}</span> : null}
+            </div>
           );
         },
       },
       {
         key: '报名状态',
         label: '报名状态',
+        className: 'w-40',
         render: (item) => {
           const showLeave =
             item['请假状态'] === '待审批' ||
@@ -728,16 +747,12 @@ export function RegistrationDetail({
                 <Badge tone="warning" className="activity-registration-pending">
                   待判定
                 </Badge>
+              ) : CONFIRMED.includes(item['报名状态'] ?? '') ? (
+                <Badge tone="success">报名成功</Badge>
+              ) : item['报名状态'] === '未入选' ? (
+                <Badge tone="neutral">报名失败</Badge>
               ) : (
-                <span className="t-secondary">
-                  {item['请假状态'] === '已批准' || item['请假状态'] === '待审批'
-                    ? leaveStatusOf(item)
-                    : item['报名状态'] === '未入选'
-                      ? '报名失败'
-                      : CONFIRMED.includes(item['报名状态'] ?? '')
-                        ? '报名成功'
-                        : item['报名状态']}
-                </span>
+                <span className="t-secondary">{item['报名状态']}</span>
               )}
               {item['请假状态'] === '已驳回' && !showLeave ? (
                 <Badge tone="neutral">{leaveStatusOf(item)}</Badge>
@@ -781,6 +796,7 @@ export function RegistrationDetail({
       {
         key: '操作',
         label: '操作',
+        className: 'w-44',
         render: (item) => {
           const parent = parentOf(events, item);
           const canReview =
@@ -799,10 +815,10 @@ export function RegistrationDetail({
               ) : null}
               {!batchMode && eligible(item) ? (
                 <>
-                  <Button size="sm" disabled={blocked} onClick={() => void submit([item], 'confirm')}>
+                  <Button size="sm" variant="primary" disabled={blocked} onClick={() => void submit([item], 'confirm')}>
                     报名成功
                   </Button>
-                  <Button size="sm" disabled={blocked} onClick={() => void submit([item], 'reject')}>
+                  <Button size="sm" variant="ghost" disabled={blocked} onClick={() => void submit([item], 'reject')}>
                     报名失败
                   </Button>
                 </>
@@ -851,81 +867,52 @@ export function RegistrationDetail({
       {snapshot ? (
         <div className="activity-registration-content">
           {pendingTodo ? (
-            <aside className="activity-pending-tasks" role="region" aria-label="待办事项" aria-live="polite">
-              {`待办事项：报名待审批 ${pendingTodo} 人`}
-            </aside>
+            <section className="activity-pending-tasks activity-pending-tasks--list" role="region" aria-label="待办事项" aria-live="polite">
+              <header className="activity-pending-tasks__head">
+                <strong className="t-strong">{`待办事项：报名待审批 ${pendingTodo} 人`}</strong>
+                <span className="t-caption text-muted">跨岗位汇总，可直接批准或拒绝</span>
+              </header>
+              <div className="activity-pending-tasks__scroll table-wrap">
+                <table className="table activity-pending-tasks__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">姓名</th>
+                      <th scope="col">学号</th>
+                      <th scope="col">岗位与时间</th>
+                      <th scope="col" className="activity-pending-tasks__actions-col">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingRows.map((item) => {
+                      const { position, meta } = positionTimeOf(events, item);
+                      return (
+                        <tr key={item._id}>
+                          <td className="t-strong">{item['姓名'] || '—'}</td>
+                          <td className="tabular-nums">{item['学号'] || '—'}</td>
+                          <td>
+                            <div className="activity-registration-session">
+                              <span className="activity-registration-session__position">{position}</span>
+                              {meta ? <span className="t-caption text-muted tabular-nums">{meta}</span> : null}
+                            </div>
+                          </td>
+                          <td className="activity-pending-tasks__actions-col">
+                            <div className="row-2 activity-pending-tasks__actions">
+                              <Button size="sm" variant="primary" disabled={blocked} onClick={() => void submit([item], 'confirm')}>
+                                报名成功
+                              </Button>
+                              <Button size="sm" variant="ghost" disabled={blocked} onClick={() => void submit([item], 'reject')}>
+                                报名失败
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           ) : null}
-
-          {jobs.length > 1 || jobs.some((item) => leaveCounts.get(item['活动ID'] ?? '')) ? (
-            <div className="activity-registration-positions" role="tablist" aria-label="活动岗位">
-              {jobs.map((item, index) => {
-                const id = item['活动ID'] ?? '';
-                const count = leaveCounts.get(id) ?? 0;
-                const label = positionLabel(item, index);
-                const active = activePosition === id;
-                return (
-                  <button
-                    key={id || index}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    aria-label={count ? `${label}，${count} 条请假待审批` : label}
-                    tabIndex={active ? 0 : -1}
-                    disabled={busy}
-                    className={`activity-registration-position${count ? ' has-pending-leave' : ''}`}
-                    onClick={() => {
-                      if (busy) return;
-                      setActivePosition(id);
-                      setSelected([]);
-                    }}
-                    onKeyDown={(keyboard) => {
-                      if (busy || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(keyboard.key)) return;
-                      keyboard.preventDefault();
-                      const next =
-                        keyboard.key === 'Home'
-                          ? 0
-                          : keyboard.key === 'End'
-                            ? jobs.length - 1
-                            : (index + (keyboard.key === 'ArrowRight' ? 1 : -1) + jobs.length) % jobs.length;
-                      setActivePosition(jobs[next]['活动ID'] ?? '');
-                      setSelected([]);
-                    }}
-                  >
-                    {label}
-                    {count ? (
-                      <Badge tone="warning" count className="activity-registration-position-alert">
-                        {`请假待审批 ${count}`}
-                      </Badge>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {pendingLeaveCount ? (
-            <div className="activity-registration-leave-hint row-2" role="status">
-              <span>{`当前岗位有 ${pendingLeaveCount} 条请假待审批`}</span>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setCampus('');
-                  setDepartment('');
-                  setStatusValue('leave-pending');
-                  setSelected([]);
-                }}
-              >
-                查看待审批
-              </Button>
-            </div>
-          ) : null}
-
-          <div className="row-2 row-wrap">
-            <Button size="sm" icon={CheckCheck} disabled={blocked || !manager()} onClick={openBatchLeave}>
-              批量请假审批
-            </Button>
-          </div>
 
           {mailPending ? <p className="t-caption text-muted">正在核对邮件发送状态…</p> : null}
           {refreshError ? <ErrorState title="报名名单刷新失败" error={refreshError} onRetry={() => void reload()} /> : null}
@@ -935,17 +922,69 @@ export function RegistrationDetail({
             </Notice>
           ) : null}
 
-          <div className="activity-status-scroll">
-            <Segmented
-              role="radiogroup"
-              ariaLabel="报名状态"
-              items={STATUS_ITEMS}
-              value={statusValue}
-              onChange={(value) => {
-                setStatusValue(value);
-                setSelected([]);
-              }}
-            />
+          <div className="activity-registration-filterbar" role="group" aria-label="名单筛选">
+            {jobs.length > 1 || jobs.some((item) => leaveCounts.get(item['活动ID'] ?? '')) ? (
+              <div className="activity-registration-filterbar__group">
+                <span className="activity-registration-filterbar__label t-caption">岗位</span>
+                <div className="activity-registration-filterbar__scroll">
+                  <Segmented
+                    role="tablist"
+                    ariaLabel="活动岗位"
+                    className="activity-registration-segment activity-registration-segment--position"
+                    items={jobs.map((item, index) => {
+                      const id = item['活动ID'] ?? '';
+                      const count = leaveCounts.get(id) ?? 0;
+                      const label = positionLabel(item, index);
+                      return {
+                        value: id,
+                        label,
+                        badge: count ? String(count) : undefined,
+                        ariaLabel: count ? `${label}，${count} 条请假待审批` : label,
+                      };
+                    })}
+                    value={activePosition}
+                    onChange={(value) => {
+                      if (busy) return;
+                      setActivePosition(value);
+                      setSelected([]);
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
+            <div className="activity-registration-filterbar__group">
+              <span className="activity-registration-filterbar__label t-caption">状态</span>
+              <div className="activity-registration-filterbar__scroll">
+                <Segmented
+                  role="radiogroup"
+                  ariaLabel="报名状态"
+                  className="activity-registration-segment activity-registration-segment--status"
+                  items={STATUS_ITEMS}
+                  value={statusValue}
+                  onChange={(value) => {
+                    setStatusValue(value);
+                    setSelected([]);
+                  }}
+                />
+              </div>
+            </div>
+            {pendingLeaveCount ? (
+              <div className="activity-registration-leave-hint row-2" role="status">
+                <span>{`当前岗位有 ${pendingLeaveCount} 条请假待审批`}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setCampus('');
+                    setDepartment('');
+                    setStatusValue('leave-pending');
+                    setSelected([]);
+                  }}
+                >
+                  查看待审批
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           <DataTable
@@ -960,7 +999,7 @@ export function RegistrationDetail({
             onStateChange={tableState.onStateChange}
             countLabel={(count) => `${count} 人`}
             empty={<Notice tone="neutral">暂无符合条件的报名</Notice>}
-            className="activity-registration-table"
+            className="activity-registration-table activity-registration-table--review"
             filters={
               <div className="activity-registration-filters row-2 row-wrap">
                 <Field
@@ -1030,6 +1069,9 @@ export function RegistrationDetail({
                     </Button>
                   </>
                 ) : null}
+                <Button size="sm" icon={CheckCheck} disabled={blocked || !manager()} onClick={openBatchLeave}>
+                  批量请假审批
+                </Button>
                 <Button size="sm" disabled={blocked || !manager()} onClick={() => void renotify()}>
                   再次通知
                 </Button>

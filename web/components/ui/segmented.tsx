@@ -14,6 +14,10 @@ export interface SegmentedItem {
   value: string;
   label: string;
   compactLabel?: string;
+  /** 视觉角标（如待审批计数），不计入无障碍名。 */
+  badge?: string;
+  /** 覆盖无障碍名；缺省沿用 label（equal 布局）或按钮文本。 */
+  ariaLabel?: string;
 }
 
 export interface SegmentedProps {
@@ -108,7 +112,7 @@ export function Segmented({ items, value, onChange, ariaLabel = '视图切换', 
             data-value={item.value}
             aria-checked={isRadioGroup ? selected : undefined}
             aria-selected={isRadioGroup ? undefined : selected}
-            aria-label={equal ? item.label : undefined}
+            aria-label={item.ariaLabel ?? (equal ? item.label : undefined)}
             tabIndex={selected || (activeIndex === 0 && index === 0) ? 0 : -1}
             onClick={() => select(item.value)}
             className={cn(
@@ -124,6 +128,11 @@ export function Segmented({ items, value, onChange, ariaLabel = '视图切换', 
             ) : (
               item.label
             )}
+            {item.badge ? (
+              <span aria-hidden className="segmented-badge">
+                {item.badge}
+              </span>
+            ) : null}
           </button>
         );
       })}
