@@ -2648,6 +2648,9 @@
   overflow-x: auto;
   padding-bottom: 2px;
 }
+.activity-registration-filterbar__scroll [data-slot='segmented'] button {
+  white-space: nowrap;
+}
 .activity-registration-filterbar .activity-registration-leave-hint {
   padding-top: 2px;
   border-top: 1px dashed var(--border);
