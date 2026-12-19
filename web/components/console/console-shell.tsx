@@ -330,7 +330,7 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
         { separator: true },
         { label: '查看数据源与连接状态', icon: ActivityIcon, onSelect: () => go('/console/settings') },
         // Cross-surface navigation is always a full document load.
-        { label: '打开公众端页面', icon: DoorIcon, onSelect: () => leaveTo('/') },
+        { label: '进入用户端页面', icon: DoorIcon, onSelect: () => leaveTo('/') },
       ];
       menuFromTrigger(trigger, items);
     },

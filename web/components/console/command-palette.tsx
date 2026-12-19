@@ -159,7 +159,7 @@ export function ConsoleCommandPalette({ open, onOpenChange, route, onOpenNotific
         run: onToggleDensity,
       },
       // Cross-surface: always a full document load (native shell.js:495).
-      { id: 'console:portal', title: '打开公众端门户', group: '工作区', iconName: 'door', run: () => leaveTo('/') },
+      { id: 'console:portal', title: '进入用户端门户', group: '工作区', iconName: 'door', run: () => leaveTo('/') },
     ],
     [go, onOpenNotifications, onRefresh, onToggleDensity],
   );

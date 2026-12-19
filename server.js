@@ -550,7 +550,7 @@ async function performMaterialApplication({ req, session, client }, applicationI
           }
 
           const destination = incoming.payload.destination
-            || `${maskedApplicant(application['姓名'])} · `
+            || `${String(application['姓名'] || '').trim() || '未填写'} · `
               + String(application['借用用途'] || '未填写');
           const transaction = transactionPayload({
             operation: incoming.payload.operation,
@@ -3106,7 +3106,7 @@ function applicationSummary(row) {
   return {
     requestedAssetCode: linked?.length === 1 ? `NJU-RC-${linked[0]}` : null,
     needsVerification: linked?.length !== 1,
-    id: row._id, code: `REQ-${row._id}`, applicant: maskedApplicant(row['姓名']), purpose: String(row['借用用途'] || '未填写'), items: String(row['借用物资名及数量'] || row['借用物资类型'] || '未填写'), quantity: toFiniteNumber(row['借用件数']), status, approval, returnStatus: String(row['归还状态'] || ''),
+    id: row._id, code: `REQ-${row._id}`, applicant: String(row['姓名'] || '').trim() || '未填写', purpose: String(row['借用用途'] || '未填写'), items: String(row['借用物资名及数量'] || row['借用物资类型'] || '未填写'), quantity: toFiniteNumber(row['借用件数']), status, approval, returnStatus: String(row['归还状态'] || ''),
     plannedBorrowDate: row['拟借用日期'] || null, plannedReturnDate: row['拟归还日期'] || null, actualBorrowDate: row['实际借用日期'] || null, actualReturnDate: row['实际归还日期'] || null, returned, overdueDays,
   };
 }
@@ -3986,7 +3986,7 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
       const application = applicationMap.get(String(flow['申请单ID'] || ''));
       const flowDestination = String(flow['流转去向'] || '').trim();
       if (application || flowDestination) {
-        const destination = { applicationId: application?._id || '', applicant: application ? maskedApplicant(application['姓名']) : '', purpose: application ? String(application['借用用途'] || '未填写') : '', label: flowDestination || `${maskedApplicant(application['姓名'])} · ${String(application['借用用途'] || '未填写')}`, quantity, date: flow['操作时间'] || null };
+        const destination = { applicationId: application?._id || '', applicant: application ? String(application['姓名'] || '').trim() || '未填写' : '', purpose: application ? String(application['借用用途'] || '未填写') : '', label: flowDestination || `${String(application['姓名'] || '').trim() || '未填写'} · ${String(application['借用用途'] || '未填写')}`, quantity, date: flow['操作时间'] || null };
         if (!stats.destinations.some((item) => item.applicationId === destination.applicationId && item.purpose === destination.purpose)) stats.destinations.push(destination);
       }
       flowStats.set(code, stats);
@@ -4015,7 +4015,7 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
     operator: String(flow['操作人'] || '未标注'),
     date: flow['操作时间'] || null,
     note: String(flow['异常说明'] || ''),
-    destination: (() => { const direct = String(flow['流转去向'] || '').trim(); if (direct) return direct; const application = applicationMap.get(String(flow['申请单ID'] || '')); return application ? `${maskedApplicant(application['姓名'])} · ${String(application['借用用途'] || '未填写')}` : ''; })(),
+    destination: (() => { const direct = String(flow['流转去向'] || '').trim(); if (direct) return direct; const application = applicationMap.get(String(flow['申请单ID'] || '')); return application ? `${String(application['姓名'] || '').trim() || '未填写'} · ${String(application['借用用途'] || '未填写')}` : ''; })(),
   }));
   return {
     ok: true,

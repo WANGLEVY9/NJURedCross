@@ -131,7 +131,7 @@ export function TasksRegion({ snapshot, reload, navigate }: MaterialsRegionProps
                   return (
                     <QueueRow
                       key={application.id}
-                      type={fmt.shortCode(application.code)}
+                      type={`拟归还 ${fmt.date(application.plannedReturnDate)}`}
                       title={application.purpose}
                       detail={`${application.applicant} · ${application.items}`}
                       priority={priority}
@@ -241,12 +241,6 @@ export function ApplicationsRegion({ snapshot, reload, navigate }: MaterialsRegi
   }, [filter, snapshot]);
 
   const columns: DataTableColumn<MaterialApplication>[] = [
-    {
-      key: 'code',
-      label: '申请单',
-      mono: true,
-      render: (row) => <code className="t-data">{fmt.shortCode(row.code)}</code>,
-    },
     {
       key: 'purpose',
       label: '借用用途',

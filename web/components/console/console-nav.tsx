@@ -184,7 +184,7 @@ export function ConsoleNav({
             this must stay a full document load (native shell.js:206). */}
         <ConsoleLink className="nav__item" href="/">
           <DoorIcon aria-hidden className="ico ico--sm" />
-          <span className="nav__item-label">打开公众端</span>
+          <span className="nav__item-label">进入用户端</span>
           <ExternalIcon aria-hidden className="ico ico--sm" />
         </ConsoleLink>
       </div>

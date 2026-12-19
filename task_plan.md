@@ -3027,3 +3027,10 @@ catalog/drafts/capabilities 仍受账号与名单快照 5s 窗口反复冷读影
 写后 runLoad({fresh:true}) 语义不变。此前服务端三件套（展示读清单/权限证据缓存/周期预热+15s账号窗口）已上线。
 冷启动补齐：预热加入 w.catalog()；describeForAuthority 与 drafts service.list 各加 8s 展示缓存
 （sentinel client 键；草稿写操作按 ['workspace-drafts'] 标签精确失效）。往返导航已无 catalog/drafts 请求。
+
+## 8m. 物资概览去底层化＋控制台实名＋「进入用户端」（2026-12-19）
+
+- 队列卡不再显示 REQ-… 内部编号，改「拟归还 日期」；申请表格删除「申请单」code 列（搜索仍可按编号）。
+- 控制台申请人/流转去向实名：server.js 申请投影与流水回退、lib/materials/service.js 的 stats.destinations 与 flowSummary 回退去脱敏；
+  applicationSummary 的 revealApplicantNames 既有开关不动，写入语义不变。
+- 导航「打开公众端」→「进入用户端」（console-nav / console-shell / command-palette 三处），口径=用户端/管理端。
