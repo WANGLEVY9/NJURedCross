@@ -3010,3 +3010,12 @@ rosterView/hoursView/scheduleTask 原地切换随之全部恢复。badcase 学�
 `/api/outreach/overview`（管理会话接口）原先 buildCampaignRows 对策划案/文创征集作者做 maskedApplicant 脱敏；
 公众端内容投稿 author 恒空。改为：策划案/文创作者取原始姓名（空值「未填写」），公众端投稿取 contactName（联系人实名）。
 公众端脱敏投影不动；console 与 public 口径分离已在注释注明。无测试钉住旧脱敏，verify 全量回归。
+
+## 8l. 管理端跨页变慢：生产耗时定位与优化（2026-12-19）
+
+证据（新增 /api/health runtime.stages，settings 权限只读）：
+queue/activity-read 28 次 p50 942ms p95 4032ms；seatable/read 90 次 p95 1476ms——SeaTable 投影回源是主因。
+isDisplayRequest 漏了 management-tools/final-hours/workspace-removal（其权限证据每次直读），management-tools 还强制 allowCache:false。
+优化：① 三个 GET 纳入展示读清单；② management-tools 允许缓存权限证据（写请求仍直读）；
+③ server 启动+每 25s 后台预热 w.overview() 与 readAuthorityEvents（写后按表失效，失败仅告警）。
+旧测试 activity-management-tools 钉「每次直读」缺陷，按新口径反转为允许缓存。

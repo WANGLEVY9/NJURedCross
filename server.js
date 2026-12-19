@@ -7520,6 +7520,15 @@ server.listen(port, () => {
     let warming=false;
     const warm=async()=>{if(warming)return;warming=true;try{await observer.dependency('background','refresh',()=>withDisplayReads(async()=>getPublicEvents(await getBase())));}catch{console.warn('Activity snapshot refresh deferred');}finally{warming=false;}};
     const vacancyTimer=setInterval(()=>{if(!backgroundGate.allow())return;observer.dependency('background','deliver',()=>getWishlist().then(w=>w.deliver())).catch(()=>console.warn('Vacancy reminders deferred'));},60_000);vacancyTimer.unref();
+    // 管理端投影预热：与展示缓存同窗口周期重取，避免每次跨页导航都冷读 SeaTable。
+    // 写入仍按表标签立即失效；预热失败只告警，不影响请求路径。
+    let managementWarming=false;
+    const managementWarm=async()=>{if(managementWarming)return;managementWarming=true;try{
+      const w=await getWorkflow(),base=await getVolunteerBase();
+      await withDisplayReads(async()=>{await Promise.all([w.overview(),readAuthorityEvents(base)]);});
+    }catch(error){console.warn('Management snapshot refresh deferred');}finally{managementWarming=false;}};
+    const managementWarmTimer=setInterval(()=>{if(backgroundGate.allow())void observer.dependency('background','refresh',managementWarm);},25_000);managementWarmTimer.unref();registerShutdownCleanup(server,()=>clearInterval(managementWarmTimer));
+    void observer.dependency('background','refresh',managementWarm);
     let operationsRunning=false;
     let profilesRunning=false;
     const profiles=async()=>{if(profilesRunning)return;profilesRunning=true;try{
