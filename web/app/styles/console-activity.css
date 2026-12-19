@@ -2359,12 +2359,7 @@
 .activity-v2 [data-roster-column][hidden] {
   display: none!important;
 }
-/* 名单列宽：日期/班次 保证日期+时段单行可读；操作列收缩到内容宽，
-   避免仅「更多资料」时操作列空占大半、日期列被挤成多行。 */
-.activity-v2 [data-roster-column='操作'] {
-  width: 1%;
-  white-space: nowrap;
-}
+/* 名单列宽：日期/班次 保证日期+时段单行可读；操作列宽由固定布局统一给定。 */
 .activity-v2 [data-roster-column='日期 / 班次'] {
   min-width: 15rem;
 }
@@ -3665,6 +3660,37 @@
   align-items: center;
   gap: var(--s2);
 }
+/* 工具（栏目/下载/批量请假）居中偏右，决策组右对齐——与表格「操作」列同右边距，
+   顶部批量动作与行内动作视觉对齐、语义分组清晰。 */
+.legacy-roster__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-left: auto;
+}
+.legacy-roster__decisions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+/* 固定列宽：消除 auto 布局把余量塞给「报名/请假」造成的大片空白，
+   「操作」列固定宽右对齐，不再被推到视觉最右与内容脱节。 */
+@media (min-width: 721px) {
+  .activity-v2 table[aria-label='报名与请假名单'] {
+    table-layout: fixed;
+  }
+  .activity-v2 table[aria-label='报名与请假名单'] th[data-roster-column='序号'] { width: 3.2rem; }
+  .activity-v2 table[aria-label='报名与请假名单'] th[data-roster-column='选择'] { width: 2.8rem; }
+  .activity-v2 table[aria-label='报名与请假名单'] th[data-roster-column='姓名'] { width: 6.5rem; }
+  .activity-v2 table[aria-label='报名与请假名单'] th[data-roster-column='学号'] { width: 7.5rem; }
+  .activity-v2 table[aria-label='报名与请假名单'] th[data-roster-column='部门'] { width: 7rem; }
+  .activity-v2 table[aria-label='报名与请假名单'] th[data-roster-column='报名 / 请假'] { width: 10rem; }
+  .activity-v2 table[aria-label='报名与请假名单'] th[data-roster-column='操作'] { width: 8.5rem; }
+  .activity-v2 [data-roster-column='操作'] { white-space: normal; }
+}
 
 /* Definition list promoted to a two-column card grid inside the profile drawer.
    letter-spacing: 0 cancels the tracking .t-caption carries on dt. */
@@ -3718,8 +3744,8 @@
   .legacy-roster__filters > :first-child {
     grid-column: 1 / -1;
   }
-  .legacy-roster__batch > [data-slot='button'],
-  .legacy-roster__batch > details > summary {
+  .legacy-roster__batch [data-slot='button'],
+  .legacy-roster__batch details > summary {
     min-height: 44px;
     flex: 1 1 130px;
   }

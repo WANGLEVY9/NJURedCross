@@ -637,53 +637,58 @@ export function LegacyRosterPanel({
           <Button size="sm" variant="ghost" disabled={busy || !selected.size} onClick={() => onStateChange({ ...view, selected: new Set() })}>
             取消选择
           </Button>
-          <Button variant="primary" size="sm" disabled={busy || view.selectionMode !== 'approval' || !selected.size} onClick={() => onBatch?.()}>
-            批量批准并通知
-          </Button>
-          <Button size="sm" disabled={busy || !onBatchLeave || view.selectionMode !== 'leave' || !selected.size} onClick={() => onBatchLeave?.(true)}>
-            批量批准请假
-          </Button>
-          <Button size="sm" disabled={busy || !onBatchLeave || view.selectionMode !== 'leave' || !selected.size} onClick={() => onBatchLeave?.(false)}>
-            批量驳回请假
-          </Button>
 
-          <details className="relative ml-auto flex-none">
-            <summary className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
-              {ROSTER_COLUMN_PICKER_LABEL}
-            </summary>
-            <div className="absolute right-0 top-[calc(100%+6px)] z-[25] w-60 max-w-[calc(100vw-40px)] rounded-lg border border-line bg-surface-raised p-3 shadow-e1">
-              <div className="grid grid-cols-2 gap-2.5">
-                {LEGACY_ROSTER_COLUMNS.map((name) => (
-                  <Checkbox key={name} label={name} checked={columns.isVisible(name)} onCheckedChange={(checked) => columns.toggle(name, checked === true)} />
-                ))}
+          <div className="legacy-roster__tools">
+            <details className="relative flex-none">
+              <summary className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
+                {ROSTER_COLUMN_PICKER_LABEL}
+              </summary>
+              <div className="absolute right-0 top-[calc(100%+6px)] z-[25] w-60 max-w-[calc(100vw-40px)] rounded-lg border border-line bg-surface-raised p-3 shadow-e1">
+                <div className="grid grid-cols-2 gap-2.5">
+                  {LEGACY_ROSTER_COLUMNS.map((name) => (
+                    <Checkbox key={name} label={name} checked={columns.isVisible(name)} onCheckedChange={(checked) => columns.toggle(name, checked === true)} />
+                  ))}
+                </div>
+                <p className="t-caption t-muted mt-3">{ROSTER_COLUMN_HINT}</p>
+                <Button variant="ghost" size="sm" className="mt-2" onClick={columns.reset}>
+                  {ROSTER_COLUMN_RESET_LABEL}
+                </Button>
               </div>
-              <p className="t-caption t-muted mt-3">{ROSTER_COLUMN_HINT}</p>
-              <Button variant="ghost" size="sm" className="mt-2" onClick={columns.reset}>
-                {ROSTER_COLUMN_RESET_LABEL}
-              </Button>
-            </div>
-          </details>
+            </details>
+            {capabilities.exportRegistration ? <RegistrationDownloadButton event={event} canDownload={() => !busy} selectWeeks={selectWeeks} /> : null}
+            {capabilities.batchLeave && capabilities.rangeSelection ? <BatchLeaveButton getRows={() => (busy ? [] : visibleRows)} refresh={onRefresh} /> : null}
+          </div>
 
-          {capabilities.exportRegistration ? <RegistrationDownloadButton event={event} canDownload={() => !busy} selectWeeks={selectWeeks} /> : null}
-          {capabilities.batchLeave && capabilities.rangeSelection ? <BatchLeaveButton getRows={() => (busy ? [] : visibleRows)} refresh={onRefresh} /> : null}
-          {capabilities.batchAdmission && onProcess ? <Button onClick={openBatchReject}>批量拒绝报名并通知</Button> : null}
-          {onRenotify ? (
-            <Button
-              disabled={busy}
-              onClick={() => {
-                if (busy) return;
-                onRenotify(visibleRows.filter((row) => NOTIFY_STATES.includes(textOf(row['报名状态']))));
-              }}
-            >
-              再次通知当前报名结果
+          <div className="legacy-roster__decisions">
+            <Button variant="primary" size="sm" disabled={busy || view.selectionMode !== 'approval' || !selected.size} onClick={() => onBatch?.()}>
+              批量批准并通知
             </Button>
-          ) : null}
+            <Button size="sm" disabled={busy || !onBatchLeave || view.selectionMode !== 'leave' || !selected.size} onClick={() => onBatchLeave?.(true)}>
+              批量批准请假
+            </Button>
+            <Button size="sm" disabled={busy || !onBatchLeave || view.selectionMode !== 'leave' || !selected.size} onClick={() => onBatchLeave?.(false)}>
+              批量驳回请假
+            </Button>
+            {capabilities.batchAdmission && onProcess ? <Button size="sm" onClick={openBatchReject}>批量拒绝报名并通知</Button> : null}
+            {onRenotify ? (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  if (busy) return;
+                  onRenotify(visibleRows.filter((row) => NOTIFY_STATES.includes(textOf(row['报名状态']))));
+                }}
+              >
+                再次通知当前报名结果
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         <div className="min-w-0" data-mobile-cards="true">
           {visibleRows.length ? (
             <div className="table-wrap overflow-x-auto rounded-lg border border-line bg-surface-raised">
-              <table className="w-full min-w-[840px] table-auto border-collapse font-ui text-secondary max-[720px]:min-w-0" aria-label="报名与请假名单">
+              <table className="w-full min-w-[960px] table-auto border-collapse font-ui text-secondary max-[720px]:min-w-0" aria-label="报名与请假名单">
                 <thead>
                   <tr className="border-b border-line bg-surface-muted/60">
                     {LEGACY_ROSTER_COLUMNS.filter(columns.isVisible).map((label) => (
