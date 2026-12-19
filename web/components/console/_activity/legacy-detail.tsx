@@ -28,7 +28,6 @@
  * D-8 onNavigate 收任务字符串。详见 /tmp/handoff-d1.md。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactElement, type ReactNode } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { activityStage, canEditMeta, stageLabel } from '@njuredcross/shared/activity-stage';
 import { activityProjects, type ProjectEvent } from '@njuredcross/shared/activity-projects';
 import { isActivityChangeSupported } from '@njuredcross/shared/activity-change';
@@ -107,7 +106,7 @@ import { useScheduleTotalDrawer } from './schedule-total-drawer';
 import { ActivityServiceRecords } from './service-records';
 import type { ServiceHandle } from './service-contract';
 import { canReviewHours } from './service-state';
-import { activityConfig, patchWorkspaceQuery, useActivityWorkspace } from './use-activity-workspace';
+import { activityConfig, patchWorkspaceQuery, useActivityWorkspace, useWorkspaceSearchParams } from './use-activity-workspace';
 import { currentActor, currentSuperAdmin } from './workspace-actor';
 import type { LegacyDetailProps, PublicationHandle, PublicationMutate } from './workspace-legacy-model';
 import type { CatalogEvent } from './workspace-model';
@@ -248,7 +247,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
   const baseEvent = useMemo<CatalogEvent>(() => row.event ?? ({ _id: row.id } as CatalogEvent), [row.event, row.id]);
   const { notify } = useFlash();
   const { setLeaveGuard } = useActivityWorkspace();
-  const searchParams = useSearchParams();
+  const searchParams = useWorkspaceSearchParams();
   const narrow = useMediaQuery('(max-width: 720px)');
   const Surface = narrow ? Sheet : Drawer;
 

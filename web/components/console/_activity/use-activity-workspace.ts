@@ -180,6 +180,12 @@ function useLocationSearch(): string {
   );
 }
 
+/** 供名单/看板这类用 `patchWorkspaceQuery` 写的视图读取实时查询串；与目录同源。 */
+export function useWorkspaceSearchParams(): URLSearchParams {
+  const search = useLocationSearch();
+  return useMemo(() => new URLSearchParams(search), [search]);
+}
+
 export function workspaceHref(pathname: string, patch: Record<string, string | null>): string {
   const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
   for (const [key, value] of Object.entries(patch)) {

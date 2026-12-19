@@ -2996,3 +2996,11 @@ syncBloodBooking 只写 待审核/成功/可报名，平台功能不写底表停
 补齐：resumeStop 同时把所选班次的底表停点行恢复为可报名（逐行写后读回确认，占用行身份保留），
 抽屉区分（平台停点/底表停点）并支持两类恢复，菜单在有任一停点时可见。
 新增第 8 例测试（底表恢复＋占用身份保留）。不做生产数据写入，恢复动作由管理员在 UI 执行。
+
+## 8j. 排班看板切换无反应根因修复（2026-12-19）
+
+现象：点「切换为排班看板」URL 写入 rosterView=board 但视图不变，重载后才生效。
+根因：legacy-detail 用 Next `useSearchParams()`，而 patchWorkspaceQuery 走 replaceState（App Router 不刷新）。
+修复：use-activity-workspace 新增 `useWorkspaceSearchParams()`（复用既有 useLocationSearch 订阅），legacy-detail 改用它；
+rosterView/hoursView/scheduleTask 原地切换随之全部恢复。badcase 学则路停点卡片出处＝管理端排班看板（rosterView=board）。
+既有 blood-registration-board.spec.mjs 已钉住该契约，随本修复回归通过。
