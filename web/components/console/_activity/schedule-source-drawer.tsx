@@ -551,7 +551,7 @@ function ScheduleSourceBody({ holder, onRefresh, notify }: SourceBodyProps): Rea
       {automation ? (
         <BloodWeekAutomation data={automation} notify={notify} onRefresh={onRefresh} onPersisted={onPersisted} trackBusy={trackBusy} />
       ) : null}
-      <Notice>新增日期、班次、名额在底表维护，刷新后读取；停点可在本班次「停点」操作并自动通知已报名者。已有报名、签到和时长不迁移；照片证据和时长审核规则保留。</Notice>
+      <Notice>新增日期、班次、名额在底表维护，刷新后读取；「停点」可按日期×点位×时段勾选部分班次，并只通知这些班次的已报名者，可随时恢复。已有报名、签到和时长不迁移；照片证据和时长审核规则保留。</Notice>
       {source.templateAvailable ? (
         <div className="table-wrap">
           <table className="table">

@@ -133,6 +133,8 @@
 
 审批、发布、名单确认、签到核验、时长核对/批准/入账，以及停点、报名失败和请假审批均在管理子路由。参数与允许状态以 `workflow-api.js` 为准。尚未部署的目录、编辑或归档接口不在本轮线上基线契约中。
 
+停点 `POST /api/volunteer/workflow/events/:id/stop`  body `{reason, ids?}`：`ids` 缺省为当前班次，显式传入时必须是同周排班内的班次 ID（1–500、不重复）；回执 `{count, scope, ids, at, notified:{sent,failed,total,sessions}}`，通知只发往所选班次的已报名者。恢复 `POST .../resume-stop` body `{ids?}`，清除所选班次的平台停点决策。两者都要求地区管理权限（与整周报名开关同口径），底表岗位行不被改写。
+
 批量签到请求为 `{items:[{id:报名行ID,hours:{serviceHours,trainingHours,travelHours,work,expectedDigest}}]}`；修改现有明细时必须传 `expectedDigest`。批量审核使用 `{items:[{id:明细行ID,expectedDigest}]}`，退回使用 `{reason,expectedDigest}`。身份及角色均来自服务端会话。响应含 `succeeded`、`failed`、`results`，每个结果含 `id`、`ok` 及成功记录或受控错误说明；批准和导出不自动同步个人累计时长。
 
 

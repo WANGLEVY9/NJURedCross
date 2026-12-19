@@ -180,8 +180,17 @@ export function postRegistrationReason(
  *  event writes（分支 7 的工具条）
  * ------------------------------------------------------------------ */
 
-export function stopBloodSession(eventId: string, reason: string): Promise<{ ok?: boolean; result?: unknown }> {
-  return request(`${eventBase(eventId)}/stop`, { method: 'POST', body: { reason } });
+export function stopBloodSession(
+  eventId: string,
+  reason: string,
+  ids?: string[],
+): Promise<{ ok?: boolean; result?: unknown }> {
+  return request(`${eventBase(eventId)}/stop`, { method: 'POST', body: ids ? { reason, ids } : { reason } });
+}
+
+/** 恢复停点：清除所选班次的平台停点决策，报名与签到窗口随之恢复。 */
+export function resumeBloodSession(eventId: string, ids?: string[]): Promise<{ ok?: boolean; result?: unknown }> {
+  return request(`${eventBase(eventId)}/resume-stop`, { method: 'POST', body: ids ? { ids } : {} });
 }
 
 export type SourceRegistrationScope = 'event' | 'project' | 'selection';

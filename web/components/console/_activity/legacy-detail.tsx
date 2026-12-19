@@ -71,6 +71,7 @@ import {
   postRegistrationReason,
   readActivityDirectory,
   readScheduleTotal,
+  resumeBloodSession,
   setSourceRegistration,
   stopBloodSession,
   type ActivityDirectoryPayload,
@@ -86,6 +87,7 @@ import {
 import { usePositionsDrawer } from './positions-drawer';
 import { PublicationPanel } from './publication-panel';
 import { RegistrationDownloadButton } from './registration-download';
+import { useStopPointDrawer, type StopPointTarget } from './stop-point-drawer';
 import {
   NOTIFY_BATCH_LIMIT,
   WORKFLOW_ROOT,
@@ -434,6 +436,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
   const adminInformation = useAdminInformationDrawer();
   const activityChange = useActivityChangeDrawer();
   const contact = useContactDrawer();
+  const stopPoint = useStopPointDrawer();
 
   const openReasonDrawer = (target: ReasonTarget) => {
     setReasonValue('');
@@ -803,31 +806,44 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
     patchWorkspaceQuery({ scheduleTask: task === defaultTask ? null : task });
   }, [busy, defaultTask]);
 
-  // 原生 stopBlood（:166-174）；停点成功后服务端自动通知已报名者（notified 回执）。
-  const stopBlood = () => {
-    let notified: { sent: number; failed: number; total: number } | null = null;
-    openReasonDrawer({
-      title: '停点并通知已报名者',
-      confirmLabel: '确认停点并通知',
-      fieldLabel: '停点原因',
-      vacancy: false,
-      errorTitle: '停点未完成',
-      run: async (reason) => {
-        const r = await stopBloodSession(current._id, reason);
-        notified = (r as { result?: { notified?: { sent: number; failed: number; total: number } } })?.result?.notified
-          ?? (r as { notified?: { sent: number; failed: number; total: number } })?.notified
-          ?? null;
-        return r;
+  // 停点按班次（日期×点位×时段）选择范围；服务端只通知所选班次的已报名者。
+  const openStopPoint = (mode: 'stop' | 'resume') => {
+    const targets: StopPointTarget[] = sessions.map((session) => {
+      const sessionConfig = activityConfig(session);
+      const blood = sessionConfig.blood as { start?: string; end?: string } | undefined;
+      const mine = registrations.filter(
+        (row) => row['活动ID'] === session['活动ID'] && ['待筛选', '已确认', '已签到'].includes(textOf(row['报名状态'])),
+      );
+      return {
+        id: session._id,
+        date: textOf(session['报名日期']),
+        location: textOf(session['地点']),
+        slot: textOf(session['报名时段']),
+        window: blood?.start && blood?.end ? `${blood.start.slice(11, 16)}–${blood.end.slice(11, 16)}` : '',
+        status: textOf(session['状态']),
+        platformStopped: Boolean(sessionConfig.stopPoint),
+        registrants: mine.length,
+        notifyCount: mine.filter((row) => textOf(row['请假状态']) !== '待审批').length,
+      };
+    });
+    const currentTarget = targets.find((item) => item.id === current._id);
+    stopPoint.open({
+      mode,
+      targets,
+      preselected:
+        mode === 'stop'
+          ? currentTarget && !['已结束', '已归档', '已删除'].includes(currentTarget.status)
+            ? [currentTarget.id]
+            : []
+          : targets.filter((item) => item.platformStopped).map((item) => item.id),
+      submit: async (reason, ids) => {
+        const response =
+          mode === 'stop' ? await stopBloodSession(current._id, reason, ids) : await resumeBloodSession(current._id, ids);
+        const result = (response as { result?: { notified?: { sent: number; failed: number; total: number }; count?: number } })
+          ?.result;
+        return { notified: result?.notified ?? null, count: result?.count };
       },
-      success: async () => {
-        const n = notified;
-        notify({
-          tone: 'success',
-          title: '班次已停点',
-          message: n ? `已通知 ${n.sent}/${n.total} 位已报名者${n.failed ? `，${n.failed} 位发送失败` : ''}` : undefined,
-        });
-        await reloadAndSync();
-      },
+      onDone: reloadAndSync,
     });
   };
 
@@ -1013,8 +1029,21 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
       onClick: (_control, saving, unsaved) => scheduleSource.open(() => refreshScheduleSource(saving, unsaved)),
     });
   }
-  if (canManage && stage === 'registering' && config.blood) {
-    controls.push({ key: 'stop', label: '停点', onClick: () => stopBlood() });
+  if (
+    canManage &&
+    config.blood &&
+    !config.bloodWeekArchive &&
+    !config.workspaceRemoval &&
+    ['报名中', '进行中', '停点'].includes(textOf(current['状态']))
+  ) {
+    controls.push({ key: 'stop', label: '停点', onClick: () => openStopPoint('stop') });
+  }
+  if (
+    canManage &&
+    config.source?.kind === 'generated_blood' &&
+    sessions.some((item) => Boolean(activityConfig(item).stopPoint))
+  ) {
+    controls.push({ key: 'resume-stop', label: '恢复停点', onClick: () => openStopPoint('resume') });
   }
   if (!parallel && stage === 'registering' && (config.ordinary || config.blood) && canManage) {
     controls.push({ key: 'close', label: '报名截止', variant: 'primary', onClick: () => void closeProjectRegistration() });

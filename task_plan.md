@@ -2931,3 +2931,18 @@ Owner 评估后决定：① 首页「我要投稿/宣传广场/活动广场」�
 已知环境项（非回归）：`/assets/volunteers/*` 缺失媒体 404（Owner 待上传，占位块保留未隐藏）；
 `/api/public/warmth/capabilities` 404（合成后端不提供，CONSOLE_COMMUNITY_SPEC.md:86 明载，warmRoute 预热触发）。
 新 BUILD_ID `056fb70f67944be8b5eaac35`，3105 重启、3100 用户入口已刷新。截图 `/private/tmp/shots-home/`。
+
+## 8e. 停点升级为班次粒度（2026-12-19，Owner 反馈：停点不应一刀切全岗位）
+
+**取证**：献血车班次是底表投影行，`assertUpdate`（workflow.js）拒写生成班次实体行 ⇒ 旧 `w.stop` 对献血车实际 409 无效；
+底表本身已有按岗位行 `报名结果='停点'` 语义（血液中心维护），平台不应改外部底表。
+
+**实现**：
+- `activity-lifecycle-store.js`：新增 `activity_stop_point` 表 + `stopPoint/setStopPoints`（整批事务，null=恢复）。
+- `workflow.js`：投影按班次覆盖 `状态='停点'`+`停点说明`+`config.stopPoint`；`w.stop(id,reason,{ids,actor})` 支持同周 selection（1–500、去重、拒跨周/已结束），地区权限同整周报名开关；新增 `w.resumeStop`。存量非生成献血车保留整活动写法。
+- `workflow-api.js`：`/stop` 传 ids/actor，`notified` 只发所选班次已报名者（幂等键含停点时刻）；新增 `/resume-stop`。
+- 前端：新增 `stop-point-drawer.tsx`（班次复选列表＋已报名/将通知人数＋原因），`legacy-detail.tsx` 更多操作「停点」「恢复停点」改开抽屉；菜单可见性改为按状态而非 stage。
+- 测试 `tests/blood-stop-scope.test.mjs` 7 例：范围生效/底表不动、停后拒新报名但可请假释放、按班次恢复、重启持久、跨周/重复/空/已结束拒绝、无权限 fail-closed、API 通知只发所选。
+- 文档：WORKFLOW.md / API.md 更新停点语义。
+
+**验收**：定向 7/7；blood/workflow 回归 152/152；check:web 与 verify 待跑；部署后生产截图核对抽屉与部分停点。
