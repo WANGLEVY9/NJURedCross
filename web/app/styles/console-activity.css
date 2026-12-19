@@ -2359,6 +2359,25 @@
 .activity-v2 [data-roster-column][hidden] {
   display: none!important;
 }
+/* 名单列宽：日期/班次 保证日期+时段单行可读；操作列收缩到内容宽，
+   避免仅「更多资料」时操作列空占大半、日期列被挤成多行。 */
+.activity-v2 [data-roster-column='操作'] {
+  width: 1%;
+  white-space: nowrap;
+}
+.activity-v2 [data-roster-column='日期 / 班次'] {
+  min-width: 15rem;
+}
+.activity-v2 [data-roster-column='日期 / 班次']>span:first-child {
+  white-space: nowrap;
+}
+.activity-v2 [data-roster-column='姓名'],
+.activity-v2 [data-roster-column='学号'] {
+  white-space: nowrap;
+}
+.activity-v2 [data-roster-column='报名 / 请假'] {
+  min-width: 7.5rem;
+}
 
 @media(max-width:860px) {
   .roster-column-picker>summary {
