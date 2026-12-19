@@ -848,7 +848,7 @@ interface DraftEdit {
 }
 
 const TABLE_COLUMNS = ['姓名', '场次 / 岗位', '学号', '签到依据', '服务时长', '培训时长', '交通时长', '志愿者工作内容', '状态', '操作'];
-const COLUMN_WIDTHS = ['w-[3%]', 'w-[10%]', 'w-[17%]', 'w-[9%]', 'w-[11%]', 'w-[6%]', 'w-[6%]', 'w-[6%]', 'w-[13%]', 'w-[9%]', 'w-[10%]'];
+const COLUMN_WIDTHS = ['w-[3%]', 'w-[6%]', 'w-[15%]', 'w-[8%]', 'w-[13%]', 'w-[5%]', 'w-[5%]', 'w-[5%]', 'w-[16%]', 'w-[8%]', 'w-[16%]'];
 const HOUR_KEYS = [
   { key: 'serviceHours', label: '服务时长' },
   { key: 'trainingHours', label: '培训时长' },
@@ -1640,18 +1640,19 @@ function ServiceWorkspace({ event, events = [event], registrations, ledger, onSa
                         </td>
                         <td data-label="操作">
                           <div className="service-attendance-actions stack-2">
-                            {enabled ? (
-                              <Button variant="secondary" size="sm" className="service-edit-button" onClick={() => openAttendance(attendanceContext(registration))}>
-                                {manual ? '核实到场与初审' : '核验并录入'}
-                              </Button>
-                            ) : (
-                              <div className="stack-2">
-                                <small>{submitted.has(id) ? '已录入，请刷新查看最新记录' : blockReason(registration, entry)}</small>
-                              </div>
-                            )}
-                            <Button size="sm" onClick={() => openAttendance(attendanceContext(registration))}>
-                              {enabled ? '核实到场与初审' : '查看签到详情'}
+                            <Button
+                              variant={enabled ? 'primary' : 'secondary'}
+                              size="sm"
+                              className="service-edit-button whitespace-nowrap"
+                              onClick={() => openAttendance(attendanceContext(registration))}
+                            >
+                              {enabled ? (manual ? '核实到场与初审' : '核验并录入') : '查看签到详情'}
                             </Button>
+                            {!enabled ? (
+                              <small className="t-caption">
+                                {submitted.has(id) ? '已录入，请刷新查看最新记录' : blockReason(registration, entry)}
+                              </small>
+                            ) : null}
                           </div>
                         </td>
                       </tr>

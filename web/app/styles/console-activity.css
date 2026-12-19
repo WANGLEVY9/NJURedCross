@@ -4916,6 +4916,18 @@
 .service-table--fit .is-selected td:nth-child(2) { background: var(--accent-soft); }
 
 .field-attendance .service-table--fit { min-width: 1220px; }
+/* 签到与初审：行高自适应，操作/状态/签到依据不再逐字竖排。 */
+.field-attendance .service-table--fit td { height: auto; min-height: 64px; }
+.field-attendance .service-table--fit td[data-label='操作'],
+.field-attendance .service-table--fit td[data-label='状态'],
+.field-attendance .service-table--fit td[data-label='签到依据'] { white-space: nowrap; }
+.field-attendance .service-table--fit td[data-label='操作'] [data-slot='button'],
+.field-attendance .service-table--fit td[data-label='签到依据'] [data-slot='button'] {
+  white-space: nowrap;
+  height: auto;
+}
+.field-attendance .service-table--fit td[data-label='状态'] [data-slot='badge'] { white-space: nowrap; }
+.field-attendance .service-table--fit td[data-label='操作'] > .service-attendance-actions { align-items: center; }
 .field-attendance .service-name-cell {
   white-space: normal;
   overflow-wrap: normal;

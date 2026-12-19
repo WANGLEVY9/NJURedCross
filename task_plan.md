@@ -3034,3 +3034,10 @@ catalog/drafts/capabilities 仍受账号与名单快照 5s 窗口反复冷读影
 - 控制台申请人/流转去向实名：server.js 申请投影与流水回退、lib/materials/service.js 的 stats.destinations 与 flowSummary 回退去脱敏；
   applicationSummary 的 revealApplicantNames 既有开关不动，写入语义不变。
 - 导航「打开公众端」→「进入用户端」（console-nav / console-shell / command-palette 三处），口径=用户端/管理端。
+
+## 8n. 签到与初审表格可读性修复（2026-12-19）
+
+根因：操作列双按钮堆叠 + 按钮/徽标允许任意换行 + 固定 86px 行高 ⇒ 逐字竖排与超高行。
+修复：操作列单主按钮（核验并录入 primary／核实到场与初审 manual／查看签到详情 secondary），列宽重排
+（选择3 姓名6 场次15 学号8 签到依据13 三类时长各5 工作内容16 状态8 操作16），行高自适应 min64，
+操作/状态/签到依据列禁止逐字换行。既有「核验并录入」按钮语义与禁用口径不变。
