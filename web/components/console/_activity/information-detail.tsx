@@ -30,6 +30,7 @@ import { AsyncRegion } from '@/components/ui/async-region';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { openModal } from '@/components/ui/overlay';
 import { activityConfig, readActivityInformation } from './draft-api';
+import { NoticeDocument } from './activity-bits';
 import type { ActivityRow, CatalogEvent } from './workspace-model';
 
 /**
@@ -260,7 +261,7 @@ export function ActivityInformationPreview({ content, responsibleName, projectOw
       ) : null}
       <section className="activity-preview-notice">
         <h3>报名通知</h3>
-        <p className="activity-approval-notice">{content.notice || '未填写'}</p>
+        <NoticeDocument text={content.notice || ''} />
       </section>
     </article>
   );
@@ -325,7 +326,7 @@ function ReadOnlyInformation({ events }: { events: CatalogEvent[] }) {
         </table>
       </div>
       <h3 className="t-h3">报名通知</h3>
-      <p className="activity-approval-notice">{String(parent?.['通知草稿'] || '未填写')}</p>
+      <NoticeDocument text={String(parent?.['通知草稿'] || '')} />
     </>
   );
 }

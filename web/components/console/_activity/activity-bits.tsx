@@ -140,3 +140,84 @@ export function ActivityRegionTitle({ name, record }: { name: string; record?: R
     </span>
   );
 }
+
+/* --------------------------------------------------------------------------
+   通知正文自动排版：把【小节】标记拆成标题＋正文，链接可点，换行保留。
+   只改展示，不改存储正文。
+   -------------------------------------------------------------------------- */
+
+export interface NoticeSection {
+  title: string;
+  body: string;
+}
+
+export function splitNotice(text: string): { intro: string; sections: NoticeSection[] } {
+  const source = String(text ?? '');
+  const sections: NoticeSection[] = [];
+  const marker = /【([^】]{1,24})】/g;
+  let intro = '';
+  let current: NoticeSection | null = null;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  const append = (chunk: string) => {
+    if (current) current.body += chunk;
+    else intro += chunk;
+  };
+  while ((match = marker.exec(source))) {
+    append(source.slice(last, match.index));
+    current = { title: match[1], body: '' };
+    sections.push(current);
+    last = marker.lastIndex;
+  }
+  append(source.slice(last));
+  return { intro: intro.trim(), sections: sections.map((section) => ({ ...section, body: section.body.trim() })) };
+}
+
+const URL_PATTERN = /(https?:\/\/[^\s，。；、）)]+)/g;
+
+function NoticeText({ text }: { text: string }) {
+  const parts = text.split(URL_PATTERN);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 1 ? (
+          <a key={`${part}-${index}`} href={part} target="_blank" rel="noreferrer" className="activity-notice-doc__link">
+            {part}
+          </a>
+        ) : (
+          <span key={`${part}-${index}`}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+export function NoticeDocument({ text }: { text: string }) {
+  const value = String(text ?? '').trim();
+  if (!value) return <span className="t-muted">未填写</span>;
+  const { intro, sections } = splitNotice(value);
+  if (!sections.length) {
+    return (
+      <p className="activity-notice-doc__plain">
+        <NoticeText text={value} />
+      </p>
+    );
+  }
+  return (
+    <div className="activity-notice-doc">
+      {intro ? (
+        <p className="activity-notice-doc__plain">
+          <NoticeText text={intro} />
+        </p>
+      ) : null}
+      {sections.map((section) => (
+        <section key={section.title} className="activity-notice-doc__section">
+          <h4>{section.title}</h4>
+          <p>
+            <NoticeText text={section.body} />
+          </p>
+        </section>
+      ))}
+    </div>
+  );
+}

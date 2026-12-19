@@ -1431,8 +1431,42 @@
 .activity-approval-workspace .activity-v2-more {
   margin-left: auto;
 }
+/* 原生 parity 视图仍用该类承载通知正文换行。 */
 .activity-approval-notice {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 通知正文自动排版：【小节】→ 标题＋正文块，链接可点。 */
+.activity-notice-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.activity-notice-doc__plain {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.activity-notice-doc__section h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.activity-notice-doc__section p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.activity-notice-doc__link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
 .activity-approval-content .activity-draft-table {
@@ -2992,7 +3026,7 @@
 .activity-v2-card {
   --activity-card-bg: color-mix(in srgb, var(--category-label-bg, var(--workspace-soft)) 72%, var(--surface));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   width: 100%;
   gap: var(--s2);
@@ -3045,7 +3079,7 @@
 .activity-v2-card__facts {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--s1);
   min-width: 0;
 }
@@ -3059,8 +3093,12 @@
   line-height: var(--lh-snug);
 }
 .activity-v2-card__date {
-  justify-self: end;
+  margin-left: auto;
   white-space: nowrap;
+}
+.activity-v2-card__count {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 .activity-v2 :is(.activity-v2-group, .activity-v2-card)[data-category='一加助残专项'] {
   --category-label-bg: #d9f1ef;

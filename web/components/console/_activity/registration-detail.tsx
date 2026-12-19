@@ -33,7 +33,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { DefinitionList } from './activity-bits';
+import { DefinitionList, NoticeDocument } from './activity-bits';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
@@ -614,7 +614,7 @@ export function RegistrationDetail({
           ['时段', textOf(target?.['报名时段'])],
           ['地点', textOf(target?.['地点'])],
           ['工作内容', textOf(target?.['工作内容'])],
-          ['通知', textOf(target?.['通知草稿'])],
+          ['通知', <NoticeDocument key="notice" text={textOf(target?.['通知草稿'])} />],
         ],
       });
     } catch (caught) {
@@ -851,6 +851,7 @@ export function RegistrationDetail({
             活动信息修改
           </Button>
         ) : null}
+        <span className="activity-draft-toolbar__divider" aria-hidden />
         <Button variant="primary" disabled={blocked || !manager()} onClick={() => void cutoff()}>
           报名截止
         </Button>

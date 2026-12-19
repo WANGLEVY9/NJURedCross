@@ -624,6 +624,7 @@ export function FinalHoursDetail({
             活动信息修改
           </Button>
         ) : null}
+        <span className="activity-draft-toolbar__divider" aria-hidden />
         {ended ? (
           <Button
             variant="primary"

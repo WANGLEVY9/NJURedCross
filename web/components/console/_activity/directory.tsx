@@ -191,17 +191,14 @@ function DirectoryCard({ entry, onSelect }: { entry: CardEntry; onSelect: (id: s
         onClick={() => onSelect(row.id)}
       >
         <CardHead name={row.name} />
-        <CardFacts
-          row={row}
-          detail={
-            weeks ? (
-              <span className="activity-v2-card__count">{weeks} 周排班</span>
-            ) : sessions > 1 ? (
-              <small className="activity-v2-card__count">{sessions} 个场次</small>
-            ) : null
-          }
-        />
-        {!weeks && row.date ? <span className="activity-v2-card__date">{row.date}</span> : null}
+        <CardFacts row={row} detail={<span className="activity-v2-card__date">{row.date || '日期待定'}</span>} />
+        {weeks ? (
+          <span className="activity-v2-card__count">{weeks} 周排班</span>
+        ) : sessions > 1 ? (
+          <small className="activity-v2-card__count">{sessions} 个场次</small>
+        ) : (
+          <span className="activity-v2-card__count">1 个场次</span>
+        )}
       </button>
     </li>
   );

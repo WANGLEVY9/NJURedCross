@@ -827,23 +827,23 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
   return (
     <div className="activity-draft-workspace" ref={rootRef}>
       <div className="activity-draft-toolbar">
-        <Button variant="secondary" disabled={toolbarDisabled} onClick={() => openPreview(false)}>
+        <Button variant="ghost" disabled={toolbarDisabled} onClick={() => openPreview(false)}>
           活动信息查看
         </Button>
-        <Button variant="secondary" disabled={!canEdit || toolbarDisabled} onClick={() => nameRef.current?.focus()}>
+        <Button variant="ghost" disabled={!canEdit || toolbarDisabled} onClick={() => nameRef.current?.focus()}>
           活动信息修改
         </Button>
         <span className="activity-draft-toolbar__divider" aria-hidden />
         {externalActions ? null : (
           <>
-            <Button variant={saveVariant} disabled={!canEdit || toolbarDisabled} onClick={save}>
-              {saveLabel}
-            </Button>
             {showSubmissionActions ? (
               <Button variant="primary" disabled={!canEdit || toolbarDisabled} onClick={() => openPreview(true)}>
                 预览并提交
               </Button>
             ) : null}
+            <Button variant={saveVariant} disabled={!canEdit || toolbarDisabled} onClick={save}>
+              {saveLabel}
+            </Button>
           </>
         )}
         <span className="t-caption" role="status">

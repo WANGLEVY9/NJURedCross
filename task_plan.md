@@ -2965,3 +2965,14 @@ Owner 评估后决定：① 首页「我要投稿/宣传广场/活动广场」�
   报名成功/失败语义徽标、待判定恢复琥珀、状态列纵排、操作贴右、行 hover。
 - 验收：verify 3875/0 失败、check:web 绿；e9b6f433 部署回执健康全 true；生产截图确认待办清单 4 人可直接审批、
   双筛选面板与表格行观感；补岗位标签 nowrap 修复（三行换行缺陷）。
+
+## 8g. 通知自动排版＋目录卡片对齐＋跨阶段工具条统一（2026-12-19，Owner 三截图反馈）
+
+- 通知：`activity-bits.tsx` 新增 `splitNotice/NoticeDocument`——按【小节】拆标题＋正文块、保留换行、URL 变可点链接；
+  接入 registration-detail 活动信息 Modal、information-detail 纸面预览与只读信息表。只改展示不改存储正文。
+- 目录卡片：统一三行节奏（标题／徽标+地区+日期右对齐／场次或周排班），缺日期显示「日期待定」，
+  单场次也显示「1 个场次」（span，保留 >1 用 small 的测试契约）；facts 单行 nowrap 保证徽标/地区/日期垂直居中。
+- 工具条约定：信息类 ghost（查看/修改）→ 分隔线 → 阶段主操作 primary → 阶段次操作 → 刷新 → 状态 chip → 更多操作贴右。
+  registration/running/final-hours/draft-form 四处按此重排；draft 信息按钮 secondary→ghost；
+  献血车平行看板的信息入口保留在更多操作菜单（既有语义）。
+- 验收：check:web 绿；verify 待跑；部署后生产核对通知 Modal、目录卡片、三阶段工具条。

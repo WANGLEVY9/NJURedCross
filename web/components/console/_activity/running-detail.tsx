@@ -802,11 +802,12 @@ export function RunningDetail({
             活动信息修改
           </Button>
         ) : null}
-        <Button disabled={busy || !review.canRecord} title={supplementTitle} onClick={() => void openSupplement()}>
-          手动添加人员
-        </Button>
+        <span className="activity-draft-toolbar__divider" aria-hidden />
         <Button variant="primary" disabled={busy || !review.canRecord} onClick={() => openEditor(null)}>
           上传及预览时长表
+        </Button>
+        <Button disabled={busy || !review.canRecord} title={supplementTitle} onClick={() => void openSupplement()}>
+          手动添加人员
         </Button>
         {approvalAccessOf(event).canReopenRegistration === true ? (
           <Button
