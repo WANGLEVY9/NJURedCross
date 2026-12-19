@@ -848,7 +848,7 @@ interface DraftEdit {
 }
 
 const TABLE_COLUMNS = ['姓名', '场次 / 岗位', '学号', '签到依据', '服务时长', '培训时长', '交通时长', '志愿者工作内容', '状态', '操作'];
-const COLUMN_WIDTHS = ['w-[3%]', 'w-[6%]', 'w-[15%]', 'w-[8%]', 'w-[13%]', 'w-[5%]', 'w-[5%]', 'w-[5%]', 'w-[16%]', 'w-[8%]', 'w-[16%]'];
+const COLUMN_WIDTHS = ['w-[3%]', 'w-[8%]', 'w-[14%]', 'w-[8%]', 'w-[13%]', 'w-[5%]', 'w-[5%]', 'w-[5%]', 'w-[15%]', 'w-[7%]', 'w-[16%]'];
 const HOUR_KEYS = [
   { key: 'serviceHours', label: '服务时长' },
   { key: 'trainingHours', label: '培训时长' },

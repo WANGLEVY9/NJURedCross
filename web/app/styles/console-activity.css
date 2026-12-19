@@ -4928,6 +4928,9 @@
 }
 .field-attendance .service-table--fit td[data-label='状态'] [data-slot='badge'] { white-space: nowrap; }
 .field-attendance .service-table--fit td[data-label='操作'] > .service-attendance-actions { align-items: center; }
+.field-attendance .service-name-cell,
+.field-attendance .service-name-cell strong { white-space: nowrap; }
+.field-attendance .service-table--fit td[data-label='状态'] > .stack-2 { white-space: nowrap; }
 .field-attendance .service-name-cell {
   white-space: normal;
   overflow-wrap: normal;
