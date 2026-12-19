@@ -3019,3 +3019,5 @@ isDisplayRequest 漏了 management-tools/final-hours/workspace-removal（其权�
 优化：① 三个 GET 纳入展示读清单；② management-tools 允许缓存权限证据（写请求仍直读）；
 ③ server 启动+每 25s 后台预热 w.overview() 与 readAuthorityEvents（写后按表失效，失败仅告警）。
 旧测试 activity-management-tools 钉「每次直读」缺陷，按新口径反转为允许缓存。
+补充（第二轮实测后）：management-tools 2.4→0.91s、final-hours 1.77→0.46s、removal 1.29→0.38s；
+catalog/drafts/capabilities 仍受账号与名单快照 5s 窗口反复冷读影响，accountRefreshTtlMs 默认 5s→15s（与权限证据窗口对齐）。

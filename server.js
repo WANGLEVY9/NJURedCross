@@ -811,7 +811,7 @@ const organizationEvents=accountLoad.source.startsWith('seatable:');
  */
 function accountRefreshTtlMs(){
  const raw=Number(process.env.PLATFORM_ACCOUNT_REFRESH_MS);
- return Number.isSafeInteger(raw)&&raw>=0?raw:5_000;
+ return Number.isSafeInteger(raw)&&raw>=0?raw:15_000;
 }
 const accountRefreshCache=new Map();
 const accountRefreshPending=new Map();
