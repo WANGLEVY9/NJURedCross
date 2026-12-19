@@ -2654,6 +2654,13 @@
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+.activity-pending-tasks__shortcuts {
+  padding: 8px 12px 10px;
+  border-top: 1px dashed var(--border);
+}
+.legacy-roster__decisions [data-slot='button']:disabled {
+  opacity: 0.55;
+}
 /* 岗位与状态共用一个筛选面板、同一 Segmented 组件，仅色系区分。 */
 .activity-registration-filterbar {
   display: flex;

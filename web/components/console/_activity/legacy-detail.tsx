@@ -1426,6 +1426,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
     String(current['负责人账号ID'] || '') === String(actor) ||
     coOwners.map(String).includes(String(actor));
   const pending: string[] = [];
+  const pendingShortcuts: { task: 'registration' | 'checkins' | 'hours'; count: number }[] = [];
   if (pendingOwner && stage !== 'ended') {
     const leave = registrations.filter(
       (r) => pendingAccess(r) && r['请假状态'] === '待审批' && ['待筛选', '已确认'].includes(r['报名状态'] ?? ''),
@@ -1442,6 +1443,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
             ['报名中', '进行中', '已结束'].includes(textOf(e['状态'])),
         ),
     ).length;
+    if (signup) pendingShortcuts.push({ task: 'registration', count: signup });
     if (signup) pending.push(`报名待审批 ${signup} 人`);
     if (leave) pending.push(`请假待审批 ${leave} 人`);
     // 与每日汇总同一口径：有照片、没有签到行才算待核验（原生 :425-427 注释）。
@@ -1453,7 +1455,10 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
         r['签到照片ID'] &&
         !r['签到行ID'],
     ).length;
-    if (evidence) pending.push(`签到待核验 ${evidence} 人`);
+    if (evidence) {
+      pending.push(`签到待核验 ${evidence} 人`);
+      pendingShortcuts.push({ task: 'checkins', count: evidence });
+    }
   }
   if (stage !== 'ended' && canReviewHours(current, actor, superAdmin)) {
     const hours = ledger.filter(
@@ -1531,6 +1536,20 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
                     ))}
                   </tbody>
                 </table>
+              </div>
+            ) : null}
+            {parallel && pendingShortcuts.length ? (
+              <div className="row-2 row-wrap activity-pending-tasks__shortcuts">
+                {pendingShortcuts.map(({ task, count }) => (
+                  <Button
+                    key={task}
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void selectParallelTask(task, serviceRef.current?.isSaving() === true, serviceRef.current?.hasUnsaved() === true)}
+                  >
+                    {`${TASK_LABELS.find(([key]) => key === task)?.[1] ?? task}（${count}）→`}
+                  </Button>
+                ))}
               </div>
             ) : null}
           </section>

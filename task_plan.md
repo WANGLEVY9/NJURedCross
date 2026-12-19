@@ -2978,3 +2978,11 @@ Owner 评估后决定：① 首页「我要投稿/宣传广场/活动广场」�
 - 验收：check:web 绿；verify 待跑；部署后生产核对通知 Modal、目录卡片、三阶段工具条。
 - 补充：进行中/已结束视图原缺「活动信息查看」入口；新增共享 `useInformationPreview`（information-detail），
   两视图补 ghost 信息入口，四阶段信息入口与预览弹窗统一。check:web 与 verify 复跑全绿后随增量提交部署。
+
+## 8h. 献血车视图降密度（2026-12-19，Owner：功能太多太杂、第一眼找不到该做什么）
+
+- 待办成为主行动区：pending 卡新增直达快捷入口（报名处理（n）→／签到与初审（n）→，复用 selectParallelTask）。
+- 名单工具条由四行压到两行语义行：筛选行（查找/日期/状态）+ 批量行（计数与全选 ghost 链接｜显示栏目/下载｜
+  决策组：批量批准并通知 primary、批量批准/驳回请假、批量请假审批（自 tools 移入）、批量拒绝报名并通知、
+  再次通知 ghost）；禁用次级按钮降透明度，空选仍禁用不隐藏（legacy-roster-filters 契约）。
+- 验收：check:web 绿；verify 待跑；部署后生产截图复核。

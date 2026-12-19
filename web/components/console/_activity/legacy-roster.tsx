@@ -622,6 +622,7 @@ export function LegacyRosterPanel({
           </span>
           <Button
             size="sm"
+            variant="ghost"
             disabled={busy || !visibleRows.some(canApprove)}
             onClick={() => onStateChange({ ...view, selectionMode: 'approval', selected: new Set(visibleRows.filter(canApprove).map((row) => row._id)) })}
           >
@@ -629,6 +630,7 @@ export function LegacyRosterPanel({
           </Button>
           <Button
             size="sm"
+            variant="ghost"
             disabled={busy || !onBatchLeave || !visibleRows.some(pendingLeave)}
             onClick={() => onStateChange({ ...view, selectionMode: 'leave', selected: new Set(visibleRows.filter(pendingLeave).map((row) => row._id)) })}
           >
@@ -656,7 +658,6 @@ export function LegacyRosterPanel({
               </div>
             </details>
             {capabilities.exportRegistration ? <RegistrationDownloadButton event={event} canDownload={() => !busy} selectWeeks={selectWeeks} /> : null}
-            {capabilities.batchLeave && capabilities.rangeSelection ? <BatchLeaveButton getRows={() => (busy ? [] : visibleRows)} refresh={onRefresh} /> : null}
           </div>
 
           <div className="legacy-roster__decisions">
@@ -669,10 +670,12 @@ export function LegacyRosterPanel({
             <Button size="sm" disabled={busy || !onBatchLeave || view.selectionMode !== 'leave' || !selected.size} onClick={() => onBatchLeave?.(false)}>
               批量驳回请假
             </Button>
+            {capabilities.batchLeave && capabilities.rangeSelection ? <BatchLeaveButton getRows={() => (busy ? [] : visibleRows)} refresh={onRefresh} /> : null}
             {capabilities.batchAdmission && onProcess ? <Button size="sm" onClick={openBatchReject}>批量拒绝报名并通知</Button> : null}
             {onRenotify ? (
               <Button
                 size="sm"
+                variant="ghost"
                 disabled={busy}
                 onClick={() => {
                   if (busy) return;
