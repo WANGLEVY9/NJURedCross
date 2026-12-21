@@ -16,19 +16,35 @@
    They stay in the markup as scope anchors for the descendant rules. */
 
 /* ---- page frame (native portal.css:441-449) ------------------------------
-   920px centred column, s8 gaps, 40px top / 80px bottom. Inline gutters come
-   from .shell-container, the web convention shared with the header, not from a
-   second padding layer. */
+   920px centred column, s8 gaps, 40px top / 80px bottom. Portal auth routes
+   mount directly inside `.portal__outlet` (without `.shell-container`), so
+   `.auth-page` owns its own inline gutters; `/console/login` already sits
+   inside `.console-gate > .shell-container` and resets padding-inline to avoid
+   double gutters. */
 .auth-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--s8);
   width: 100%;
-  max-width: 920px;
+  max-width: calc(920px + 2 * var(--content-gutter));
   min-width: 0;
   margin-inline: auto;
-  padding-block: var(--s10) var(--s20);
+  padding: var(--s10) var(--content-gutter) var(--s20);
+}
+.shell-container > .auth-page {
+  max-width: 920px;
+  padding-inline: 0;
+}
+@media (max-width: 768px) {
+  .auth-page {
+    max-width: calc(920px + 2 * var(--content-gutter-compact));
+    padding: var(--s6) var(--content-gutter-compact) var(--s16);
+  }
+  .shell-container > .auth-page {
+    max-width: 920px;
+    padding-inline: 0;
+  }
 }
 .auth-head {
   min-width: 0;
@@ -183,25 +199,37 @@
 /* ---- mobile (native portal.css:594-607, inside the <=600px block) -------- */
 @media (max-width: 600px) {
   .auth-page {
-    gap: var(--s6);
-    padding-block: var(--s6) var(--s12);
+    gap: var(--s5);
+    padding: var(--s5) var(--content-gutter-compact) var(--s16);
+  }
+  .shell-container > .auth-page {
+    padding-inline: 0;
+  }
+  .auth-head {
+    gap: var(--s2);
   }
   .auth-head__title {
-    font-size: 26px;
+    font-size: 24px;
     line-height: 1.3;
     text-wrap: pretty;
   }
   .auth-prose {
-    font-size: 14px;
-    line-height: 1.8;
+    font-size: 13.5px;
+    line-height: 1.72;
   }
   .auth-page [data-slot='panel'] {
     min-width: 0;
+    border-radius: var(--r-xl);
+    box-shadow: var(--e2);
   }
   /* Native `.formpage .panel__body { padding: var(--s5) var(--s4) }`. The
      frozen Panel body is the only direct div child of its section. */
   .auth-page [data-slot='panel'] > div {
-    padding: var(--s5) var(--s4);
+    padding: 18px 16px;
+  }
+  .auth-dl__row {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: var(--s3);
   }
   .auth-page .t-caption {
     overflow-wrap: anywhere;
@@ -217,7 +245,7 @@
     text-align: center;
   }
   .auth-page [data-slot='panel'] [data-slot='button'].h-11 {
-    min-height: 52px;
+    min-height: 48px;
   }
   /* The reminder dialog is portalled outside .auth-page, so it needs its own
      copy of the same 44px touch floor. */
@@ -249,7 +277,7 @@
   }
   .auth-feedback {
     right: var(--s4);
-    bottom: var(--s4);
+    bottom: calc(var(--mobile-dock-h, 66px) + var(--s3));
     width: calc(100vw - 2 * var(--s4));
   }
 }

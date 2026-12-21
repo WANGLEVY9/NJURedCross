@@ -21,7 +21,7 @@
  * 只有刷新成功且全部目标行已达成目标状态才算成功，否则继续阻断。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { CheckCheck } from 'lucide-react';
+import { CheckCheck, SlidersHorizontal } from 'lucide-react';
 import { registrationCapabilities } from '@njuredcross/shared/registration-capabilities';
 import { registrationCapacity } from '@njuredcross/shared/activity-registration';
 import { canReviewActivityLeave } from '@njuredcross/shared/activity-responsibility';
@@ -166,6 +166,7 @@ export function RegistrationDetail({
   const [statusValue, setStatusValue] = useState('');
   const [campus, setCampus] = useState('');
   const [department, setDepartment] = useState('');
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [batchMode, setBatchMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [hiddenColumns, setHiddenColumns] = useState<string[]>(['部门']);
@@ -782,9 +783,12 @@ export function RegistrationDetail({
           const parent = parentOf(events, item);
           const canReview =
             manager() && canReviewActivityLeave(parent ?? current(), getSessionState().user ?? {}) && !blocked;
+          const canReviewThisLeave = item['请假状态'] === '待审批' && canReview;
+          const canDecideThisRow = !batchMode && eligible(item);
+          if (!canReviewThisLeave && !canDecideThisRow) return null;
           return (
             <div className="row-2 row-wrap activity-registration-row-actions">
-              {item['请假状态'] === '待审批' && canReview ? (
+              {canReviewThisLeave ? (
                 <>
                   <Button size="sm" onClick={() => { setLeaveReason(''); setLeaveTarget({ row: item, approved: true }); }}>
                     审核通过
@@ -794,7 +798,7 @@ export function RegistrationDetail({
                   </Button>
                 </>
               ) : null}
-              {!batchMode && eligible(item) ? (
+              {canDecideThisRow ? (
                 <>
                   <Button size="sm" variant="primary" disabled={blocked} onClick={() => void submit([item], 'confirm')}>
                     报名成功
@@ -916,31 +920,58 @@ export function RegistrationDetail({
           <div className="activity-registration-filterbar" role="group" aria-label="名单筛选">
             {jobs.length > 1 || jobs.some((item) => leaveCounts.get(item['活动ID'] ?? '')) ? (
               <div className="activity-registration-filterbar__group">
-                <span className="activity-registration-filterbar__label t-caption">岗位</span>
-                <div className="activity-registration-filterbar__scroll">
-                  <Segmented
-                    role="tablist"
-                    ariaLabel="活动岗位"
-                    className="activity-registration-segment activity-registration-segment--position"
-                    items={jobs.map((item, index) => {
+                <span className="activity-registration-filterbar__label t-caption">
+                  {narrow && jobs.length > 3 ? `岗位（共 ${jobs.length} 个）` : '岗位'}
+                </span>
+                {narrow && jobs.length > 3 ? (
+                  <Field
+                    label="活动岗位"
+                    labelHidden
+                    name="regPosition"
+                    disabled={busy}
+                    value={activePosition}
+                    options={jobs.map((item, index) => {
                       const id = item['活动ID'] ?? '';
-                      const count = leaveCounts.get(id) ?? 0;
                       const label = positionLabel(item, index);
+                      const count = rowsForPosition(id).length;
+                      const leaves = leaveCounts.get(id) ?? 0;
                       return {
                         value: id,
-                        label,
-                        badge: count ? String(count) : undefined,
-                        ariaLabel: count ? `${label}，${count} 条请假待审批` : label,
+                        label: `${label}（${count}人${leaves ? ` · 待审请假${leaves}` : ''}）`,
                       };
                     })}
-                    value={activePosition}
-                    onChange={(value) => {
+                    onInput={(change) => {
                       if (busy) return;
-                      setActivePosition(value);
+                      setActivePosition(change.target.value);
                       setSelected([]);
                     }}
                   />
-                </div>
+                ) : (
+                  <div className="activity-registration-filterbar__scroll">
+                    <Segmented
+                      role="tablist"
+                      ariaLabel="活动岗位"
+                      className="activity-registration-segment activity-registration-segment--position"
+                      items={jobs.map((item, index) => {
+                        const id = item['活动ID'] ?? '';
+                        const count = leaveCounts.get(id) ?? 0;
+                        const label = positionLabel(item, index);
+                        return {
+                          value: id,
+                          label,
+                          badge: count ? String(count) : undefined,
+                          ariaLabel: count ? `${label}，${count} 条请假待审批` : label,
+                        };
+                      })}
+                      value={activePosition}
+                      onChange={(value) => {
+                        if (busy) return;
+                        setActivePosition(value);
+                        setSelected([]);
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             ) : null}
             <div className="activity-registration-filterbar__group">
@@ -994,39 +1025,97 @@ export function RegistrationDetail({
             mobileCards
             filters={
               <div className="activity-registration-filters row-2 row-wrap">
-                <Field
-                  label="校区"
-                  labelHidden
-                  name="regCampus"
-                  options={[{ value: '', label: '全部校区' }, ...campusOptions.map((value) => ({ value: String(value), label: String(value) }))]}
-                  value={campus}
-                  onInput={(change) => {
-                    setCampus(change.target.value);
-                    setSelected([]);
-                  }}
-                />
-                <Field
-                  label="部门"
-                  labelHidden
-                  name="regDepartment"
-                  options={[{ value: '', label: '全部部门' }, ...departmentOptions.map((value) => ({ value, label: value }))]}
-                  value={department}
-                  onInput={(change) => {
-                    setDepartment(change.target.value);
-                    setSelected([]);
-                  }}
-                />
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setCampus('');
-                    setDepartment('');
-                    setStatusValue('');
-                    setSelected([]);
-                  }}
-                >
-                  重置
-                </Button>
+                {narrow ? (
+                  <>
+                    <div className="activity-registration-filters__mobile-bar">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={SlidersHorizontal}
+                        aria-expanded={filtersExpanded}
+                        onClick={() => setFiltersExpanded((previous) => !previous)}
+                      >
+                        {`校区/部门${campus || department ? ` (${(campus ? 1 : 0) + (department ? 1 : 0)})` : ''}`}
+                      </Button>
+                      {campus || department || statusValue ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setCampus('');
+                            setDepartment('');
+                            setStatusValue('');
+                            setSelected([]);
+                          }}
+                        >
+                          重置筛选
+                        </Button>
+                      ) : null}
+                    </div>
+                    {filtersExpanded ? (
+                      <div className="activity-registration-filters__mobile-drawer">
+                        <Field
+                          label="校区"
+                          labelHidden
+                          name="regCampus"
+                          options={[{ value: '', label: '全部校区' }, ...campusOptions.map((value) => ({ value: String(value), label: String(value) }))]}
+                          value={campus}
+                          onInput={(change) => {
+                            setCampus(change.target.value);
+                            setSelected([]);
+                          }}
+                        />
+                        <Field
+                          label="部门"
+                          labelHidden
+                          name="regDepartment"
+                          options={[{ value: '', label: '全部部门' }, ...departmentOptions.map((value) => ({ value, label: value }))]}
+                          value={department}
+                          onInput={(change) => {
+                            setDepartment(change.target.value);
+                            setSelected([]);
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <Field
+                      label="校区"
+                      labelHidden
+                      name="regCampus"
+                      options={[{ value: '', label: '全部校区' }, ...campusOptions.map((value) => ({ value: String(value), label: String(value) }))]}
+                      value={campus}
+                      onInput={(change) => {
+                        setCampus(change.target.value);
+                        setSelected([]);
+                      }}
+                    />
+                    <Field
+                      label="部门"
+                      labelHidden
+                      name="regDepartment"
+                      options={[{ value: '', label: '全部部门' }, ...departmentOptions.map((value) => ({ value, label: value }))]}
+                      value={department}
+                      onInput={(change) => {
+                        setDepartment(change.target.value);
+                        setSelected([]);
+                      }}
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setCampus('');
+                        setDepartment('');
+                        setStatusValue('');
+                        setSelected([]);
+                      }}
+                    >
+                      重置
+                    </Button>
+                  </>
+                )}
                 <span className="t-caption text-muted" role="status">
                   {summary}
                 </span>

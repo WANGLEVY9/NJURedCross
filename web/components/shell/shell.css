@@ -265,7 +265,14 @@
 @keyframes shell-view-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 640px) {
-  .brand-lockup { --brand-lockup-emblem: 40px; --brand-lockup-cn: 21px; --brand-lockup-en: 9px; gap: 9px; }
+  .phead__inner { height: 58px; gap: 4px; padding-inline: 12px; }
+  .phead__brand { flex: 1 1 auto; }
+  .phead .spacer { flex: 0 1 auto; }
+  .phead .brand-lockup__text { max-width: none; }
+  .brand-lockup { --brand-lockup-emblem: 30px; --brand-lockup-cn: 16px; --brand-lockup-en: 9px; gap: 6px; }
+  .phead [data-account='true'] { min-height: 36px; padding-inline: 7px; font-size: 13px; gap: 4px; }
+  .phead .theme-trigger { min-width: 36px; width: 36px; height: 36px; padding-inline: 0; }
+  .pmenu-btn { width: 36px; height: 36px; }
 }
 
 /* ---- Profile reminder ------------------------------------------------ */

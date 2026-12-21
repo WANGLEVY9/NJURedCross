@@ -862,44 +862,68 @@ export function RunningDetail({
           {blockedReason ? <Notice tone="warning">{blockedReason}</Notice> : null}
 
           {jobs.length > 1 || [...leaveSummary.values()].some((value) => value.pending) ? (
-            <div className="activity-registration-positions" role="tablist" aria-label="活动岗位">
-              {jobs.map((job, index) => {
-                const id = job['活动ID'] ?? '';
-                const pending = leaveSummary.get(id)?.pending ?? 0;
-                const label = textOf(job['岗位']) || textOf(job['活动名称']) || `岗位 ${index + 1}`;
-                const isActive = active === id;
-                return (
-                  <button
-                    key={id || index}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={pending ? `${label}，${pending} 条请假待审批` : label}
-                    tabIndex={isActive ? 0 : -1}
-                    className={`activity-registration-position${pending ? ' has-pending-leave' : ''}`}
-                    onClick={() => setActive(id)}
-                    onKeyDown={(keyboard) => {
-                      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(keyboard.key)) return;
-                      keyboard.preventDefault();
-                      const next =
-                        keyboard.key === 'Home'
-                          ? 0
-                          : keyboard.key === 'End'
-                            ? jobs.length - 1
-                            : (index + (keyboard.key === 'ArrowRight' ? 1 : -1) + jobs.length) % jobs.length;
-                      setActive(jobs[next]['活动ID'] ?? '');
-                    }}
-                  >
-                    {label}
-                    {pending ? (
-                      <Badge tone="warning" count className="activity-registration-position-alert">
-                        {`请假待审批 ${pending}`}
-                      </Badge>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
+            narrow && jobs.length > 3 ? (
+              <div className="activity-registration-filterbar">
+                <div className="activity-registration-filterbar__group">
+                  <span className="activity-registration-filterbar__label t-caption">{`岗位（共 ${jobs.length} 个）`}</span>
+                  <Field
+                    label="活动岗位"
+                    labelHidden
+                    name="runningPosition"
+                    value={active}
+                    options={jobs.map((job, index) => {
+                      const id = job['活动ID'] ?? '';
+                      const pending = leaveSummary.get(id)?.pending ?? 0;
+                      const label = textOf(job['岗位']) || textOf(job['活动名称']) || `岗位 ${index + 1}`;
+                      return {
+                        value: id,
+                        label: pending ? `${label}（请假待审批 ${pending}）` : label,
+                      };
+                    })}
+                    onInput={(change) => setActive(change.target.value)}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="activity-registration-positions" role="tablist" aria-label="活动岗位">
+                {jobs.map((job, index) => {
+                  const id = job['活动ID'] ?? '';
+                  const pending = leaveSummary.get(id)?.pending ?? 0;
+                  const label = textOf(job['岗位']) || textOf(job['活动名称']) || `岗位 ${index + 1}`;
+                  const isActive = active === id;
+                  return (
+                    <button
+                      key={id || index}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={pending ? `${label}，${pending} 条请假待审批` : label}
+                      tabIndex={isActive ? 0 : -1}
+                      className={`activity-registration-position${pending ? ' has-pending-leave' : ''}`}
+                      onClick={() => setActive(id)}
+                      onKeyDown={(keyboard) => {
+                        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(keyboard.key)) return;
+                        keyboard.preventDefault();
+                        const next =
+                          keyboard.key === 'Home'
+                            ? 0
+                            : keyboard.key === 'End'
+                              ? jobs.length - 1
+                              : (index + (keyboard.key === 'ArrowRight' ? 1 : -1) + jobs.length) % jobs.length;
+                        setActive(jobs[next]['活动ID'] ?? '');
+                      }}
+                    >
+                      {label}
+                      {pending ? (
+                        <Badge tone="warning" count className="activity-registration-position-alert">
+                          {`请假待审批 ${pending}`}
+                        </Badge>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )
           ) : null}
 
           {leaveRows.length ? (
