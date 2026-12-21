@@ -1,0 +1,101 @@
+name: Deploy main to production
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: njuredcross-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    name: Deploy main to production
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      deployed: ${{ steps.current.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+      - name: Skip superseded commits
+        id: current
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$latest" = "$GITHUB_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer main commit will be deployed."
+          fi
+      - name: Deepen deployment history for the release receipt
+        if: steps.current.outputs.deploy == 'true'
+        run: git fetch --deepen=50 origin main || true
+      - name: Detect the Next sibling app for packaging
+        id: webapp
+        if: steps.current.outputs.deploy == 'true'
+        run: |
+          if [ -f web/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.current.outputs.deploy == 'true' && steps.webapp.outputs.present == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Prepare secure deployment and inspect current runtime
+        if: steps.current.outputs.deploy == 'true'
+        id: baseline
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_SSH_KEY" && test -n "$DEPLOY_HOST" && test -n "$DEPLOY_KNOWN_HOSTS"
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/njuredcross-deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          printf 'NJRC-MANIFEST-V1\n' | timeout 90 ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "root@$DEPLOY_HOST" > /tmp/njuredcross-baseline.json
+          python3 -c 'import json;print(json.load(open("/tmp/njuredcross-baseline.json")).get("commit",""))' > /tmp/njuredcross-baseline-commit.txt
+          echo "commit=$(cat /tmp/njuredcross-baseline-commit.txt)" >> "$GITHUB_OUTPUT"
+      - name: Package verified runtime source
+        if: steps.current.outputs.deploy == 'true'
+        run: python3 scripts/package-release.py /tmp/njuredcross-release.tar.gz /tmp/njuredcross-baseline.json
+      - name: Deploy and verify production
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_SSH_KEY"
+          test -n "$DEPLOY_HOST"
+          test -n "$DEPLOY_KNOWN_HOSTS"
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/njuredcross-deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "root@$DEPLOY_HOST" < /tmp/njuredcross-release.tar.gz | tee /tmp/deployment-result.json
+      - name: Report deployment verification layers
+        if: always() && steps.current.outputs.deploy == 'true'
+        run: |
+          node scripts/ci-quality-report.mjs receipt \
+            /tmp/deployment-result.json \
+            "$(cat /tmp/njuredcross-baseline-commit.txt 2>/dev/null || true)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          name: production-deployment-receipt
+          path: /tmp/deployment-result.json
+          retention-days: 30
