@@ -2725,13 +2725,18 @@
   font-size: 11px;
   font-weight: 700;
 }
-/* 报名名单表格：固定列宽＋双行岗位时间＋状态徽标纵排＋操作贴右。 */
-.activity-registration-table--review table {
-  table-layout: fixed;
-  min-width: 960px;
-}
-.activity-registration-table--review:not(.activity-final-hours-table) td:last-child {
-  min-width: 0;
+/* 报名名单表格：桌面固定列宽＋双行岗位时间＋状态徽标纵排＋操作贴右；≤720px 走房屋卡片投影。 */
+@media (min-width: 721px) {
+  .activity-registration-table--review table {
+    table-layout: fixed;
+    min-width: 960px;
+  }
+  .activity-registration-table--review:not(.activity-final-hours-table) td:last-child {
+    min-width: 0;
+  }
+  .activity-registration-table--review .activity-registration-row-actions {
+    justify-content: flex-end;
+  }
 }
 .activity-registration-table--review td {
   overflow-wrap: anywhere;
@@ -2750,8 +2755,20 @@
 .activity-registration-table--review tbody tr:hover td {
   background: var(--surface-muted);
 }
-.activity-registration-table--review .activity-registration-row-actions {
-  justify-content: flex-end;
+@media (max-width: 720px) {
+  .activity-registration-table--review table {
+    min-width: 0;
+  }
+  .activity-registration-table--review .activity-registration-decision {
+    align-items: flex-end;
+    text-align: right;
+  }
+  .activity-registration-table--review .activity-registration-session {
+    text-align: right;
+  }
+  .activity-registration-table--review .activity-registration-row-actions {
+    justify-content: flex-end;
+  }
 }
 .activity-registration-session {
   display: flex;

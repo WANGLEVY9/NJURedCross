@@ -1001,6 +1001,7 @@ export function RegistrationDetail({
             countLabel={(count) => `${count} 人`}
             empty={<Notice tone="neutral">暂无符合条件的报名</Notice>}
             className="activity-registration-table activity-registration-table--review"
+            mobileCards
             filters={
               <div className="activity-registration-filters row-2 row-wrap">
                 <Field
