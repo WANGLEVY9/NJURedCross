@@ -617,7 +617,7 @@ export function FinalHoursDetail({
     <div className="activity-registration-workspace activity-final-hours-workspace stack-4">
       <div className="activity-draft-toolbar row-2 row-wrap">
         <Button
-          variant="ghost"
+          variant="secondary"
           onClick={() => {
             if (!event) return;
             if (onPreviewInformation) onPreviewInformation(event);
@@ -627,7 +627,7 @@ export function FinalHoursDetail({
           活动信息查看
         </Button>
         {onEditInformation ? (
-          <Button variant="ghost" onClick={() => event && onEditInformation(event, () => void reload())}>
+          <Button variant="secondary" onClick={() => event && onEditInformation(event, () => void reload())}>
             活动信息修改
           </Button>
         ) : null}
@@ -848,6 +848,7 @@ export function FinalHoursDetail({
               columns={columns}
               getKey={(item) => item.id}
               searchable={false}
+              mobileCards
               countLabel={(count) => `${count} 人`}
               empty={<Notice tone="neutral">暂无符合条件的时长</Notice>}
             />
@@ -883,7 +884,7 @@ export function FinalHoursDetail({
           {!canEdit ? (
             <Notice tone="info">当前为预览模式，待对应地区和分管类别的终审人或超管完成终审归档后，即可下载最终时长表。</Notice>
           ) : null}
-          <DataTable rows={validRows} columns={previewColumns} getKey={(item) => item.id} searchable={false} countLabel={(count) => `${count} 人`} />
+          <DataTable rows={validRows} columns={previewColumns} getKey={(item) => item.id} searchable={false} mobileCards countLabel={(count) => `${count} 人`} />
           {rejectedRows.length ? (
             <details>
               <summary>{`未通过记录 ${rejectedRows.length} 人`}</summary>

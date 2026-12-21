@@ -104,7 +104,15 @@
 @container (max-width: 1100px) {
   .rb-summary .rb-summary__scroll-hint { display: block; }
 }
-.rb-summary .rb-summary__order table { min-width: 1100px; }
+@media (min-width: 721px) {
+  .rb-summary .rb-summary__order table { min-width: 1100px; }
+  .rb-summary .rb-summary__settlement-cell { min-width: 130px; }
+  .rb-summary .rb-summary__reason-cell { min-width: 170px; }
+  .rb-summary .rb-summary__checks-cell { min-width: 150px; }
+}
+@media (max-width: 720px) {
+  .rb-summary .rb-summary__scroll-hint { display: none; }
+}
 .rb-summary .rb-summary__choose {
   width: 18px;
   height: 18px;
@@ -112,9 +120,6 @@
   vertical-align: middle;
   cursor: pointer;
 }
-.rb-summary .rb-summary__settlement-cell { min-width: 130px; }
-.rb-summary .rb-summary__reason-cell { min-width: 170px; }
-.rb-summary .rb-summary__checks-cell { min-width: 150px; }
 .rb-summary .rb-summary__checks {
   display: grid;
   gap: var(--s1);

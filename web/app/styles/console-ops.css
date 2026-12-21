@@ -1043,30 +1043,32 @@
   max-height: 320px;
 }
 
-/* Seven auto-sized columns squeeze the timestamp and wrap the result badge.
-   The grid keeps a floor and scrolls horizontally inside .table-wrap instead. */
-.ops-audit [data-slot='table'] {
-  min-width: 1040px;
-}
+/* Seven auto-sized columns squeeze the timestamp and wrap the result badge on desktop.
+   On <=720px DataTable switches to mobile cards so the table floor is desktop-only. */
+@media (min-width: 721px) {
+  .ops-audit [data-slot='table'] {
+    min-width: 1040px;
+  }
 
-.ops-audit td[data-label='时间'] {
-  width: 176px;
-  min-width: 176px;
-  white-space: nowrap;
-}
+  .ops-audit td[data-label='时间'] {
+    width: 176px;
+    min-width: 176px;
+    white-space: nowrap;
+  }
 
-.ops-audit td[data-label='结果'] {
-  width: 112px;
-  min-width: 112px;
-  white-space: nowrap;
-}
+  .ops-audit td[data-label='结果'] {
+    width: 112px;
+    min-width: 112px;
+    white-space: nowrap;
+  }
 
-.ops-audit td[data-label='动作'] {
-  min-width: 190px;
-}
+  .ops-audit td[data-label='动作'] {
+    min-width: 190px;
+  }
 
-.ops-audit td[data-label='对象'] {
-  min-width: 170px;
+  .ops-audit td[data-label='对象'] {
+    min-width: 170px;
+  }
 }
 
 /* ==========================================================================
@@ -1159,6 +1161,17 @@
 
   .ops-action:nth-last-child(2) {
     border-bottom: 1px solid var(--border);
+  }
+
+  .ops-overview [data-slot='metric-row'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ops-overview [data-slot='metric'] {
+    padding: 12px 14px;
+  }
+  .ops-overview [data-slot='metric'] > p {
+    white-space: normal;
   }
 
   .ops-actions--single .ops-action {

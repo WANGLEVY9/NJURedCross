@@ -114,7 +114,7 @@ export function DataTable<Row>({
   countLabel = (count: number) => `${count} 条记录`,
   initialSort = null,
   pageSize = 0,
-  mobileCards = false,
+  mobileCards = true,
   initialQuery = '',
   onStateChange,
   onSelectionChange,
@@ -261,7 +261,7 @@ export function DataTable<Row>({
     <div className={cn('flex flex-col gap-3', className)} data-slot="data-table" data-mobile-cards={mobileCards ? 'true' : undefined}>
       <div className="flex flex-wrap items-center gap-2" data-slot="table-toolbar">
         {searchable ? (
-          <div className="relative flex min-w-48 flex-1 items-center sm:max-w-72">
+          <div className="relative flex min-w-48 flex-1 items-center sm:max-w-72" data-slot="table-search">
             <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-faint" />
             <input
               type="search"
@@ -290,8 +290,8 @@ export function DataTable<Row>({
           </div>
         ) : null}
         {filters}
-        <span className="flex-1" />
-        <span role="status" aria-live="polite" aria-atomic="true" className="t-caption t-muted tabular-nums">
+        <span className="flex-1" data-slot="table-toolbar-spacer" />
+        <span role="status" aria-live="polite" aria-atomic="true" className="t-caption t-muted tabular-nums" data-slot="table-count">
           {countLabel(visible.length)}
         </span>
         {actions}
@@ -299,7 +299,7 @@ export function DataTable<Row>({
 
       {hasRows ? (
         <>
-          <p className="t-caption t-faint sheet:hidden">左右滑动查看全部列{onRowClick ? '；点击记录查看详情' : ''}。</p>
+          <p className="t-caption t-faint" data-slot="table-scroll-hint">左右滑动查看全部列{onRowClick ? '；点击记录查看详情' : ''}。</p>
           <div
             tabIndex={0}
             role="region"

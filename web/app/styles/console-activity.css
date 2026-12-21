@@ -6866,9 +6866,10 @@ button.blood-week-calendar__row.is-archived.is-selected {
 }
 
 @media (min-width: 961px) {
-  /* The back affordance belongs to the collapsed mobile view only; desktop
-     keeps the directory beside the detail pane (native desktop DOM parity). */
-  .activity-v2-heading > .activity-v2-back {
+  /* The back affordance and mobile stage badge belong to the collapsed mobile view only;
+     desktop keeps the directory beside the detail pane (native desktop DOM parity). */
+  .activity-v2-heading > .activity-v2-back,
+  .activity-v2-heading__mobile-bar {
     display: none;
   }
   /* Compact console controls: 36px fields instead of the 40px portal default. */
@@ -7043,5 +7044,539 @@ button.blood-week-calendar__row.is-archived.is-selected {
   .activity-v2 .activity-v2-card__count,
   .ac-stat__chip {
     border: 1px solid CanvasText;
+  }
+}
+
+/* ==========================================================================
+   Mobile Console & Activity Management Redesign Layer (<=960px / <=720px)
+   Fixes:
+    1) Desktop min-width:720px colliding with fixed-column review table (which
+       crushed 岗位与时间 into 1-char vertical strips on narrow viewports);
+    2) Double/triple nested card chrome wasting horizontal space on phones;
+    3) Sticky right action cell overlapping scrolled table content on mobile;
+    4) Cramped mobile toolbars, filter bars, pending-approval tables, draft
+       position cards, and information preview metrics.
+   Desktop (>=961px) stays strictly untouched except restoring the 980px floor
+   on the fixed-layout registration review table.
+   ========================================================================== */
+
+@media (min-width: 721px) {
+  .activity-v2 .activity-registration-table--review table {
+    min-width: 980px;
+    table-layout: fixed;
+  }
+}
+
+@media (max-width: 960px) {
+  /* Full-bleed mobile workspace: drop redundant outer frame padding & borders. */
+  .console .activity-v2.wspad {
+    padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+  .console .activity-v2[data-mobile-view='detail'].wspad {
+    padding: 0 0 calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .activity-v2[data-mobile-view='detail'] .activity-v2-workspace,
+  .activity-v2[data-mobile-view='detail'] .activity-v2-workspace.is-directory-collapsed {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .activity-v2[data-mobile-view='detail'] .activity-v2-detail {
+    background: transparent;
+  }
+  .activity-v2[data-mobile-view='detail'] .activity-detail {
+    padding: 0;
+    gap: 12px;
+  }
+
+  /* Mobile directory (list view): clean search, balanced 2-col filters, crisp cards. */
+  .activity-v2[data-mobile-view='list'] > header {
+    padding-inline: 2px;
+  }
+  .activity-v2[data-mobile-view='list'] > header > div {
+    gap: 10px;
+  }
+  .activity-v2[data-mobile-view='list'] .activity-v2-workspace {
+    border-radius: var(--r-xl);
+    box-shadow: var(--e1);
+  }
+  .activity-v2 .activity-v2-directory {
+    padding: 12px 12px 6px;
+    gap: 10px;
+  }
+  .activity-v2-directory-section {
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+  .activity-v2-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .activity-v2-filters .select-menu__trigger {
+    min-height: 40px;
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .activity-v2-stage-scroll {
+    scrollbar-width: none;
+  }
+  .activity-v2-stage-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .activity-v2-stage-scroll [data-slot='segmented'] button {
+    min-height: 36px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .activity-v2-list {
+    gap: 14px;
+    padding: 2px 0 14px;
+  }
+  .activity-v2-group__head {
+    padding: 2px 2px 6px;
+  }
+  .activity-v2 .activity-v2-card {
+    padding: 13px 14px;
+    gap: 8px;
+    border-radius: var(--r-lg);
+    border-left: 3px solid var(--category-label-ink, var(--accent));
+    box-shadow: var(--e1);
+    text-align: left;
+  }
+  .activity-v2 .activity-v2-card__head {
+    text-align: left;
+  }
+  .activity-v2 .activity-v2-card__head strong {
+    font-size: 15px;
+    line-height: 1.45;
+    text-align: left;
+  }
+  .activity-v2 .activity-v2-card__facts {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .activity-v2 .activity-blood-directory__shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .activity-v2 .activity-blood-directory__shortcut {
+    justify-content: center;
+    min-height: 36px;
+  }
+
+  /* Mobile detail header: sticky frosted bar with back pill + stage badge + title + stepper. */
+  .activity-v2 .activity-v2-heading {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-sticky);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 14px 12px;
+    border-bottom: 1px solid var(--workspace-line);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(12px);
+  }
+  .activity-v2-heading__mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .activity-v2-heading__mobile-bar > .activity-v2-back {
+    display: inline-flex;
+    min-height: 34px;
+    height: 34px;
+    padding: 0 10px 0 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-full);
+    background: var(--surface-muted);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: var(--fw-medium);
+  }
+  .activity-v2-heading__stage {
+    flex: none;
+    font-size: 12px;
+  }
+  .activity-v2 .activity-v2-heading h2 {
+    order: 0;
+    margin: 0;
+    max-width: 100%;
+    font-size: 18px;
+    font-weight: var(--fw-semibold);
+    line-height: 1.35;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .activity-v2-heading ol {
+    order: 0;
+    display: flex;
+    gap: 4px;
+    width: 100%;
+    padding: 3px;
+    border-radius: var(--r-full);
+    background: var(--surface-muted);
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+  }
+  .activity-v2-heading ol::-webkit-scrollbar {
+    display: none;
+  }
+  .activity-v2-heading li {
+    flex: 0 0 auto;
+    min-width: max-content;
+    padding: 4px 10px;
+    font-size: 12px;
+    scroll-snap-align: center;
+  }
+
+  /* Mobile detail action toolbar: clean surface strip with comfortable touch controls. */
+  .activity-v2 .activity-draft-toolbar {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--workspace-line);
+    background: var(--surface);
+  }
+  .activity-v2 .activity-draft-workspace > .activity-draft-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .activity-v2 .activity-draft-toolbar [data-slot='button'] {
+    min-height: 36px;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .activity-v2 .activity-draft-toolbar__divider {
+    display: none;
+  }
+  .activity-v2 .activity-draft-toolbar > .activity-v2-more {
+    margin-left: auto;
+  }
+  .activity-v2 .activity-draft-toolbar > [role='status'],
+  .activity-v2 .activity-draft-toolbar > .t-caption {
+    flex: 1 1 100%;
+    margin-left: 0;
+    order: 10;
+    white-space: normal;
+  }
+
+  /* Mobile content area breathing room. */
+  .activity-v2 :is(.activity-draft-workspace__form, .activity-registration-content, .activity-approval-content) {
+    padding: 0 12px 16px;
+    gap: 12px;
+  }
+  .activity-v2 .activity-legacy-workspace > .activity-legacy-content {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  /* Mobile filter bar card in registration/running workspaces. */
+  .activity-v2 .activity-registration-filterbar {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    gap: 10px;
+  }
+  .activity-v2 .activity-registration-filterbar__group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .activity-v2 .activity-registration-filterbar__scroll {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .activity-v2 .activity-registration-filterbar__scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .activity-v2 .activity-registration-positions {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .activity-v2 .activity-registration-positions::-webkit-scrollbar {
+    display: none;
+  }
+  .activity-v2 .activity-registration-position {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+
+  /* Pending approval region on mobile: crisp amber-tinted header + readable cards. */
+  .activity-v2 .activity-pending-tasks--list {
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--warning-soft) 45%, var(--surface));
+    gap: 10px;
+  }
+  .activity-v2 .activity-pending-tasks__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .activity-v2 .activity-pending-tasks__head > * {
+    margin-left: 0;
+  }
+
+  /* Calendar mobile toolbar & scroll comfort. */
+  .activity-calendar-toolbar {
+    padding: 12px;
+    gap: 10px;
+    border-radius: var(--r-lg);
+  }
+  .activity-calendar-board {
+    border-radius: var(--r-lg);
+  }
+  .activity-calendar-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 720px) {
+  /* CRITICAL: Never let desktop fixed/min-width table rules or sticky right columns
+     bleed into mobile card mode! */
+  .activity-v2 .activity-registration-table,
+  .activity-v2 .activity-registration-table.activity-final-hours-table,
+  .activity-v2 .activity-registration-table:not(.activity-final-hours-table) {
+    min-height: 0;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .activity-v2 [data-mobile-cards='true'] table,
+  .activity-v2 .activity-registration-table[data-mobile-cards='true'] table,
+  .activity-v2 .activity-registration-table--review[data-mobile-cards='true'] table,
+  .activity-v2 .activity-final-hours-table [data-mobile-cards='true'] table,
+  .activity-v2 .activity-running-review-table[data-mobile-cards='true'] table,
+  .activity-v2 .activity-pending-tasks__scroll[data-mobile-cards='true'] table {
+    min-width: 0;
+    width: 100%;
+    table-layout: auto;
+  }
+  .activity-v2 [data-mobile-cards='true'] td,
+  .activity-v2 .activity-registration-table[data-mobile-cards='true'] td,
+  .activity-v2 .activity-registration-table:not(.activity-final-hours-table) [data-mobile-cards='true'] td,
+  .activity-v2 .activity-registration-table:not(.activity-final-hours-table) td:last-child {
+    position: static;
+    right: auto;
+    z-index: auto;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    background: transparent;
+    box-shadow: none;
+    height: auto;
+  }
+  .activity-v2 .activity-registration-table [data-mobile-cards='true'] tbody tr {
+    height: auto;
+  }
+  .activity-v2 .activity-registration-table [data-mobile-cards='true'] td:only-child {
+    display: block;
+    text-align: center;
+    padding: 20px 12px;
+  }
+  .activity-v2 .activity-registration-table [data-mobile-cards='true'] td:only-child::before {
+    display: none;
+  }
+
+  /* Registration & running card content alignment. */
+  .activity-v2 [data-mobile-cards='true'] .activity-registration-session {
+    align-items: flex-end;
+    text-align: right;
+  }
+  .activity-v2 [data-mobile-cards='true'] .activity-registration-decision {
+    align-items: flex-end;
+    text-align: right;
+  }
+  .activity-v2 [data-mobile-cards='true'] .activity-registration-leave-reason {
+    max-width: 100%;
+    text-align: right;
+  }
+  .activity-v2 [data-mobile-cards='true'] .activity-registration-row-actions,
+  .activity-v2 [data-mobile-cards='true'] .activity-pending-tasks__actions,
+  .activity-v2 [data-mobile-cards='true'] .activity-final-hours-review__actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 8px;
+  }
+  .activity-v2 [data-mobile-cards='true'] .activity-registration-row-actions [data-slot='button'],
+  .activity-v2 [data-mobile-cards='true'] .activity-pending-tasks__actions [data-slot='button'],
+  .activity-v2 [data-mobile-cards='true'] .activity-final-hours-review__actions [data-slot='button'] {
+    width: 100%;
+    min-height: 38px;
+    justify-content: center;
+  }
+  .activity-v2 [data-mobile-cards='true'] .activity-final-hours-review {
+    width: 100%;
+    display: grid;
+    gap: 8px;
+  }
+  .activity-v2 [data-mobile-cards='true'] .activity-final-hours-review__status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .activity-v2 [data-mobile-cards='true'] .activity-hours-person {
+    justify-content: flex-end;
+    width: 100%;
+  }
+  .activity-v2 [data-mobile-cards='true'] .activity-running-evidence-actions {
+    justify-content: flex-end;
+  }
+
+  /* Running review drawer editor inputs inside mobile cards. */
+  .activity-running-review-table[data-mobile-cards='true'] td {
+    align-items: center;
+  }
+  .activity-running-review-table[data-mobile-cards='true'] td:first-child {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+  }
+  .activity-running-review-table[data-mobile-cards='true'] td input:not([type='checkbox']),
+  .activity-running-review-table[data-mobile-cards='true'] td [data-slot='field'] {
+    width: min(100%, 210px);
+    min-height: 38px;
+  }
+
+  /* Filters & batch bar inside registration/running DataTable on mobile. */
+  .activity-v2 .activity-registration-filters {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .activity-v2 .activity-registration-filters > [data-slot='field'] {
+    max-width: none;
+    min-width: 0;
+  }
+  .activity-v2 .activity-registration-filters > [data-slot='button'] {
+    grid-column: 1 / -1;
+    min-height: 36px;
+  }
+  .activity-v2 .activity-registration-filters > [role='status'] {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: var(--r-md);
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .activity-v2 .activity-registration-content .activity-registration-batch {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px;
+    border-radius: var(--r-lg);
+  }
+  .activity-v2 .activity-registration-content .activity-registration-batch [data-slot='button'] {
+    min-height: 36px;
+    flex: 1 1 auto;
+  }
+  .activity-v2 .roster-column-picker {
+    display: none;
+  }
+
+  /* Legacy roster mobile polish. */
+  .activity-roster-selection {
+    align-items: stretch;
+    gap: 10px;
+  }
+  .activity-roster-selection > [data-slot='field'] {
+    width: 100%;
+    text-align: left;
+  }
+  .legacy-roster__batch {
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+  .legacy-roster__tools,
+  .legacy-roster__decisions {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .legacy-roster__decisions [data-slot='button'] {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 38px;
+  }
+  .legacy-roster__facts .dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  /* Activity information preview (Modal / Approval detail) on mobile. */
+  .activity-preview__paper {
+    padding: 14px;
+    border-radius: var(--r-lg);
+  }
+  .overlay-modal .activity-preview__paper,
+  .overlay-drawer .activity-preview__paper {
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+  }
+  .activity-preview__title {
+    font-size: 19px;
+    line-height: 1.4;
+    margin: 10px 0 6px;
+  }
+  .activity-preview__schedule {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 8px 10px;
+    padding: 12px 0;
+  }
+  .activity-preview__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .activity-preview__metrics div {
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface-muted);
+  }
+  .activity-preview__metrics strong {
+    font-size: 18px;
+  }
+
+  /* Draft form & hours fields on mobile. */
+  .hours-fields__hours {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .activity-change-comparison {
+    display: block;
+    overflow-x: auto;
   }
 }

@@ -30,7 +30,7 @@ import { Notice } from '@/components/ui/notice';
 import { AsyncRegion } from '@/components/ui/async-region';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { openModal } from '@/components/ui/overlay';
-import { activityConfig, readActivityInformation } from './draft-api';
+import { activityConfig, readActivityInformation, readWorkspaceContent } from './draft-api';
 import { DefinitionList, NoticeDocument } from './activity-bits';
 import { useFlash } from '@/components/console/flash';
 import type { ActivityRow, CatalogEvent } from './workspace-model';
@@ -305,27 +305,31 @@ function ReadOnlyInformation({ events }: { events: CatalogEvent[] }) {
   return (
     <>
       <p className="t-secondary t-muted">{String(activityConfig(parent || {}).description || '')}</p>
-      <div className="activity-registration-table">
-        <table className="table">
-          <thead>
-            <tr>
-              {INFORMATION_COLUMNS.map((text) => (
-                <th key={text} scope="col">
-                  {text}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((cells, index) => (
-              <tr key={`${cells[0]}-${cells[1]}-${index}`}>
-                {cells.map((text, cellIndex) => (
-                  <td key={INFORMATION_COLUMNS[cellIndex]}>{text}</td>
+      <div className="activity-registration-table" data-mobile-cards="true">
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                {INFORMATION_COLUMNS.map((text) => (
+                  <th key={text} scope="col">
+                    {text}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((cells, index) => (
+                <tr key={`${cells[0]}-${cells[1]}-${index}`}>
+                  {cells.map((text, cellIndex) => (
+                    <td key={INFORMATION_COLUMNS[cellIndex]} data-label={INFORMATION_COLUMNS[cellIndex]} data-summary={cellIndex === 0 ? 'true' : undefined}>
+                      {text}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
       <h3 className="t-h3">报名通知</h3>
       <NoticeDocument text={String(parent?.['通知草稿'] || '')} />
@@ -372,11 +376,36 @@ export function previewContent(content: unknown): WorkspaceDraft | null {
   }
 }
 
-/** 各阶段共用的只读信息预览入口：读 information 投影 → 合规 Modal，通知自动排版。 */
+/** 各阶段共用的只读信息预览入口：有工作区配置时优先读完整 workspace-content 渲染结构化预览，其余回退 information 投影。 */
 export function useInformationPreview(eventId: string, fallback: CatalogEvent | null | undefined) {
   const { notify } = useFlash();
   return useCallback(async () => {
     try {
+      const hasWorkspace = Boolean(activityConfig(fallback).workspaceSubmission);
+      if (hasWorkspace) {
+        try {
+          const workspace = await readWorkspaceContent(eventId);
+          if (workspace?.content) {
+            openModal({
+              title: '活动信息',
+              width: 1100,
+              footer: null,
+              body: (
+                <ActivityInformationPreview
+                  content={workspace.content}
+                  responsibleName={workspace.responsibleName}
+                  projectOwnerName={workspace.projectOwnerName}
+                  collaboratorNames={workspace.collaboratorNames}
+                  reviewerNames={workspace.reviewerNames}
+                />
+              ),
+            });
+            return;
+          }
+        } catch {
+          // 权限或历史投影无 workspace-content 时平滑降级到只读 information 视图。
+        }
+      }
       const payload = await readActivityInformation(eventId);
       const target = (payload.events ?? []).find((item) => item._id === eventId) ?? fallback;
       const shown = (value: unknown) => String(value ?? '') || '未填写';

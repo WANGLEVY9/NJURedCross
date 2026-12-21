@@ -1287,6 +1287,7 @@ export const ActivityHoursEmbed = forwardRef<HoursHandle, HoursEmbedProps>(funct
                 columns={previewColumns}
                 getKey={(row) => `${row.姓名}:${row.学号}`}
                 searchable={false}
+                mobileCards
                 countLabel={(count) => `${count} 人`}
               />
             </>

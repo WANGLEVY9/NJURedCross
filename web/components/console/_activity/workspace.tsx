@@ -221,9 +221,16 @@ function PaneHeading({
       >
         {collapsed ? '›' : '‹'}
       </Button>
-      <Button variant="ghost" icon={ChevronLeft} className="activity-v2-back" onClick={onBack}>
-        返回活动列表
-      </Button>
+      <div className="activity-v2-heading__mobile-bar">
+        <Button variant="ghost" icon={ChevronLeft} className="activity-v2-back" onClick={onBack}>
+          返回活动列表
+        </Button>
+        {row.stage ? (
+          <span className="activity-v2-badge activity-v2-heading__stage" data-stage={row.stage}>
+            {row.statusLabel || row.stage}
+          </span>
+        ) : null}
+      </div>
       <h2 className="t-h3 text-ink">
         <ActivityRegionTitle name={row.name} record={row} />
       </h2>

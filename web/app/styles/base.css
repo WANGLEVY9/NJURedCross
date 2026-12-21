@@ -338,6 +338,41 @@
       animation-name: sheet-in;
     }
     .overlay-drawer[data-closing='true'] { animation-name: sheet-out; }
+    .overlay-drawer::before,
+    .overlay-sheet::before {
+      content: '';
+      display: block;
+      width: 36px;
+      height: 4px;
+      margin: 8px auto 0;
+      border-radius: var(--r-full);
+      background: var(--border-strong);
+      flex: none;
+    }
+    .overlay-drawer > header,
+    .overlay-sheet > header,
+    .overlay-modal > header {
+      padding: 12px 16px;
+    }
+    .overlay-drawer > div,
+    .overlay-sheet > div,
+    .overlay-modal > div {
+      padding: 14px 16px;
+    }
+    .overlay-drawer > footer,
+    .overlay-sheet > footer {
+      flex-wrap: wrap;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .overlay-modal {
+      width: calc(100vw - 24px);
+      max-height: 88dvh;
+      border-radius: var(--r-xl);
+    }
+    .overlay-modal > footer {
+      flex-wrap: wrap;
+      padding: 12px 16px;
+    }
   }
 
   /* ---- Skeletons: structure first, data second ------------------------- */

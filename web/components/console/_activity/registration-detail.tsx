@@ -33,16 +33,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { DefinitionList, NoticeDocument } from './activity-bits';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Drawer, Modal, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRows } from '@/components/ui/skeleton';
-import { getSessionState, type ErrorLike } from '@/lib/api';
+import { getSessionState } from '@/lib/api';
 import { tableStateOptions } from '@/lib/table-state';
 import type { ActivityDetailProps, CatalogEvent } from './workspace-model';
+import { useInformationPreview } from './information-detail';
 import {
   approvalAccessOf,
   batchRegistrations,
@@ -52,7 +52,6 @@ import {
   downloadRegistrationExport,
   previewNotifyResults,
   readActivityDetail,
-  readActivityInformation,
   readMailStatusForEvents,
   rosterConfig,
   rosterTokenOf,
@@ -68,6 +67,8 @@ import {
 export interface RegistrationDetailProps extends ActivityDetailProps {
   /** 原生 moreActions(row)：详情工具条上的次级动作，由切片 B 注入。 */
   actionsNode?: ReactNode;
+  /** 超管或已结束管理员编辑兜底（对齐原生 adminEditInformation）。 */
+  canAdminEdit?: boolean;
   /** 活动信息修改（切片 B 的 live-information / 管理员信息抽屉）。 */
   onEditInformation?: (event: CatalogEvent, onSaved: () => void) => void;
   /** 只读信息预览（合规 Modal，SPEC §5.4 第四行）。 */
@@ -144,6 +145,7 @@ export function RegistrationDetail({
   sequence,
   onDirectorySync,
   actionsNode,
+  canAdminEdit = false,
   onEditInformation,
   onPreviewInformation,
 }: RegistrationDetailProps): ReactElement {
@@ -154,6 +156,7 @@ export function RegistrationDetail({
   const narrow = useMediaQuery('(max-width: 720px)');
   const download = useRosterDownload();
   const Surface = narrow ? Sheet : Drawer;
+  const openInfoPreview = useInformationPreview(eventId, event);
 
   const load = useCallback(({ fresh }: { fresh: boolean }) => readActivityDetail(eventId, { fresh }), [eventId]);
   const { data, error, loading, loaded, refreshError, reload } = useAsyncRegion<ActivityDetailPayload>({ load });
@@ -198,11 +201,6 @@ export function RegistrationDetail({
   const [reasonPreview, setReasonPreview] = useState<{ name: string; text: string } | null>(null);
   const [mailPreview, setMailPreview] = useState<string | null>(null);
   const [cutoffBlocked, setCutoffBlocked] = useState(false);
-  const [information, setInformation] = useState<{ loading: boolean; error: ErrorLike | null; rows: [string, ReactNode][] }>({
-    loading: false,
-    error: null,
-    rows: [],
-  });
 
   const busyRef = useRef(false);
   const disposed = useRef(false);
@@ -601,26 +599,8 @@ export function RegistrationDetail({
       onPreviewInformation(current() as CatalogEvent);
       return;
     }
-    setInformation({ loading: true, error: null, rows: [] });
-    try {
-      const payload = await readActivityInformation(eventId);
-      const target = payload.events.find((item) => item._id === eventId) ?? current();
-      setInformation({
-        loading: false,
-        error: null,
-        rows: [
-          ['活动名称', textOf(target?.['活动名称'])],
-          ['日期', textOf(target?.['报名日期'])],
-          ['时段', textOf(target?.['报名时段'])],
-          ['地点', textOf(target?.['地点'])],
-          ['工作内容', textOf(target?.['工作内容'])],
-          ['通知', <NoticeDocument key="notice" text={textOf(target?.['通知草稿'])} />],
-        ],
-      });
-    } catch (caught) {
-      setInformation({ loading: false, error: caught as ErrorLike, rows: [] });
-    }
-  }, [current, eventId, onPreviewInformation]);
+    await openInfoPreview();
+  }, [current, onPreviewInformation, openInfoPreview]);
 
   const renotify = useCallback(async () => {
     if (blocked || !manager()) return;
@@ -718,6 +698,7 @@ export function RegistrationDetail({
       {
         key: '岗位与时间',
         label: '岗位与时间',
+        className: 'min-w-[180px]',
         render: (item) => {
           const { position, meta } = positionTimeOf(events, item);
           return (
@@ -818,7 +799,7 @@ export function RegistrationDetail({
                   <Button size="sm" variant="primary" disabled={blocked} onClick={() => void submit([item], 'confirm')}>
                     报名成功
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={blocked} onClick={() => void submit([item], 'reject')}>
+                  <Button size="sm" variant="secondary" disabled={blocked} onClick={() => void submit([item], 'reject')}>
                     报名失败
                   </Button>
                 </>
@@ -833,20 +814,27 @@ export function RegistrationDetail({
 
   const summary = `当前显示 ${visible.length} 人 · 报名 ${positionRows.length} 人 · 成功 ${confirmedCount} 人 · 待判定 ${pendingCount} 人${full ? ' · 报名中 · 报名已满' : ''}`;
   const selectedRows = registrations.filter((item) => selected.includes(item._id));
+  const currentEvent = current();
+  const currentAccess = approvalAccessOf(currentEvent);
   const canEditInformation =
-    (approvalAccessOf(current()).canEditInformation ?? approvalAccessOf(current()).canPublish) === true;
+    canAdminEdit ||
+    ((currentAccess.canEditInformation ?? currentAccess.canPublish) === true && Boolean(onEditInformation));
+  const editUnavailableReason = canEditInformation
+    ? ''
+    : String((currentAccess as { canEditReason?: string }).canEditReason || '当前账号或活动状态不允许修改活动信息');
 
   return (
     <div className="activity-registration-workspace stack-4">
       <div className="activity-draft-toolbar row-2 row-wrap">
-        <Button variant="ghost" onClick={() => void previewInformation()}>
+        <Button variant="secondary" onClick={() => void previewInformation()}>
           活动信息查看
         </Button>
         {onEditInformation ? (
           <Button
-            variant="ghost"
+            variant="secondary"
             disabled={blocked || !canEditInformation}
-            onClick={() => current() && onEditInformation(current() as CatalogEvent, () => void reload())}
+            title={editUnavailableReason || undefined}
+            onClick={() => currentEvent && onEditInformation(currentEvent as CatalogEvent, () => { void reload(); onDirectorySync(); })}
           >
             活动信息修改
           </Button>
@@ -873,44 +861,46 @@ export function RegistrationDetail({
                 <strong className="t-strong">{`待办事项：报名待审批 ${pendingTodo} 人`}</strong>
                 <span className="t-caption text-muted">跨岗位汇总，可直接批准或拒绝</span>
               </header>
-              <div className="activity-pending-tasks__scroll table-wrap">
-                <table className="table activity-pending-tasks__table">
-                  <thead>
-                    <tr>
-                      <th scope="col">姓名</th>
-                      <th scope="col">学号</th>
-                      <th scope="col">岗位与时间</th>
-                      <th scope="col" className="activity-pending-tasks__actions-col">操作</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pendingRows.map((item) => {
-                      const { position, meta } = positionTimeOf(events, item);
-                      return (
-                        <tr key={item._id}>
-                          <td className="t-strong">{item['姓名'] || '—'}</td>
-                          <td className="tabular-nums">{item['学号'] || '—'}</td>
-                          <td>
-                            <div className="activity-registration-session">
-                              <span className="activity-registration-session__position">{position}</span>
-                              {meta ? <span className="t-caption text-muted tabular-nums">{meta}</span> : null}
-                            </div>
-                          </td>
-                          <td className="activity-pending-tasks__actions-col">
-                            <div className="row-2 activity-pending-tasks__actions">
-                              <Button size="sm" variant="primary" disabled={blocked} onClick={() => void submit([item], 'confirm')}>
-                                报名成功
-                              </Button>
-                              <Button size="sm" variant="ghost" disabled={blocked} onClick={() => void submit([item], 'reject')}>
-                                报名失败
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="activity-pending-tasks__scroll" data-mobile-cards="true">
+                <div className="table-wrap">
+                  <table className="table activity-pending-tasks__table">
+                    <thead>
+                      <tr>
+                        <th scope="col">姓名</th>
+                        <th scope="col">学号</th>
+                        <th scope="col">岗位与时间</th>
+                        <th scope="col" className="activity-pending-tasks__actions-col">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pendingRows.map((item) => {
+                        const { position, meta } = positionTimeOf(events, item);
+                        return (
+                          <tr key={item._id}>
+                            <td data-label="姓名" data-summary="true" className="t-strong">{item['姓名'] || '—'}</td>
+                            <td data-label="学号" className="tabular-nums">{item['学号'] || '—'}</td>
+                            <td data-label="岗位与时间">
+                              <div className="activity-registration-session">
+                                <span className="activity-registration-session__position">{position}</span>
+                                {meta ? <span className="t-caption text-muted tabular-nums">{meta}</span> : null}
+                              </div>
+                            </td>
+                            <td data-label="操作" className="activity-pending-tasks__actions-col">
+                              <div className="row-2 activity-pending-tasks__actions">
+                                <Button size="sm" variant="primary" disabled={blocked} onClick={() => void submit([item], 'confirm')}>
+                                  报名成功
+                                </Button>
+                                <Button size="sm" variant="secondary" disabled={blocked} onClick={() => void submit([item], 'reject')}>
+                                  报名失败
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </section>
           ) : null}
@@ -1367,20 +1357,6 @@ export function RegistrationDetail({
       </Modal>
       <Modal open={cutoffBlocked} title="暂不能截止报名" onOpenChange={setCutoffBlocked}>
         <p className="t-secondary">请先完成所有有效报名的成功／失败判定，并处理待审批请假。</p>
-      </Modal>
-      <Modal
-        open={information.loading || information.error !== null || information.rows.length > 0}
-        title="活动信息"
-        width={1100}
-        onOpenChange={(open) => {
-          if (!open) setInformation({ loading: false, error: null, rows: [] });
-        }}
-      >
-        {information.loading ? <p className="t-secondary text-muted">正在加载活动信息…</p> : null}
-        {information.error ? (
-          <ErrorState title="活动信息加载失败" error={information.error} onRetry={() => void previewInformation()} />
-        ) : null}
-        {information.rows.length ? <DefinitionList items={information.rows} /> : null}
       </Modal>
     </div>
   );

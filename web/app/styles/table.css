@@ -18,49 +18,167 @@
     outline-offset: -3px;
   }
 
-  @media (max-width: 720px) {
-    [data-mobile-cards='true'] .table-wrap {
-      overflow-x: visible;
-      border: 0;
-      background: transparent;
+  /* Scroll hint is only useful when a narrow viewport actually needs horizontal panning. */
+  @media (min-width: 1024px) {
+    [data-slot='table-scroll-hint'] {
+      display: none;
     }
-    [data-mobile-cards='true'] table,
-    [data-mobile-cards='true'] tbody,
-    [data-mobile-cards='true'] tr,
-    [data-mobile-cards='true'] td {
+  }
+
+  @media (max-width: 960px) {
+    [data-slot='selection-bar'] {
+      bottom: calc(var(--mobile-dock-h, 66px) + 12px);
+    }
+  }
+
+  @media (max-width: 720px) {
+    /* Toolbar stacks cleanly with full-width search on top. */
+    [data-slot='table-toolbar'] {
+      gap: var(--s2);
+    }
+    [data-slot='table-search'] {
+      flex: 1 1 100%;
+      min-width: 0;
+      max-width: none;
+    }
+    [data-slot='table-search'] input {
+      height: 40px;
+      font-size: 16px;
+    }
+    [data-slot='table-toolbar-spacer'] {
+      display: none;
+    }
+    [data-slot='table-count'] {
+      margin-left: auto;
+    }
+
+    /* Card mode replaces horizontal scroll with scannable structured cards. */
+    [data-mobile-cards='true'] [data-slot='table-scroll-hint'] {
+      display: none;
+    }
+    [data-mobile-cards='true'] .table-wrap {
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+    [data-mobile-cards='true'] table {
       display: block;
+      width: 100%;
+      min-width: 0;
+      table-layout: auto;
+    }
+    [data-mobile-cards='true'] tbody {
+      display: grid;
+      gap: 10px;
       width: 100%;
     }
     [data-mobile-cards='true'] thead {
       display: none;
     }
     [data-mobile-cards='true'] tr {
-      margin-bottom: var(--s2);
-      padding: var(--s2) var(--s3);
+      display: block;
+      width: 100%;
+      margin: 0;
+      padding: 12px 14px;
       border: 1px solid var(--border);
       border-radius: var(--r-lg);
-      background: var(--surface-raised);
+      background: var(--surface);
       box-shadow: var(--e1);
+      transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+    }
+    [data-mobile-cards='true'] tr[data-selected='true'] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+    }
+    [data-mobile-cards='true'] tr[data-clickable='true']:active {
+      background: var(--surface-muted);
     }
     [data-mobile-cards='true'] td {
       display: flex;
-      align-items: baseline;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: var(--s3);
-      padding: var(--s1) 0;
+      gap: 12px;
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      padding: 7px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
       text-align: right;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      position: static;
+      background: transparent;
+      box-shadow: none;
+    }
+    [data-mobile-cards='true'] td:first-child {
+      padding-top: 0;
+    }
+    [data-mobile-cards='true'] td:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
     }
     [data-mobile-cards='true'] td::before {
       content: attr(data-label);
-      flex: none;
+      flex: 0 0 auto;
+      min-width: 56px;
+      max-width: 42%;
+      padding-top: 1px;
       font-family: var(--font-role-ui);
       font-size: var(--fs-caption);
+      font-weight: var(--fw-medium);
+      line-height: 1.5;
       color: var(--text-muted);
       text-align: left;
+      white-space: nowrap;
+    }
+    [data-mobile-cards='true'] td > * {
+      min-width: 0;
     }
     [data-mobile-cards='true'] td[data-summary='true'] {
       font-weight: var(--fw-semibold);
       color: var(--text-primary);
+    }
+    [data-mobile-cards='true'] td[data-label='序号'] {
+      font-size: var(--fs-caption);
+      color: var(--text-muted);
+      padding-bottom: 6px;
+    }
+    [data-mobile-cards='true'] td[data-label='选择'] {
+      align-items: center;
+    }
+    [data-mobile-cards='true'] td[data-label='姓名'] {
+      align-items: center;
+      font-size: 15px;
+      font-weight: var(--fw-semibold);
+      color: var(--text-primary);
+    }
+    /* Action / review footers span the full card width with comfortable touch targets. */
+    [data-mobile-cards='true'] td:is([data-label='操作'], [data-label='审核']) {
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+      padding-top: 10px;
+      border-bottom: 0;
+      text-align: left;
+    }
+    [data-mobile-cards='true'] td:has(+ td:is([data-label='操作'], [data-label='审核']):empty),
+    [data-mobile-cards='true'] td:has(+ td:is([data-label='操作'], [data-label='审核']):has(> div:empty)) {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+    [data-mobile-cards='true'] td:is([data-label='操作'], [data-label='审核']):not(:has([data-slot='row-action']))::before {
+      display: none;
+    }
+    [data-mobile-cards='true'] td:is([data-label='操作'], [data-label='审核']) [data-slot='button'] {
+      min-height: 36px;
+    }
+    [data-mobile-cards='true'] td:is([data-label='操作'], [data-label='审核']):empty,
+    [data-mobile-cards='true'] td:is([data-label='操作'], [data-label='审核']):has(> div:empty) {
+      display: none;
     }
   }
 }

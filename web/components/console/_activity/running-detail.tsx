@@ -81,6 +81,7 @@ import { useInformationPreview } from './information-detail';
 
 export interface RunningDetailProps extends ActivityDetailProps {
   actionsNode?: ReactNode;
+  canAdminEdit?: boolean;
   onEditInformation?: (event: CatalogEvent, onSaved: () => void) => void;
   onPreviewInformation?: (event: CatalogEvent) => void;
 }
@@ -125,6 +126,7 @@ export function RunningDetail({
   sequence,
   onDirectorySync,
   actionsNode,
+  canAdminEdit = false,
   onEditInformation,
   onPreviewInformation,
 }: RunningDetailProps): ReactElement {
@@ -772,7 +774,12 @@ export function RunningDetail({
     return pendingReviewFirst(base, (entry) => current.get(entry.id)?.decision || '');
   }, [editorBase, items, proof]);
 
-  const canEditInformation = approvalAccessOf(snapshot?.events.find((item) => item._id === eventId)).canEditInformation === true;
+  const currentEvent = snapshot?.events.find((item) => item._id === eventId) ?? event;
+  const currentAccess = approvalAccessOf(currentEvent);
+  const canEditInformation = canAdminEdit || (currentAccess.canEditInformation === true && Boolean(onEditInformation));
+  const editUnavailableReason = canEditInformation
+    ? ''
+    : String((currentAccess as { canEditReason?: string }).canEditReason || '当前账号或活动状态不允许修改活动信息');
   const supplementTitle =
     review.status === 'submitted'
       ? '时长已提交主席团审核；如需补录请先「重新打开初审」'
@@ -790,7 +797,7 @@ export function RunningDetail({
 
       <div className="activity-draft-toolbar row-2 row-wrap">
         <Button
-          variant="ghost"
+          variant="secondary"
           onClick={() => {
             if (!event) return;
             if (onPreviewInformation) onPreviewInformation(event);
@@ -801,10 +808,10 @@ export function RunningDetail({
         </Button>
         {onEditInformation ? (
           <Button
-            variant="ghost"
+            variant="secondary"
             disabled={busy || !canEditInformation}
-            title={canEditInformation ? '' : '当前账号或活动状态不允许修改活动信息'}
-            onClick={() => event && onEditInformation(event, () => void refreshAll())}
+            title={editUnavailableReason || undefined}
+            onClick={() => currentEvent && onEditInformation(currentEvent, () => void refreshAll())}
           >
             活动信息修改
           </Button>
@@ -923,6 +930,7 @@ export function RunningDetail({
                 ]}
                 getKey={(item) => item._id}
                 searchable={false}
+                mobileCards
                 className="activity-registration-table"
                 countLabel={(count) => `${count} 条请假`}
               />
@@ -961,6 +969,7 @@ export function RunningDetail({
             columns={columns}
             getKey={(item) => item.registration._id}
             searchable={false}
+            mobileCards
             initialQuery={tableState.initialQuery}
             initialSort={tableState.initialSort}
             onStateChange={tableState.onStateChange}
@@ -1078,115 +1087,117 @@ export function RunningDetail({
               </span>
             </div>
           ) : null}
-          <div className="activity-registration-table activity-running-review-table">
-            <table className="w-full">
-              <thead>
-                <tr>
-                  {['姓名', '学号', '岗位与时间', '服务时长', '培训时长', '交通时长', '初审结果', '原因', '签到链接（选填）', '已核对签到（选填）'].map(
-                    (label) => (
-                      <th key={label} scope="col" className="t-caption text-muted">
-                        {label}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {displayedEditorRows.map((entry) => {
-                  const item = items.find((candidate) => candidate.id === entry.id);
-                  if (!item) return null;
-                  const editable = !proof;
-                  return (
-                    <tr key={entry.id}>
-                      <td>
-                        <span>{entry.name}</span>
-                        {entry.participationCount > 1 ? (
-                          <small className="t-caption text-muted" title="请逐条核对班次和时长">
-                            {` · ${entry.participationCount} 条参与记录`}
-                          </small>
-                        ) : null}
-                      </td>
-                      <td>{entry.studentId}</td>
-                      <td>{[entry.position, entry.date, entry.slot].filter(Boolean).join(' · ')}</td>
-                      {HOUR_KEYS.map((key) => (
-                        <td key={key}>
+          <div className="activity-registration-table activity-running-review-table" data-mobile-cards="true">
+            <div className="table-wrap">
+              <table className="w-full">
+                <thead>
+                  <tr>
+                    {['姓名', '学号', '岗位与时间', '服务时长', '培训时长', '交通时长', '初审结果', '原因', '签到链接（选填）', '已核对签到（选填）'].map(
+                      (label) => (
+                        <th key={label} scope="col" className="t-caption text-muted">
+                          {label}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayedEditorRows.map((entry) => {
+                    const item = items.find((candidate) => candidate.id === entry.id);
+                    if (!item) return null;
+                    const editable = !proof;
+                    return (
+                      <tr key={entry.id}>
+                        <td data-label="姓名" data-summary="true">
+                          <span>{entry.name}</span>
+                          {entry.participationCount > 1 ? (
+                            <small className="t-caption text-muted" title="请逐条核对班次和时长">
+                              {` · ${entry.participationCount} 条参与记录`}
+                            </small>
+                          ) : null}
+                        </td>
+                        <td data-label="学号">{entry.studentId}</td>
+                        <td data-label="岗位与时间">{[entry.position, entry.date, entry.slot].filter(Boolean).join(' · ')}</td>
+                        {HOUR_KEYS.map((key) => (
+                          <td key={key} data-label={`${HOUR_LABEL[key]}时长`}>
+                            {editable ? (
+                              <input
+                                type="number"
+                                min={0}
+                                max={100000}
+                                step="any"
+                                aria-label={`${entry.name} ${HOUR_LABEL[key]}时长`}
+                                disabled={editorBusy || editorUncertain}
+                                value={String(item[key] ?? '')}
+                                className="w-24 rounded-control border border-line bg-surface-raised px-2 py-1 font-ui text-secondary text-ink"
+                                onChange={(change) => setItem(entry.id, { [key]: change.target.value, evidenceChecked: false })}
+                              />
+                            ) : (
+                              <span>{String(item[key] ?? '—')}</span>
+                            )}
+                          </td>
+                        ))}
+                        <td data-label="初审结果">
                           {editable ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={100000}
-                              step="any"
-                              aria-label={`${entry.name} ${HOUR_LABEL[key]}时长`}
+                            <Field
+                              label={`${entry.name} 初审结果`}
+                              labelHidden
+                              name={`decision-${entry.id}`}
+                              options={DECISION_OPTIONS}
                               disabled={editorBusy || editorUncertain}
-                              value={String(item[key] ?? '')}
-                              className="w-24 rounded-control border border-line bg-surface-raised px-2 py-1 font-ui text-secondary text-ink"
-                              onChange={(change) => setItem(entry.id, { [key]: change.target.value, evidenceChecked: false })}
+                              value={item.decision || ''}
+                              onInput={(change) => setItem(entry.id, { decision: change.target.value })}
                             />
                           ) : (
-                            <span>{String(item[key] ?? '—')}</span>
+                            <span>{item.decision === 'pass' ? '初审通过' : item.decision === 'fail' ? '初审不通过' : '待初审'}</span>
                           )}
                         </td>
-                      ))}
-                      <td>
-                        {editable ? (
-                          <Field
-                            label={`${entry.name} 初审结果`}
-                            labelHidden
-                            name={`decision-${entry.id}`}
-                            options={DECISION_OPTIONS}
-                            disabled={editorBusy || editorUncertain}
-                            value={item.decision || ''}
-                            onInput={(change) => setItem(entry.id, { decision: change.target.value })}
-                          />
-                        ) : (
-                          <span>{item.decision === 'pass' ? '初审通过' : item.decision === 'fail' ? '初审不通过' : '待初审'}</span>
-                        )}
-                      </td>
-                      <td>
-                        {editable ? (
-                          <input
-                            aria-label={`${entry.name} 初审原因`}
-                            maxLength={500}
-                            disabled={editorBusy || editorUncertain}
-                            value={String(item.reason ?? '')}
-                            className="w-full rounded-control border border-line bg-surface-raised px-2 py-1 font-ui text-secondary text-ink"
-                            onChange={(change) => setItem(entry.id, { reason: change.target.value })}
-                          />
-                        ) : (
-                          <span>{item.reason || '—'}</span>
-                        )}
-                      </td>
-                      <td>
-                        {editable ? (
-                          <input
-                            type="url"
-                            aria-label={`${entry.name} 签到链接（选填）`}
-                            disabled={editorBusy || editorUncertain}
-                            value={String(item.attendanceUrl ?? '')}
-                            className="w-full rounded-control border border-line bg-surface-raised px-2 py-1 font-ui text-secondary text-ink"
-                            onChange={(change) => setItem(entry.id, { attendanceUrl: change.target.value.trim() })}
-                          />
-                        ) : (
-                          <span>{item.attendanceUrl || '—'}</span>
-                        )}
-                      </td>
-                      <td>
-                        {editable ? (
-                          <Checkbox
-                            label={<span className="sr-only">{`${entry.name} 已核对签到依据`}</span>}
-                            checked={item.evidenceChecked === true}
-                            disabled={editorBusy || editorUncertain}
-                            onCheckedChange={(checked) => setItem(entry.id, { evidenceChecked: checked === true })}
-                          />
-                        ) : (
-                          <span>{item.evidenceChecked ? '已核对' : '—'}</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td data-label="原因">
+                          {editable ? (
+                            <input
+                              aria-label={`${entry.name} 初审原因`}
+                              maxLength={500}
+                              disabled={editorBusy || editorUncertain}
+                              value={String(item.reason ?? '')}
+                              className="w-full rounded-control border border-line bg-surface-raised px-2 py-1 font-ui text-secondary text-ink"
+                              onChange={(change) => setItem(entry.id, { reason: change.target.value })}
+                            />
+                          ) : (
+                            <span>{item.reason || '—'}</span>
+                          )}
+                        </td>
+                        <td data-label="签到链接">
+                          {editable ? (
+                            <input
+                              type="url"
+                              aria-label={`${entry.name} 签到链接（选填）`}
+                              disabled={editorBusy || editorUncertain}
+                              value={String(item.attendanceUrl ?? '')}
+                              className="w-full rounded-control border border-line bg-surface-raised px-2 py-1 font-ui text-secondary text-ink"
+                              onChange={(change) => setItem(entry.id, { attendanceUrl: change.target.value.trim() })}
+                            />
+                          ) : (
+                            <span>{item.attendanceUrl || '—'}</span>
+                          )}
+                        </td>
+                        <td data-label="已核对签到">
+                          {editable ? (
+                            <Checkbox
+                              label={<span className="sr-only">{`${entry.name} 已核对签到依据`}</span>}
+                              checked={item.evidenceChecked === true}
+                              disabled={editorBusy || editorUncertain}
+                              onCheckedChange={(checked) => setItem(entry.id, { evidenceChecked: checked === true })}
+                            />
+                          ) : (
+                            <span>{item.evidenceChecked ? '已核对' : '—'}</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </Surface>

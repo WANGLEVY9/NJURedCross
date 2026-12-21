@@ -181,10 +181,12 @@
 
 /* ---- Row preview --------------------------------------------------------- */
 
-/* Native floors the console grid at 640px (admin.css:725); eight SeaTable
-   columns need the same room, and `.table-wrap` owns the horizontal scroll. */
-.dc-rows [data-slot='table'] {
-  min-width: 640px;
+@media (min-width: 721px) {
+  /* Native floors the console grid at 640px (admin.css:725); eight SeaTable
+     columns need the same room, and `.table-wrap` owns the horizontal scroll. */
+  .dc-rows [data-slot='table'] {
+    min-width: 640px;
+  }
 }
 
 /* ---- Shell breakpoints: 1240px (inspector) and 960px (mobile) ------------- */

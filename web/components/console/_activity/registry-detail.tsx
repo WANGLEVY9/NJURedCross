@@ -595,81 +595,83 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
                       : '凭证核验通过仅生成待终审的时长记录，不会自动入账。'
                     : '凭证核验通过后生成待终审时长；旧的仅日期记录仍可通过历史签到与初审处理。'}
                 </Notice>
-                <div className="activity-registration-table registry-table">
-                  <table>
-                    <thead>
-                      <tr>
-                        {headers.map((text) => (
-                          <th key={text}>{text}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visible.map((item) => {
-                        const actions: ReactNode[] = [];
-                        if (item.registry?.state === 'pending') {
-                          actions.push(
-                            <Button key="verify" size="sm" variant="primary" disabled={busy} onClick={() => decideRow(item, 'verify')}>
-                              核验
-                            </Button>,
-                          );
-                          actions.push(
-                            <Button key="return" size="sm" disabled={busy} onClick={() => decideRow(item, 'return')}>
-                              退回
-                            </Button>,
-                          );
-                        }
-                        if (item.registry?.photoId) {
-                          actions.push(
-                            <Button key="certificate" size="sm" onClick={() => setCertificateRow(item)}>
-                              查看凭证
-                            </Button>,
-                          );
-                        }
-                        return (
-                          <tr key={item._id}>
-                            {batch ? (
-                              <td>
-                                <Checkbox
-                                  label={<span className="sr-only">{`选择 ${item.name}`}</span>}
-                                  checked={selected.has(item._id)}
-                                  disabled={item.registry?.state !== 'pending'}
-                                  onCheckedChange={(checked) => toggleRow(item._id, checked === true)}
-                                />
+                <div className="activity-registration-table registry-table" data-mobile-cards="true">
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          {headers.map((text) => (
+                            <th key={text}>{text}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visible.map((item) => {
+                          const actions: ReactNode[] = [];
+                          if (item.registry?.state === 'pending') {
+                            actions.push(
+                              <Button key="verify" size="sm" variant="primary" disabled={busy} onClick={() => decideRow(item, 'verify')}>
+                                核验
+                              </Button>,
+                            );
+                            actions.push(
+                              <Button key="return" size="sm" disabled={busy} onClick={() => decideRow(item, 'return')}>
+                                退回
+                              </Button>,
+                            );
+                          }
+                          if (item.registry?.photoId) {
+                            actions.push(
+                              <Button key="certificate" size="sm" onClick={() => setCertificateRow(item)}>
+                                查看凭证
+                              </Button>,
+                            );
+                          }
+                          return (
+                            <tr key={item._id}>
+                              {batch ? (
+                                <td data-label="选择">
+                                  <Checkbox
+                                    label={<span className="sr-only">{`选择 ${item.name}`}</span>}
+                                    checked={selected.has(item._id)}
+                                    disabled={item.registry?.state !== 'pending'}
+                                    onCheckedChange={(checked) => toggleRow(item._id, checked === true)}
+                                  />
+                                </td>
+                              ) : null}
+                              <td data-label="日期">{item.date}</td>
+                              {component ? null : <td data-label="时间">{item.registry?.start ? `${item.registry.start}–${item.registry.end}` : item.time || '—'}</td>}
+                              {component ? null : <td data-label="地点">{item.registry?.location || item.position || '—'}</td>}
+                              <td data-label="姓名" data-summary="true">{item.name}</td>
+                              <td data-label="学号">{item.studentId}</td>
+                              <td data-label="院系">{item.department}</td>
+                              <td data-label="邮箱">{item.email}</td>
+                              <td data-label="校区">{item.campus}</td>
+                              {component ? <td data-label="捐献量">{item.registry?.quantity}</td> : null}
+                              <td data-label="状态">
+                                {item.registry?.state === 'verified' ? '已核验' : item.registry?.state === 'returned' ? '已退回' : item.registry ? '待核验' : '历史记录'}
                               </td>
-                            ) : null}
-                            <td>{item.date}</td>
-                            {component ? null : <td>{item.registry?.start ? `${item.registry.start}–${item.registry.end}` : item.time || '—'}</td>}
-                            {component ? null : <td>{item.registry?.location || item.position || '—'}</td>}
-                            <td>{item.name}</td>
-                            <td>{item.studentId}</td>
-                            <td>{item.department}</td>
-                            <td>{item.email}</td>
-                            <td>{item.campus}</td>
-                            {component ? <td>{item.registry?.quantity}</td> : null}
-                            <td>
-                              {item.registry?.state === 'verified' ? '已核验' : item.registry?.state === 'returned' ? '已退回' : item.registry ? '待核验' : '历史记录'}
-                            </td>
-                            <td>
-                              <div className="row-1 row-wrap">{actions}</div>
+                              <td data-label="操作">
+                                <div className="row-1 row-wrap">{actions}</div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      {/* 原生 :71 把空 tbody 作为 <table> 的兄弟塞进 wrapper div（replaceChildren）。
+                          React 对 div>tbody 会报 validateDOMNesting，故移入 table 内；
+                          colspan 近似表达式与文案按 quirk #4 逐字保留，不“修正”列数。 */}
+                      {visible.length ? null : (
+                        <tbody>
+                          <tr>
+                            <td colSpan={(batch ? 1 : 0) + (component ? 9 : 10)} className="registry-empty">
+                              {historyOnly ? '暂无历史记录' : '暂无登记记录'}
                             </td>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                    {/* 原生 :71 把空 tbody 作为 <table> 的兄弟塞进 wrapper div（replaceChildren）。
-                        React 对 div>tbody 会报 validateDOMNesting，故移入 table 内；
-                        colspan 近似表达式与文案按 quirk #4 逐字保留，不“修正”列数。 */}
-                    {visible.length ? null : (
-                      <tbody>
-                        <tr>
-                          <td colSpan={(batch ? 1 : 0) + (component ? 9 : 10)} className="registry-empty">
-                            {historyOnly ? '暂无历史记录' : '暂无登记记录'}
-                          </td>
-                        </tr>
-                      </tbody>
-                    )}
-                  </table>
+                        </tbody>
+                      )}
+                    </table>
+                  </div>
                 </div>
               </>
             ) : null}

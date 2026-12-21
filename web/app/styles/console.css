@@ -585,8 +585,8 @@
 /* ---- Mobile: off-canvas rail, dock, touch-sized chrome ------------------ */
 @media (max-width: 960px) {
   .console {
-    --topbar-h: calc(60px + env(safe-area-inset-top, 0px));
-    --mobile-dock-h: calc(66px + env(safe-area-inset-bottom, 0px));
+    --topbar-h: calc(56px + env(safe-area-inset-top, 0px));
+    --mobile-dock-h: calc(62px + env(safe-area-inset-bottom, 0px));
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
     padding: 0;
@@ -633,9 +633,11 @@
   .topbar {
     gap: var(--s1);
     padding-top: env(safe-area-inset-top, 0px);
-    padding-inline: max(var(--s3), env(safe-area-inset-left, 0px)) max(var(--s3), env(safe-area-inset-right, 0px));
+    padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(12px);
   }
-  .topbar [data-slot='button'] { height: 44px; min-width: 44px; }
+  .topbar [data-slot='button'] { height: 40px; min-width: 40px; border-color: color-mix(in srgb, var(--border) 80%, transparent); }
   .topbar .icon-btn--mobile,
   .nav .icon-btn--mobile { display: inline-grid; }
   .topbar__refresh,
@@ -645,31 +647,66 @@
   .crumbs__item,
   .crumbs__sep { display: none; }
   .crumbs { flex: 1 1 auto; }
-  .crumbs__current { font-size: var(--fs-h3); }
+  .crumbs__current { font-size: 16px; font-weight: var(--fw-semibold); }
   .omni {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
     border-color: transparent;
     background: transparent;
   }
-  .who { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .who { width: 40px; height: 40px; padding: 0; justify-content: center; }
 
   .wspad {
     padding:
-      var(--s5)
-      max(var(--s4), env(safe-area-inset-right, 0px))
-      calc(var(--s12) + env(safe-area-inset-bottom, 0px))
-      max(var(--s4), env(safe-area-inset-left, 0px));
+      14px
+      max(12px, env(safe-area-inset-right, 0px))
+      calc(var(--s10) + env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .mobile-dock--console {
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 -2px 16px rgba(20, 28, 40, 0.06);
+  }
+  .mobile-dock--console .mobile-dock__item {
+    min-height: 50px;
+    gap: 3px;
+    border-radius: 12px;
   }
 
   /* Outside .console, so the dock height cannot be inherited as a variable. */
   .console-flash {
     right: var(--s3);
-    bottom: calc(66px + env(safe-area-inset-bottom, 0px) + var(--s3));
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--s3));
     width: min(420px, calc(100vw - 2 * var(--s3)));
   }
   .palette__keys { display: none; }
+}
+
+@media (max-width: 720px) {
+  .console .wspad > header h1 {
+    font-size: 20px;
+    line-height: 1.3;
+  }
+  .console [data-slot='panel'] {
+    border-radius: var(--r-lg);
+  }
+  .console [data-slot='panel'] > header {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .console [data-slot='panel'] > div {
+    padding: 14px;
+  }
+  .console [data-slot='panel'] > footer {
+    padding: 10px 14px;
+  }
+  .console .dl__row {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 10px;
+  }
 }
 
 /* ---- Motion reduction --------------------------------------------------- */

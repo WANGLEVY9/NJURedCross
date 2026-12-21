@@ -830,12 +830,12 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
         <Button variant="ghost" disabled={toolbarDisabled} onClick={() => openPreview(false)}>
           活动信息查看
         </Button>
-        <Button variant="ghost" disabled={!canEdit || toolbarDisabled} onClick={() => nameRef.current?.focus()}>
-          活动信息修改
-        </Button>
-        <span className="activity-draft-toolbar__divider" aria-hidden />
         {externalActions ? null : (
           <>
+            <Button variant="ghost" disabled={!canEdit || toolbarDisabled} onClick={() => nameRef.current?.focus()}>
+              活动信息修改
+            </Button>
+            <span className="activity-draft-toolbar__divider" aria-hidden />
             {showSubmissionActions ? (
               <Button variant="primary" disabled={!canEdit || toolbarDisabled} onClick={() => openPreview(true)}>
                 预览并提交

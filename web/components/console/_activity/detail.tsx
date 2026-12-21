@@ -32,6 +32,7 @@ import { FinalHoursDetail } from './final-hours-detail';
 import { ActivityLegacyDetail } from './legacy-detail';
 import { ActivityRegistryDetail } from './registry-detail';
 import { useAdminInformationDrawer } from './admin-information-drawer';
+import { useLiveInformationDrawer } from './live-information-drawer';
 import { useActivityChangeDrawer } from './change-request-drawer';
 import { useContactDrawer } from './contact-drawer';
 import { CancelActivityDialog, DeleteDraftDialog, ReopenReviewDialog, RestoreActivityDialog } from './removal-dialog';
@@ -117,6 +118,7 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
 
   const changeDrawer = useActivityChangeDrawer();
   const adminDrawer = useAdminInformationDrawer({ openChangeRequest: changeDrawer.open });
+  const liveDrawer = useLiveInformationDrawer();
   const contactDrawer = useContactDrawer();
 
   /* --- 离开守卫：草稿未保存编辑（原生 leave()） --------------------------- */
@@ -222,13 +224,39 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
     await refreshDirectory();
   }, [copy, canLeave, expectedVersion, row.draft, row.id, setFilter, refreshDirectory]);
 
-  /* --- 管理员信息修改入口（原生 :355 的同一条判定） ----------------------- */
+  /* --- 活动信息修改入口（对齐原生 activity-workspace-page.js:378-427） -------
+     报名中/进行中且具备 workspaceSubmission 权限时优先开完整实时信息修改抽屉
+     (activityLiveInformation)；超管或已结束活动走管理员信息/变更申请抽屉。 */
+  const hasWorkspaceSubmission = Boolean(config.workspaceSubmission);
   const canAdminEdit = superAdmin || (row.stage === '已结束' && approvalAccessOf(row.event).canManageRegistration === true);
   const onAdminEdit = useCallback(
     (event: CatalogEvent, onSaved: () => void) => {
       if (canAdminEdit) adminDrawer.open(event, onSaved);
     },
     [canAdminEdit, adminDrawer],
+  );
+  const onRegistrationEdit = useCallback(
+    (event: CatalogEvent, onSaved: () => void) => {
+      const access = approvalAccessOf(event);
+      const canLiveEdit = hasWorkspaceSubmission && (access.canEditInformation ?? access.canPublish) === true;
+      if (canLiveEdit) {
+        liveDrawer.open(event, onSaved);
+        return;
+      }
+      if (canAdminEdit) adminDrawer.open(event, onSaved);
+    },
+    [adminDrawer, canAdminEdit, hasWorkspaceSubmission, liveDrawer],
+  );
+  const onRunningEdit = useCallback(
+    (event: CatalogEvent, onSaved: () => void) => {
+      const canLiveEdit = hasWorkspaceSubmission && approvalAccessOf(event).canEditInformation === true;
+      if (canLiveEdit) {
+        liveDrawer.open(event, onSaved);
+        return;
+      }
+      if (canAdminEdit) adminDrawer.open(event, onSaved);
+    },
+    [adminDrawer, canAdminEdit, hasWorkspaceSubmission, liveDrawer],
   );
 
   const reopenEligible =
@@ -403,7 +431,8 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
         <RegistrationDetail
           {...props}
           actionsNode={actionsNode}
-          onEditInformation={canAdminEdit ? onAdminEdit : undefined}
+          canAdminEdit={canAdminEdit}
+          onEditInformation={hasWorkspaceSubmission || canAdminEdit ? onRegistrationEdit : undefined}
         />
       );
       break;
@@ -412,7 +441,8 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
         <RunningDetail
           {...props}
           actionsNode={actionsNode}
-          onEditInformation={canAdminEdit ? onAdminEdit : undefined}
+          canAdminEdit={canAdminEdit}
+          onEditInformation={hasWorkspaceSubmission || canAdminEdit ? onRunningEdit : undefined}
         />
       );
       break;

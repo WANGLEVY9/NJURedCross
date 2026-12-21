@@ -289,6 +289,7 @@ export function VolunteersBoard() {
                     columns={columns}
                     rows={payload.hoursQueue}
                     getKey={(row) => row.id}
+                    mobileCards
                     searchPlaceholder="搜索活动或参与者"
                     countLabel={(count) => `${count} 条待核对`}
                     initialQuery={tableState.initialQuery}
