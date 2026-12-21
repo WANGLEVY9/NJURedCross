@@ -86,6 +86,14 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // The production receiver deploys .next/standalone (release packaging contract).
   output: 'standalone',
+  // All images are served directly from /assets/* or /api/* without next/image
+  // optimization, so keep unused sharp/@img native binaries out of the release tarball.
+  images: {
+    unoptimized: true,
+  },
+  outputFileTracingExcludes: {
+    '*': ['**/node_modules/sharp/**', '**/node_modules/@img/**'],
+  },
   generateBuildId: async () => stableBuildId(),
   outputFileTracingRoot: repoRoot,
   turbopack: {

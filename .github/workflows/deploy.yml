@@ -65,12 +65,14 @@ jobs:
           mkdir -p "$HOME/.ssh"
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/njuredcross-deploy"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          printf 'NJRC-MANIFEST-V1\n' | timeout 90 ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "root@$DEPLOY_HOST" > /tmp/njuredcross-baseline.json
+          printf 'NJRC-MANIFEST-V1\n' | timeout 90 ssh -T -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o IPQoS=none -o Compression=no -o TCPKeepAlive=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "root@$DEPLOY_HOST" > /tmp/njuredcross-baseline.json
           python3 -c 'import json;print(json.load(open("/tmp/njuredcross-baseline.json")).get("commit",""))' > /tmp/njuredcross-baseline-commit.txt
           echo "commit=$(cat /tmp/njuredcross-baseline-commit.txt)" >> "$GITHUB_OUTPUT"
       - name: Package verified runtime source
         if: steps.current.outputs.deploy == 'true'
-        run: python3 scripts/package-release.py /tmp/njuredcross-release.tar.gz /tmp/njuredcross-baseline.json
+        run: |
+          python3 scripts/package-release.py /tmp/njuredcross-release.tar.gz /tmp/njuredcross-baseline.json
+          ls -lh /tmp/njuredcross-release.tar.gz
       - name: Deploy and verify production
         if: steps.current.outputs.deploy == 'true'
         env:
@@ -86,7 +88,7 @@ jobs:
           mkdir -p "$HOME/.ssh"
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/njuredcross-deploy"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "root@$DEPLOY_HOST" < /tmp/njuredcross-release.tar.gz | tee /tmp/deployment-result.json
+          ssh -T -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o IPQoS=none -o Compression=no -o TCPKeepAlive=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "root@$DEPLOY_HOST" < /tmp/njuredcross-release.tar.gz | tee /tmp/deployment-result.json
       - name: Report deployment verification layers
         if: always() && steps.current.outputs.deploy == 'true'
         run: |
