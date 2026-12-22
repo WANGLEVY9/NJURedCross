@@ -28,6 +28,7 @@
  * D-8 onNavigate 收任务字符串。详见 /tmp/handoff-d1.md。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactElement, type ReactNode } from 'react';
+import { Eye, Pencil } from 'lucide-react';
 import { activityStage, canEditMeta, stageLabel } from '@njuredcross/shared/activity-stage';
 import { activityProjects, type ProjectEvent } from '@njuredcross/shared/activity-projects';
 import { isActivityChangeSupported } from '@njuredcross/shared/activity-change';
@@ -106,6 +107,7 @@ import { useScheduleTotalDrawer } from './schedule-total-drawer';
 import { ActivityServiceRecords } from './service-records';
 import type { ServiceHandle } from './service-contract';
 import { canReviewHours } from './service-state';
+import { SpecialTaskBar, SpecialTodo, SpecialWorkspaceHeader } from './special-workspace';
 import { activityConfig, patchWorkspaceQuery, useActivityWorkspace, useWorkspaceSearchParams } from './use-activity-workspace';
 import { currentActor, currentSuperAdmin } from './workspace-actor';
 import type { LegacyDetailProps, PublicationHandle, PublicationMutate } from './workspace-legacy-model';
@@ -1074,10 +1076,17 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
   // parallel 重排（原生 :403-413）：low 全部进「更多操作」菜单；recurringDuty 拎出编辑；
   // 排班 + 授权时追加下载按钮；菜单首项固定「通知信息编辑」。
   let pulledEdit: ToolbarControl | null = null;
+  let pulledInfo: ToolbarControl | null = null;
   let showDownload = false;
   let menuItems: MenuItem[] | null = null;
   if (parallel) {
     const low = [...controls];
+    // 统一排班专项工作台：「活动信息查看」与长期登记项目一致，始终挂在任务条上。
+    const info = low.find((control) => control.key === 'info');
+    if (info) {
+      low.splice(low.indexOf(info), 1);
+      pulledInfo = info;
+    }
     if (config.recurringDuty === true) {
       const edit = low.find((control) => control.label === '活动信息修改');
       if (edit) {
@@ -1214,6 +1223,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
           showLegend={sessions.length <= 8}
           headerActions={switcher}
           selectWeeks={selectExportWeeks}
+          hideDownload={showDownload}
         />
       );
     }
@@ -1509,11 +1519,96 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
         </div>
       ) : null}
       <div className="stack-4 activity-legacy-content">
+        {parallel ? (
+          <SpecialWorkspaceHeader
+            kind={scheduledSession(current) ? '常态排班项目' : '献血车排班'}
+            meta={[textOf(current['活动地区']), textOf(current['地点'])].filter(Boolean).join(' · ') || undefined}
+            status={archived ? '本周已归档' : textOf(current['状态']) || stageLabel(stage)}
+            statusTone={
+              archived
+                ? 'neutral'
+                : textOf(current['状态']) === '报名中'
+                  ? 'info'
+                  : textOf(current['状态']) === '进行中'
+                    ? 'success'
+                    : textOf(current['状态']) === '时长审核'
+                      ? 'warning'
+                      : 'neutral'
+            }
+          />
+        ) : null}
+
+        {parallel ? (
+          <SpecialTaskBar
+            ariaLabel="排班并行工作"
+            className="activity-schedule-taskbar"
+            leading={
+              parallelTask === 'hours' ? null : (
+                <BloodWeekPicker options={weekOptions} current={row.id} onChange={onWeekChange ?? (() => {})} />
+              )
+            }
+            tabs={TASK_LABELS.map(([task, label]) => ({
+              key: task,
+              label,
+              count: pendingShortcuts.find((item) => item.task === task)?.count ?? 0,
+            }))}
+            active={parallelTask}
+            onSelect={(task) => void selectParallelTask(task, serviceRef.current?.isSaving() === true, serviceRef.current?.hasUnsaved() === true)}
+            actions={
+              <>
+                {pulledInfo ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={Eye}
+                    onClick={(event) => pulledInfo.onClick(event.currentTarget, serviceRef.current?.isSaving() === true, serviceRef.current?.hasUnsaved() === true)}
+                  >
+                    {pulledInfo.label}
+                  </Button>
+                ) : null}
+                {pulledEdit ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={Pencil}
+                    disabled={pulledEdit.disabled}
+                    onClick={(event) => pulledEdit.onClick(event.currentTarget, serviceRef.current?.isSaving() === true, serviceRef.current?.hasUnsaved() === true)}
+                  >
+                    {pulledEdit.label}
+                  </Button>
+                ) : null}
+                {showDownload ? <RegistrationDownloadButton event={current} selectWeeks={selectExportWeeks} /> : null}
+                {menuItems ? (
+                  <ObjectMenu
+                    items={menuItems}
+                    trigger={
+                      <Button variant="secondary" size="sm">
+                        更多操作
+                      </Button>
+                    }
+                    label="更多操作"
+                  />
+                ) : null}
+              </>
+            }
+          />
+        ) : null}
+
         {pending.length ? (
-          <section className="activity-pending-tasks" aria-label="待办事项">
-            <strong>{'待办事项：' + pending.join(' · ')}</strong>
+          <SpecialTodo
+            items={pending}
+            shortcuts={
+              parallel
+                ? pendingShortcuts.map(({ task, count }) => ({
+                    key: task,
+                    label: `${TASK_LABELS.find(([key]) => key === task)?.[1] ?? task}（${count}）`,
+                    onClick: () => void selectParallelTask(task, serviceRef.current?.isSaving() === true, serviceRef.current?.hasUnsaved() === true),
+                  }))
+                : []
+            }
+          >
             {parallel && pendingRows.length ? (
-              <div className="activity-registration-table">
+              <div className="activity-registration-table special-todo__table" data-mobile-cards="true">
                 <table>
                   <thead>
                     <tr>
@@ -1525,13 +1620,15 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
                   <tbody>
                     {pendingRows.map((r) => (
                       <tr key={r._id}>
-                        <td>{textOf(r['姓名'])}</td>
-                        <td>{textOf(r['学号'])}</td>
-                        <td>请假待审批</td>
-                        <td>{textOf(r['请假原因']) || '—'}</td>
-                        <td>
-                          <Button onClick={() => reasonAction('批准请假', `/registrations/${r._id}/leave-approve`)}>批准请假</Button>
-                          <Button onClick={() => reasonAction('驳回请假', `/registrations/${r._id}/leave-reject`)}>驳回请假</Button>
+                        <td data-label="姓名">{textOf(r['姓名'])}</td>
+                        <td data-label="学号">{textOf(r['学号'])}</td>
+                        <td data-label="待办事项">请假待审批</td>
+                        <td data-label="原因">{textOf(r['请假原因']) || '—'}</td>
+                        <td data-label="操作">
+                          <div className="special-row-actions">
+                            <Button size="sm" onClick={() => reasonAction('驳回请假', `/registrations/${r._id}/leave-reject`)}>驳回请假</Button>
+                            <Button size="sm" variant="primary" onClick={() => reasonAction('批准请假', `/registrations/${r._id}/leave-approve`)}>批准请假</Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1539,53 +1636,12 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
                 </table>
               </div>
             ) : null}
-            {parallel && pendingShortcuts.length ? (
-              <div className="row-2 row-wrap activity-pending-tasks__shortcuts">
-                {pendingShortcuts.map(({ task, count }) => (
-                  <Button
-                    key={task}
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void selectParallelTask(task, serviceRef.current?.isSaving() === true, serviceRef.current?.hasUnsaved() === true)}
-                  >
-                    {`${TASK_LABELS.find(([key]) => key === task)?.[1] ?? task}（${count}）→`}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
-          </section>
+          </SpecialTodo>
         ) : null}
 
         {parallel ? (
           <>
             {archived ? <Notice tone="info">本周时长已导出归档，可查看历史记录及下载最终表。</Notice> : null}
-            <div className="activity-draft-toolbar activity-schedule-tasks" aria-label="排班并行工作">
-              {parallelTask === 'hours' ? null : (
-                <BloodWeekPicker options={weekOptions} current={row.id} onChange={onWeekChange ?? (() => {})} />
-              )}
-              {TASK_LABELS.map(([task, label]) => (
-                <Button
-                  key={task}
-                  variant={parallelTask === task ? 'primary' : 'secondary'}
-                  aria-pressed={parallelTask === task}
-                  onClick={() => void selectParallelTask(task, serviceRef.current?.isSaving() === true, serviceRef.current?.hasUnsaved() === true)}
-                >
-                  {label}
-                </Button>
-              ))}
-              <span className="flex-1" />
-              {pulledEdit ? (
-                <Button
-                  variant={pulledEdit.variant}
-                  disabled={pulledEdit.disabled}
-                  onClick={(event) => pulledEdit.onClick(event.currentTarget, serviceRef.current?.isSaving() === true, serviceRef.current?.hasUnsaved() === true)}
-                >
-                  {pulledEdit.label}
-                </Button>
-              ) : null}
-              {showDownload ? <RegistrationDownloadButton event={current} selectWeeks={selectExportWeeks} /> : null}
-              {menuItems ? <ObjectMenu items={menuItems} trigger={<Button>更多操作</Button>} label="更多操作" /> : null}
-            </div>
             {parallelTask === 'sessions'
               ? renderSourcePanel()
               : parallelTask === 'registration'

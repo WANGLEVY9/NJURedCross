@@ -8151,18 +8151,10 @@ button.blood-week-calendar__row.is-archived.is-selected {
   .special-registry-workspace .registry-table td[data-label='地点'] {
     min-width: 120px;
   }
-  /* Scheduled / history roster: keep 状态 and 操作 reachable while the wide
-     table scrolls; the action column stays pinned to the right edge. */
+  /* Scheduled / history roster: keep honest horizontal scroll inside the
+     narrow desktop detail pane so 状态 badges are never covered by 操作. */
   .legacy-roster__table table[aria-label='报名与请假名单'] {
-    min-width: 880px !important;
-  }
-  .legacy-roster__table td[data-roster-column='操作'],
-  .legacy-roster__table th[data-roster-column='操作'] {
-    position: sticky;
-    right: 0;
-    z-index: 1;
-    background: var(--surface-raised);
-    box-shadow: -6px 0 12px -10px rgba(44, 40, 37, 0.35);
+    min-width: 980px !important;
   }
   .legacy-roster__table td[data-roster-column='学号'] {
     white-space: nowrap;
@@ -8369,5 +8361,794 @@ button.blood-week-calendar__row.is-archived.is-selected {
   }
   .activity-v2 .activity-draft-workspace__form textarea {
     overscroll-behavior: auto;
+  }
+}
+
+/* ==========================================================================
+   排班专项统一工作台（2026-12-22 重构）
+   长期登记项目（省血液献血车 / 成分献血）与常态排班（省红会组宣部值班 / 献血车）
+   共享同一套骨架：专项头部 → 阶段任务条 → 待办提示 → 概览指标 → 筛选工具条 →
+   批量决策条 → 名单表格 / 移动卡片。所有规则以 .activity-v2 前缀提高特异度，
+   覆盖早期分散的原生移植补丁，桌面与移动端使用同一视觉语言。
+   ========================================================================== */
+
+/* ---- 外层节奏：两类专项与详情 pane 的内边距保持一致 ---- */
+.activity-v2 .special-registry-workspace.special-workspace {
+  gap: 0;
+}
+.activity-v2 .special-registry-workspace .special-stage-content.registry-stage-content {
+  padding: 0 2px 2px;
+  gap: var(--s3);
+}
+.activity-v2 .activity-schedule-workspace > .activity-legacy-content {
+  padding: 0 2px 2px;
+  gap: var(--s3);
+}
+
+/* ---- 1. 专项头部：类型标签 · 地区地点 · 状态徽标（活动名由 pane heading 承担） ---- */
+.activity-v2 .special-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.activity-v2 .special-head__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.activity-v2 .special-head__kind {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.activity-v2 .special-head__meta {
+  min-width: 0;
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.activity-v2 .special-head__state {
+  flex: none;
+  padding: 0;
+}
+
+/* ---- 2. 阶段任务条：左分段 + 右动作，统一高度 34px ---- */
+.activity-v2 .special-taskbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 var(--s3);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-muted);
+}
+.activity-v2 .special-taskbar__nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.activity-v2 .special-taskbar__leading {
+  flex: none;
+}
+.activity-v2 .special-taskbar__leading .blood-week-picker > [data-slot='button'] {
+  min-height: 34px;
+  height: 34px;
+}
+.activity-v2 .special-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.activity-v2 .special-tabs::-webkit-scrollbar {
+  display: none;
+}
+.activity-v2 .special-tabs__item {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.activity-v2 .special-tabs__item:hover {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+}
+.activity-v2 .special-tabs__item[aria-pressed='true'] {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--e1);
+}
+.activity-v2 .special-tabs__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.activity-v2 .special-tabs__icon {
+  width: 15px;
+  height: 15px;
+  opacity: 0.75;
+}
+.activity-v2 .special-tabs__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: var(--text-on-accent, #fff);
+  font-size: 11px;
+  font-weight: var(--fw-semibold);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.activity-v2 .special-taskbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
+  min-width: 0;
+}
+.activity-v2 .special-taskbar__actions [data-slot='button'] {
+  min-height: 34px;
+  white-space: nowrap;
+}
+.activity-v2 .special-taskbar__actions .activity-v2-more {
+  margin-left: 0;
+  gap: 4px;
+}
+.activity-v2 .special-taskbar__actions .activity-v2-more > p {
+  display: none;
+}
+
+/* ---- 3. 待办提示条：琥珀色左边线 + 快捷入口胶囊 ---- */
+.activity-v2 .special-todo.activity-pending-tasks {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 var(--s3);
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--border));
+  border-left: 3px solid var(--warning);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--warning-soft) 70%, var(--surface));
+  box-shadow: none;
+}
+.activity-v2 .special-todo__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.activity-v2 .special-todo__head > strong {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+.activity-v2 .special-todo__shortcuts.activity-pending-tasks__shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+.activity-v2 .special-todo__shortcut {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--border));
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.activity-v2 .special-todo__shortcut:hover {
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning-soft) 45%, var(--surface));
+}
+.activity-v2 .special-todo__shortcut:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.activity-v2 .special-todo .special-todo__table {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: auto;
+  min-height: 0;
+}
+.activity-v2 .special-todo .special-todo__table table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+}
+.activity-v2 .special-todo .special-todo__table :is(th, td) {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-secondary);
+  text-align: left;
+  vertical-align: middle;
+}
+.activity-v2 .special-todo .special-todo__table th {
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.activity-v2 .special-todo .special-todo__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ---- 4. 概览指标：与报名/时长面板同一卡片网格 ---- */
+.activity-v2 .special-metrics.registry-workspace-summary {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.activity-v2 .special-metrics__item.registry-workspace-summary__item {
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.activity-v2 .special-metrics__item span {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.activity-v2 .special-metrics__item strong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.activity-v2 .special-metrics__item strong small {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-muted);
+}
+.activity-v2 .special-metrics__item[data-tone='warning'] {
+  border-color: color-mix(in srgb, var(--warning) 35%, var(--border));
+  background: color-mix(in srgb, var(--warning-soft) 55%, var(--surface));
+}
+.activity-v2 .special-metrics__item[data-tone='warning'] strong {
+  color: var(--warning);
+}
+
+/* ---- 5. 筛选工具条：搜索 + 状态分段 / 下拉，同一行对齐 ---- */
+.activity-v2 .special-toolbar.registry-records-tools {
+  display: grid;
+  gap: 10px;
+}
+.activity-v2 .special-toolbar__row.registry-records-tools__primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.activity-v2 .special-toolbar__row .service-search-field {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+.activity-v2 .special-toolbar__row .service-search-field input {
+  height: 36px;
+}
+.activity-v2 .special-toolbar [data-slot='button'] {
+  min-height: 34px;
+  font-size: var(--fs-secondary);
+  white-space: nowrap;
+}
+.activity-v2 .special-toolbar__filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.activity-v2 .special-toolbar__label {
+  flex: none;
+  color: var(--text-muted);
+  font-weight: var(--fw-medium);
+}
+.activity-v2 .special-toolbar__scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.activity-v2 .special-toolbar__scroll::-webkit-scrollbar {
+  display: none;
+}
+.activity-v2 .special-hint {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+/* 报名名单筛选：标签隐藏后用占位文本自解释，单行紧凑排列。 */
+.activity-v2 .special-roster-filters.legacy-roster__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.activity-v2 .special-roster-filters > [data-slot='field'] {
+  flex: 0 1 168px;
+  min-width: 0;
+  margin: 0;
+}
+.activity-v2 .special-roster-filters > [data-slot='field']:first-child {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+.activity-v2 .special-roster-filters__reset {
+  margin-left: auto;
+  min-height: 34px;
+}
+
+/* ---- 6. 批量决策条：状态 · 工具 / 选择 · 决策，两行固定结构 ---- */
+.activity-v2 .special-roster-batch.legacy-roster__batch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.activity-v2 .special-roster-batch__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.activity-v2 .special-roster-batch__status {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.activity-v2 .special-roster-batch__tools.legacy-roster__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: auto;
+  margin: 0 0 0 auto;
+}
+.activity-v2 .special-roster-batch [data-slot='button'],
+.activity-v2 .special-roster-batch .roster-column-picker > summary {
+  flex: none;
+  width: auto;
+  min-height: 32px;
+  padding-inline: 12px;
+  font-size: var(--fs-secondary);
+  white-space: nowrap;
+}
+.activity-v2 .special-roster-batch .roster-column-picker {
+  margin-left: 0;
+}
+.activity-v2 .special-decisionbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-muted);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.activity-v2 .special-decisionbar[data-active='true'] {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+}
+.activity-v2 .special-decisionbar__select,
+.activity-v2 .special-decisionbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.activity-v2 .special-decisionbar__actions {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+.activity-v2 .special-decisionbar__status {
+  color: var(--text-secondary);
+}
+.activity-v2 .special-decisionbar [data-slot='button'] {
+  min-height: 32px;
+  white-space: nowrap;
+}
+.activity-v2 .special-decisionbar [data-slot='button']:disabled {
+  opacity: 0.5;
+}
+.activity-v2 .registry-records-tools__decisions.special-decisionbar {
+  display: flex;
+}
+
+/* ---- 7. 名单表格：状态徽标 + 单行操作区 ---- */
+.activity-v2 .special-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+.activity-v2 .special-row-actions > div {
+  display: contents;
+}
+.activity-v2 .special-row-actions [data-slot='button'] {
+  min-height: 30px;
+  margin: 0;
+  white-space: nowrap;
+}
+@media (min-width: 721px) {
+  .activity-v2 .special-registry-workspace .special-table td[data-label='操作'] {
+    width: 1%;
+    white-space: nowrap;
+  }
+  .activity-v2 .special-registry-workspace .special-table .special-row-actions {
+    flex-wrap: nowrap;
+  }
+  .activity-v2 .special-registry-workspace .special-table td[data-label='状态'] {
+    white-space: nowrap;
+  }
+  .activity-v2 table[aria-label='报名与请假名单'] :is(th, td)[data-roster-column='操作'] {
+    width: 1%;
+    white-space: nowrap;
+  }
+  .activity-v2 table[aria-label='报名与请假名单'] .special-row-actions {
+    flex-wrap: nowrap;
+  }
+  .activity-v2 table[aria-label='报名与请假名单'] td[data-roster-column='报名 / 请假'] {
+    min-width: 7.5rem;
+    white-space: nowrap;
+  }
+  .activity-v2 table[aria-label='报名与请假名单'] td[data-roster-column='日期 / 班次'],
+  .activity-v2 table[aria-label='报名与请假名单'] td[data-roster-column='日期 / 班次'] span {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  /* 长期登记项目：保持院系单行、宽表在 pane 内自然横向滚动，不遮挡邮箱与状态列。 */
+  .activity-v2 .special-registry-workspace .special-table td[data-label='院系'] {
+    min-width: 7.5rem;
+    white-space: nowrap;
+  }
+  .activity-v2 .legacy-roster__table tr.legacy-roster__group > th {
+    padding: 12px 12px 6px;
+    border-left: 3px solid var(--accent);
+    background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface-raised));
+    font-size: var(--fs-secondary);
+  }
+  .activity-v2 .legacy-roster__table tr.legacy-roster__session > th {
+    padding: 6px 12px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+}
+
+/* ---- 8. 移动端（≤720px）：任务条横滑 + 动作两列 + 卡片化名单 ---- */
+@media (max-width: 720px) {
+  .activity-v2 .special-head {
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .activity-v2 .special-taskbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 6px;
+  }
+  .activity-v2 .special-taskbar__nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .activity-v2 .special-taskbar__leading,
+  .activity-v2 .special-taskbar__leading .blood-week-picker {
+    width: 100%;
+  }
+  .activity-v2 .special-taskbar__leading .blood-week-picker > [data-slot='button'] {
+    width: 100%;
+    justify-content: center;
+  }
+  .activity-v2 .special-tabs {
+    display: flex;
+    width: 100%;
+  }
+  .activity-v2 .special-tabs__item {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 0 12px;
+  }
+  .activity-v2 .special-taskbar__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    margin: 0;
+  }
+  .activity-v2 .special-taskbar__actions > *,
+  .activity-v2 .special-taskbar__actions [data-slot='button'] {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+  .activity-v2 .special-taskbar__actions .activity-v2-more {
+    display: contents;
+  }
+  .activity-v2 .special-todo.activity-pending-tasks {
+    padding: 10px 12px;
+  }
+  .activity-v2 .special-todo__head {
+    display: grid;
+    gap: 8px;
+  }
+  .activity-v2 .special-todo .special-todo__table table {
+    min-width: 0;
+  }
+  .activity-v2 .special-metrics.registry-workspace-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .activity-v2 .special-metrics__item.registry-workspace-summary__item {
+    padding: 10px 12px;
+  }
+  .activity-v2 .special-metrics__item strong {
+    font-size: 19px;
+  }
+  .activity-v2 .special-toolbar__row .service-search-field {
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  .activity-v2 .special-toolbar__row > .flex-1 {
+    display: none;
+  }
+  .activity-v2 .special-toolbar__row > [data-slot='button'] {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+  }
+  .activity-v2 .special-toolbar__filters {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .activity-v2 .special-toolbar__scroll {
+    width: 100%;
+  }
+  .activity-v2 .special-roster-filters > [data-slot='field'],
+  .activity-v2 .special-roster-filters > [data-slot='field']:first-child {
+    flex: 1 1 calc(50% - 4px);
+    max-width: none;
+  }
+  .activity-v2 .special-roster-filters > [data-slot='field']:first-child {
+    flex-basis: 100%;
+  }
+  .activity-v2 .special-roster-filters__reset {
+    margin-left: 0;
+    flex: 1 0 100%;
+  }
+  .activity-v2 .special-roster-batch__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .activity-v2 .special-roster-batch__tools.legacy-roster__tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+  }
+  .activity-v2 .special-roster-batch__tools > *,
+  .activity-v2 .special-roster-batch__tools [data-slot='button'],
+  .activity-v2 .special-roster-batch .roster-column-picker > summary {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+  .activity-v2 .special-decisionbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+  }
+  .activity-v2 .special-decisionbar__select,
+  .activity-v2 .special-decisionbar__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+  }
+  .activity-v2 .special-decisionbar__select > .special-decisionbar__status {
+    grid-column: 1 / -1;
+  }
+  .activity-v2 .special-decisionbar__select > [data-slot='button']:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .activity-v2 .special-decisionbar [data-slot='button'] {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+  .activity-v2 .special-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 6px;
+  }
+  .activity-v2 .special-row-actions [data-slot='button'] {
+    flex: 1 1 calc(50% - 3px);
+    min-width: 0;
+    justify-content: center;
+  }
+  .activity-v2 .special-registry-workspace.special-workspace {
+    padding: 12px 12px 0;
+  }
+  .activity-v2 .activity-schedule-workspace > .activity-legacy-content {
+    padding: 12px 12px 0;
+  }
+  .activity-v2 .special-head {
+    justify-content: space-between;
+  }
+  .activity-v2 .special-head__identity {
+    flex: 1 1 0;
+  }
+
+  /* 长期登记项目移动卡片：姓名 + 状态 → 学号 → 日期时间地点胶囊 → 院系校区 → 邮箱 → 操作。 */
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 14px;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] tbody tr > td {
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] tbody tr > td::before {
+    display: none;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='选择'] {
+    order: 0;
+    flex: none;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='姓名'] {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: var(--fw-semibold);
+    color: var(--text-primary);
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='状态'] {
+    order: 2;
+    flex: none;
+    margin-left: auto;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='学号'] {
+    order: 3;
+    flex: 1 0 100%;
+    margin-top: -2px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td:is([data-label='日期'], [data-label='时间'], [data-label='地点'], [data-label='捐献量'], [data-label='院系'], [data-label='校区']) {
+    flex: none;
+    max-width: 100%;
+    padding: 3px 9px;
+    border-radius: var(--r-full);
+    background: var(--surface-muted);
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='日期'] { order: 4; }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='时间'] { order: 5; }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='地点'] { order: 6; }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='捐献量'] { order: 6; }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='捐献量']::before {
+    display: inline;
+    content: '献血量 ';
+    min-width: 0;
+    margin-right: 2px;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='院系'] { order: 7; }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='校区'] { order: 8; }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='邮箱'] {
+    order: 9;
+    flex: 1 0 100%;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='操作'] {
+    order: 10;
+    flex: 1 0 100%;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='操作'] .special-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td[data-label='操作'] .special-row-actions [data-slot='button'] {
+    width: auto;
+    flex: 1 1 calc(33% - 6px);
+  }
+  .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td:empty {
+    display: none;
   }
 }

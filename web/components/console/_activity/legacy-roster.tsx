@@ -26,7 +26,7 @@ import { initials } from '@njuredcross/shared/format';
 import { useFlash } from '@/components/console/flash';
 import { useMediaQuery } from '@/components/console/use-media';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field, type FieldHandle } from '@/components/ui/field';
@@ -106,6 +106,8 @@ export interface LegacyRosterPanelProps {
   /** 原生 registration-download.js:6 直接 import selectExportWeeks，任何面板都自带周次选择；
       web 的 schedule-total 属 D1 宿主，故由宿主注入。排班场次的列表视图同样需要它。 */
   selectWeeks?: (event: CatalogEvent) => Promise<string[] | null>;
+  /** 排班专项的任务条已提供「下载报名信息表」时为 true，避免同一屏出现两个下载入口。 */
+  hideDownload?: boolean;
 }
 
 /* ------------------------------------------------------------------ *
@@ -358,11 +360,11 @@ interface RowActionsProps {
 function LeaveDecisionButtons({ row, busy, onReason }: { row: RegistrationRow; busy: boolean; onReason?: (label: string, path: string) => void }): ReactElement {
   return (
     <div className="row-2 row-wrap">
-      <Button size="sm" disabled={busy} onClick={() => onReason?.('批准请假', `/registrations/${row._id}/leave-approve`)}>
-        批准请假
-      </Button>
       <Button size="sm" disabled={busy} onClick={() => onReason?.('驳回请假', `/registrations/${row._id}/leave-reject`)}>
         驳回请假
+      </Button>
+      <Button size="sm" variant="primary" disabled={busy} onClick={() => onReason?.('批准请假', `/registrations/${row._id}/leave-approve`)}>
+        批准请假
       </Button>
     </div>
   );
@@ -404,8 +406,8 @@ function RowActions({ row, busy, narrow, onReason, onDetails }: RowActionsProps)
         更多资料
       </Button>
       {approvable ? (
-        <Button size="sm" disabled={busy} onClick={reject}>
-          拒绝录取并通知
+        <Button size="sm" disabled={busy} aria-label="拒绝录取并通知" title="拒绝录取并通知" onClick={reject}>
+          拒绝并通知
         </Button>
       ) : null}
       {leavePending ? <LeaveDecisionButtons row={row} busy={busy} onReason={onReason} /> : null}
@@ -440,6 +442,7 @@ export function LegacyRosterPanel({
   showLegend = true,
   headerActions,
   selectWeeks,
+  hideDownload = false,
 }: LegacyRosterPanelProps): ReactElement {
   const narrow = useMediaQuery('(max-width: 860px)');
   const searchRef = useRef<FieldHandle | null>(null);
@@ -576,115 +579,134 @@ export function LegacyRosterPanel({
   const colSpan = Math.max(1, columns.visible.length);
 
   const filters = (
-    <div className="legacy-roster__filters">
+    <div className="legacy-roster__filters special-roster-filters" data-compact={compact ? 'true' : undefined}>
       <Field
         ref={searchRef}
         label="查找志愿者"
+        labelHidden
         name="rosterSearch"
         type="search"
         placeholder="姓名或学号"
         value={view.search}
         onInput={(change) => setFilter('search', change.target.value)}
       />
-      <Field label="报名日期" name="rosterDate" options={[{ value: '', label: '全部报名日期' }, ...optionsOf('date')]} value={view.date} onInput={(change) => setFilter('date', change.target.value)} />
+      <Field label="报名日期" labelHidden name="rosterDate" options={[{ value: '', label: '全部报名日期' }, ...optionsOf('date')]} value={view.date} onInput={(change) => setFilter('date', change.target.value)} />
       {compact ? null : (
         <>
-          <Field label="报名岗位" name="rosterPosition" options={[{ value: '', label: '全部报名岗位' }, ...optionsOf('position')]} value={view.position} onInput={(change) => setFilter('position', change.target.value)} />
-          <Field label="报名班次" name="rosterSession" options={[{ value: '', label: '全部报名班次' }, ...sessionOptions]} value={view.session} onInput={(change) => setFilter('session', change.target.value)} />
+          <Field label="报名岗位" labelHidden name="rosterPosition" options={[{ value: '', label: '全部报名岗位' }, ...optionsOf('position')]} value={view.position} onInput={(change) => setFilter('position', change.target.value)} />
+          <Field label="报名班次" labelHidden name="rosterSession" options={[{ value: '', label: '全部报名班次' }, ...sessionOptions]} value={view.session} onInput={(change) => setFilter('session', change.target.value)} />
         </>
       )}
-      <Field label="报名状态" name="rosterStatus" options={[{ value: '', label: '全部报名状态' }, ...statusOptions]} value={view.status} onInput={(change) => setFilter('status', change.target.value)} />
+      <Field label="报名状态" labelHidden name="rosterStatus" options={[{ value: '', label: '全部报名状态' }, ...statusOptions]} value={view.status} onInput={(change) => setFilter('status', change.target.value)} />
       {compact ? null : (
         <>
-          <Field label="活动校区" name="rosterCampus" options={[{ value: '', label: '全部活动校区' }, ...optionsOf('campus')]} value={view.campus} onInput={(change) => setFilter('campus', change.target.value)} />
-          <Field label="请假状态" name="rosterLeave" options={[{ value: '', label: '全部请假状态' }, ...leaveOptions]} value={view.leave} onInput={(change) => setFilter('leave', change.target.value)} />
-          <Field label="名单排序" name="rosterOrder" options={ORDER_OPTIONS} value={view.order} onInput={(change) => onStateChange({ ...view, order: change.target.value as LegacyRosterOrder })} />
-          <div className="flex items-end">
-            <Button variant="ghost" size="sm" onClick={resetFilters}>
-              清除报名筛选
-            </Button>
-          </div>
+          <Field label="活动校区" labelHidden name="rosterCampus" options={[{ value: '', label: '全部活动校区' }, ...optionsOf('campus')]} value={view.campus} onInput={(change) => setFilter('campus', change.target.value)} />
+          <Field label="请假状态" labelHidden name="rosterLeave" options={[{ value: '', label: '全部请假状态' }, ...leaveOptions]} value={view.leave} onInput={(change) => setFilter('leave', change.target.value)} />
+          <Field label="名单排序" labelHidden name="rosterOrder" options={ORDER_OPTIONS} value={view.order} onInput={(change) => onStateChange({ ...view, order: change.target.value as LegacyRosterOrder })} />
         </>
       )}
+      <Button variant="ghost" size="sm" className="special-roster-filters__reset" onClick={resetFilters}>
+        清除报名筛选
+      </Button>
     </div>
   );
 
+  const selectionHint =
+    view.selectionMode === 'leave' ? '当前勾选：请假申请' : '当前勾选：待审批报名';
+
   return (
-    <Panel title="报名与请假" actions={headerActions}>
+    <Panel title="报名与请假" actions={headerActions} className="special-roster-panel">
       <div className="stack-4 min-w-0">
         {directoryError ? <Notice tone="warning">志愿者补充资料暂不可用，以下仍显示报名时保存的资料。</Notice> : null}
         {showLegend && positions.legend ? <p className="t-caption">{positions.legend}</p> : null}
         {filters}
 
-        <div className="legacy-roster__batch">
-          <span role="status" aria-live="polite" className="t-secondary mr-auto tabular-nums">
-            {countLabel}
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || !visibleRows.some(canApprove)}
-            onClick={() => onStateChange({ ...view, selectionMode: 'approval', selected: new Set(visibleRows.filter(canApprove).map((row) => row._id)) })}
-          >
-            全选当前可处理报名
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || !onBatchLeave || !visibleRows.some(pendingLeave)}
-            onClick={() => onStateChange({ ...view, selectionMode: 'leave', selected: new Set(visibleRows.filter(pendingLeave).map((row) => row._id)) })}
-          >
-            全选当前请假申请
-          </Button>
-          <Button size="sm" variant="ghost" disabled={busy || !selected.size} onClick={() => onStateChange({ ...view, selected: new Set() })}>
-            取消选择
-          </Button>
-
-          <div className="legacy-roster__tools">
-            <details className="relative flex-none">
-              <summary className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
-                {ROSTER_COLUMN_PICKER_LABEL}
-              </summary>
-              <div className="absolute right-0 top-[calc(100%+6px)] z-[25] w-60 max-w-[calc(100vw-40px)] rounded-lg border border-line bg-surface-raised p-3 shadow-e1">
-                <div className="grid grid-cols-2 gap-2.5">
-                  {LEGACY_ROSTER_COLUMNS.map((name) => (
-                    <Checkbox key={name} label={name} checked={columns.isVisible(name)} onCheckedChange={(checked) => columns.toggle(name, checked === true)} />
-                  ))}
-                </div>
-                <p className="t-caption t-muted mt-3">{ROSTER_COLUMN_HINT}</p>
-                <Button variant="ghost" size="sm" className="mt-2" onClick={columns.reset}>
-                  {ROSTER_COLUMN_RESET_LABEL}
+        <div className="legacy-roster__batch special-roster-batch">
+          <div className="special-roster-batch__row">
+            <span role="status" aria-live="polite" className="special-roster-batch__status t-secondary tabular-nums">
+              {countLabel}
+            </span>
+            <div className="legacy-roster__tools special-roster-batch__tools">
+              {onRenotify ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    if (busy) return;
+                    onRenotify(visibleRows.filter((row) => NOTIFY_STATES.includes(textOf(row['报名状态']))));
+                  }}
+                >
+                  再次通知当前报名结果
                 </Button>
-              </div>
-            </details>
-            {capabilities.exportRegistration ? <RegistrationDownloadButton event={event} canDownload={() => !busy} selectWeeks={selectWeeks} /> : null}
+              ) : null}
+              {capabilities.batchLeave && capabilities.rangeSelection ? <BatchLeaveButton getRows={() => (busy ? [] : visibleRows)} refresh={onRefresh} /> : null}
+              <details className="relative flex-none roster-column-picker">
+                <summary>{ROSTER_COLUMN_PICKER_LABEL}</summary>
+                <div className="absolute right-0 top-[calc(100%+6px)] z-[25] w-60 max-w-[calc(100vw-40px)] rounded-lg border border-line bg-surface-raised p-3 shadow-e1">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {LEGACY_ROSTER_COLUMNS.map((name) => (
+                      <Checkbox key={name} label={name} checked={columns.isVisible(name)} onCheckedChange={(checked) => columns.toggle(name, checked === true)} />
+                    ))}
+                  </div>
+                  <p className="t-caption t-muted mt-3">{ROSTER_COLUMN_HINT}</p>
+                  <Button variant="ghost" size="sm" className="mt-2" onClick={columns.reset}>
+                    {ROSTER_COLUMN_RESET_LABEL}
+                  </Button>
+                </div>
+              </details>
+              {capabilities.exportRegistration && !hideDownload ? (
+                <RegistrationDownloadButton event={event} canDownload={() => !busy} selectWeeks={selectWeeks} />
+              ) : null}
+            </div>
           </div>
 
-          <div className="legacy-roster__decisions">
-            <Button variant="primary" size="sm" disabled={busy || view.selectionMode !== 'approval' || !selected.size} onClick={() => onBatch?.()}>
-              批量批准并通知
-            </Button>
-            <Button size="sm" disabled={busy || !onBatchLeave || view.selectionMode !== 'leave' || !selected.size} onClick={() => onBatchLeave?.(true)}>
-              批量批准请假
-            </Button>
-            <Button size="sm" disabled={busy || !onBatchLeave || view.selectionMode !== 'leave' || !selected.size} onClick={() => onBatchLeave?.(false)}>
-              批量驳回请假
-            </Button>
-            {capabilities.batchLeave && capabilities.rangeSelection ? <BatchLeaveButton getRows={() => (busy ? [] : visibleRows)} refresh={onRefresh} /> : null}
-            {capabilities.batchAdmission && onProcess ? <Button size="sm" onClick={openBatchReject}>批量拒绝报名并通知</Button> : null}
-            {onRenotify ? (
+          <div className="legacy-roster__decisions special-decisionbar" data-active={selected.size ? 'true' : undefined}>
+            <div className="special-decisionbar__select">
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  if (busy) return;
-                  onRenotify(visibleRows.filter((row) => NOTIFY_STATES.includes(textOf(row['报名状态']))));
-                }}
+                disabled={busy || !visibleRows.some(canApprove)}
+                onClick={() => onStateChange({ ...view, selectionMode: 'approval', selected: new Set(visibleRows.filter(canApprove).map((row) => row._id)) })}
               >
-                再次通知当前报名结果
+                全选当前可处理报名
               </Button>
-            ) : null}
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy || !onBatchLeave || !visibleRows.some(pendingLeave)}
+                onClick={() => onStateChange({ ...view, selectionMode: 'leave', selected: new Set(visibleRows.filter(pendingLeave).map((row) => row._id)) })}
+              >
+                全选当前请假申请
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy || !selected.size} onClick={() => onStateChange({ ...view, selected: new Set() })}>
+                取消选择
+              </Button>
+              {selected.size ? <span className="special-decisionbar__status t-caption">{selectionHint}</span> : null}
+            </div>
+            <div className="special-decisionbar__actions">
+              {view.selectionMode === 'leave' ? (
+                <>
+                  <Button size="sm" disabled={busy || !onBatchLeave || !selected.size} onClick={() => onBatchLeave?.(false)}>
+                    批量驳回请假
+                  </Button>
+                  <Button variant="primary" size="sm" disabled={busy || !onBatchLeave || !selected.size} onClick={() => onBatchLeave?.(true)}>
+                    批量批准请假
+                  </Button>
+                </>
+              ) : (
+                <>
+                  {capabilities.batchAdmission && onProcess ? (
+                    <Button size="sm" disabled={busy || !selected.size} onClick={openBatchReject}>
+                      批量拒绝报名并通知
+                    </Button>
+                  ) : null}
+                  <Button variant="primary" size="sm" disabled={busy || !selected.size} onClick={() => onBatch?.()}>
+                    批量批准并通知
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -786,16 +808,25 @@ export function LegacyRosterPanel({
                               ) : null}
                               {columns.isVisible('操作') ? (
                                 <td data-label="操作" data-roster-column="操作" className="px-3 py-2 text-right align-middle">
-                                  {approvable ? (
-                                    <Button variant="primary" size="sm" disabled={busy} className="mb-1" onClick={() => onApprove?.(row)}>
-                                      批准录取并通知
-                                    </Button>
-                                  ) : null}
-                                  {pendingLeave(row) ? (
-                                    <LeaveDecisionButtons row={row} busy={busy} onReason={onReason} />
-                                  ) : (
-                                    <RowActions row={row} busy={busy} narrow={narrow} onReason={onReason} onDetails={showDetails} />
-                                  )}
+                                  <div className="special-row-actions">
+                                    {pendingLeave(row) ? (
+                                      <LeaveDecisionButtons row={row} busy={busy} onReason={onReason} />
+                                    ) : (
+                                      <RowActions row={row} busy={busy} narrow={narrow} onReason={onReason} onDetails={showDetails} />
+                                    )}
+                                    {approvable ? (
+                                      <Button
+                                        variant="primary"
+                                        size="sm"
+                                        disabled={busy}
+                                        aria-label="批准录取并通知"
+                                        title="批准录取并通知"
+                                        onClick={() => onApprove?.(row)}
+                                      >
+                                        批准并通知
+                                      </Button>
+                                    ) : null}
+                                  </div>
                                 </td>
                               ) : null}
                             </tr>

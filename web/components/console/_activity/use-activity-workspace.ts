@@ -875,5 +875,9 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
  */
 export function useActivityWorkspace(): ActivityWorkspaceValue {
   const shared = useContext(ActivityWorkspaceContext);
-  return useWorkspaceState(shared === null);
+  // 嵌套消费者必须拿到外壳的共享实例：此前直接返回 inert 实例，导致详情分支里的
+  // superAdmin 恒为 false（超管看不到「修改活动信息」）、setLeaveGuard / setFilter /
+  // refreshDirectory 全部变成空操作。hook 仍无条件调用以保持 hooks 顺序。
+  const own = useWorkspaceState(shared === null);
+  return shared ?? own;
 }

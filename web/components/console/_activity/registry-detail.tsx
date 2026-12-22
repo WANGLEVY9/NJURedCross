@@ -42,13 +42,14 @@ import { registryOpenStatus } from '@njuredcross/shared/special-activity';
 import { useFlash } from '@/components/console/flash';
 import { useMediaQuery } from '@/components/console/use-media';
 import { useAsyncRegion } from '@/components/ui/async-region';
-import { Badge } from '@/components/ui/badge';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Drawer, Modal, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import type { ApiError } from '@/lib/api';
 import { DefinitionList } from './activity-bits';
@@ -69,11 +70,35 @@ import { readActivityDetail, textOf, useRosterDownload, type ActivityDetailPaylo
 import { ActivityServiceRecords } from './service-records';
 import type { WorkspaceBusyHandle } from './service-contract';
 import type { ServiceEvent } from './service-state';
+import { SpecialTaskBar, SpecialTodo, SpecialWorkspaceHeader, type SpecialTab } from './special-workspace';
 import { activityConfig, useActivityWorkspace } from './use-activity-workspace';
 import { currentActor } from './workspace-actor';
 import type { RegistryDetailProps } from './workspace-legacy-model';
 
 type StageTask = 'records' | 'checkins' | 'hours';
+/** 登记记录的状态筛选：与报名名单的「报名状态」分段同一交互，取代原「只看历史记录」勾选。 */
+type RegistryFilter = '' | 'pending' | 'verified' | 'returned' | 'history';
+
+function registryState(item: RegistryRow): Exclude<RegistryFilter, ''> {
+  const state = item.registry?.state;
+  if (!item.registry) return 'history';
+  if (state === 'verified') return 'verified';
+  if (state === 'returned') return 'returned';
+  return 'pending';
+}
+
+const REGISTRY_STATE_LABEL: Record<Exclude<RegistryFilter, ''>, string> = {
+  pending: '待核验',
+  verified: '已核验',
+  returned: '已退回',
+  history: '历史记录',
+};
+const REGISTRY_STATE_TONE: Record<Exclude<RegistryFilter, ''>, BadgeTone> = {
+  pending: 'warning',
+  verified: 'success',
+  returned: 'error',
+  history: 'neutral',
+};
 
 /** reasonDialog（:42-46）的一次打开：title/hint/preset 逐字来自调用点。 */
 interface ReasonRequest {
@@ -242,7 +267,7 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
   /* --- 壳层视图状态（原生 :15 的外层闭包变量） ------------------------------- */
   const [task, setTask] = useState<StageTask>('records');
   const [batch, setBatch] = useState(false);
-  const [historyOnly, setHistoryOnly] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<RegistryFilter>('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [searchTerm, setSearchTerm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -280,7 +305,7 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
     lastLoadKey.current = loadKey;
     setTask('records');
     setBatch(false);
-    setHistoryOnly(false);
+    setStatusFilter('');
     setSelected(new Set());
     setSearchTerm('');
     void reloadDetail();
@@ -400,10 +425,17 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
   const people = new Set(rows.map((item) => item.studentId)).size;
   const pending = rows.filter((item) => item.registry?.state === 'pending').length;
   const history = rows.filter((item) => !item.registry).length;
+  const stateCounts = rows.reduce<Record<Exclude<RegistryFilter, ''>, number>>(
+    (counts, item) => {
+      counts[registryState(item)] += 1;
+      return counts;
+    },
+    { pending: 0, verified: 0, returned: 0, history: 0 },
+  );
   const term = searchTerm.trim();
   const matches = (item: RegistryRow) =>
     [item.name, item.studentId, item.date, item.position, item.registry?.location].join(' ').includes(term);
-  const visible = rows.filter((item) => matches(item) && (!historyOnly || !item.registry));
+  const visible = rows.filter((item) => matches(item) && (!statusFilter || registryState(item) === statusFilter));
   // targets()（:61）：单行与批量共用同一判定，revision 守卫与审计轨迹一致（:62 注释）。
   const targetRows = rows.filter((item) => selected.has(item._id) && item.registry?.state === 'pending');
   const headers = [
@@ -481,121 +513,160 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
     }
   };
 
+  const tabs: SpecialTab<StageTask>[] = [
+    { key: 'records', label: '登记记录', icon: Inbox, count: open ? pending : 0 },
+    ...(component ? [] : [{ key: 'checkins' as const, label: '历史签到与初审', icon: Camera }]),
+    { key: 'hours', label: '终审与导出', icon: Check },
+  ];
+  const filterItems = [
+    { value: '', label: '全部', badge: String(rows.length) },
+    { value: 'pending', label: '待核验', badge: String(stateCounts.pending) },
+    { value: 'verified', label: '已核验', badge: String(stateCounts.verified) },
+    ...(stateCounts.returned ? [{ value: 'returned', label: '已退回', badge: String(stateCounts.returned) }] : []),
+    ...(history ? [{ value: 'history', label: '历史记录', badge: String(history) }] : []),
+  ];
+
   return (
-    <div className="activity-legacy-workspace special-registry-workspace">
-      <header className="registry-workspace-head">
-        <div className="registry-workspace-head__identity">
-          <span className="registry-workspace-head__kind">长期登记项目</span>
-          <h2>{textOf(event['活动名称']) || '登记项目'}</h2>
-          <p>{[event['活动地区'], event['地点']].filter(Boolean).join(' · ')}</p>
-        </div>
-        <div className="registry-workspace-head__state">
-          <Badge tone={open ? 'success' : 'neutral'}>{open ? '登记开放' : '已归档'}</Badge>
-        </div>
-      </header>
+    <div className="activity-legacy-workspace special-registry-workspace special-workspace">
+      <SpecialWorkspaceHeader
+        kind="长期登记项目"
+        meta={[event['活动地区'], event['地点']].filter(Boolean).join(' · ') || undefined}
+        status={open ? '登记开放' : '已归档'}
+        statusTone={open ? 'success' : 'neutral'}
+        className="registry-workspace-head"
+        stateClassName="registry-workspace-head__state"
+      />
 
-      <div className="registry-stage-nav" aria-label="登记项目阶段">
-        <Button variant="secondary" icon={Inbox} aria-pressed={highlighted === 'records'} data-task="records" onClick={() => void switchTask('records')}>
-          登记记录
-        </Button>
-        {component ? null : (
-          <Button variant="secondary" icon={Camera} aria-pressed={highlighted === 'checkins'} data-task="checkins" onClick={() => void switchTask('checkins')}>
-            历史签到与初审
-          </Button>
-        )}
-        <Button variant="secondary" icon={Check} aria-pressed={highlighted === 'hours'} data-task="hours" onClick={() => void switchTask('hours')}>
-          终审与导出
-        </Button>
-        <span className="registry-stage-nav__spacer flex-1" />
-        <Button variant="ghost" icon={Eye} onClick={() => setInformationOpen(true)}>
-          查看活动信息
-        </Button>
-        {superAdmin ? (
-          <Button variant="ghost" icon={Pencil} onClick={() => adminDrawer.open(event, () => void afterWrite())}>
-            修改活动信息
-          </Button>
-        ) : null}
-        {open ? (
-          <Button
-            variant="ghost"
-            icon={Lock}
-            onClick={() =>
-              openReason(
-                '归档本项目登记？',
-                (reason) => endRegistry(eventId, reason),
-                '',
-                '归档后停止接受新的登记，已有登记记录、时长与导出的 Excel 全部保留，可随时查看和下载。',
-              )
-            }
-          >
-            归档项目
-          </Button>
-        ) : null}
-        {actionsNode}
-      </div>
+      <SpecialTaskBar
+        ariaLabel="登记项目阶段"
+        className="registry-stage-nav"
+        tabs={tabs}
+        active={highlighted}
+        onSelect={(next) => void switchTask(next)}
+        actions={
+          <>
+            <Button variant="ghost" size="sm" icon={Eye} onClick={() => setInformationOpen(true)}>
+              查看活动信息
+            </Button>
+            {superAdmin ? (
+              <Button variant="ghost" size="sm" icon={Pencil} onClick={() => adminDrawer.open(event, () => void afterWrite())}>
+                修改活动信息
+              </Button>
+            ) : null}
+            {open ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={Lock}
+                onClick={() =>
+                  openReason(
+                    '归档本项目登记？',
+                    (reason) => endRegistry(eventId, reason),
+                    '',
+                    '归档后停止接受新的登记，已有登记记录、时长与导出的 Excel 全部保留，可随时查看和下载。',
+                  )
+                }
+              >
+                归档项目
+              </Button>
+            ) : null}
+            {actionsNode}
+          </>
+        }
+      />
 
-      <div className="activity-registration-content stack-3 registry-stage-content">
+      {open && pending ? (
+        <SpecialTodo
+          items={[`登记待核验 ${pending} 条`]}
+          shortcuts={[
+            {
+              key: 'pending',
+              label: `核验登记（${pending}）`,
+              onClick: () => {
+                void switchTask('records').then(() => setStatusFilter('pending'));
+              },
+            },
+          ]}
+        />
+      ) : null}
+
+      <div className="activity-registration-content stack-3 registry-stage-content special-stage-content">
         {task === 'records' ? (
           <>
             {registryLoading && !registryLoaded ? <Notice tone="neutral">正在读取登记记录…</Notice> : null}
             {registryData ? (
               <>
                 {open ? null : <Notice tone="neutral">本项目已归档：登记记录、时长与 Excel 导出长期保留，可随时下载。</Notice>}
-                <div className="registry-workspace-summary" aria-label="登记记录概览">
-                  <div className="registry-workspace-summary__item">
+                <div className="registry-workspace-summary special-metrics" aria-label="登记记录概览">
+                  <div className="registry-workspace-summary__item special-metrics__item">
                     <span>登记人数</span>
-                    <strong>{`${people} 人`}</strong>
+                    <strong>{people}<small>人</small></strong>
                   </div>
-                  <div className="registry-workspace-summary__item">
+                  <div className="registry-workspace-summary__item special-metrics__item">
                     <span>登记记录</span>
-                    <strong>{`${rows.length} 条`}</strong>
+                    <strong>{rows.length}<small>条</small></strong>
                   </div>
-                  <div className="registry-workspace-summary__item">
+                  <div className="registry-workspace-summary__item special-metrics__item" data-tone={pending ? 'warning' : undefined}>
                     <span>待核验</span>
-                    <strong>{`${pending} 条`}</strong>
+                    <strong>{pending}<small>条</small></strong>
                   </div>
                   {history ? (
-                    <div className="registry-workspace-summary__item">
+                    <div className="registry-workspace-summary__item special-metrics__item">
                       <span>历史记录</span>
-                      <strong>{`${history} 条`}</strong>
+                      <strong>{history}<small>条</small></strong>
                     </div>
                   ) : null}
                 </div>
-                <div className="registry-records-tools">
-                  <div className="registry-records-tools__primary">
+                <div className="registry-records-tools special-toolbar">
+                  <div className="registry-records-tools__primary special-toolbar__row">
                     <RegistrySearch value={searchTerm} onChange={setSearchTerm} />
-                    {history ? (
-                      <Checkbox label={`只看历史记录（${history}）`} checked={historyOnly} onCheckedChange={(checked) => setHistoryOnly(checked === true)} />
-                    ) : null}
-                    <Button variant="secondary" icon={List} onClick={toggleBatch}>
+                    <span className="flex-1" />
+                    <Button variant="secondary" size="sm" icon={List} aria-pressed={batch} onClick={toggleBatch}>
                       {batch ? '退出批量操作' : '批量操作'}
                     </Button>
-                    <Button variant="secondary" icon={Download} onClick={() => void exportRegistry()}>
+                    <Button variant="secondary" size="sm" icon={Download} onClick={() => void exportRegistry()}>
                       导出当前项目
                     </Button>
                   </div>
+                  <div className="special-toolbar__filters">
+                    <span className="special-toolbar__label t-caption">状态</span>
+                    <div className="special-toolbar__scroll">
+                      <Segmented
+                        role="radiogroup"
+                        ariaLabel="登记状态"
+                        className="special-status-filter"
+                        items={filterItems}
+                        value={statusFilter}
+                        onChange={(value) => setStatusFilter(value as RegistryFilter)}
+                      />
+                    </div>
+                  </div>
                   {batch ? (
-                    <div className="registry-records-tools__decisions">
-                      <Button variant="secondary" icon={Check} onClick={selectPending}>
+                    <div className="registry-records-tools__decisions special-decisionbar">
+                      <span className="special-decisionbar__status t-caption" role="status" aria-live="polite">
+                        {`已选 ${targetRows.length} 条待核验登记`}
+                      </span>
+                      <Button variant="ghost" size="sm" icon={Check} onClick={selectPending}>
                         全选当前待核验
                       </Button>
-                      <Button variant="primary" icon={Check} disabled={busy || !targetRows.length} onClick={() => openBatchDecision('verify')}>
-                        核验通过所选
-                      </Button>
-                      <Button icon={ChevronLeft} disabled={busy || !targetRows.length} onClick={() => openBatchDecision('return')}>
+                      <span className="flex-1" />
+                      <Button size="sm" icon={ChevronLeft} disabled={busy || !targetRows.length} onClick={() => openBatchDecision('return')}>
                         退回所选
+                      </Button>
+                      <Button variant="primary" size="sm" icon={Check} disabled={busy || !targetRows.length} onClick={() => openBatchDecision('verify')}>
+                        核验通过所选
                       </Button>
                     </div>
                   ) : null}
                 </div>
-                <Notice tone="neutral">
+                <p className="special-hint t-caption">
                   {component
                     ? history
                       ? `其中 ${history} 条为此前基于签到的历史记录，时长已入账，标记为「历史记录」，无需再核验；凭证核验通过仅生成待终审的时长记录。`
                       : '凭证核验通过仅生成待终审的时长记录，不会自动入账。'
                     : '凭证核验通过后生成待终审时长；旧的仅日期记录仍可通过历史签到与初审处理。'}
-                </Notice>
-                <div className="activity-registration-table registry-table" data-mobile-cards="true">
+                </p>
+                <div className="activity-registration-table registry-table special-table" data-mobile-cards="true">
                   <div className="table-wrap">
                     <table>
                       <thead>
@@ -622,9 +693,16 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
                           }
                           if (item.registry?.photoId) {
                             actions.push(
-                              <Button key="certificate" size="sm" onClick={() => setCertificateRow(item)}>
+                              <Button key="certificate" size="sm" variant="ghost" icon={Eye} onClick={() => setCertificateRow(item)}>
                                 查看凭证
                               </Button>,
+                            );
+                          }
+                          if (!actions.length) {
+                            actions.push(
+                              <span key="none" className="t-caption t-muted">
+                                —
+                              </span>,
                             );
                           }
                           return (
@@ -649,10 +727,10 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
                               <td data-label="校区">{item.campus}</td>
                               {component ? <td data-label="捐献量">{item.registry?.quantity}</td> : null}
                               <td data-label="状态">
-                                {item.registry?.state === 'verified' ? '已核验' : item.registry?.state === 'returned' ? '已退回' : item.registry ? '待核验' : '历史记录'}
+                                <Badge tone={REGISTRY_STATE_TONE[registryState(item)]}>{REGISTRY_STATE_LABEL[registryState(item)]}</Badge>
                               </td>
                               <td data-label="操作">
-                                <div className="row-1 row-wrap">{actions}</div>
+                                <div className="special-row-actions">{actions}</div>
                               </td>
                             </tr>
                           );
@@ -665,7 +743,7 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
                         <tbody>
                           <tr>
                             <td colSpan={(batch ? 1 : 0) + (component ? 9 : 10)} className="registry-empty">
-                              {historyOnly ? '暂无历史记录' : '暂无登记记录'}
+                              {statusFilter === 'history' ? '暂无历史记录' : statusFilter ? `暂无${REGISTRY_STATE_LABEL[statusFilter]}的登记` : '暂无登记记录'}
                             </td>
                           </tr>
                         </tbody>
