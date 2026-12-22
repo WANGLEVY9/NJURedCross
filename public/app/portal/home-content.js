@@ -24,11 +24,11 @@ export const HOME_CONTENT = {
   ],
   "volunteers": [
     {
-      "image": "/assets/volunteers/volunteer-01.jpg",
+      "image": "/assets/events-carousel/activity-06.webp",
       "title": "携手同行，传递温暖"
     },
     {
-      "image": "/assets/volunteers/volunteer-02.jpg",
+      "image": "/assets/events-carousel/activity-01.webp",
       "title": "青春相聚，让善意被看见"
     },
     {
@@ -36,7 +36,7 @@ export const HOME_CONTENT = {
       "title": "挥手告别，温暖长留"
     },
     {
-      "image": "/assets/volunteers/volunteer-04.jpg",
+      "image": "/assets/events-carousel/activity-05.webp",
       "title": "博爱青春，一路同行"
     }
   ],
