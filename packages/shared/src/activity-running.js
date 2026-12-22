@@ -5,6 +5,8 @@
  * to exactly one position and read the same preset hours, so the rules stay here.
  */
 export {
+  canResumeManualHoursDraft,
+  manualHoursClosePrompt,
   normalizeTimeRange,
   pendingReviewFirst,
   positionOptionLabel,

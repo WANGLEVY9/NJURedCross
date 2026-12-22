@@ -32,6 +32,8 @@ import {
 } from '../src/activity-management.js';
 import {
   normalizeTimeRange,
+  canResumeManualHoursDraft,
+  manualHoursClosePrompt,
   registrationTimeLabel,
   pendingReviewFirst,
   positionOptionLabel,
@@ -112,6 +114,8 @@ test('every console contract forward is the native binding, not a copy', () => {
     [hasRegistrationResult, nativeManagement.hasRegistrationResult],
     [selectedPendingIds, nativeManagement.selectedPendingIds],
     [selectedResultIds, nativeManagement.selectedResultIds],
+    [canResumeManualHoursDraft, nativeRunning.canResumeManualHoursDraft],
+    [manualHoursClosePrompt, nativeRunning.manualHoursClosePrompt],
     [runningPositions, nativeRunning.runningPositions],
     [positionOptionLabel, nativeRunning.positionOptionLabel],
     [normalizeTimeRange, nativeRunning.normalizeTimeRange],
@@ -397,6 +401,23 @@ test('a participation resolves to one position, and only an unambiguous ledger r
   const ambiguous = runningParticipants(doubled, 'A1')[0];
   assert.equal(ambiguous.entry, null);
   assert.equal(ambiguous.ambiguous, true);
+});
+
+test('an unfinished manual hours draft may await a position but never stand in for a removed one', () => {
+  const jobs = [{ id: 'first' }, { id: 'second' }];
+  const unassigned = { eventId: '' };
+  const pending = { submitted: { requestId: 'pending' } };
+  assert.equal(canResumeManualHoursDraft(jobs, null), false);
+  assert.equal(canResumeManualHoursDraft(jobs, {}), false);
+  assert.equal(canResumeManualHoursDraft(jobs, unassigned), true);
+  assert.equal(canResumeManualHoursDraft(jobs.slice(0, 1), unassigned), false);
+  assert.equal(canResumeManualHoursDraft(jobs, { ...unassigned, ...pending }), false);
+  assert.equal(canResumeManualHoursDraft(jobs, { eventId: 'removed' }), false);
+  assert.equal(canResumeManualHoursDraft(jobs, unassigned, true), false);
+  assert.equal(canResumeManualHoursDraft(jobs, { eventId: 'second' }, true), false);
+  assert.equal(canResumeManualHoursDraft(jobs, { eventId: 'second', ...pending }, true), true);
+  assert.match(manualHoursClosePrompt(true).description, /保留在当前浏览器会话中/);
+  assert.match(manualHoursClosePrompt(false).description, /可能无法恢复/);
 });
 
 test('position option text leads with the name, and time ranges normalise to one spelling', () => {

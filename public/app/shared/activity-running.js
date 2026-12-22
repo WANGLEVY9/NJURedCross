@@ -5,6 +5,21 @@ export function runningPositions(data){
  return data.events.filter(event=>config(event).bookingMode!=='grouped');
 }
 
+/** 空岗位表示尚未选择。过期岗位或没有岗位的已提交请求不能改投其他岗位。 */
+export function canResumeManualHoursDraft(positions,draft,hasPending=false){
+ if(!draft||hasPending&&!draft.submitted)return false;
+ if(draft.eventId==='')return positions.length>1&&!draft.submitted;
+ return Boolean(draft.eventId)&&positions.some(row=>row.id===draft.eventId);
+}
+
+export function manualHoursClosePrompt(saved){
+ return {
+  title:'关闭人员补录窗口？',
+  description:saved?'本次填写保留在当前浏览器会话中，再次打开可继续核对。':'未能确认本次填写已保存在浏览器中，关闭后可能无法恢复。',
+  confirmLabel:'关闭窗口',
+ };
+}
+
 const clockLabel=value=>value.replace(/^(\d{1,2}:\d{2}):00$/,'$1');
 
 /** 岗位行的时段可能已包含完整起止日期。只合并同一天，跨天保留两个日期。 */

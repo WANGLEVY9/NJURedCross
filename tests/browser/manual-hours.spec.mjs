@@ -124,11 +124,26 @@ test('a multi-position project asks for the position instead of defaulting to th
  await dialog.getByRole('button',{name:'添加人员',exact:true}).click();
  await expect(dialog).toContainText('请选择实际服务岗位后再提交');
  expect(submitted).toHaveLength(0);
+ // 点选岗位前也可能先填写成员和依据。再次打开仍需显式选岗并重新核验。
+ await page.keyboard.press('Escape');
+ const prompt=page.getByRole('dialog').filter({hasText:'关闭人员补录窗口？'});
+ await expect(prompt).toContainText('本次填写保留在当前浏览器会话中');
+ await prompt.getByRole('button',{name:'关闭窗口',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await page.getByRole('button',{name:'手动添加人员',exact:true}).click();
+ await expect(dialog.getByLabel(/^姓名/)).toHaveValue('合成补录');
+ await expect(dialog.getByLabel(/^学号/)).toHaveValue('00123456');
+ await expect(dialog.getByLabel(/^院系/)).toHaveValue('合成学院');
+ await expect(dialog.getByLabel(/^补录依据/)).toHaveValue('合成现场核验名单');
+ await expect(trigger).toContainText('请选择实际岗位');
+ await expect(dialog.getByLabel(/^志愿者具体工作内容/)).toHaveCount(0);
+ await expect(dialog.getByLabel('已核对实际服务及补录依据',{exact:true})).not.toBeChecked();
  // 选第二岗位后提交，payload 必须带所选岗位而不是第一岗位。
  await trigger.click();
  await page.getByRole('option',{name:/第二打卡点/}).click();
  await expect(trigger).toContainText('第二打卡点 · 2026-11-22 14:00—17:00');
  await expect(dialog.getByLabel(/^志愿者具体工作内容/)).toHaveValue('合成服务');
+ await dialog.getByLabel('已核对实际服务及补录依据',{exact:true}).check();
  await dialog.getByRole('button',{name:'添加人员',exact:true}).click();
  await expect(dialog).toHaveCount(0);
  expect(submitted).toHaveLength(1);

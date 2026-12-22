@@ -319,3 +319,26 @@ test('a rejected supplement never burns its request id, so the operator can corr
   assert.equal(f.rows[WF.registrations].length,2);assert.equal(f.rows[WF.checkins].length,1);
  }finally{store.close();}
 });
+
+test('the last supplement can finish after a lost registration response without opening another slot',async()=>{
+ const f=fixture({workspace:true,typed:true});
+ const member=i=>({...input('event'),studentId:String(10000000+i),accountId:'member-'+i});
+ const add=body=>f.w.addSupplement('event',body,'director',{accountId:body.accountId});
+ for(let i=1;i<200;i++)await add(member(i));
+ const last=member(200);
+ f.fail(`append:${WF.registrations}`);
+ await assert.rejects(add(last),/lost acknowledgement/);
+ const registrations=f.rows[WF.registrations],id=registrations.at(-1)._id;
+ assert.equal(registrations.length,200);
+ assert.equal(f.rows[WF.ledger].length,199);
+ const pending=structuredClone(f.rows);
+ await assert.rejects(add(member(201)),/补录人员过多/);
+ await assert.rejects(add({...last,reason:'更改后的补录依据'}));
+ assert.deepEqual(f.rows,pending);
+ const result=await add(last);
+ assert.deepEqual(result,{id,approval:'pending'});
+ assert.deepEqual(await add(last),result);
+ await assert.rejects(add(member(201)),/补录人员过多/);
+ for(const table of [WF.registrations,WF.checkins,WF.ledger])assert.equal(f.rows[table].length,200);
+ assert.equal(f.rows[WF.ledger].filter(row=>row['报名行ID']===id).length,1);
+});

@@ -16,6 +16,7 @@
  * Sheet）。草稿仍写 sessionStorage，键与原生完全一致。
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { canResumeManualHoursDraft, manualHoursClosePrompt } from '@njuredcross/shared/activity-running';
 import { finalTrainingHours } from '@njuredcross/shared/activity-final-hours';
 import { useFlash, type ConsoleFlash } from '@/components/console/flash';
 import { useMediaQuery } from '@/components/console/use-media';
@@ -23,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { openDrawer, openSheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { confirmAction, openDrawer, openSheet, type OverlayController } from '@/components/ui/overlay';
 import { detachOverlay } from '@/components/ui/overlay/store';
 import { ApiError, getSessionState } from '@/lib/api';
 import { HoursFields, draftValues, hoursDraftError, makeHoursDraft, type HoursDraft } from './hours-fields';
@@ -235,6 +236,7 @@ function Body({
   const formRef = useRef(form);
   const busyRef = useRef(false);
   const dirtyRef = useRef(false);
+  const storedRef = useRef(false);
   const submittedRef = useRef<HoursParticipantInput | null>(null);
   const requestIdRef = useRef('');
   const seeded = useRef(false);
@@ -273,8 +275,9 @@ function Body({
           storageKey,
           JSON.stringify({ ...payloadOf(next), ...(submittedRef.current ? { submitted: submittedRef.current } : {}) }),
         );
+        storedRef.current = true;
       } catch {
-        // 浏览器存储不可用时仍保留已打开的表单。
+        storedRef.current = false;
       }
     },
     [payloadOf, storageKey],
@@ -293,19 +296,19 @@ function Body({
     [activity, remember],
   );
 
-  // 原生 :17-20、:89：草稿只在岗位仍存在时恢复；否则用 resume 重建一份待核对的
-  // submitted。requestId 与 submitted 都只在这里落一次。
+  // 已提交的请求优先于尚未提交的草稿。未选岗时只恢复人员与依据。
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
     const stored = readStored(storageKey);
-    const usable = stored && positions.some((row) => row.id === stored.eventId) ? stored : null;
-    const seed: ManualHoursDraft | null = resume && !usable?.submitted ? { ...resume, submitted: { ...resume } } : usable;
+    const usable = canResumeManualHoursDraft(positions, stored, Boolean(resume)) ? stored : null;
+    const seed = usable ?? (resume ? { ...resume, submitted: { ...resume } } : null);
+    storedRef.current = Boolean(usable);
     requestIdRef.current = text(seed?.requestId) || crypto.randomUUID();
     submittedRef.current = (seed?.submitted as HoursParticipantInput | undefined) ?? null;
     const positionId = text(seed?.eventId) || (multiplePositions ? '' : positions[0]?.id || '');
     const position = positions.find((row) => row.id === positionId);
-    const storedDetails = seed?.details;
+    const storedDetails = position && seed?.details;
     const next: ManualForm = {
       accountId: activity ? seed?.accountId : undefined,
       name: text(seed?.name),
@@ -314,7 +317,7 @@ function Body({
       email: text(seed?.email),
       positionId,
       reason: text(seed?.reason),
-      checked: seed?.evidenceChecked === true,
+      checked: Boolean(position) && seed?.evidenceChecked === true,
       draft: storedDetails
         ? makeHoursDraft({ ...entryValues(null, null, position?.event), ...storedDetails } as HoursValues)
         : presetDraft(position, Boolean(activity)),
@@ -325,10 +328,18 @@ function Body({
     setUncertain(Boolean(submittedRef.current));
   }, [activity, multiplePositions, positions, resume, storageKey]);
 
-  const guard = useDrawerDraft(controller, {
-    readExtraState: () => ({ form: formRef.current, dirty: dirtyRef.current }),
-    isBusy: () => busyRef.current,
-  });
+  // 补录会保留会话草稿，不能使用通用表单的“放弃修改”提示。
+  useEffect(() => {
+    if (!controller) return;
+    controller.setCloseGuard(async () => {
+      if (busyRef.current) return false;
+      if (!dirtyRef.current) return true;
+      const saved = storedRef.current && readStored(storageKey)?.requestId === requestIdRef.current;
+      const confirmed = await confirmAction(manualHoursClosePrompt(saved));
+      return confirmed && !busyRef.current && getController() === controller;
+    });
+    return () => controller.setCloseGuard(null);
+  }, [controller, getController, storageKey]);
 
   const close = useCallback(() => {
     void controller?.close();
@@ -437,7 +448,6 @@ function Body({
       if (getController() !== controller) return;
       dirtyRef.current = false;
       submittedRef.current = null;
-      guard?.markSaved();
       // 守卫在 busy 时拒绝关闭：必须先落 busy 再 close()。
       busyRef.current = false;
       setBusy(false);
@@ -461,6 +471,7 @@ function Body({
         requestIdRef.current = crypto.randomUUID();
       }
       if (closed) {
+        storedRef.current = false;
         try {
           sessionStorage.removeItem(storageKey);
         } catch {
@@ -478,7 +489,7 @@ function Body({
       setBusy(false);
       onSaving?.(false);
     }
-  }, [activity, close, controller, directoryRequired, getController, guard, notify, onSaved, onSaving, payloadOf, positions, remember, storageKey, submit]);
+  }, [activity, close, controller, directoryRequired, getController, notify, onSaved, onSaving, payloadOf, positions, remember, storageKey, submit]);
 
   useEffect(() => {
     controller?.setFooter(
