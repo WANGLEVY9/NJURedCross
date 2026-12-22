@@ -384,6 +384,8 @@ export interface ResolveSelectionInput {
   /** The URL's requested id (`draft || event`), not the previously resolved one. */
   selected: string;
   history: boolean;
+  /** Active stage tab from the directory filter; defaults to unfinished rows. */
+  stage?: string;
   /** Desktop only auto-selects; a phone keeps the directory visible (§4.2 step 2). */
   desktop: boolean;
   /** Step 3 runs only when the URL carries no explicit event/draft. */
@@ -396,13 +398,27 @@ export function resolveSelection({
   rows,
   selected,
   history,
+  stage = 'active',
   desktop,
   explicit,
   drafts,
   events,
 }: ResolveSelectionInput): string {
-  // 1. Hiding ended cards must not hide them from a deep link.
-  const available = history ? rows.filter((row) => row.stage === '已结束') : rows;
+  // 1. Hiding ended cards must not hide them from a deep link, but initial
+  //    default selection on the unfinished directory must never auto-open an
+  //    ended activity (e.g. 10.31 会员大会).
+  const activeRows = rows.filter((row) => row.stage !== '已结束');
+  const stageRows =
+    stage && stage !== 'all' && stage !== 'active'
+      ? rows.filter((row) => matchesStage(row, stage))
+      : [];
+  const available = history
+    ? rows.filter((row) => row.stage === '已结束')
+    : stageRows.length
+      ? stageRows
+      : stage !== 'all' && stage !== '已结束' && activeRows.length
+        ? activeRows
+        : rows;
   let next = selected;
   // 2. No selection: desktop takes the first available row, mobile takes none.
   if (!next && desktop) next = available[0]?.id || '';
@@ -678,11 +694,12 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
 
   /** Selection resolution + URL normalisation. Never bumps the detail sequence on a pure directory refresh. */
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !catalogLoaded) return;
     const next = resolveSelection({
       rows,
       selected: requested,
       history,
+      stage,
       desktop,
       explicit: Boolean(requested),
       drafts,
@@ -695,7 +712,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
     }
     const row = rows.find((item) => item.id === next);
     patchWorkspaceQuery({ draft: row?.draft ? next : null, event: row?.event ? next : null });
-  }, [enabled, rows, requested, history, desktop, drafts, events]);
+  }, [enabled, catalogLoaded, rows, requested, history, stage, desktop, drafts, events]);
 
   const setOccupancy = useCallback((id: string, value: Occupancy | null) => {
     setOccupancyState((previous) => {

@@ -2352,10 +2352,44 @@
 }
 .roster-column-picker>summary {
   list-style: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   cursor: pointer;
-  min-height: 36px;
-  font-weight: 500;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
   white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.roster-column-picker>summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.65;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease, margin-top 0.15s ease;
+}
+.roster-column-picker[open]>summary::after {
+  margin-top: 2px;
+  transform: rotate(-135deg);
+}
+.roster-column-picker>summary:hover {
+  background: var(--surface-muted);
+  border-color: color-mix(in srgb, var(--text-primary) 22%, var(--border));
+}
+.roster-column-picker>summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .roster-column-picker>summary::-webkit-details-marker {
   display: none;
@@ -3795,20 +3829,20 @@
     table-layout: fixed;
   }
   .activity-final-hours-table [data-slot='table'] th {
-    white-space: normal;
+    white-space: nowrap;
     line-height: 1.35;
-    vertical-align: bottom;
+    vertical-align: middle;
   }
-  .activity-final-hours-table .activity-final-hours-col-index { width: 64px; }
-  .activity-final-hours-table .activity-final-hours-col-name { width: 160px; }
-  .activity-final-hours-table .activity-final-hours-col-department { width: 150px; }
-  .activity-final-hours-table .activity-final-hours-col-studentId { width: 160px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .activity-final-hours-table .activity-final-hours-col-location { width: 200px; }
-  .activity-final-hours-table .activity-final-hours-col-dates { width: 220px; }
-  .activity-final-hours-table :is(.activity-final-hours-col-trainingHours, .activity-final-hours-col-travelHours, .activity-final-hours-col-serviceHours) { width: 108px; font-variant-numeric: tabular-nums; }
-  .activity-final-hours-table .activity-final-hours-col-work { width: 196px; }
-  .activity-final-hours-table .activity-final-hours-col-remark { width: 120px; }
-  .activity-final-hours-table .activity-final-hours-col-review { width: 220px; }
+  .activity-final-hours-table .activity-final-hours-col-index { width: 116px; }
+  .activity-final-hours-table .activity-final-hours-col-name { width: 148px; }
+  .activity-final-hours-table .activity-final-hours-col-department { width: 164px; }
+  .activity-final-hours-table .activity-final-hours-col-studentId { width: 164px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .activity-final-hours-table .activity-final-hours-col-location { width: 236px; }
+  .activity-final-hours-table .activity-final-hours-col-dates { width: 276px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .activity-final-hours-table :is(.activity-final-hours-col-trainingHours, .activity-final-hours-col-travelHours, .activity-final-hours-col-serviceHours) { width: 156px; font-variant-numeric: tabular-nums; }
+  .activity-final-hours-table .activity-final-hours-col-work { width: 220px; }
+  .activity-final-hours-table .activity-final-hours-col-remark { width: 140px; }
+  .activity-final-hours-table .activity-final-hours-col-review { width: 224px; }
 }
 @media (max-width: 720px) {
   /* Mobile cards: the sequence cell would otherwise become the card title
@@ -8226,5 +8260,114 @@ button.blood-week-calendar__row.is-archived.is-selected {
   }
   .wsregion__head > :last-child:not(.wsregion__heading) {
     flex: none;
+  }
+}
+
+/* Unified registration & running toolbar (2026-12-22 polish):
+   keep search + filters aligned on one row, give the status summary its own
+   quiet strip (no duplicate trailing countLabel), and render batch actions +
+   显示列 inside one crisp control bar on both desktop and mobile. */
+.activity-v2 .activity-registration-content .activity-registration-table [data-slot='table-toolbar'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+}
+.activity-v2 .activity-registration-content .activity-registration-table [data-slot='table-toolbar-spacer'],
+.activity-v2 .activity-registration-content .activity-registration-table [data-slot='table-count'] {
+  display: none;
+}
+.activity-v2 .activity-registration-content .activity-registration-table [data-slot='table-search'] {
+  flex: 1 1 200px;
+  min-width: 176px;
+  max-width: 240px;
+}
+/* `display: contents` lets search + 校区 + 部门 + 重置 share one aligned row
+   while the summary strip wraps cleanly across the full width beneath them. */
+.activity-v2 .activity-registration-content .activity-registration-filters {
+  display: contents;
+}
+.activity-v2 .activity-registration-content .activity-registration-filters > .field {
+  flex: 0 0 132px;
+  width: 132px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.activity-v2 .activity-registration-content .activity-registration-filters > [role='status'] {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  line-height: 1.45;
+  text-align: left;
+}
+.activity-v2 .activity-registration-content .activity-registration-batch {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--workspace-radius-sm);
+  background: var(--workspace-soft);
+}
+.activity-v2 .activity-registration-content .activity-registration-batch .roster-column-picker {
+  margin-left: auto;
+}
+.activity-v2 .activity-registration-content .activity-registration-batch > [aria-live='polite'] {
+  margin-left: 2px;
+  color: var(--text-secondary);
+}
+@media (max-width: 720px) {
+  .activity-v2 .activity-registration-content .activity-registration-table [data-slot='table-search'] {
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  .activity-v2 .activity-registration-content .activity-registration-filters__mobile-bar,
+  .activity-v2 .activity-registration-content .activity-registration-filters__mobile-drawer {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+  .activity-v2 .activity-registration-content .activity-registration-filters > .field {
+    flex: 1 1 140px;
+    width: auto;
+  }
+  .activity-v2 .activity-registration-content .activity-registration-batch .roster-column-picker {
+    margin-left: 0;
+  }
+}
+
+/* Single scroll container for desktop draft workspace (2026-12-22):
+   `.console .activity-detail` and `.activity-draft-workspace__form` both had
+   `overflow: auto`, creating a floating double scrollbar that didn't respond
+   to wheel events inside the form body. Clamp the outer shell on desktop so
+   the form owns the single full-pane scrollbar. */
+@media (min-width: 961px) {
+  .activity-v2 .activity-v2-detail > .activity-detail:has(> .activity-draft-workspace) {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+  .activity-v2 .activity-v2-detail > .activity-detail > .activity-draft-workspace {
+    flex: 1 1 0;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .activity-v2 .activity-draft-workspace__form {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .activity-v2 .activity-draft-workspace__form textarea {
+    overscroll-behavior: auto;
   }
 }

@@ -520,7 +520,11 @@ export function FinalHoursDetail({
   );
 
   const tableWidth = useMemo(() => {
-    const widths = ended ? [64, 160, 150, 160, 200, 230, 110, 110, 110, 200, 120] : [64, 160, 150, 160, 190, 220, 104, 104, 104, 190, 120, 220];
+    // Generous floors accounting for cell padding + sort indicator so headers
+    // like 分工时长表 / 实际培训时长/小时 and dates stay on a single line.
+    const widths = ended
+      ? [116, 148, 164, 164, 236, 276, 156, 156, 156, 220, 140]
+      : [116, 148, 164, 164, 236, 276, 156, 156, 156, 220, 140, 224];
     return `${widths.reduce((sum, width) => sum + width, 0)}px`;
   }, [ended]);
   const tableRef = useCssVars<HTMLDivElement>({ '--final-hours-table-width': tableWidth });
