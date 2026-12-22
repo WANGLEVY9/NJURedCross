@@ -24,6 +24,7 @@ import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { openDrawer, openSheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { detachOverlay } from '@/components/ui/overlay/store';
 import { ApiError, getSessionState } from '@/lib/api';
 import { HoursFields, draftValues, hoursDraftError, makeHoursDraft, type HoursDraft } from './hours-fields';
 import { entryValues, HOUR_VALUE_KEYS, text, type HoursValues, type ServiceEvent } from './service-state';
@@ -204,11 +205,11 @@ function readStored(storageKey: string): ManualHoursDraft | null {
 function Body({
   options,
   notify,
-  holder,
+  getController,
 }: {
   options: ManualHoursDialogOptions;
   notify: Notify;
-  holder: { current: OverlayController | null };
+  getController: () => OverlayController | null;
 }): ReactElement {
   const { key, positions, resume, activity, submit, onSaving, onSaved } = options;
   const user = getSessionState().user;
@@ -245,8 +246,8 @@ function Body({
   }, [feedback]);
 
   useEffect(() => {
-    setController(holder.current);
-  }, [holder]);
+    setController(getController());
+  }, [getController]);
 
   const payloadOf = useCallback(
     (next: ManualForm): HoursParticipantInput => ({
@@ -343,7 +344,7 @@ function Body({
   );
 
   const save = useCallback(async () => {
-    if (busyRef.current) return;
+    if (!controller || getController() !== controller || busyRef.current) return;
     const current = formRef.current;
     const restoring = Boolean(submittedRef.current);
     if (!submittedRef.current) {
@@ -407,6 +408,8 @@ function Body({
           setFeedback('最新时长表读取失败，填写内容已保留，请稍后重试');
           return;
         }
+        // 等待回源期间可能已返回目录，不能再向离开的活动发起写入。
+        if (getController() !== controller) return;
         if (!latest?.canEdit || latest.status === 'exported') {
           setFeedback('当前时长表已不可补录，请关闭窗口核对最终名单');
           return;
@@ -424,11 +427,14 @@ function Body({
         remember(current);
       }
       await submit(request);
+      // 离开详情后才收到成功响应时，只清理该请求的草稿，不刷新已离开的页面。
+      if (getController() !== controller && readStored(storageKey)?.requestId !== request.requestId) return;
       try {
         sessionStorage.removeItem(storageKey);
       } catch {
         // 服务端已落库，存储清理失败不影响结果。
       }
+      if (getController() !== controller) return;
       dirtyRef.current = false;
       submittedRef.current = null;
       guard?.markSaved();
@@ -445,6 +451,7 @@ function Body({
       }
       notify({ tone: 'success', title: activity?.stage === 'final' ? '人员已补录到最终时长表' : SUCCESS_TITLE });
     } catch (caught) {
+      if (getController() !== controller) return;
       const error = caught as ApiError;
       const closed = error?.code === 'manual_hours_closed';
       const reconcile = needsReconcile(caught);
@@ -471,7 +478,7 @@ function Body({
       setBusy(false);
       onSaving?.(false);
     }
-  }, [activity, close, directoryRequired, guard, notify, onSaved, onSaving, payloadOf, positions, remember, storageKey, submit]);
+  }, [activity, close, controller, directoryRequired, getController, guard, notify, onSaved, onSaving, payloadOf, positions, remember, storageKey, submit]);
 
   useEffect(() => {
     controller?.setFooter(
@@ -621,18 +628,26 @@ function Body({
 export function useManualHoursDialog(): { open: (options: ManualHoursDialogOptions) => void } {
   const { notify } = useFlash();
   const narrow = useMediaQuery('(max-width: 720px)');
+  const holder = useRef<OverlayController | null>(null);
+
+  // OverlayHost 在根布局中。详情卸载时直接移除它打开的表单，保留按活动保存的草稿。
+  useEffect(() => () => {
+    const controller = holder.current;
+    holder.current = null;
+    if (controller) detachOverlay(controller.id);
+  }, []);
 
   const open = useCallback(
     (options: ManualHoursDialogOptions) => {
-      const holder: { current: OverlayController | null } = { current: null };
+      if (holder.current) return;
       const openSurface = narrow ? openSheet : openDrawer;
-      const controller = openSurface({
+      holder.current = openSurface({
         title: options.activity ? '手动添加人员' : '手动添加时长人员',
         width: 850,
         className: 'manual-hours-dialog-surface',
-        body: <Body options={options} notify={notify} holder={holder} />,
+        body: <Body options={options} notify={notify} getController={() => holder.current} />,
+        onClose: () => { holder.current = null; },
       });
-      holder.current = controller;
     },
     [narrow, notify],
   );
