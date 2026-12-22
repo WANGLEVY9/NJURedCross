@@ -28,7 +28,9 @@ export function HomeStories({ photos, stories }: { photos: PhotoItem[]; stories:
           {shown.map((item, index) => (
             <Linked key={item.image ?? `placeholder-${index}`} item={item} className="home-volunteers__photo">
               <figure>
-                <HomePhoto item={item} />
+                {/* The 2x2 grid paints ~320px-415px wide cards on desktop; the
+                    shared 300px photoSizes hint selected the blurry 320w variant. */}
+                <HomePhoto item={item} sizes="(max-width: 640px) 48vw, (max-width: 1280px) 32vw, 600px" />
                 {item.title ? <figcaption>{item.title}</figcaption> : null}
               </figure>
             </Linked>
