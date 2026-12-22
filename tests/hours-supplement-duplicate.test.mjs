@@ -76,6 +76,7 @@ test('revoking a specific position never withdraws a sibling or retargets a stal
  const {service,data}=fixture();
  const selected=(await service.hoursSupplementList('p','director')).items.find(row=>row.position==='另一个同时段岗位');
  assert.equal(selected.id,'m2');
+ assert.equal(selected.positionLabel,'另一个同时段岗位 · 2030-01-01 09:00—12:00 · 合成场馆');
  assert.equal(selected.canRevoke,true);
  const untouched=structuredClone([data.registrations[1],data.ledger[0]]);
  await service.revokeSupplement('p',{rowId:selected.id},'director');
@@ -129,10 +130,29 @@ test('an inactive ordinary registration cannot stand in for a merged row',async(
 });
 
 test('neither confirmation nor withdrawal rewrites a mismatched ledger identity',async()=>{
+ for(const patch of [{学号:'00998877'},{活动ID:'p-code-2'},{账号ID:'other'},{签到行ID:'chk-m2'},{姓名:'合成丙'},{幂等键:'FINAL:m2'}]){
+  const {service,data}=fixture();
+  Object.assign(data.ledger[0],patch);
+  const before=structuredClone(data);
+  await assert.rejects(service.confirmSupplement('p',{rowId:'m1'},'chair'),{statusCode:409});
+  await assert.rejects(service.revokeSupplement('p',{rowId:'m1'},'director'),{statusCode:409});
+  assert.deepEqual(data,before);
+ }
+});
+
+test('duplicate ledger rows block the whole confirmation before any write',async()=>{
  const {service,data}=fixture();
- data.registrations[1]['学号']='00998877';
+ data.ledger.push({...data.ledger[1],_id:'duplicate'});
  const before=structuredClone(data);
  await assert.rejects(service.confirmSupplement('p',{rowId:'m1'},'chair'),{statusCode:409});
+ await assert.rejects(service.revokeSupplement('p',{rowId:'m2'},'director'),{statusCode:409});
+ assert.deepEqual(data,before);
+});
+
+test('a stale withdrawal does not overwrite an approved absence',async()=>{
+ const {service,data}=fixture();
+ Object.assign(data.registrations[1],{报名状态:'已请假',请假状态:'已批准'});
+ const before=structuredClone(data);
  await assert.rejects(service.revokeSupplement('p',{rowId:'m1'},'director'),{statusCode:409});
  assert.deepEqual(data,before);
 });
