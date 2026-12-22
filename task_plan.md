@@ -3049,3 +3049,10 @@ catalog/drafts/capabilities 仍受账号与名单快照 5s 窗口反复冷读影
 修复：registration-detail 的 DataTable 开启房屋 `mobileCards`（≤720px 同一 DOM 投影为带字段名的卡片），
 --review 固定布局与列宽限定 ≥721px；≤720px min-width 归零、状态与操作右对齐。
 「活动信息修改」入口权限分派未变（超管可见），移动端工具条两列网格保留全部入口。
+
+## 8p. 总览最近操作去「other」（2026-12-22）
+
+根因：auditBoardOf 只认 AUDIT_BOARDS 里的前缀，data./portal./messages./cranes./mail./feedback./admin./agent. 等族落成 other；
+BOARD_LABELS 又只配中文名，英文 board key 查不到 → 显示「other操作/other记录」。
+修复：audit-labels.ts 全覆盖（约 130 个具体动作、族前缀、英文+中文板块键、未知归平台）；
+server.js AUDIT_BOARDS 补齐缺失前缀。历史存为 other 的行也按具体动作码显示动词，不再出现 other 文案。

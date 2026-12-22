@@ -3,6 +3,10 @@
  * The raw log stores machine action codes and opaque object ids; operators
  * need sentences, not implementation detail. Codes map to verbs, objects map
  * to record kinds, and account/session ids are never shown.
+ *
+ * 2026-12-22 全覆盖：动作按「具体动作 → 动作族前缀 → 板块」三级落到中文；
+ * 板块键同时接受英文 key（identity/workflow/…）与历史中文名，任何输入都不会
+ * 再退化成「other操作 / other记录」。
  */
 const ACTION_LABELS: Record<string, string> = {
   'identity.login': '登录平台',
@@ -13,23 +17,88 @@ const ACTION_LABELS: Record<string, string> = {
   'identity.reset-password': '重置密码',
   'workflow.registry.submit': '提交活动报名',
   'workflow.registry.withdraw': '撤回活动报名',
+  'workflow.registry.enable': '开启长期登记',
+  'workflow.registry.decide': '审核登记名单',
+  'workflow.registry.end': '结束登记项目',
+  'workflow.recurring-duty.configure': '配置常态化值班',
   'workflow.registrations.batch': '批量处理报名',
   'workflow.registrations.confirm': '确认报名名单',
   'workflow.registrations.reject': '退回报名',
+  'workflow.registrations.export': '导出报名信息表',
+  'workflow.registrations.renotify': '再次通知报名结果',
+  'workflow.registrations.notify': '发送报名结果通知',
+  'workflow.registrations.checkin-ticket': '生成签到凭证',
+  'workflow.registration.create': '登记报名',
   'workflow.hours.submit': '提交志愿时长',
   'workflow.hours.review': '核对志愿时长',
   'workflow.hours.final': '终审志愿时长',
+  'workflow.hours.export': '导出志愿时长表',
+  'workflow.hours.return': '退回志愿时长',
+  'workflow.hours.retry': '重试时长入账',
+  'workflow.hours.year-base-confirm': '确认学年时长基数',
+  'workflow.hours.revision-confirm': '确认时长修订',
+  'workflow.hours.existing-credit': '登记既有志愿时长',
+  'workflow.hours.force-post': '强制时长入账',
+  'workflow.hours.add-participant': '补录参与人员',
+  'workflow.hours.admit': '批准时长明细',
+  'workflow.hours.skip': '跳过时长明细',
+  'workflow.hours.supplement.add': '补录时长明细',
+  'workflow.final-hours.add-participant': '终审补录人员',
   'workflow.events.publish': '发布活动',
   'workflow.events.approve': '审批活动',
   'workflow.events.update': '更新活动',
+  'workflow.events.edit': '修改活动信息',
+  'workflow.events.notice': '更新报名通知',
+  'workflow.events.schedule': '设置定时发布',
+  'workflow.events.configure-positions': '配置报名岗位',
+  'workflow.events.return-approval': '退回活动审批',
+  'workflow.events.owners': '调整活动负责人',
+  'workflow.events.change.submit': '提交活动信息修改',
+  'workflow.events.source-registration': '调整班次报名开关',
+  'workflow.events.reopen-registration': '重新开放报名',
+  'workflow.event.registration-contact': '修改报名联系方式',
+  'workflow.event.admin-information': '修改管理员信息',
+  'workflow.workspace.create': '新建活动草稿',
+  'workflow.workspace.save': '保存活动草稿',
+  'workflow.workspace.submit': '提交活动审批',
+  'workflow.workspace.remove': '删除活动草稿',
+  'workflow.workspace.copy': '复制活动草稿',
+  'workflow.workspace.copy-event': '复制既有活动',
+  'workflow.workspace.restore': '恢复活动草稿',
+  'workflow.workspace.reconcile': '核对活动提交状态',
+  'workflow.workspace.preview-confirm': '确认活动预览',
+  'workflow.workspace.roles.update': '更新活动分工名单',
+  'workflow.workspace.restore-event': '恢复活动',
+  'workflow.workspace.remove-event': '删除活动',
+  'workflow.roster.reopen': '重开名单审核',
+  'workflow.roster.finalize': '定稿报名名单',
+  'workflow.success-mail.save': '保存成功通知模板',
+  'workflow.running-reopen': '重新打开初审',
+  'workflow.approval-routing.configure': '配置审批分工',
+  'workflow.attendance.request': '申请补签',
+  'workflow.attendance.remind': '发送签到提醒',
+  'workflow.attendance.supplement': '补录签到凭证',
+  'workflow.blood.absence': '登记献血车缺席',
+  'workflow.blood.prepare': '准备献血车排班',
+  'workflow.blood-week.archive': '归档献血车周次',
+  'workflow.blood-week.settings': '保存排班自动化规则',
+  'workflow.blood-week.publish': '设置周次发布时间',
+  'workflow.blood-week.generate': '生成献血车周次排班',
+  'workflow.source.adopt': '纳入来源活动',
+  'workflow.group.registration-settings': '修改项目报名设置',
   'materials.borrow.request': '申请物资借用',
   'materials.borrow.approve': '审批物资借用',
   'materials.return.record': '登记物资归还',
   'materials.return.verify': '核对物资归还',
   'materials.stock.adjust': '调整库存',
   'materials.intake.record': '出入库登记',
+  'materials.application.create': '提交借用申请',
+  'materials.application.approve': '批准借用申请',
+  'materials.application.reject': '退回借用申请',
   'outreach.submission.review': '审核投稿',
   'outreach.submission.submit': '提交投稿',
+  'outreach.review.opinion': '发送审核意见',
+  'outreach.review.opinion.resend': '重发审核意见',
   'outreach.publication.schedule': '排期发布',
   'outreach.publication.result': '登记发布结果',
   'outreach.media.review': '审核影像',
@@ -39,16 +108,74 @@ const ACTION_LABELS: Record<string, string> = {
   'community.morning.review': '审核早安名片',
   'community.message.review': '审核留言',
   'community.report.resolve': '处理举报',
+  'community.submission.create': '提交内建内容',
+  'community.submission.reopen': '重新打开内建内容',
+  'community.consent.enable': '开启自愿参加意愿',
+  'community.consent.withdraw': '退出自愿参加意愿',
+  'community.blessing.delivery.run': '执行生日祝福投递',
+  'community.warmth.blacklist': '加入温暖连接黑名单',
+  'community.warmth.blacklist.release': '解除温暖连接黑名单',
+  'community.interest.blacklist.release': '解除交友黑名单',
   'finance.reimbursement.review': '审核报销',
   'finance.reimbursement.final': '终审报销',
   'finance.reimbursement.pay': '登记打款',
+  'event.create': '新建活动',
+  'event.session.create': '新增活动班次',
+  'event.registration.create': '登记活动报名',
+  'event.registration.cancel': '取消活动报名',
+  'event.registration.checkin': '登记活动签到',
+  'data.row.create': '新增数据行',
+  'data.row.update': '修改数据行',
+  'data.row.delete': '删除数据行',
+  'public.event.registration': '公众提交活动报名',
+  'public.submission.article': '公众提交文字投稿',
+  'public.submission.design': '公众提交文创作品',
+  'public.warmth.interest': '提交温暖连接意愿',
+  'public.warmth.interest.update': '更新温暖连接意愿',
+  'public.warmth.interest.withdraw': '退出温暖连接意愿',
+  'public.warmth.interest.rejoin': '重新加入温暖连接',
+  'public.warmth.blessing.create': '提交生日祝福',
+  'public.warmth.blessing.report': '举报生日祝福',
+  'public.warmth.blessing.report.acknowledge': '确认举报处理',
+  'public.warmth.blessing.resubmit': '重新提交生日祝福',
+  'public.warmth.blessing.delete': '删除生日祝福',
+  'portal.penName.bind': '绑定用户端笔名',
+  'messages.create': '发布留言',
+  'messages.update': '处理留言',
+  'cranes.submit': '提交纸鹤',
+  'cranes.review': '审核纸鹤',
+  'mail.settings.update': '更新邮件设置',
   'admin.account.update': '更新账号',
   'admin.settings.update': '更新系统设置',
   'feedback.resolve': '解决用户反馈',
   'feedback.reopen': '恢复用户反馈',
 };
 
+/** 板块键 → 中文：同时覆盖英文 key 与历史中文名；未知一律归「平台」。 */
 const BOARD_LABELS: Record<string, string> = {
+  identity: '账号',
+  event: '活动',
+  workflow: '活动',
+  hours: '时长',
+  materials: '物资',
+  community: '内建',
+  outreach: '宣传',
+  finance: '财务',
+  reimbursement: '财务',
+  media: '影像',
+  morning: '早晚安',
+  public: '公众提交',
+  portal: '用户端',
+  data: '数据结构',
+  messages: '留言墙',
+  cranes: '纸鹤',
+  mail: '邮件设置',
+  feedback: '问题反馈',
+  admin: '系统',
+  script: '脚本',
+  system: '系统',
+  agent: '工作助手',
+  other: '平台',
   '账号与登录': '账号',
   '活动工作流': '活动',
   '物资': '物资',
@@ -63,23 +190,62 @@ const PREFIX_LABELS: Array<[string, string]> = [
   ['workflow.hours.', '志愿时长操作'],
   ['workflow.registrations.', '报名处理'],
   ['workflow.registry.', '活动报名'],
+  ['workflow.workspace.', '活动草稿操作'],
+  ['workflow.events.', '活动信息操作'],
   ['workflow.', '活动管理操作'],
+  ['event.registration.', '活动报名操作'],
+  ['event.', '活动管理操作'],
   ['materials.', '物资管理操作'],
   ['outreach.', '宣传管理操作'],
   ['community.', '内建管理操作'],
   ['finance.', '财务操作'],
   ['reimbursements.', '财务操作'],
+  ['data.', '数据结构操作'],
+  ['public.', '公众提交操作'],
+  ['portal.', '用户端操作'],
+  ['messages.', '留言墙操作'],
+  ['cranes.', '纸鹤操作'],
+  ['mail.', '邮件设置操作'],
   ['admin.', '系统管理操作'],
   ['feedback.', '反馈处理'],
+  ['script.', '脚本运行操作'],
+  ['system.', '系统操作'],
+  ['agent.', '工作助手操作'],
 ];
 
 /** A verb phrase for the action; never returns the raw code. */
 export function actionLabel(action: string, board = ''): string {
   if (ACTION_LABELS[action]) return ACTION_LABELS[action];
   for (const [prefix, label] of PREFIX_LABELS) if (action.startsWith(prefix)) return label;
-  const boardName = BOARD_LABELS[board] || board;
+  const boardName = BOARD_LABELS[board] || (board === 'other' ? '' : board);
   return boardName ? `${boardName}操作` : '平台操作';
 }
+
+const TARGET_FAMILY_LABELS: Array<[string, string]> = [
+  ['workflow.registry.', '活动报名记录'],
+  ['workflow.registrations.', '报名记录'],
+  ['workflow.hours.', '志愿时长记录'],
+  ['workflow.workspace.', '活动草稿'],
+  ['workflow.events.', '活动'],
+  ['workflow.', '活动'],
+  ['event.', '活动'],
+  ['materials.', '物资单据'],
+  ['outreach.', '宣传内容'],
+  ['community.', '内建内容'],
+  ['finance.', '报销单'],
+  ['reimbursements.', '报销单'],
+  ['data.', '数据行'],
+  ['public.', '公众提交记录'],
+  ['portal.', '用户端资料'],
+  ['messages.', '留言'],
+  ['cranes.', '纸鹤'],
+  ['mail.', '邮件设置'],
+  ['feedback.', '用户反馈'],
+  ['admin.', '系统设置'],
+  ['script.', '脚本任务'],
+  ['system.', '系统数据'],
+  ['agent.', '工作助手任务'],
+];
 
 /**
  * A readable object phrase. Opaque ids (account codes, row hashes) are dropped
@@ -87,19 +253,11 @@ export function actionLabel(action: string, board = ''): string {
  */
 export function targetLabel(action: string, target: string | undefined, board = ''): string {
   if (action === 'identity.login' || action === 'identity.logout') return '平台会话';
-  if (action.startsWith('workflow.registry.')) return '活动报名记录';
-  if (action.startsWith('workflow.registrations.')) return '报名记录';
-  if (action.startsWith('workflow.hours.')) return '志愿时长记录';
-  if (action.startsWith('workflow.')) return '活动';
-  if (action.startsWith('materials.')) return '物资单据';
-  if (action.startsWith('outreach.')) return '宣传内容';
-  if (action.startsWith('community.')) return '内建内容';
-  if (action.startsWith('finance.') || action.startsWith('reimbursements.')) return '报销单';
-  if (action.startsWith('feedback.')) return '用户反馈';
-  const boardName = BOARD_LABELS[board] || board;
+  for (const [prefix, label] of TARGET_FAMILY_LABELS) if (action.startsWith(prefix)) return label;
+  const boardName = BOARD_LABELS[board] || (board === 'other' ? '' : board);
   return boardName ? `${boardName}记录` : '平台记录';
 }
 
 export function boardLabel(board: string): string {
-  return BOARD_LABELS[board] || board || '平台';
+  return BOARD_LABELS[board] || (board === 'other' ? '' : board) || '平台';
 }
