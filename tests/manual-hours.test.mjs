@@ -32,7 +32,7 @@ function fixture({blood=false,workspace=false,store,typed=false}={}){
   async updateRow(table,id,patch){validate(table,patch);Object.assign(rows[table].find(row=>row._id===id),patch);if(failAt===`update:${table}`){failAt='';throw Error('lost acknowledgement');}},
  };
  const authorize=async(_event,actor)=>{if(!['reviewer','super'].includes(actor))throw Object.assign(Error('forbidden'),{statusCode:403});};
- const routing={assertHoursReviewer:authorize,assertRegistrar:authorize,hoursRecipient:async()=>({email:'synthetic@example.test',accountId:'director'})};
+ const routing={assertHoursReviewer:authorize,assertRegistrar:authorize,assertHoursRecorder:async(_event,actor)=>assert.equal(actor,'director'),hoursRecipient:async()=>({email:'synthetic@example.test',accountId:'director'})};
  const w=createWorkflow(base,{...(store?{activityLifecycleStore:store}: {}),mode:blood?'production':'test',bloodSourceTable:blood?BLOOD_SOURCE_TABLE:null,approvalRouting:routing,now:()=>Date.parse('2026-10-13T12:00:00Z')});
  return {w,rows,event,base,fail:stage=>{failAt=stage;}};
 }
@@ -108,6 +108,31 @@ test('final supplements preserve first-review evidence, synchronize the registra
  await assert.rejects(f.w.addFinalHoursParticipant('event',body,'reviewer'),/最终表已导出/);
 });
 
+test('a typed registration can be withdrawn and retried after a lost registration acknowledgement',async()=>{
+ const f=fixture({workspace:true,typed:true}),body=input('event'),participant={accountId:'synthetic-member'};
+ const table=(await f.base.getMetadata()).tables.find(row=>row.name===REGISTRATION_TABLE);
+ const status=table.columns.find(row=>row.name==='报名状态');
+ status.data.options=status.data.options.filter(option=>option.name!=='已撤回');
+ const {id}=await f.w.addSupplement('event',body,'director',participant);
+ const revoke=()=>f.w.revokeSupplement('event',{rowId:id},'director');
+ f.fail(`update:${WF.registrations}`);
+ await assert.rejects(revoke(),/lost acknowledgement/);
+ const registration=structuredClone(f.rows[WF.registrations][0]);
+ assert.equal(registration.报名状态,'已撤回');
+ assert.equal(registration.是否报名成功,false);
+ assert.equal(status.data.options.filter(option=>option.name==='已撤回').length,1);
+ await assert.rejects(f.w.addSupplement('event',body,'director',participant),{statusCode:409});
+ assert.deepEqual(await revoke(),{approval:'revoked'});
+ assert.deepEqual(f.rows[WF.registrations],[registration]);
+ assert.equal(f.rows[WF.ledger][0].状态,'已作废');
+ assert.equal((await f.w.finalHours('event','reviewer')).rows.length,0);
+ await assert.rejects(f.w.addSupplement('event',body,'director',participant),{statusCode:409});
+ const replacement=await f.w.addSupplement('event',input('event'),'director',participant);
+ assert.notEqual(replacement.id,id);
+ assert.equal(replacement.approval,'pending');
+ assert.deepEqual(f.rows[WF.registrations][0],registration);
+});
+
 test('invalid, unauthorized and foreign-position additions never create records',async()=>{
  const f=fixture(),body=input('event');
  await assert.rejects(f.w.addHoursParticipant('event',body,'other'),{statusCode:403});
@@ -136,6 +161,24 @@ test('an incomplete final supplement blocks export and can resume without changi
  assert.equal(pending.pendingRequests[0].requestId,body.requestId);assert.deepEqual(pending.pendingRequests[0].details,body.details);
  await assert.rejects(f.w.exportFinalHours('event',{token:pending.token},'reviewer'),/未完成的人员补录/);
  await f.w.addFinalHoursParticipant('event',body,'reviewer');assert.equal((await f.w.finalHours('event','reviewer')).pendingManual,0);
+});
+
+test('a directory supplement can resume from the server draft alone after a lost acknowledgement',async()=>{
+ const f=fixture({workspace:true}),participant={accountId:'synthetic-member'};
+ const sheet=await f.w.finalHours('event','reviewer');
+ const body={...input('event'),accountId:participant.accountId,token:sheet.token};
+ f.fail(`append:${WF.checkins}`);
+ await assert.rejects(f.w.addFinalHoursParticipant('event',body,'reviewer',participant),/lost acknowledgement/);
+ const pending=await f.w.finalHours('event','reviewer');
+ const [draft]=pending.pendingRequests;
+ assert.equal(draft.requestId,body.requestId);
+ assert.equal(draft.accountId,participant.accountId);
+ assert.equal(Object.hasOwn(draft,'actor'),false);
+ assert.equal(Object.hasOwn(draft,'fingerprint'),false);
+ const recovered=await f.w.addFinalHoursParticipant('event',{...draft,token:pending.token},'reviewer',participant);
+ assert.equal(recovered.id,f.rows[WF.registrations][0]._id);
+ assert.deepEqual([WF.registrations,WF.checkins,WF.ledger].map(table=>f.rows[table].length),[1,1,1]);
+ assert.equal((await f.w.finalHours('event','reviewer')).pendingManual,0);
 });
 
 test('durable supplemental requests and independent proof key survive reopening the private state',async()=>{
