@@ -3,9 +3,8 @@
 /**
  * 手动添加时长人员 —— 原生 `pages/manual-hours-dialog.js`（152 行）。
  *
- * 只实现 `hours-workspace.js:304` 实际走到的分支：没有 `searchPeople`（人员目录
- * 属于另一条链）、没有 `token` / `loadLatest`（时长表版本令牌由终审链持有）、
- * `integerTraining` 为 false。身份走手填降级：姓名 / 学号 / 院系 + 可选邮箱。
+ * 普通活动与专项时长共用岗位选择、服务明细、核验和重试逻辑。普通活动可搜索
+ * 平台成员，培训时长按整数填写。终审重新读取版本后仅替换 token，不修改原请求。
  *
  * 幂等身份逐字保留：`requestId` 只铸造一次；「写入可能已经发生」的失败
  * （无 status、408、5xx、manual_hours_version_conflict、manual_hours_closed）
@@ -17,6 +16,7 @@
  * Sheet）。草稿仍写 sessionStorage，键与原生完全一致。
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { finalTrainingHours } from '@njuredcross/shared/activity-final-hours';
 import { useFlash, type ConsoleFlash } from '@/components/console/flash';
 import { useMediaQuery } from '@/components/console/use-media';
 import { Button } from '@/components/ui/button';
@@ -28,20 +28,24 @@ import { ApiError, getSessionState } from '@/lib/api';
 import { HoursFields, draftValues, hoursDraftError, makeHoursDraft, type HoursDraft } from './hours-fields';
 import { entryValues, HOUR_VALUE_KEYS, text, type HoursValues, type ServiceEvent } from './service-state';
 import type { HoursParticipantInput, ManualHoursDraft } from './registry-api';
+import { readSupplementDirectory, type FinalHoursPayload, type ManualHoursInput, type SupplementDirectoryItem } from './roster-api';
 
 type Notify = (flash: ConsoleFlash) => void;
 
 export interface ManualHoursPosition {
   id: string;
   name: string;
-  event: ServiceEvent;
+  event?: ServiceEvent;
 }
 
 export interface ManualHoursDialogOptions {
   key: string;
   resume?: ManualHoursDraft | null;
   positions: ManualHoursPosition[];
-  submit: (body: HoursParticipantInput) => Promise<unknown>;
+  activity?:
+    | { stage: 'running'; eventId: string; token?: string }
+    | { stage: 'final'; eventId: string; token: string; loadLatest: () => Promise<FinalHoursPayload['result']> };
+  submit: (body: HoursParticipantInput & ManualHoursInput) => Promise<unknown>;
   onSaving?: (value: boolean) => void;
   onSaved?: () => void | Promise<void>;
 }
@@ -57,6 +61,7 @@ const REFRESH_FAILED = '人员已添加，列表刷新失败，请刷新核对';
 const RECONCILE_CODES = ['manual_hours_version_conflict', 'manual_hours_closed'];
 
 interface ManualForm {
+  accountId?: string;
   name: string;
   studentId: string;
   department: string;
@@ -80,10 +85,112 @@ function needsReconcile(error: unknown): boolean {
   return !status || status === 408 || status >= 500 || RECONCILE_CODES.includes(code);
 }
 
-function presetDraft(position: ManualHoursPosition | undefined): HoursDraft | null {
+function presetDraft(position: ManualHoursPosition | undefined, integerTraining: boolean): HoursDraft | null {
   if (!position) return null;
   const event = position.event;
-  return makeHoursDraft(entryValues(null, { _id: '', 报名日期: event['报名日期'], 报名时段: event['报名时段'] }, event));
+  const values = entryValues(null, { _id: '', 报名日期: event?.['报名日期'], 报名时段: event?.['报名时段'] }, event);
+  if (integerTraining && values.trainingHours && Number.isFinite(Number(values.trainingHours))) {
+    values.trainingHours = String(finalTrainingHours(values.trainingHours));
+  }
+  return makeHoursDraft(values);
+}
+
+function completeRequest(body: HoursParticipantInput): body is HoursParticipantInput & ManualHoursInput {
+  return body.evidenceChecked === true && !!body.details &&
+    HOUR_VALUE_KEYS.every((key) => key === 'remark' || Object.hasOwn(body.details, key));
+}
+
+/** 与两个活动入口共用 E29。关键词变化后，旧响应不能成为下一次选择。 */
+function MemberSearch({
+  eventId,
+  disabled,
+  required,
+  onPick,
+  onSearch,
+}: {
+  eventId: string;
+  disabled: boolean;
+  required: boolean;
+  onPick: (person: SupplementDirectoryItem) => void;
+  onSearch: () => void;
+}): ReactElement {
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState<SupplementDirectoryItem[]>([]);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'failed'>('idle');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const term = query.trim();
+    if (disabled || term.length < 2) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      readSupplementDirectory(eventId, term).then(
+        (response) => {
+          if (!active) return;
+          setItems(response.items ?? []);
+          setStatus('done');
+        },
+        () => {
+          if (active) setStatus('failed');
+        },
+      );
+    }, 150);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [disabled, eventId, query, retry]);
+
+  const search = (value: string) => {
+    setQuery(value);
+    setItems([]);
+    setStatus(value.trim().length < 2 ? 'idle' : 'loading');
+  };
+
+  return (
+    <div className="stack-2 grid-cols-1">
+      <Field
+        label="搜索人员（姓名或学号，至少 2 个字）"
+        name="manual-hours-search"
+        type="search"
+        autoComplete="off"
+        hint={required ? '请从结果中选择参与者，院系可补填。' : '可选择已注册成员，也可在下方直接填写。'}
+        value={query}
+        disabled={disabled}
+        onInput={(event) => {
+          onSearch();
+          search(event.target.value);
+        }}
+      />
+      <div role="status" className="t-caption text-muted empty:hidden">
+        {status === 'loading' ? '正在检索…' : null}
+        {status === 'done' && !items.length ? '未找到匹配的已注册成员，请核对姓名或学号。' : null}
+        {status === 'failed' ? (
+          <Button size="sm" variant="ghost" disabled={disabled} onClick={() => {
+            setStatus('loading');
+            setRetry((value) => value + 1);
+          }}>
+            人员目录加载失败，点击重试
+          </Button>
+        ) : null}
+      </div>
+      {items.map((person) => (
+        <Button
+          key={person.accountId}
+          size="sm"
+          variant="ghost"
+          className="h-auto min-h-8 w-full justify-start py-1 text-left whitespace-normal [overflow-wrap:anywhere]"
+          disabled={disabled}
+          onClick={() => {
+            search('');
+            onPick(person);
+          }}
+        >
+          {`${person.name ?? ''} · ${person.studentId ?? ''} · ${person.department || '院系未填'}`}
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 function readStored(storageKey: string): ManualHoursDraft | null {
@@ -103,10 +210,11 @@ function Body({
   notify: Notify;
   holder: { current: OverlayController | null };
 }): ReactElement {
-  const { key, positions, resume, submit, onSaving, onSaved } = options;
+  const { key, positions, resume, activity, submit, onSaving, onSaved } = options;
   const user = getSessionState().user;
   const storageKey = `manual-hours:${text(user?.username || user?.accountId)}:${key}`;
   const multiplePositions = positions.length > 1;
+  const directoryRequired = activity?.stage === 'running';
 
   const [controller, setController] = useState<OverlayController | null>(null);
   const [form, setForm] = useState<ManualForm>(() => ({
@@ -120,7 +228,6 @@ function Body({
     draft: null,
   }));
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [detailsError, setDetailsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
 
@@ -131,6 +238,11 @@ function Body({
   const requestIdRef = useRef('');
   const seeded = useRef(false);
   const handles = useRef(new Map<string, FieldHandle>());
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (feedback) feedbackRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [feedback]);
 
   useEffect(() => {
     setController(holder.current);
@@ -140,6 +252,8 @@ function Body({
     (next: ManualForm): HoursParticipantInput => ({
       requestId: requestIdRef.current,
       eventId: next.positionId,
+      ...(next.accountId ? { accountId: next.accountId } : {}),
+      ...(activity?.token ? { token: activity.token } : {}),
       name: next.name.trim(),
       studentId: next.studentId.trim(),
       department: next.department.trim(),
@@ -148,7 +262,7 @@ function Body({
       reason: next.reason.trim(),
       evidenceChecked: next.checked,
     }),
-    [],
+    [activity],
   );
 
   const remember = useCallback(
@@ -168,12 +282,14 @@ function Body({
   const update = useCallback(
     (patch: Partial<ManualForm>) => {
       const next = { ...formRef.current, ...patch };
+      if (activity && !Object.hasOwn(patch, 'checked')) next.checked = false;
+      setFeedback(null);
       formRef.current = next;
       setForm(next);
       dirtyRef.current = true;
       remember(next);
     },
-    [remember],
+    [activity, remember],
   );
 
   // 原生 :17-20、:89：草稿只在岗位仍存在时恢复；否则用 resume 重建一份待核对的
@@ -183,13 +299,14 @@ function Body({
     seeded.current = true;
     const stored = readStored(storageKey);
     const usable = stored && positions.some((row) => row.id === stored.eventId) ? stored : null;
-    const seed: ManualHoursDraft | null = usable ?? (resume ? { ...resume, submitted: { ...resume } } : null);
+    const seed: ManualHoursDraft | null = resume && !usable?.submitted ? { ...resume, submitted: { ...resume } } : usable;
     requestIdRef.current = text(seed?.requestId) || crypto.randomUUID();
     submittedRef.current = (seed?.submitted as HoursParticipantInput | undefined) ?? null;
     const positionId = text(seed?.eventId) || (multiplePositions ? '' : positions[0]?.id || '');
     const position = positions.find((row) => row.id === positionId);
     const storedDetails = seed?.details;
     const next: ManualForm = {
+      accountId: activity ? seed?.accountId : undefined,
       name: text(seed?.name),
       studentId: text(seed?.studentId),
       department: text(seed?.department),
@@ -199,13 +316,13 @@ function Body({
       checked: seed?.evidenceChecked === true,
       draft: storedDetails
         ? makeHoursDraft({ ...entryValues(null, null, position?.event), ...storedDetails } as HoursValues)
-        : presetDraft(position),
+        : presetDraft(position, Boolean(activity)),
     };
     formRef.current = next;
     setForm(next);
     dirtyRef.current = Boolean(seed);
     setUncertain(Boolean(submittedRef.current));
-  }, [multiplePositions, positions, resume, storageKey]);
+  }, [activity, multiplePositions, positions, resume, storageKey]);
 
   const guard = useDrawerDraft(controller, {
     readExtraState: () => ({ form: formRef.current, dirty: dirtyRef.current }),
@@ -220,16 +337,20 @@ function Body({
     (value: string) => {
       // 原生 onInput → resetDetails()：换岗位即丢弃旧草稿，按新岗位预设重建。
       const position = positions.find((row) => row.id === value);
-      setDetailsError(null);
-      update({ positionId: value, draft: presetDraft(position) });
+      update({ positionId: value, draft: presetDraft(position, Boolean(activity)) });
     },
-    [positions, update],
+    [activity, positions, update],
   );
 
   const save = useCallback(async () => {
     if (busyRef.current) return;
     const current = formRef.current;
+    const restoring = Boolean(submittedRef.current);
     if (!submittedRef.current) {
+      if (directoryRequired && (!current.accountId || !current.name.trim() || !current.studentId.trim())) {
+        setFeedback('请从搜索结果中选择有姓名和学号的已注册成员');
+        return;
+      }
       for (const name of ['name', 'studentId', 'department']) {
         const handle = handles.current.get(name);
         if (handle?.control && !handle.control.reportValidity()) {
@@ -248,7 +369,11 @@ function Body({
       }
       const invalid = hoursDraftError(current.draft);
       if (invalid) {
-        setDetailsError(invalid);
+        setFeedback(invalid);
+        return;
+      }
+      if (activity && !Number.isInteger(Number(current.draft.values.trainingHours))) {
+        setFeedback('培训时长须按模板填写整数');
         return;
       }
       if (reasonHandle?.control && !reasonHandle.control.reportValidity()) {
@@ -259,16 +384,46 @@ function Body({
         setFeedback(CHECK_EVIDENCE);
         return;
       }
-      setDetailsError(null);
       submittedRef.current = payloadOf(current);
       remember(current);
     }
+    const submitted = submittedRef.current;
+    if (!completeRequest(submitted) || submitted.eventId !== current.positionId || !positions.some((row) => row.id === submitted.eventId)) {
+      setFeedback('补录草稿不完整或岗位已变化，请关闭窗口核对');
+      return;
+    }
+    let request = submitted;
     setFeedback(null);
     busyRef.current = true;
     setBusy(true);
     onSaving?.(true);
     try {
-      await submit(submittedRef.current as HoursParticipantInput);
+      if (restoring && activity?.stage === 'final') {
+        // 回源失败时保留原请求，不能把一次读取失败当作补录被拒而重发新编号。
+        let latest: FinalHoursPayload['result'];
+        try {
+          latest = await activity.loadLatest();
+        } catch {
+          setFeedback('最新时长表读取失败，填写内容已保留，请稍后重试');
+          return;
+        }
+        if (!latest?.canEdit || latest.status === 'exported') {
+          setFeedback('当前时长表已不可补录，请关闭窗口核对最终名单');
+          return;
+        }
+        if (!latest.positions?.some((row) => row.id === request.eventId)) {
+          setFeedback('原服务岗位已变化，请关闭窗口核对');
+          return;
+        }
+        if (!latest.token) {
+          setFeedback('最新时长表版本未读取完整，请稍后重试');
+          return;
+        }
+        request = { ...request, token: latest.token };
+        submittedRef.current = request;
+        remember(current);
+      }
+      await submit(request);
       try {
         sessionStorage.removeItem(storageKey);
       } catch {
@@ -288,7 +443,7 @@ function Body({
       } catch (refreshError) {
         notify({ tone: 'error', title: REFRESH_FAILED, message: (refreshError as Error)?.message });
       }
-      notify({ tone: 'success', title: SUCCESS_TITLE });
+      notify({ tone: 'success', title: activity?.stage === 'final' ? '人员已补录到最终时长表' : SUCCESS_TITLE });
     } catch (caught) {
       const error = caught as ApiError;
       const closed = error?.code === 'manual_hours_closed';
@@ -316,7 +471,7 @@ function Body({
       setBusy(false);
       onSaving?.(false);
     }
-  }, [close, guard, notify, onSaved, onSaving, payloadOf, positions, remember, storageKey, submit]);
+  }, [activity, close, directoryRequired, guard, notify, onSaved, onSaving, payloadOf, positions, remember, storageKey, submit]);
 
   useEffect(() => {
     controller?.setFooter(
@@ -335,11 +490,26 @@ function Body({
   const locked = busy || uncertain;
 
   return (
-    <div className="manual-hours-dialog stack-3">
-      <Notice tone="neutral">{INTRO}</Notice>
-      <div className="manual-hours-feedback" role="status">
-        {feedback ? <Notice tone="warning">{feedback}</Notice> : null}
-      </div>
+    <div className="manual-hours-dialog stack-3 grid-cols-1">
+      <Notice tone="neutral">
+        {activity?.stage === 'final' ? '补录人员将写入最终时长表。请核对实际岗位和服务明细，培训时长按整数填写。' : INTRO}
+      </Notice>
+      {activity ? (
+        <MemberSearch
+          eventId={activity.eventId}
+          disabled={locked}
+          required={directoryRequired}
+          onSearch={() => {
+            if (form.accountId) update({ accountId: undefined, name: '', studentId: '', department: '' });
+          }}
+          onPick={(person) => update({
+            accountId: person.accountId,
+            name: person.name ?? '',
+            studentId: person.studentId ?? '',
+            department: person.department ?? '',
+          })}
+        />
+      ) : null}
       <div className="activity-draft-grid">
         <Field
           ref={(handle) => {
@@ -349,10 +519,11 @@ function Body({
           name="manual-hours-name"
           label="姓名"
           required
+          readOnly={directoryRequired}
           maxLength={80}
           disabled={locked}
           value={form.name}
-          onInput={(event) => update({ name: event.target.value })}
+          onInput={(event) => update({ name: event.target.value, accountId: undefined })}
         />
         <Field
           ref={(handle) => {
@@ -362,10 +533,11 @@ function Body({
           name="manual-hours-student-id"
           label="学号"
           required
+          readOnly={directoryRequired}
           maxLength={32}
           disabled={locked}
           value={form.studentId}
-          onInput={(event) => update({ studentId: event.target.value })}
+          onInput={(event) => update({ studentId: event.target.value, accountId: undefined })}
         />
         <Field
           ref={(handle) => {
@@ -381,15 +553,17 @@ function Body({
           onInput={(event) => update({ department: event.target.value })}
         />
       </div>
-      <Field
-        name="manual-hours-email"
-        label="邮箱（可选）"
-        type="email"
-        maxLength={160}
-        disabled={locked}
-        value={form.email}
-        onInput={(event) => update({ email: event.target.value })}
-      />
+      {!activity ? (
+        <Field
+          name="manual-hours-email"
+          label="邮箱（可选）"
+          type="email"
+          maxLength={160}
+          disabled={locked}
+          value={form.email}
+          onInput={(event) => update({ email: event.target.value })}
+        />
+      ) : null}
       <Field
         name="manual-hours-position"
         label={multiplePositions ? '实际服务岗位' : '实际服务班次'}
@@ -406,12 +580,9 @@ function Body({
         <HoursFields
           draft={form.draft}
           disabled={locked}
-          error={detailsError}
+          integerTraining={Boolean(activity)}
           namePrefix="manual-hours"
-          onChange={(next) => {
-            setDetailsError(null);
-            update({ draft: next });
-          }}
+          onChange={(draft) => update({ draft })}
         />
       ) : (
         <Notice tone="neutral">{NO_POSITION}</Notice>
@@ -439,6 +610,9 @@ function Body({
         disabled={locked}
         onCheckedChange={(next) => update({ checked: next === true })}
       />
+      <div className="manual-hours-feedback empty:hidden" role="status" ref={feedbackRef}>
+        {feedback ? <Notice tone="warning">{feedback}</Notice> : null}
+      </div>
     </div>
   );
 }
@@ -453,7 +627,7 @@ export function useManualHoursDialog(): { open: (options: ManualHoursDialogOptio
       const holder: { current: OverlayController | null } = { current: null };
       const openSurface = narrow ? openSheet : openDrawer;
       const controller = openSurface({
-        title: '手动添加时长人员',
+        title: options.activity ? '手动添加人员' : '手动添加时长人员',
         width: 850,
         className: 'manual-hours-dialog-surface',
         body: <Body options={options} notify={notify} holder={holder} />,
