@@ -722,7 +722,7 @@ export function RunningDetail({
           return (
             <div className="activity-running-evidence-actions row-2 row-wrap">
               {registration['签到照片ID'] || registration['签到行ID'] ? (
-                <Button size="sm" variant="ghost" onClick={() => void openAttendance(registration)}>
+                <Button size="sm" variant="secondary" onClick={() => void openAttendance(registration)}>
                   查看签到
                 </Button>
               ) : null}
@@ -735,7 +735,7 @@ export function RunningDetail({
                 <span className="t-caption text-muted">未提供</span>
               ) : null}
               {review.canRecord ? (
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => openEditor(registration._id)}>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => openEditor(registration._id)}>
                   补充签到
                 </Button>
               ) : null}
@@ -817,7 +817,7 @@ export function RunningDetail({
           </Button>
         ) : null}
         <span className="activity-draft-toolbar__divider" aria-hidden />
-        <Button variant="primary" disabled={busy || !review.canRecord} onClick={() => openEditor(null)}>
+        <Button variant="primary" className="activity-running-primary-cta" disabled={busy || !review.canRecord} onClick={() => openEditor(null)}>
           上传及预览时长表
         </Button>
         <Button disabled={busy || !review.canRecord} title={supplementTitle} onClick={() => void openSupplement()}>
@@ -865,9 +865,9 @@ export function RunningDetail({
             <div className="activity-registration-filterbar">
               <div className="activity-registration-filterbar__group">
                 <span className="activity-registration-filterbar__label t-caption">
-                  {narrow && jobs.length > 3 ? `岗位（共 ${jobs.length} 个）` : '岗位'}
+                  {narrow && jobs.length > 1 ? `岗位（共 ${jobs.length} 个）` : '岗位'}
                 </span>
-                {narrow && jobs.length > 3 ? (
+                {narrow && jobs.length > 1 ? (
                   <Field
                     label="活动岗位"
                     labelHidden

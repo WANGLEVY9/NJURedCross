@@ -7829,8 +7829,16 @@ button.blood-week-calendar__row.is-archived.is-selected {
     justify-content: space-between;
     gap: 8px;
   }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] .activity-hours-person {
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    font-size: 15px;
+    font-weight: var(--fw-semibold);
+    color: var(--text-primary);
+  }
   .activity-v2 [data-mobile-cards='true'] .activity-hours-person {
-    justify-content: flex-end;
+    justify-content: flex-start;
     width: 100%;
   }
   .activity-v2 [data-mobile-cards='true'] .activity-running-evidence-actions {
@@ -9458,5 +9466,172 @@ button.blood-week-calendar__row.is-archived.is-selected {
   }
   .activity-v2 .field-attendance .service-selection-tools__actions > [data-slot='button']:last-child:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+}
+
+/* ==========================================================================
+   移动端交互与组件统一升级（2026-12-22 手机实测反馈）
+   1. 排班专项（省血/成分献血/组宣部值班）：动作网格统一为等高白底描边按钮，
+      消除「裸 ghost 文字」与「白底方框按钮」混排的粗糙感；3 张指标卡尾项通栏。
+   2. 进行中活动（running-detail）：顶部工具栏改为卡片化双列网格（主操作通栏置顶），
+      筛选与批量条重构为决策条质感，人员卡片姓名/勾选靠左对齐，签到操作按钮化。
+   ========================================================================== */
+@media (max-width: 720px) {
+  /* 排班专项：动作区所有按钮统一白底细描边卡片按钮 */
+  .activity-v2 .special-taskbar__actions [data-slot='button'] {
+    min-height: 36px;
+    padding-inline: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: var(--fw-medium);
+    box-shadow: none;
+  }
+  .activity-v2 .special-taskbar__actions [data-slot='button']:hover {
+    background: var(--surface-muted);
+  }
+  /* 排班专项：3 张指标卡时末尾单卡跨满两列，消除左下孤卡 */
+  .activity-v2 .special-metrics__item.registry-workspace-summary__item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* 通用：岗位滚动容器永远靠左起步，防止长文本左端被裁切 */
+  .activity-v2 .activity-registration-filterbar__scroll {
+    display: flex;
+    justify-content: flex-start;
+  }
+
+  /* 进行中活动：顶部工具栏收进柔和圆角容器，主操作通栏置顶，其余等分双列 */
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 10px 12px 0;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface-muted);
+    overflow: visible;
+  }
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar > .activity-draft-toolbar__divider {
+    display: none;
+  }
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar > .activity-v2-more {
+    display: contents;
+  }
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar [data-slot='button'] {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding-inline: 10px;
+    border-radius: var(--r-md);
+    justify-content: center;
+    font-size: 13px;
+    font-weight: var(--fw-medium);
+    white-space: nowrap;
+  }
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar [data-slot='button']:not(.bg-action-primary) {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: none;
+  }
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar [data-slot='button']:not(.bg-action-primary):disabled {
+    opacity: 0.5;
+  }
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar > .activity-running-primary-cta {
+    grid-column: 1 / -1;
+    order: -1;
+    min-height: 40px;
+    font-weight: var(--fw-semibold);
+  }
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar > .activity-v2-more > p {
+    display: none;
+  }
+  .activity-v2 .activity-running-workspace > .activity-draft-toolbar > .activity-v2-more > [data-slot='button'] {
+    grid-column: 1 / -1;
+  }
+
+  /* 进行中活动：筛选下拉通栏 + 批量决策条规整双列 */
+  .activity-v2 .activity-running-workspace .activity-registration-filters {
+    gap: 8px;
+  }
+  .activity-v2 .activity-running-workspace .activity-registration-filters > [data-slot='field'] {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+  .activity-v2 .activity-running-workspace .activity-registration-batch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface-muted);
+  }
+  .activity-v2 .activity-running-workspace .activity-registration-batch > [aria-live='polite'] {
+    grid-column: 1 / -1;
+    order: -1;
+    margin: 0;
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-medium);
+    color: var(--text-secondary);
+  }
+  .activity-v2 .activity-running-workspace .activity-registration-batch > [data-slot='button'] {
+    width: 100%;
+    min-height: 36px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  /* 进行中活动：人员卡片（董祺宁等）标题行左对齐 + 清晰底线 + 按钮化签到操作 */
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] tbody tr {
+    padding: 14px;
+    gap: 10px;
+    border-radius: var(--r-lg);
+  }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] td[data-label='姓名'] {
+    padding: 0 0 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    text-align: left;
+  }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] td[data-label='姓名']::before {
+    display: none;
+  }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] td[data-label='学号'],
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] td[data-label='时长（小时）'] {
+    padding: 2px 0;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] .activity-running-evidence-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] .activity-running-evidence-actions [data-slot='button'] {
+    min-height: 32px;
+    padding-inline: 12px;
+    border-radius: var(--r-md);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] td[data-label='负责人初审'] {
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    align-items: center;
+  }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] td[data-label='负责人初审'] [data-slot='field'] {
+    min-width: 144px;
+    max-width: 100%;
+    margin: 0;
+  }
+  .activity-v2 .activity-running-workspace [data-mobile-cards='true'] td[data-label='负责人初审'] :is([data-slot='field-control'], .select-menu__trigger) {
+    min-height: 38px;
+    font-size: 13.5px;
   }
 }
