@@ -21,7 +21,7 @@ import { leaveTo } from '@/lib/navigation';
 import { readPref, writePref } from '@/lib/preferences';
 import { timeBrowserPhase } from '@/lib/telemetry';
 import { taskRoute } from '@njuredcross/shared/task-route';
-import { modLabel } from './account-menu';
+import { useModLabel } from './account-menu';
 import { CONSOLE_ICONS, FALLBACK_ICON } from './icons';
 import { isConsoleMigrated } from './routes';
 
@@ -137,6 +137,7 @@ export function ConsoleCommandPalette({ open, onOpenChange, route, onOpenNotific
     [route, router],
   );
 
+  const mod = useModLabel();
   const commands = useMemo<Command[]>(
     () => [
       ...visibleConsoleSections(hasPermission).map((item) => ({
@@ -155,13 +156,13 @@ export function ConsoleCommandPalette({ open, onOpenChange, route, onOpenNotific
         subtitle: '在标准与紧凑模式之间切换',
         group: '工作区',
         iconName: 'sidebar',
-        keys: [modLabel(), '⇧', 'D'],
+        keys: [mod, '⇧', 'D'],
         run: onToggleDensity,
       },
       // Cross-surface: always a full document load (native shell.js:495).
       { id: 'console:portal', title: '进入用户端门户', group: '工作区', iconName: 'door', run: () => leaveTo('/') },
     ],
-    [go, onOpenNotifications, onRefresh, onToggleDensity],
+    [go, mod, onOpenNotifications, onRefresh, onToggleDensity],
   );
 
   const trimmed = query.trim();

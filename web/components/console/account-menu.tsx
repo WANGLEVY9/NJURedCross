@@ -6,7 +6,7 @@
  * irreversible confirmation (frozen `confirmAction` → Modal), and the avatar
  * picker is a Drawer because it is an edit flow, not a confirmation.
  */
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
@@ -39,6 +39,8 @@ export function consoleRoleLabel(user: SessionUser | null): string {
   return (user as NamedUser | null)?.roleLabel || '运营端';
 }
 
+const noopSubscribe = () => () => {};
+
 /**
  * `core/keys.js` reads `navigator.platform` at module scope, so it cannot be
  * imported into a component that Next also renders on the server. Same test,
@@ -47,6 +49,11 @@ export function consoleRoleLabel(user: SessionUser | null): string {
 export function modLabel(): string {
   if (typeof navigator === 'undefined') return 'Ctrl';
   return /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
+}
+
+/** Hydration-safe modifier key label: SSR and first client render both use 'Ctrl'. */
+export function useModLabel(): string {
+  return useSyncExternalStore(noopSubscribe, modLabel, () => 'Ctrl');
 }
 
 function AvatarDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {

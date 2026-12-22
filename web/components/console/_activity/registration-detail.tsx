@@ -699,7 +699,9 @@ export function RegistrationDetail({
       {
         key: '岗位与时间',
         label: '岗位与时间',
-        className: 'min-w-[180px]',
+        // Fixed table layout: every column needs an explicit width or the one
+        // without it collapses to 0px (the "one character per line" bug).
+        className: 'w-60',
         render: (item) => {
           const { position, meta } = positionTimeOf(events, item);
           return (

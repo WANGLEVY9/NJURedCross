@@ -104,6 +104,25 @@
    the enter/exit choreography (exit runs while data-closing="true").
    ========================================================================== */
 @layer components {
+  /* ---- Segmented (inline layout) -------------------------------------------
+     Tab rails with many options (宣传 9 视图、内建 6 视图、阶段筛选) must never
+     crush their labels into one character per line. Options keep their natural
+     width and the rail scrolls horizontally when it is wider than its column. */
+  [data-slot='segmented'][data-layout='inline'] {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  [data-slot='segmented'][data-layout='inline']::-webkit-scrollbar {
+    display: none;
+  }
+  [data-slot='segmented'][data-layout='inline'] > button {
+    flex: none;
+    white-space: nowrap;
+  }
+
   /* ---- Structure utilities (native base.css:258-298) --------------------
      Each variant is self-sufficient so a page can use one without the other.
      Modifiers carry no gap of their own, which is what lets "row-2 row-wrap"

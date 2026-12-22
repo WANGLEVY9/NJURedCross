@@ -2531,6 +2531,8 @@
 }
 .activity-registration-leave-reason__label {
   color: var(--text-muted);
+  white-space: nowrap;
+  flex: none;
 }
 .activity-registration-decision>.activity-registration-pending {
   background: color-mix(in srgb,var(--text-muted) 10%,var(--surface));
@@ -3485,12 +3487,12 @@
   position: relative;
   z-index: 1;
 }
+/* Keep the trailing 操作 column in normal table flow so an empty or wide action
+   cell never paints a solid white sticky block over 岗位与时间 / 报名状态 inside
+   the ~730px desktop detail pane. */
 .activity-v2 .activity-registration-table:not(.activity-final-hours-table) td:last-child {
-  position: sticky;
-  right: 0;
-  z-index: 2;
-  background: var(--surface);
-  box-shadow: -6px 0 12px -10px rgba(44, 40, 37, .35);
+  position: relative;
+  z-index: 1;
 }
 .activity-v2 .activity-registration-table:not(.activity-final-hours-table) td:only-child {
   padding: var(--s8) var(--s4);
@@ -3775,6 +3777,60 @@
    width or the buttons wrap into a column and inflate every row. */
 .activity-final-hours-col-review {
   min-width: 184px;
+}
+/* Desktop: the DataTable wraps its <table> in .table-wrap, so the native
+   `.activity-final-hours-table > table` width rule never matched and every
+   column was crushed to fit the pane (学号 split into 4-digit lines, names
+   split per character). Give the real table its fixed column geometry and let
+   the outer frame own both scroll axes so the sticky header keeps working. */
+@media (min-width: 721px) {
+  .activity-final-hours-table .table-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+  .activity-final-hours-table [data-slot='table'] {
+    width: var(--final-hours-table-width, 1786px);
+    min-width: var(--final-hours-table-width, 1786px);
+    table-layout: fixed;
+  }
+  .activity-final-hours-table [data-slot='table'] th {
+    white-space: normal;
+    line-height: 1.35;
+    vertical-align: bottom;
+  }
+  .activity-final-hours-table .activity-final-hours-col-index { width: 64px; }
+  .activity-final-hours-table .activity-final-hours-col-name { width: 160px; }
+  .activity-final-hours-table .activity-final-hours-col-department { width: 150px; }
+  .activity-final-hours-table .activity-final-hours-col-studentId { width: 160px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .activity-final-hours-table .activity-final-hours-col-location { width: 200px; }
+  .activity-final-hours-table .activity-final-hours-col-dates { width: 220px; }
+  .activity-final-hours-table :is(.activity-final-hours-col-trainingHours, .activity-final-hours-col-travelHours, .activity-final-hours-col-serviceHours) { width: 108px; font-variant-numeric: tabular-nums; }
+  .activity-final-hours-table .activity-final-hours-col-work { width: 196px; }
+  .activity-final-hours-table .activity-final-hours-col-remark { width: 120px; }
+  .activity-final-hours-table .activity-final-hours-col-review { width: 220px; }
+}
+@media (max-width: 720px) {
+  /* Mobile cards: the sequence cell would otherwise become the card title
+     ("1"); hide it and let the person's name lead the card. */
+  .activity-final-hours-table [data-mobile-cards='true'] tbody tr > td[data-label='分工时长表'] {
+    display: none !important;
+  }
+  .activity-final-hours-table [data-mobile-cards='true'] tbody tr > td[data-label='姓名'] {
+    padding: 0 0 8px;
+    font-size: 15px;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .activity-final-hours-table [data-mobile-cards='true'] tbody tr > td[data-label='姓名']::before {
+    display: none;
+  }
+  .activity-final-hours-table [data-mobile-cards='true'] tbody tr > td[data-label='姓名'] .activity-hours-person {
+    justify-content: flex-start;
+  }
+  .activity-final-hours-table [data-mobile-cards='true'] tbody tr > td:empty {
+    display: none;
+  }
 }
 /* Wide read-only preview of the whole posting table — native scoped this as
    .activity-final-hours-full-preview; the React Modal carries its own hook. */
@@ -7889,5 +7945,286 @@ button.blood-week-calendar__row.is-archived.is-selected {
   .activity-change-comparison {
     display: block;
     overflow-x: auto;
+  }
+}
+
+/* ==== Legacy / scheduled roster — compact mobile cards (2026-12-22 audit) =====
+   Scheduled projects (组宣部值班、献血车) and history rosters list 30–100+
+   volunteers per page. The generic "label … value" projection gave each person a
+   7-row card with an empty 选择 row and a crushed 请假 column. Mirror the
+   registration roster: identity line (#序号 · 选择 · 姓名 · 学号 · 状态), a soft
+   band for 日期/班次, and an action footer. */
+@media (max-width: 720px) {
+  .legacy-roster__table[data-mobile-cards='true'] tbody {
+    gap: 8px;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] tbody tr[data-slot='row'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 11px 12px;
+    border-radius: 13px;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] tbody tr[data-slot='row'] > td {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    justify-content: flex-start;
+    align-items: center;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] tbody tr[data-slot='row'] > td::before {
+    display: none;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='序号'] {
+    order: 1;
+    flex: 0 0 auto;
+    padding: 1px 6px !important;
+    border-radius: 6px;
+    background: var(--surface-muted);
+    font-family: var(--font-role-numeric);
+    font-size: 11px;
+    font-weight: var(--fw-semibold);
+    color: var(--text-muted);
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='选择'] {
+    order: 0;
+    flex: 0 0 auto;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='选择']:empty {
+    display: none;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='姓名'] {
+    order: 2;
+    flex: 0 1 auto;
+    font-size: 15px;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='学号'] {
+    order: 3;
+    flex: 0 0 auto;
+    font-family: var(--font-role-numeric);
+    font-variant-numeric: tabular-nums;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='状态'] {
+    order: 4;
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    line-height: 1.45;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='状态'] > .t-caption {
+    margin-top: 0;
+    flex: 1 0 100%;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='部门'] {
+    order: 5;
+    flex: 0 0 auto;
+    padding: 2px 8px !important;
+    border-radius: var(--r-full);
+    background: var(--surface-muted);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='日期 / 班次'] {
+    order: 6;
+    flex: 1 0 100%;
+    display: block;
+    padding: 7px 10px !important;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--surface-muted) 82%, transparent);
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='操作'] {
+    order: 7;
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-top: 6px !important;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent) !important;
+  }
+  .legacy-roster__table[data-mobile-cards='true'] td[data-label='操作'] [data-slot='button'] {
+    min-height: 34px;
+    margin: 0;
+  }
+  /* Batch toolbar: count on its own line, then evenly sized two-column actions. */
+  .legacy-roster__batch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--surface-muted);
+  }
+  .legacy-roster__batch > [role='status'] {
+    grid-column: 1 / -1;
+    font-size: 12.5px;
+  }
+  .legacy-roster__tools,
+  .legacy-roster__decisions {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+  }
+  .legacy-roster__batch [data-slot='button'],
+  .legacy-roster__batch details > summary {
+    min-height: 36px;
+    width: 100%;
+    flex: none;
+    padding-inline: 8px;
+    font-size: 12.5px;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+  .legacy-roster__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* ==== Desktop data tables inside the ~730px detail pane (2026-12-22 audit) ====
+   The detail pane at 1440px is only ~730px wide. Tables there must keep a sane
+   column floor and scroll horizontally instead of crushing cells. */
+@media (min-width: 721px) {
+  /* Registration roster: the generic `.activity-registration-table table
+     { min-width: 720px }` rule (higher specificity) silently beat the 980px
+     floor, so the fixed layout handed 岗位与时间 a 0px column. */
+  .activity-v2 .activity-registration-table.activity-registration-table--review:not(.activity-final-hours-table) table {
+    min-width: 1000px;
+    table-layout: fixed;
+  }
+  /* Long-term registry (献血车/成分献血) records: keep identifiers on one line. */
+  .special-registry-workspace .registry-table table {
+    min-width: 1080px;
+  }
+  .special-registry-workspace .registry-table td:is([data-label='日期'], [data-label='时间'], [data-label='姓名'], [data-label='学号'], [data-label='邮箱'], [data-label='校区'], [data-label='状态'], [data-label='捐献量']) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .special-registry-workspace .registry-table td[data-label='地点'] {
+    min-width: 120px;
+  }
+  /* Scheduled / history roster: keep 状态 and 操作 reachable while the wide
+     table scrolls; the action column stays pinned to the right edge. */
+  .legacy-roster__table table[aria-label='报名与请假名单'] {
+    min-width: 880px !important;
+  }
+  .legacy-roster__table td[data-roster-column='操作'],
+  .legacy-roster__table th[data-roster-column='操作'] {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--surface-raised);
+    box-shadow: -6px 0 12px -10px rgba(44, 40, 37, 0.35);
+  }
+  .legacy-roster__table td[data-roster-column='学号'] {
+    white-space: nowrap;
+  }
+}
+
+/* Service-record chain on phones: a compact 2-column grid, not five stacked cards. */
+@media (max-width: 720px) {
+  .chain {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .chain__node {
+    gap: 4px;
+    padding: 11px 12px;
+  }
+  .chain__node:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .chain__node .t-h2 {
+    font-size: 22px;
+  }
+  .chain__arrow {
+    display: none;
+  }
+}
+
+/* Activity calendar on phones: all seven days fit the screen (no hidden
+   Thursday–Sunday behind a horizontal scroll); cards shrink to a title chip. */
+@media (max-width: 720px) {
+  .activity-calendar-weekdays,
+  .activity-calendar-grid {
+    min-width: 0;
+  }
+  .activity-calendar-weekdays span {
+    padding: 8px 4px;
+    font-size: 11px;
+    text-align: center;
+  }
+  .activity-calendar-date-heading {
+    justify-content: center;
+    padding: 4px 2px 2px;
+    font-size: 11px;
+  }
+  .activity-calendar-date-heading time {
+    width: 22px;
+    height: 22px;
+  }
+  .activity-calendar-date-heading > :not(time) {
+    display: none;
+  }
+  .activity-calendar-events {
+    min-height: 56px;
+    gap: 3px 0;
+    padding: 2px 0 6px;
+  }
+  .activity-calendar-events .activity-calendar-card,
+  .activity-calendar-events .activity-calendar-more,
+  .activity-calendar-events .activity-calendar-day__empty {
+    margin: 0 2px;
+  }
+  .activity-calendar-card {
+    height: 30px;
+    min-height: 30px;
+    padding: 3px 4px 3px 5px;
+    border-left-width: 2px;
+    border-radius: 6px;
+  }
+  .activity-calendar-card strong {
+    font-size: 10.5px;
+    line-height: 13px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    word-break: break-all;
+  }
+  .activity-calendar-card__meta {
+    display: none;
+  }
+  .activity-calendar-day__empty {
+    padding: 8px 0;
+    font-size: 10px;
+  }
+}
+
+/* Mobile workspace section headers: wrap action buttons below the heading so
+   long descriptions never push `刷新` past the right edge (e.g. /console/showcase). */
+@media (max-width: 720px) {
+  .wsregion__head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--s2) var(--s3);
+  }
+  .wsregion__head > :last-child:not(.wsregion__heading) {
+    flex: none;
   }
 }

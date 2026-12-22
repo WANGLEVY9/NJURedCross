@@ -243,6 +243,7 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
   const [version, setVersion] = useState(initial.version);
   const [draftId, setDraftId] = useState(initial.id);
   const [saved, setSaved] = useState(() => JSON.stringify(seed.content ?? {}));
+  const [pristine, setPristine] = useState(() => JSON.stringify(seed.content ?? {}));
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -282,7 +283,7 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
   const usesPeople = Boolean(ownerId);
   const canEdit = editable && !locked;
   const special = isScheduleSpecial(content.special as { type?: string } | undefined);
-  const dirty = JSON.stringify(content) !== saved;
+  const dirty = JSON.stringify(content) !== pristine;
 
   useEffect(() => {
     versionRef.current = version;
@@ -317,7 +318,11 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
     autoNoticeRef.current = auto;
     contentRef.current = value;
     setContent(value);
-    if (automatic && !manualRef.current) pristineRef.current = JSON.stringify(value);
+    if (automatic && !manualRef.current) {
+      const snapshot = JSON.stringify(value);
+      pristineRef.current = snapshot;
+      setPristine(snapshot);
+    }
     setPreviewStale(true);
     setBlocking(null);
   }, []);
@@ -531,6 +536,7 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
       savedRef.current = snapshot;
       setSaved(snapshot);
       pristineRef.current = snapshot;
+      setPristine(snapshot);
       manualRef.current = false;
       if (result.access?.canEdit === false) setLocked(true);
       setBlocking(null);
@@ -570,6 +576,7 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
         savedRef.current = snapshot;
         setSaved(snapshot);
         pristineRef.current = snapshot;
+        setPristine(snapshot);
         submittingRef.current = false;
         setSubmitting(false);
         setPreview(null);

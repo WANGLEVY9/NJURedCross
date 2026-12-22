@@ -24,7 +24,7 @@ import { leaveTo } from '@/lib/navigation';
 import { readPref, writePref } from '@/lib/preferences';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
 import { useTheme } from '@/lib/themes';
-import { ConsoleAccount, modLabel } from './account-menu';
+import { ConsoleAccount, useModLabel } from './account-menu';
 import { ConsoleChromeProvider, type ConsoleChromeValue, type InspectorConfig } from './chrome';
 import { ConsoleCommandPalette } from './command-palette';
 import { ConsoleLink, resetConsoleWarm } from './console-link';
@@ -110,6 +110,7 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mod = useModLabel();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -403,7 +404,7 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
                 <SearchIcon aria-hidden className="ico ico--sm" />
                 <span>搜索页面、对象与操作</span>
                 <span className="omni__hint">
-                  <span className="kbd">{modLabel()}</span>
+                  <span className="kbd">{mod}</span>
                   <span className="kbd">K</span>
                 </span>
               </button>
@@ -413,11 +414,11 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
                 icon={SidebarIcon}
                 variant="secondary"
                 className="topbar__density"
-                keys={[modLabel(), '⇧', 'D']}
+                keys={[mod, '⇧', 'D']}
                 onClick={toggleDensity}
               />
               <span className="topbar__notify">
-                <IconButton label="通知中心" icon={BellIcon} variant="secondary" keys={[modLabel(), 'I']} onClick={() => setNotificationsOpen(true)} />
+                <IconButton label="通知中心" icon={BellIcon} variant="secondary" keys={[mod, 'I']} onClick={() => setNotificationsOpen(true)} />
                 {highTodos ? <span className="icon-btn__dot" /> : null}
               </span>
               <IconButton label="外观主题" icon={PaletteIcon} variant="secondary" className="theme-trigger" onClick={() => setThemeOpen(true)} />

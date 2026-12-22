@@ -152,4 +152,8 @@
   .rb-ledger .rb-ledger__month {
     max-width: none;
   }
+
+  .rb-ledger .rb-ledger__table [data-mobile-cards='true'] tbody td[data-label='操作']:has(.rb-ledger__action:empty) {
+    display: none;
+  }
 }

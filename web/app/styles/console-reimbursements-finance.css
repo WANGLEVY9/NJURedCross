@@ -445,3 +445,141 @@
     padding: var(--s2);
   }
 }
+/* ---- 2026-12-22 audit: long status labels and phone cards ------------------
+   Desktop: a long status such as「非南京大学抬头 · 按实际情况另行报销」was
+   forced onto one line inside the 7.5rem status column and painted over the
+   applicant and date cells. Let the badge wrap inside its column instead. */
+.rb-finance .rb-finance__table[data-view] .rb-finance__status-col {
+  width: 9rem;
+}
+.rb-finance .rb-finance__table[data-view] td.rb-finance__status {
+  white-space: normal;
+  overflow: hidden;
+}
+.rb-finance .rb-finance__table[data-view] td.rb-finance__status [data-slot='badge'] {
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: left;
+  padding-block: 2px;
+}
+
+/* Phones: the 66rem fixed grid hid 申请金额、状态 and 操作 behind a horizontal
+   scroll. Project each expense line as a compact card: pick · 支出项目 · 金额 on
+   the first line, activity below, then status / applicant / date chips and the
+   action footer. */
+@media (max-width: 720px) {
+  .rb-finance .rb-finance__table-scroll {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .rb-finance .rb-finance__table[data-view] {
+    display: block;
+    min-width: 0;
+    table-layout: auto;
+  }
+  .rb-finance .rb-finance__table[data-view] thead {
+    display: none;
+  }
+  .rb-finance .rb-finance__table[data-view] tbody {
+    display: grid;
+    gap: 8px;
+  }
+  .rb-finance .rb-finance__table[data-view] tr.rb-finance__group,
+  .rb-finance .rb-finance__table[data-view] tr.rb-finance__group > th {
+    display: block;
+  }
+  .rb-finance .rb-finance__table[data-view] tr.rb-finance__group > th {
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+  }
+  .rb-finance .rb-finance__table[data-view] tbody tr[data-finance-item] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface-raised);
+    box-shadow: var(--e1);
+  }
+  .rb-finance .rb-finance__table[data-view] tbody tr[data-finance-item] > td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+  .rb-finance .rb-finance__table[data-view] tbody tr[data-selected='true'] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--surface-accent-soft) 60%, var(--surface-raised));
+  }
+  .rb-finance .rb-finance__table[data-view] td.rb-finance__pick-col {
+    order: 0;
+    flex: none;
+  }
+  .rb-finance .rb-finance__table[data-view] td[data-label='支出项目'] {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: var(--fw-semibold);
+    color: var(--text-primary);
+  }
+  .rb-finance .rb-finance__table[data-view] td:is([data-label='申请金额'], [data-label='实际应付']) {
+    order: 2;
+    flex: none;
+    font-size: 15px;
+    font-weight: var(--fw-semibold);
+    color: var(--text-primary);
+  }
+  .rb-finance .rb-finance__table[data-view] td:is([data-label='活动名称'], [data-label='活动']) {
+    order: 3;
+    flex: 1 0 100%;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+  .rb-finance .rb-finance__table[data-view] td.rb-finance__status {
+    order: 4;
+    flex: none;
+    max-width: 100%;
+  }
+  .rb-finance .rb-finance__table[data-view] td:is([data-label='申请人'], [data-label='活动类别'], [data-label='活动日期'], [data-label='原申请金额'], [data-label='核定金额']) {
+    order: 5;
+    flex: none;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .rb-finance .rb-finance__table[data-view] td:is([data-label='申请人'], [data-label='活动日期'], [data-label='原申请金额'], [data-label='核定金额'])::before {
+    content: attr(data-label) ' ';
+    color: var(--text-faint);
+  }
+  .rb-finance .rb-finance__table[data-view] td .rb-finance__clamp {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .rb-finance .rb-finance__table[data-view] td.rb-finance__ops-col {
+    order: 9;
+    flex: 1 0 100%;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    white-space: normal;
+  }
+  .rb-finance .rb-finance__table[data-view] .rb-finance__ops {
+    flex-wrap: wrap;
+  }
+  /* Filters: two columns instead of one tall stack of five full-width selects. */
+  .rb-finance .rb-finance__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}

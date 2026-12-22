@@ -164,7 +164,7 @@ export function AuditLogView() {
         </span>
       ),
     },
-    { key: 'role', label: '角色', render: (row) => <span className="t-caption">{ROLE_LABELS[row.role ?? ''] || row.role || '—'}</span> },
+    { key: 'role', label: '角色', render: (row) => <span className="t-caption whitespace-nowrap">{ROLE_LABELS[row.role ?? ''] || row.role || '—'}</span> },
     { key: 'board', label: '板块', render: (row) => <Badge tone="neutral">{boardLabel(boards, row.board)}</Badge> },
     { key: 'action', label: '动作', render: (row) => <span className="t-secondary">{actionLabel(row.action, boardLabel(boards, row.board))}</span> },
     { key: 'target', label: '对象', render: (row) => <span className="t-caption t-clamp-1">{targetLabel(row.action, row.target, boardLabel(boards, row.board))}</span> },

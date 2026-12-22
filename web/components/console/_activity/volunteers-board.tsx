@@ -20,13 +20,12 @@ import { useSearchParams } from 'next/navigation';
 import { ConsoleLink } from '@/components/console/console-link';
 import { useFlash } from '@/components/console/flash';
 import { CONSOLE_ICONS } from '@/components/console/icons';
-import { ReloadAction, SummaryMetric, useAsyncRegion } from '@/components/ui/async-region';
+import { ReloadAction, useAsyncRegion } from '@/components/ui/async-region';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
-import { MetricRow } from '@/components/ui/metric';
 import { Notice } from '@/components/ui/notice';
 import { PageHead } from '@/components/ui/panel';
 import { Queue, QueueRow } from '@/components/ui/queue';
@@ -131,17 +130,20 @@ export function VolunteersBoard() {
 
   const columns = useMemo<DataTableColumn<VolunteerHoursRow>[]>(
     () => [
-      { key: 'activity', label: '活动', strong: true },
-      { key: 'name', label: '参与者' },
-      { key: 'date', label: '报名日期' },
-      { key: 'slot', label: '时段' },
-      { key: 'position', label: '岗位' },
-      { key: 'hours', label: '时长', align: 'right', mono: true },
-      { key: 'entryStatus', label: '源表录入状态' },
+      { key: 'activity', label: '活动', strong: true, className: 'min-w-[168px]' },
+      { key: 'name', label: '参与者', className: 'whitespace-nowrap' },
+      // The source rows carry ISO timestamps (2026-11-22T00:00:00+08:00); the
+      // table reads by calendar day, so only the date part is shown.
+      { key: 'date', label: '报名日期', mono: true, className: 'whitespace-nowrap', value: (row) => String(row.date || '').slice(0, 10) || '—' },
+      { key: 'slot', label: '时段', className: 'whitespace-nowrap', value: (row) => row.slot || '—' },
+      { key: 'position', label: '岗位', value: (row) => row.position || '—' },
+      { key: 'hours', label: '时长', align: 'right', mono: true, className: 'whitespace-nowrap' },
+      { key: 'entryStatus', label: '源表录入状态', className: 'whitespace-nowrap', value: (row) => row.entryStatus || '—' },
       {
         key: 'status',
         label: '状态',
         sortable: false,
+        className: 'whitespace-nowrap',
         render: (row) => (
           <Badge tone={row.status === '需核验' ? 'warning' : 'info'} icon={InfoIcon}>
             {row.status}
@@ -203,19 +205,8 @@ export function VolunteersBoard() {
 
       {payload ? (
         <>
-          <MetricRow columns={5}>
-            {CHAIN.map((stage) => (
-              <SummaryMetric
-                key={stage.key}
-                label={stage.label}
-                value={payload.stats[stage.key] || 0}
-                unit={stage.key === 'memberProfiles' ? '人' : '条'}
-                tone={stage.key === 'hoursQueue' && payload.stats.hoursQueue ? 'warning' : ''}
-                hint={<span className="t-caption">{stage.description}</span>}
-              />
-            ))}
-          </MetricRow>
-
+          {/* One summary only: the chain already carries every stage count with
+              its flow arrows, so the separate five-metric row duplicated it. */}
           <div className="chain">
             {CHAIN.map((stage, index) => {
               const Glyph = CONSOLE_ICONS[stage.iconName];

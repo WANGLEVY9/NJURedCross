@@ -245,11 +245,11 @@ export function ItemsTable({
                     </td>
                     {cells.map((cell) =>
                       cell.status ? (
-                        <td key={cell.label} className="rb-finance__status" data-status={row.status}>
+                        <td key={cell.label} className="rb-finance__status" data-status={row.status} data-label={cell.label}>
                           <Badge tone={STATUS_TONE[row.status] ?? 'neutral'}>{row.statusLabel}</Badge>
                         </td>
                       ) : (
-                        <td key={cell.label} className={cell.money ? 'rb-finance__money' : cell.date ? 'rb-finance__date' : undefined}>
+                        <td key={cell.label} data-label={cell.label} className={cell.money ? 'rb-finance__money' : cell.date ? 'rb-finance__date' : undefined}>
                           {cell.clamp ? (
                             <span className="rb-finance__clamp" title={cell.text}>
                               {cell.text}

@@ -158,6 +158,25 @@
     font-weight: var(--fw-semibold);
     color: var(--text-primary);
   }
+  /* The first data column is the record's identity: render it as the card
+     title (no repeated label, left aligned, divider below) instead of one more
+     "label … value" line, so every generic table reads as a scannable card. */
+  [data-mobile-cards='true'] tbody tr[data-slot='row'] > td:first-child:not([data-label='序号']):not([data-label='选择']):not(:only-child) {
+    display: block;
+    padding: 0 0 8px;
+    margin-bottom: 2px;
+    text-align: left;
+    font-size: 15px;
+    font-weight: var(--fw-semibold);
+    line-height: 1.45;
+    color: var(--text-primary);
+  }
+  [data-mobile-cards='true'] tbody tr[data-slot='row'] > td:first-child:not([data-label='序号']):not([data-label='选择']):not(:only-child)::before {
+    display: none;
+  }
+  [data-mobile-cards='true'] td {
+    font-size: 13px;
+  }
   /* Action / review footers span the full card width with comfortable touch targets. */
   [data-mobile-cards='true'] td:is([data-label='操作'], [data-label='审核']) {
     align-items: center;

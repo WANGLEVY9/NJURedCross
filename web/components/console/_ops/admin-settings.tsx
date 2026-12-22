@@ -22,7 +22,7 @@ import { getSessionState } from '@/lib/api';
 import { readPref, writePref } from '@/lib/preferences';
 import { useTheme } from '@/lib/themes';
 import { fullDateTime } from '@njuredcross/shared/format';
-import { modLabel } from '../account-menu';
+import { useModLabel } from '../account-menu';
 import { useFlash } from '../flash';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '../icons';
 import { readHealth, readRecentAudit, type AuditEntry, type AuditRecentPayload, type HealthPayload } from './ops-api';
@@ -143,7 +143,7 @@ export function AdminWorkspaceView() {
   const { density, setDensity } = useTheme();
   const { notify } = useFlash();
   const [navCollapsed, setNavCollapsed] = useState(false);
-  const mod = modLabel();
+  const mod = useModLabel();
 
   useEffect(() => {
     setNavCollapsed(readPref<boolean>('navCollapsed', false));

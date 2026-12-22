@@ -122,7 +122,7 @@ export const Metric = forwardRef<MetricHandle, MetricProps>(function Metric(
 export function MetricRow({ children, columns }: { children: ReactNode; columns?: number }) {
   const ref = useCssVars<HTMLDivElement>({ '--metric-cols': columns ?? null });
   return (
-    <div ref={ref} data-slot="metric-row" className="grid gap-3 grid-cols-[repeat(var(--metric-cols,2),minmax(0,1fr))] max-sheet:grid-cols-1">
+    <div ref={ref} data-slot="metric-row" className="grid gap-3 grid-cols-[repeat(var(--metric-cols,2),minmax(0,1fr))] max-sheet:grid-cols-2 max-sheet:gap-2.5">
       {children}
     </div>
   );

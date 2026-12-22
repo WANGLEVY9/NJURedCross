@@ -688,7 +688,7 @@ export function LegacyRosterPanel({
           </div>
         </div>
 
-        <div className="min-w-0" data-mobile-cards="true">
+        <div className="legacy-roster__table min-w-0" data-mobile-cards="true">
           {visibleRows.length ? (
             <div className="table-wrap overflow-x-auto rounded-lg border border-line bg-surface-raised">
               <table className="w-full min-w-[960px] table-auto border-collapse font-ui text-secondary max-[720px]:min-w-0" aria-label="报名与请假名单">
