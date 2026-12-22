@@ -723,7 +723,7 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
                               <td data-label="姓名" data-summary="true">{item.name}</td>
                               <td data-label="学号">{item.studentId}</td>
                               <td data-label="院系">{item.department}</td>
-                              <td data-label="邮箱">{item.email}</td>
+                              <td data-label="邮箱" title={item.email}>{item.email}</td>
                               <td data-label="校区">{item.campus}</td>
                               {component ? <td data-label="捐献量">{item.registry?.quantity}</td> : null}
                               <td data-label="状态">

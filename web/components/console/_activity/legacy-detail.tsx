@@ -28,7 +28,7 @@
  * D-8 onNavigate 收任务字符串。详见 /tmp/handoff-d1.md。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactElement, type ReactNode } from 'react';
-import { Eye, Pencil } from 'lucide-react';
+import { Camera, Check, Download, Eye, Pencil, Users } from 'lucide-react';
 import { activityStage, canEditMeta, stageLabel } from '@njuredcross/shared/activity-stage';
 import { activityProjects, type ProjectEvent } from '@njuredcross/shared/activity-projects';
 import { isActivityChangeSupported } from '@njuredcross/shared/activity-change';
@@ -1550,6 +1550,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
             tabs={TASK_LABELS.map(([task, label]) => ({
               key: task,
               label,
+              icon: task === 'registration' ? Users : task === 'checkins' ? Camera : Check,
               count: pendingShortcuts.find((item) => item.task === task)?.count ?? 0,
             }))}
             active={parallelTask}
@@ -1577,7 +1578,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
                     {pulledEdit.label}
                   </Button>
                 ) : null}
-                {showDownload ? <RegistrationDownloadButton event={current} selectWeeks={selectExportWeeks} /> : null}
+                {showDownload ? <RegistrationDownloadButton event={current} variant="ghost" size="sm" icon={Download} selectWeeks={selectExportWeeks} /> : null}
                 {menuItems ? (
                   <ObjectMenu
                     items={menuItems}

@@ -13,6 +13,7 @@
  * 明确告知而不是静默下载错误的周次范围。
  */
 import { useState, type ReactElement } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { scheduledSession } from '@njuredcross/shared/schedule-board-layout';
 import { useFlash } from '@/components/console/flash';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,9 @@ export interface RegistrationDownloadButtonProps {
   onBusy?: (busy: boolean) => void;
   /** 原生 selectExportWeeks(event)：null 表示用户取消，取消即不下载。 */
   selectWeeks?: (event: CatalogEvent) => Promise<string[] | null>;
+  variant?: 'secondary' | 'ghost';
+  size?: 'sm' | 'md';
+  icon?: LucideIcon;
 }
 
 export function RegistrationDownloadButton({
@@ -33,6 +37,9 @@ export function RegistrationDownloadButton({
   canDownload = () => true,
   onBusy = () => {},
   selectWeeks,
+  variant = 'secondary',
+  size = 'md',
+  icon,
 }: RegistrationDownloadButtonProps): ReactElement {
   const { notify } = useFlash();
   const download = useRosterDownload();
@@ -68,7 +75,7 @@ export function RegistrationDownloadButton({
   };
 
   return (
-    <Button loading={busy} disabled={!canDownload()} onClick={run}>
+    <Button variant={variant} size={size} icon={icon} loading={busy} disabled={!canDownload()} onClick={run}>
       下载报名信息表
     </Button>
   );

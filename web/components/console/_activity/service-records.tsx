@@ -848,7 +848,7 @@ interface DraftEdit {
 }
 
 const TABLE_COLUMNS = ['姓名', '场次 / 岗位', '学号', '签到依据', '服务时长', '培训时长', '交通时长', '志愿者工作内容', '状态', '操作'];
-const COLUMN_WIDTHS = ['w-[3%]', 'w-[8%]', 'w-[14%]', 'w-[8%]', 'w-[13%]', 'w-[5%]', 'w-[5%]', 'w-[5%]', 'w-[15%]', 'w-[7%]', 'w-[16%]'];
+const COLUMN_WIDTHS = ['w-[44px]', 'w-[84px]', 'w-[196px]', 'w-[132px]', 'w-[176px]', 'w-[96px]', 'w-[96px]', 'w-[96px]', 'w-[210px]', 'w-[92px]', 'w-[148px]'];
 const HOUR_KEYS = [
   { key: 'serviceHours', label: '服务时长' },
   { key: 'trainingHours', label: '培训时长' },
@@ -1312,29 +1312,28 @@ function ServiceWorkspace({ event, events = [event], registrations, ledger, onSa
         </div>
       </header>
 
-      <div className="service-workflow-summary" aria-label="签到处理概览">
-        <div className="service-workflow-summary__item">
+      <div className="service-workflow-summary special-metrics" aria-label="签到处理概览">
+        <div className="service-workflow-summary__item special-metrics__item" data-tone={pendingCount ? 'warning' : undefined}>
           <span className="service-workflow-summary__label">待处理</span>
-          <strong className="service-workflow-summary__value">{`${pendingCount} 人`}</strong>
+          <strong className="service-workflow-summary__value">{pendingCount}<small>人</small></strong>
         </div>
-        <div className="service-workflow-summary__item">
+        <div className="service-workflow-summary__item special-metrics__item">
           <span className="service-workflow-summary__label">已录入</span>
-          <strong className="service-workflow-summary__value">{`${pendingLedger + approvedLedger} 人`}</strong>
+          <strong className="service-workflow-summary__value">{pendingLedger + approvedLedger}<small>人</small></strong>
         </div>
-        <div className="service-workflow-summary__item">
+        <div className="service-workflow-summary__item special-metrics__item">
           <span className="service-workflow-summary__label">当前环节</span>
           <strong className="service-workflow-summary__value">签到与初审</strong>
         </div>
       </div>
 
       <section className="service-table-operations service-filter-panel" aria-label="签到记录筛选">
-        <div className="service-filter-panel__head">
-          <h4>筛选记录</h4>
-          <p>按人员、日期、场次和状态缩小核对范围</p>
-        </div>
         <div className="service-tools service-tools--attendance service-context-filters">
           <div className="service-filter-fields">
-            <RecordSearch value={search} onChange={setSearch} focusRef={searchInput} />
+            <div className="service-search-group">
+              <span className="service-search-group__label">搜索</span>
+              <RecordSearch value={search} onChange={setSearch} focusRef={searchInput} />
+            </div>
             {board ? (
               <Field name="serviceDate" label="日期" type="date" value={date} onInput={(change) => setDate(change.target.value)} />
             ) : (
@@ -1360,7 +1359,7 @@ function ServiceWorkspace({ event, events = [event], registrations, ledger, onSa
             />
           </div>
           <div className="service-filter-actions">
-            <Button variant="ghost" className={`service-reset-filters${board ? ' blood-clear-filters' : ''}`} onClick={resetFilters}>
+            <Button variant="ghost" size="sm" className={`service-reset-filters${board ? ' blood-clear-filters' : ''}`} onClick={resetFilters}>
               清除筛选
             </Button>
             {board ? null : (
@@ -1420,35 +1419,38 @@ function ServiceWorkspace({ event, events = [event], registrations, ledger, onSa
         ) : null}
       </div>
 
-      <div className="service-selection-tools service-attendance-actions" aria-label="初审批量操作">
-        <span aria-live="polite">{selectedText}</span>
-        {boardView && !boardSelecting ? null : (
-          <Button
-            variant="secondary"
-            disabled={busy || !selectable.length}
-            onClick={() => {
-              if (busyRef.current) return;
-              setSelected((previous) => new Set([...previous, ...selectable.map((item) => item.id)]));
-            }}
-          >
-            全选当前名单
-          </Button>
-        )}
-        {selected.size ? (
-          <Button variant="ghost" disabled={busy} onClick={() => setSelected(new Set())}>
-            取消选择
-          </Button>
-        ) : null}
-        {selected.size ? (
-          <Button variant="secondary" className="service-edit-button" disabled={busy} onClick={editSelected}>
-            批量修改
-          </Button>
-        ) : null}
-        {primaryHidden ? null : (
-          <Button variant="primary" disabled={busy || !selected.size} onClick={() => void save()}>
-            {primaryLabel}
-          </Button>
-        )}
+      <div className="service-selection-tools service-attendance-actions special-decisionbar" data-active={selected.size ? 'true' : 'false'} aria-label="初审批量操作">
+        <span className="special-decisionbar__status" aria-live="polite">{selectedText}</span>
+        <div className="service-selection-tools__actions">
+          {boardView && !boardSelecting ? null : (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy || !selectable.length}
+              onClick={() => {
+                if (busyRef.current) return;
+                setSelected((previous) => new Set([...previous, ...selectable.map((item) => item.id)]));
+              }}
+            >
+              全选当前名单
+            </Button>
+          )}
+          {selected.size ? (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setSelected(new Set())}>
+              取消选择
+            </Button>
+          ) : null}
+          {selected.size ? (
+            <Button variant="secondary" size="sm" className="service-edit-button" disabled={busy} onClick={editSelected}>
+              批量修改
+            </Button>
+          ) : null}
+          {primaryHidden ? null : (
+            <Button variant="primary" size="sm" disabled={busy || !selected.size} onClick={() => void save()}>
+              {primaryLabel}
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="service-content">

@@ -8140,16 +8140,25 @@ button.blood-week-calendar__row.is-archived.is-selected {
     min-width: 1000px;
     table-layout: fixed;
   }
-  /* Long-term registry (献血车/成分献血) records: keep identifiers on one line. */
+  /* Long-term registry (献血车/成分献血) records: keep identifiers on one line
+     and email reasonably capped so columns scroll smoothly without wasting width. */
   .special-registry-workspace .registry-table table {
-    min-width: 1080px;
+    min-width: 960px;
   }
   .special-registry-workspace .registry-table td:is([data-label='日期'], [data-label='时间'], [data-label='姓名'], [data-label='学号'], [data-label='邮箱'], [data-label='校区'], [data-label='状态'], [data-label='捐献量']) {
     white-space: nowrap;
     overflow-wrap: normal;
   }
+  .special-registry-workspace .registry-table td[data-label='邮箱'] {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .special-registry-workspace .registry-table td[data-label='地点'] {
-    min-width: 120px;
+    min-width: 112px;
+  }
+  .special-registry-workspace .registry-table :is(th, td) {
+    padding: 10px 10px;
   }
   /* Scheduled / history roster: keep honest horizontal scroll inside the
      narrow desktop detail pane so 状态 badges are never covered by 操作. */
@@ -9150,5 +9159,304 @@ button.blood-week-calendar__row.is-archived.is-selected {
   }
   .activity-v2 .special-registry-workspace .special-table[data-mobile-cards='true'] td:empty {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   签到与时长录入工作台统一升级（2026-12-22）
+   市血液献血车、省红会组宣部值班、省血液献血车历史签到共享 ServiceWorkspace：
+   修复旧版 5% 列宽导致「服务时长 / 培训时长 / 交通时长」表头逐字竖排与输入框
+   窄到看不到数字、筛选面板竖线割裂、批量按钮「全选当前名/单」折行，并与排班
+   专项工作台（.special-*）统一指标卡 / 筛选栏 / 决策条视觉语言。
+   ========================================================================== */
+.activity-v2 .field-attendance {
+  gap: var(--s3);
+}
+.activity-v2 .field-attendance .service-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.activity-v2 .field-attendance .service-heading h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: var(--fw-semibold);
+}
+.activity-v2 .field-attendance .service-workflow-summary.special-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.activity-v2 .field-attendance .service-workflow-summary__item.special-metrics__item {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.activity-v2 .field-attendance .service-workflow-summary__item[data-tone='warning'] {
+  border-color: color-mix(in srgb, var(--warning) 35%, var(--border));
+  background: color-mix(in srgb, var(--warning-soft) 55%, var(--surface));
+}
+.activity-v2 .field-attendance .service-workflow-summary__label {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+}
+.activity-v2 .field-attendance .service-workflow-summary__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+.activity-v2 .field-attendance .service-workflow-summary__item[data-tone='warning'] .service-workflow-summary__value {
+  color: var(--warning);
+}
+.activity-v2 .field-attendance .service-workflow-summary__value small {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-muted);
+}
+
+/* 筛选条：紧凑单框，所有字段顶部标签水平对齐，清除筛选横排收尾。 */
+.activity-v2 .field-attendance .service-filter-panel {
+  padding: 12px;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.activity-v2 .field-attendance .service-tools--attendance.service-context-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+.activity-v2 .field-attendance .service-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+.activity-v2 .field-attendance .service-search-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.activity-v2 .field-attendance .service-search-group__label {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+.activity-v2 .field-attendance .service-filter-fields [data-slot='field'] {
+  gap: 4px;
+  margin: 0;
+}
+.activity-v2 .field-attendance .service-filter-fields [data-slot='field'] > label {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+.activity-v2 .field-attendance .service-filter-fields :is([data-slot='field-control'], .select-menu__trigger, .service-search-field input) {
+  height: 36px;
+  min-height: 36px;
+  font-size: var(--fs-secondary);
+}
+.activity-v2 .field-attendance .service-filter-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.activity-v2 .field-attendance .service-filter-actions > [data-slot='button'] {
+  width: auto;
+  min-height: 32px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.activity-v2 .field-attendance .service-sort-options > summary {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: var(--fs-caption);
+}
+
+/* 批量操作条：统一 .special-decisionbar 质感，「全选当前名单」绝不折行。 */
+.activity-v2 .field-attendance .service-selection-tools.service-attendance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-muted);
+}
+.activity-v2 .field-attendance .service-selection-tools.service-attendance-actions[data-active='true'] {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+}
+.activity-v2 .field-attendance .service-selection-tools__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+.activity-v2 .field-attendance .service-selection-tools [data-slot='button'] {
+  width: auto;
+  min-height: 32px;
+  padding-inline: 12px;
+  white-space: nowrap;
+  font-size: var(--fs-secondary);
+}
+.activity-v2 .field-attendance .service-selection-tools > span {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+}
+
+/* 桌面签到核验表：合理列宽、表头一律水平、时长输入框宽敞可读、无错误吸附遮挡。 */
+@media (min-width: 721px) {
+  .activity-v2 .field-attendance .service-table-scroll {
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    overflow-x: auto;
+  }
+  .activity-v2 .field-attendance .service-table.service-table--fit {
+    min-width: 1370px;
+    table-layout: fixed;
+  }
+  .activity-v2 .field-attendance .service-table--fit th {
+    padding: 10px 10px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .activity-v2 .field-attendance .service-table--fit td {
+    padding: 10px 10px;
+    font-size: var(--fs-secondary);
+    white-space: normal;
+  }
+  .activity-v2 .field-attendance .service-table--fit :is(th, td):nth-child(2),
+  .activity-v2 .field-attendance .service-select-cell {
+    position: static;
+    left: auto;
+    z-index: auto;
+    box-shadow: none;
+  }
+  .activity-v2 .field-attendance .service-table--fit td[data-label='学号'] {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .activity-v2 .field-attendance .service-table--fit td[data-label='服务时长'],
+  .activity-v2 .field-attendance .service-table--fit td[data-label='培训时长'],
+  .activity-v2 .field-attendance .service-table--fit td[data-label='交通时长'] {
+    text-align: center;
+  }
+  .activity-v2 .field-attendance .service-table--fit .service-hour-input {
+    width: 74px;
+    min-width: 64px;
+    max-width: 100%;
+    height: 34px;
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: var(--fs-body);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .activity-v2 .field-attendance .service-table--fit td[data-label='操作'] {
+    text-align: center;
+    white-space: nowrap;
+  }
+  .activity-v2 .field-attendance .service-table--fit td[data-label='操作'] > .service-attendance-actions {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    align-items: center;
+    justify-content: center;
+  }
+  .activity-v2 .field-attendance .service-table--fit td[data-label='操作'] [data-slot='button'] {
+    width: auto;
+    min-width: 112px;
+    min-height: 32px;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+  .activity-v2 .field-attendance .service-table--fit td[data-label='签到依据'] {
+    min-width: 164px;
+    white-space: normal;
+  }
+  .activity-v2 .field-attendance .service-evidence-actions {
+    gap: 6px;
+  }
+  .activity-v2 .field-attendance .service-evidence-summary [data-slot='button'] {
+    min-height: 28px;
+    height: 28px;
+    padding-inline: 10px;
+    font-size: var(--fs-caption);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .activity-v2 .field-attendance .service-workflow-summary.special-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .activity-v2 .field-attendance .service-workflow-summary__item.special-metrics__item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .activity-v2 .field-attendance .service-filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .activity-v2 .field-attendance .service-search-group {
+    grid-column: 1 / -1;
+  }
+  .activity-v2 .field-attendance .service-filter-actions {
+    justify-content: stretch;
+  }
+  .activity-v2 .field-attendance .service-filter-actions > [data-slot='button'] {
+    flex: 1 1 auto;
+  }
+  .activity-v2 .field-attendance .service-selection-tools.service-attendance-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .activity-v2 .field-attendance .service-selection-tools__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    margin: 0;
+  }
+  .activity-v2 .field-attendance .service-selection-tools__actions > [data-slot='button'] {
+    width: 100%;
+    justify-content: center;
+  }
+  .activity-v2 .field-attendance .service-selection-tools__actions > [data-slot='button']:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }

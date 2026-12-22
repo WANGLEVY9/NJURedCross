@@ -178,6 +178,8 @@ function CardHead({ name }: { name: string }) {
 function DirectoryCard({ entry, onSelect }: { entry: CardEntry; onSelect: (id: string) => void }) {
   const { row, categoryName, weeks, pressed } = entry;
   const sessions = row.sessionCount ?? 1;
+  const config = activityConfig(row.event);
+  const registry = config.special?.type === 'province-service' || config.special?.type === 'component-donation';
   return (
     <li>
       <button
@@ -191,9 +193,14 @@ function DirectoryCard({ entry, onSelect }: { entry: CardEntry; onSelect: (id: s
         onClick={() => onSelect(row.id)}
       >
         <CardHead name={row.name} />
-        <CardFacts row={row} detail={<span className="activity-v2-card__date">{row.date || '日期待定'}</span>} />
+        <CardFacts
+          row={row}
+          detail={<span className="activity-v2-card__date">{registry ? '长期开放' : row.date || '日期待定'}</span>}
+        />
         {weeks ? (
           <span className="activity-v2-card__count">{weeks} 周排班</span>
+        ) : registry ? (
+          <span className="activity-v2-card__count">自主登记</span>
         ) : sessions > 1 ? (
           <small className="activity-v2-card__count">{sessions} 个场次</small>
         ) : (
