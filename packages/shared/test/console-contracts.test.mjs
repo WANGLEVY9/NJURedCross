@@ -32,6 +32,7 @@ import {
 } from '../src/activity-management.js';
 import {
   normalizeTimeRange,
+  registrationTimeLabel,
   pendingReviewFirst,
   positionOptionLabel,
   runningHourDefaults,
@@ -114,6 +115,7 @@ test('every console contract forward is the native binding, not a copy', () => {
     [runningPositions, nativeRunning.runningPositions],
     [positionOptionLabel, nativeRunning.positionOptionLabel],
     [normalizeTimeRange, nativeRunning.normalizeTimeRange],
+    [registrationTimeLabel, nativeRunning.registrationTimeLabel],
     [runningParticipants, nativeRunning.runningParticipants],
     [runningHours, nativeRunning.runningHours],
     [runningHourDefaults, nativeRunning.runningHourDefaults],
@@ -410,6 +412,7 @@ test('position option text leads with the name, and time ranges normalise to one
   assert.equal(normalizeTimeRange('14:00:00-16:00:00'), '14:00—16:00');
   assert.equal(normalizeTimeRange('14:00—16:00'), '14:00—16:00');
   assert.equal(normalizeTimeRange(null), '');
+  assert.equal(registrationTimeLabel('2030-01-02', '2030-01-02 09:00:00 — 2030-01-02 12:00:00'), '2030-01-02 09:00—12:00');
 });
 
 test('preset hours fall back position → row → activity, and unreviewed rows sort first', () => {

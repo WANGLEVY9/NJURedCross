@@ -8,6 +8,7 @@ export {
   normalizeTimeRange,
   pendingReviewFirst,
   positionOptionLabel,
+  registrationTimeLabel,
   runningHourDefaults,
   runningHours,
   runningParticipants,
