@@ -10,6 +10,36 @@ import { combineSignals } from './abort-signals.js';
 
 
 
+// Record the initial SSE handshake, never the stream contents or its lifetime.
+// The browser keeps its native reconnect policy while callers can also poll.
+export function openEventStream(path, { signal, timeoutMs = 8500, EventSourceImpl = globalThis.EventSource } = {}) {
+  signal?.throwIfAborted();
+  const start = performance.now();
+  let source, timer, reported = false;
+  const finish = outcome => {
+    if (reported) return;
+    reported = true;
+    clearTimeout(timer);
+    reportTiming({ route: path, method: 'GET', status: outcome === 'success' ? 200 : 0,
+      durationMs: performance.now() - start, outcome });
+  };
+  try {
+    source = new EventSourceImpl(path);
+    source.addEventListener('open', () => finish('success'), { once: true });
+    source.addEventListener('error', () => finish('network'), { once: true });
+    signal?.addEventListener('abort', () => {
+      finish('aborted');
+      source.close();
+    }, { once: true });
+    timer = setTimeout(() => finish('timeout'), timeoutMs);
+    return source;
+  } catch (error) {
+    finish('network');
+    source?.close();
+    throw error;
+  }
+}
+
 export class ApiError extends Error {
   constructor(message, { status = 0, detail = null, path = '', code = '' } = {}) {
     super(message || '请求失败');
