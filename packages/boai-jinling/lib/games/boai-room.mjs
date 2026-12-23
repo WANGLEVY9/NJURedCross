@@ -12,7 +12,6 @@ import { createGame, applyAction, project, actorSeat, RULES } from '../../public
 const PREFIX = '/api/games/boai/';
 const ROOM_LIMIT = 48;
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
-const SEAT_TTL_MS = 30 * 1000;
 const HOST_GRACE_MS = 10000;
 const BODY_LIMIT = 8192;
 const MESSAGE_LIMIT = 30;
@@ -28,7 +27,7 @@ const IP_MAX_REQUESTS = 120;
 
 const rooms = new Map();
 const newToken = () => randomBytes(12).toString('hex');
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const playerLimit = value => Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, Math.trunc(Number(value) || 4)));
 
 function cleanName(value) {
   return String(value || '').replace(/[\r\n<>]/g, '').trim().slice(0, 16) || '同学';
@@ -47,12 +46,15 @@ function makeRoom(name, playerCount, user = null) {
     lastActivity: Date.now(),
     hostSeat: 0,
     phase: 'lobby',
-    playerCount: clamp(Number(playerCount) || 4, MIN_PLAYERS, MAX_PLAYERS),
+    playerCount: playerLimit(playerCount),
     seats: [{
       token: newToken(), name: user?.name || cleanName(name), userId: user?.username || null,
       connected: true, lastSeen: Date.now(), auto: false,
     }],
     state: null,
+    lineup: null,
+    gameId: 0,
+    requireStamp: false,
     version: 0,
     listeners: new Map(),
     messages: [],
@@ -69,7 +71,7 @@ function touch(room) { room.lastActivity = Date.now(); }
 function seatByToken(room, seat, token) {
   const index = Number(seat);
   if (!Number.isInteger(index) || index < 0 || index >= room.seats.length) return -1;
-  if (!token || room.seats[index].token !== token) return -1;
+  if (!token || room.seats[index]?.token !== token) return -1;
   return index;
 }
 
@@ -94,16 +96,21 @@ function ipAllowed(ip) {
   list.push(now); ipHits.set(ip, list); return true;
 }
 
-function onlineSeats(room) {
-  return room.seats.map((s, i) => ({ s, i })).filter(({ s }) => s.connected).map(({ i }) => i);
+// 大厅离席保留中间空位。开局后棋号连续，鉴权和 SSE 始终使用原来的座位号。
+function occupiedSeats(room) {
+  return room.seats.flatMap((s, i) => s ? [i] : []);
+}
+
+function playerSeat(room, seat) {
+  return room.lineup ? room.lineup.indexOf(seat) : seat;
 }
 
 function reassignHost(room) {
   const host = room.seats[room.hostSeat];
   if (host?.connected) return;
-  const candidates = onlineSeats(room);
-  if (!candidates.length) return;
-  room.hostSeat = candidates[0];
+  const next = room.seats.findIndex(s => s?.connected);
+  if (next < 0) return;
+  room.hostSeat = next;
   broadcast(room);
 }
 
@@ -118,41 +125,41 @@ function cancelHostReassign(room) {
 }
 
 function sweepRooms() {
-  const cutoff = Date.now() - ROOM_TTL_MS;
-  for (const [id, room] of rooms) {
-    if (room.lastActivity >= cutoff || room.listeners.size) continue;
-    room.state = null; room.messages.length = 0; rooms.delete(id);
-  }
+  for (const id of rooms.keys()) findRoom(id);
 }
 const sweepTimer = setInterval(sweepRooms, SWEEP_MS);
 sweepTimer.unref?.();
 
 function projectRoom(room, seat) {
   const state = room.state;
+  const player = playerSeat(room, seat);
+  const roster = room.lineup ? room.lineup.map(i => room.seats[i]) : room.seats;
   const base = {
     roomId: room.id,
-    seat,
+    sessionSeat: seat,
+    seat: player,
     phase: room.phase,
+    gameId: room.gameId,
     playerCount: room.playerCount,
-    hostSeat: room.hostSeat,
+    hostSeat: playerSeat(room, room.hostSeat),
     version: room.version,
-    seats: room.seats.map((s, i) => ({
-      name: s.name, connected: s.connected, isHost: i === room.hostSeat, isAccount: Boolean(s.userId),
+    seats: roster.map((s, i) => s && ({
+      name: s.name, connected: s.connected, isHost: s === room.seats[room.hostSeat], isAccount: Boolean(s.userId),
       love: state?.players[i]?.love ?? RULES.initialLove,
       position: state?.players[i]?.position ?? 0,
       title: state?.players[i]?.title || '',
       retired: Boolean(state?.players[i]?.retired),
     })),
-    canStart: room.phase === 'lobby' && seat === room.hostSeat && room.seats.length >= MIN_PLAYERS,
+    canStart: room.phase === 'lobby' && seat === room.hostSeat && occupiedSeats(room).length >= MIN_PLAYERS,
     canSetPlayerCount: room.phase === 'lobby' && seat === room.hostSeat,
     messages: room.messages.slice(-MESSAGE_LIMIT),
   };
   if (!state) return base;
-  const view = project(state, seat);
+  const view = project(state, player);
   return {
     ...base,
     state: view,
-    myTurn: (state.pending ? actorSeat(state) : state.turn) === seat,
+    myTurn: actorSeat(state) === player,
     canRematch: room.phase === 'over' && seat === room.hostSeat,
   };
 }
@@ -179,7 +186,19 @@ function scheduleBroadcast(room, delay = 0) {
   room.broadcastTimer.unref?.();
 }
 
+function markOnline(room, seat) {
+  touch(room);
+  const entry = room.seats[seat];
+  entry.lastSeen = Date.now();
+  if (seat === room.hostSeat) cancelHostReassign(room);
+  if (entry.connected) return;
+  entry.connected = true;
+  if (!room.seats[room.hostSeat]) room.hostSeat = seat;
+  broadcast(room);
+}
+
 function writeStream(room, seat, req, res) {
+  markOnline(room, seat);
   res.writeHead(200, {
     ...securityHeaders(),
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -192,24 +211,24 @@ function writeStream(room, seat, req, res) {
   if (!room.listeners.has(seat)) room.listeners.set(seat, new Set());
   room.listeners.get(seat).add(res);
   const entry = room.seats[seat];
-  const wasConnected = entry?.connected;
-  if (entry) { entry.connected = true; entry.lastSeen = Date.now(); }
-  if (entry && seat === room.hostSeat) cancelHostReassign(room);
   res.write(`event: state\ndata: ${JSON.stringify(projectRoom(room, seat))}\n\n`);
-  if (!wasConnected) scheduleBroadcast(room, BROADCAST_MS);
 
   const heartbeat = setInterval(() => {
     if (!res.writableEnded) { try { res.write(': ping\n\n'); } catch { /* closed */ } }
   }, 30000);
   heartbeat.unref?.();
 
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     clearInterval(heartbeat);
+    // 被补位后，旧连接迟到的 close 不得影响新玩家或触发房主交接。
+    if (entry !== room.seats[seat]) return;
+    touch(room);
     room.listeners.get(seat)?.delete(res);
     if (!room.listeners.get(seat)?.size) room.listeners.delete(seat);
-    // BOAI-06：不能再以建连时的 wasConnected 快照判断；该值几乎恒为 true。
-    // 只要该席位已无任何 SSE 连接，就视为离线并触发房主交接。
-    if (entry && !room.listeners.has(seat)) {
+    if (!room.listeners.has(seat)) {
       entry.connected = false;
       entry.lastSeen = Date.now();
       if (seat === room.hostSeat) scheduleHostReassign(room);
@@ -236,8 +255,11 @@ function fail(res, status, message) {
 function findRoom(id) {
   const room = rooms.get(String(id || '').toUpperCase());
   if (!room) return null;
-  room.lastActivity = Date.now();
-  return room;
+  if (room.listeners.size || Date.now() - room.lastActivity < ROOM_TTL_MS) return room;
+  cancelHostReassign(room);
+  clearTimeout(room.broadcastTimer);
+  rooms.delete(room.id);
+  return null;
 }
 
 /* ------------------------------ 路由 ------------------------------ */
@@ -251,6 +273,7 @@ export async function handleBoaiRequest(req, res, url, user = null) {
   try {
     if (rest === 'rooms' && method === 'POST') {
       const body = await readBody(req);
+      if (rooms.size >= ROOM_LIMIT) sweepRooms();
       if (rooms.size >= ROOM_LIMIT) { fail(res, 429, '房间已满，请稍后再试。'); return true; }
       const room = makeRoom(body.name, body.playerCount, user);
       const session = { roomId: room.id, seat: 0, token: room.seats[0].token, playerCount: room.playerCount };
@@ -261,16 +284,19 @@ export async function handleBoaiRequest(req, res, url, user = null) {
 
     const joinMatch = /^rooms\/([^/]+)\/join$/.exec(rest);
     if (joinMatch && method === 'POST') {
+      // 先完整读取请求，之后检查所在阶段、查空位、入座之间不再异步让出。
+      const body = await readBody(req);
       const room = findRoom(joinMatch[1]);
       if (!room) { fail(res, 404, '房间不存在或已过期。'); return true; }
       if (room.phase !== 'lobby') { fail(res, 409, '牌局已经开始。'); return true; }
-      if (room.seats.length >= room.playerCount) { fail(res, 409, '房间人数已满。'); return true; }
-      const body = await readBody(req);
-      const seat = room.seats.length;
-      room.seats.push({
+      const empty = room.seats.indexOf(null);
+      const seat = empty === -1 ? room.seats.length : empty;
+      if (seat >= room.playerCount) { fail(res, 409, '房间人数已满。'); return true; }
+      room.seats[seat] = {
         token: newToken(), name: user?.name || cleanName(body.name), userId: user?.username || null,
         connected: true, lastSeen: Date.now(), auto: false,
-      });
+      };
+      if (!room.seats[room.hostSeat]) room.hostSeat = seat;
       json(res, 200, { ok: true, roomId: room.id, seat, token: room.seats[seat].token });
       broadcast(room);
       return true;
@@ -292,27 +318,31 @@ export async function handleBoaiRequest(req, res, url, user = null) {
       if (!room) { fail(res, 404, '房间不存在或已过期。'); return true; }
       const seat = seatByToken(room, url.searchParams.get('seat'), url.searchParams.get('token'));
       if (seat < 0) { fail(res, 403, '房间凭证无效。'); return true; }
+      markOnline(room, seat);
       const version = Number(url.searchParams.get('version') || 0);
       if (version && version === room.version) { json(res, 200, { ok: true, unchanged: true, version }); return true; }
       json(res, 200, { ok: true, ...projectRoom(room, seat) });
       return true;
     }
 
-    // BOAI-06：玩家主动离开，立即释放席位并把房主交给在线玩家。
+    // 只在大厅主动离开时释放席位。开局后不允许替补接管他人的棋子。
     const leaveMatch = /^rooms\/([^/]+)\/leave$/.exec(rest);
     if (leaveMatch && method === 'POST') {
+      const body = await readBody(req);
       const room = findRoom(leaveMatch[1]);
       if (!room) { fail(res, 404, '房间不存在或已过期。'); return true; }
-      const body = await readBody(req);
       const seat = seatByToken(room, body.seat, body.token);
       if (seat < 0) { fail(res, 403, '房间凭证无效。'); return true; }
       const entry = room.seats[seat];
-      if (entry) {
-        entry.connected = false;
-        entry.lastSeen = Date.now();
-        for (const s of room.listeners.get(seat) || []) { try { s.end(); } catch { /* ignore */ } }
-        room.listeners.delete(seat);
+      entry.connected = false;
+      entry.lastSeen = Date.now();
+      if (room.phase === 'lobby') {
+        room.seats[seat] = null;
+        while (room.seats.at(-1) === null) room.seats.pop();
+        room.rate.delete(seat);
       }
+      for (const s of room.listeners.get(seat) || []) { try { s.end(); } catch { /* ignore */ } }
+      room.listeners.delete(seat);
       if (seat === room.hostSeat) {
         cancelHostReassign(room);
         reassignHost(room);
@@ -324,19 +354,19 @@ export async function handleBoaiRequest(req, res, url, user = null) {
 
     const actionMatch = /^rooms\/([^/]+)\/action$/.exec(rest);
     if (actionMatch && method === 'POST') {
+      const body = await readBody(req);
       const room = findRoom(actionMatch[1]);
       if (!room) { fail(res, 404, '房间不存在或已过期。'); return true; }
-      const body = await readBody(req);
       const seat = seatByToken(room, body.seat, body.token);
       if (seat < 0) { fail(res, 403, '房间凭证无效。'); return true; }
       if (!checkRate(room, seat)) { fail(res, 429, '操作太快了，请稍后再试。'); return true; }
-      touch(room);
+      markOnline(room, seat);
 
       if (body.type === 'ping') { json(res, 200, { ok: true }); return true; }
       if (body.type === 'chat') {
         const text = String(body.text || '').replace(/[\r\n<>]/g, '').trim().slice(0, 120);
         if (!text) { fail(res, 400, '消息不能为空。'); return true; }
-        room.messages.push({ seat, name: room.seats[seat].name, text, at: Date.now() });
+        room.messages.push({ seat: playerSeat(room, seat), name: room.seats[seat].name, text, at: Date.now() });
         if (room.messages.length > MESSAGE_LIMIT) room.messages.shift();
         scheduleBroadcast(room, BROADCAST_MS);
         json(res, 200, { ok: true });
@@ -344,49 +374,51 @@ export async function handleBoaiRequest(req, res, url, user = null) {
       }
       if (body.type === 'setPlayerCount') {
         if (room.phase !== 'lobby' || seat !== room.hostSeat) { fail(res, 403, '仅房主可在开局前调整人数。'); return true; }
-        const count = clamp(Number(body.playerCount) || 4, MIN_PLAYERS, MAX_PLAYERS);
+        const count = playerLimit(body.playerCount);
         if (count < room.seats.length) { fail(res, 409, '当前人数已超过新上限。'); return true; }
         room.playerCount = count;
         broadcast(room);
         json(res, 200, { ok: true });
         return true;
       }
-      if (body.type === 'start') {
-        if (room.phase !== 'lobby' || seat !== room.hostSeat) { fail(res, 403, '仅房主可开始牌局。'); return true; }
-        if (room.seats.length < MIN_PLAYERS) { fail(res, 409, `至少需要 ${MIN_PLAYERS} 名玩家。`); return true; }
-        room.state = createGame({
-          playerCount: room.seats.length,
-          names: room.seats.map((s) => s.name),
-          seed: Number(body.seed) || Date.now() % 2147483647,
-          orderRoll: true,
-        });
-        room.phase = 'playing';
-        broadcast(room);
-        json(res, 200, { ok: true });
-        return true;
+      // 新版从大厅携带 gameId=0 开局，此后棋局操作和再来一局必须同时匹配局号和动作序号。
+      // 仅旧版未带字段开局时兼容无序号请求。聊天和在线状态不会推进棋局动作序号。
+      const stamped = body.gameId !== undefined || body.actionSeq !== undefined;
+      if ((room.requireStamp || stamped)
+        && (body.gameId !== room.gameId || body.actionSeq !== room.state?.actionSeq)) {
+        fail(res, 409, '局面已更新，请按当前提示操作。'); return true;
       }
-      if (body.type === 'rematch') {
-        if (room.phase !== 'over' || seat !== room.hostSeat) { fail(res, 403, '仅房主可再来一局。'); return true; }
+      if (body.type === 'start' || body.type === 'rematch') {
+        const rematch = body.type === 'rematch';
+        if (room.phase !== (rematch ? 'over' : 'lobby') || seat !== room.hostSeat) {
+          fail(res, 403, rematch ? '仅房主可再来一局。' : '仅房主可开始牌局。'); return true;
+        }
+        const lineup = occupiedSeats(room);
+        if (lineup.length < MIN_PLAYERS) { fail(res, 409, `至少需要 ${MIN_PLAYERS} 名玩家。`); return true; }
         room.state = createGame({
-          playerCount: room.seats.length,
-          names: room.seats.map((s) => s.name),
+          playerCount: lineup.length,
+          names: lineup.map(i => room.seats[i].name),
           seed: Number(body.seed) || Date.now() % 2147483647,
           orderRoll: true,
         });
+        room.lineup = lineup;
+        if (!rematch) room.requireStamp = stamped;
+        room.gameId += 1;
         room.phase = 'playing';
-        room.messages.length = 0;
+        if (rematch) room.messages.length = 0;
         broadcast(room);
         json(res, 200, { ok: true });
         return true;
       }
       if (!room.state || room.phase !== 'playing') { fail(res, 409, '牌局尚未开始。'); return true; }
-      const expected = room.state.pending ? actorSeat(room.state) : room.state.turn;
-      if (expected !== seat) { fail(res, 403, '现在不是你的回合。'); return true; }
-      const result = applyAction(room.state, { ...body, seat });
+      const player = playerSeat(room, seat);
+      if (actorSeat(room.state) !== player) { fail(res, 403, '现在不是你的回合。'); return true; }
+      const result = applyAction(room.state, { ...body, seat: player });
       if (result.error) { fail(res, 400, result.error); return true; }
       room.state = result.state;
       if (room.state.phase === 'over') room.phase = 'over';
-      scheduleBroadcast(room, BROADCAST_MS);
+      // 步骤生效就发布版本，刷新和带旧版本号的轮询也必须能立即读到新状态。
+      broadcast(room);
       json(res, 200, { ok: true });
       return true;
     }

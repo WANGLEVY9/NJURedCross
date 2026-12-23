@@ -417,22 +417,22 @@
  will-change:transform;transform-origin:center
 }
 .boai-page .traveller:before{
- content:"";position:absolute;left:18%;right:18%;bottom:-1%;height:15%;z-index:-1;
- background:radial-gradient(ellipse,#421d1666,transparent 70%)
+ content:"";position:absolute;left:16%;right:16%;bottom:0;height:16%;z-index:-1;border-radius:50%;
+ background:radial-gradient(ellipse,var(--seat),transparent 72%);box-shadow:0 0 1px 1px #fffdf1e6,0 0 .84cqw .24cqw var(--seat)
 }
 .boai-page .traveller .figure{width:clamp(35px,9.5cqh,105px)}
 .boai-page .traveller .seat-label{position:absolute;right:4%;bottom:9%}
-.boai-page .boai-tile.lit:not(.occupied){background:linear-gradient(#fff5b8,#ffd375);box-shadow:inset 0 0 0 2px #ffca59,0 1px 0 #704729}
-.boai-page .boai-tile.occupied.arrive.is-current{box-shadow:0 0 0 2px #fff8bf,0 0 0 4px #ffbf34,0 0 23px 5px var(--lead);z-index:5}
-.boai-page .boai-tile.arrive .ray{background:var(--lead);border-color:#ffefa6;z-index:6}
+.boai-page .boai-tile.lit:not(.occupied){
+ background:linear-gradient(#fffdf5bc,#ffffff42 55%,#fffdf5ce),radial-gradient(ellipse,var(--mover-tint) 25%,var(--mover))
+}
 @keyframes open-tray{from{opacity:0;transform:scale(.91)}}
 @keyframes score-in{from{opacity:0;transform:translateY(.14em) scale(.85)}}
 @container (max-width:630px){
  .boai-page .roll-read{font-size:min(6.45cqw,7.1cqh)}
  .boai-page .journey .fast-forward{right:2%;bottom:2%;min-height:25px;padding:.45em .81em;font-size:clamp(10px,2.8cqw,15px)}
- .boai-page .boai-tile.occupied.arrive.is-current{box-shadow:0 0 0 1px #fffcec,0 0 0 2px #efaa28,0 0 9px 3px var(--lead)}
 }
-.boai-page .ray{position:absolute;top:50%;left:50%;width:4%;height:24%;background:#ffcf59;border:1px solid #fff3ae;transform-origin:50% 0;animation:burst .49s ease-out both}
+/* Rays pass behind the pawn stack and seat numbers, even on a full tile. */
+.boai-page .ray{position:absolute;top:50%;left:50%;z-index:0;width:max(2px,4%);height:24%;background:var(--mover);border-radius:2px;box-shadow:0 0 0 .7px #fffdf2,0 0 4px var(--mover);transform-origin:50% 0;animation:burst .49s ease-out both}
 .boai-page .sparkle,.boai-page .petal{display:block;position:absolute;top:var(--y);left:var(--x);animation:twinkle 3.9s var(--d) ease-in-out infinite;pointer-events:none;background:#fffce3;width:1.7%;aspect-ratio:1;clip-path:polygon(50% 0,58% 41%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%)}
 .boai-page .petal{background:#ffe0d9;clip-path:none;width:.84%;border-radius:70% 15% 70% 20%;animation:waft 7.6s var(--d) linear infinite}
 .boai-page:not(.no-intro) .play .map-area{animation:unfold .49s ease-out}
@@ -443,7 +443,7 @@
 @keyframes deal{from{opacity:0;transform:translateY(22px) scale(.976)}}
 @keyframes unfold{from{opacity:.07;transform:translateY(28px) rotate(-1.7deg) scale(.954)}}
 @keyframes rain{from{transform:translate(0,0)}to{transform:translate(var(--drift),680px) rotate(var(--spin));opacity:.22}}
-@keyframes burst{from{transform:rotate(var(--a)) translateY(130%)}to{opacity:0;transform:rotate(var(--a)) translateY(340%)}}
+@keyframes burst{from{transform:rotate(var(--a)) translateY(185%)}to{opacity:0;transform:rotate(var(--a)) translateY(340%)}}
 @keyframes twinkle{0%,34%,69%,100%{opacity:0;transform:scale(.25)}51%{transform:scale(1.04);opacity:.87}}
 @keyframes waft{0%{opacity:0;transform:translate(0,-50%) rotate(32deg)}18%{opacity:.86;transform:translate(360%,360%) rotate(100deg)}40%{transform:translate(301%,780%) rotate(244deg)}64%{opacity:.64;transform:translate(580%,1150%) rotate(363deg)}80%,100%{opacity:0;transform:translate(911%,1610%) rotate(500deg)}}
 @media(hover:hover){
@@ -797,15 +797,24 @@
  box-shadow:inset 0 1px 1px #ffffffe6;z-index:-1;pointer-events:none
 }
 .boai-page .boai-tile.occupied:before{display:none}
+.boai-page:not(.rolling) .boai-tile.last-stop:not(.is-current):not(:focus-visible){
+ outline:clamp(1.5px,.23cqw,3px) dashed var(--landing);outline-offset:0;
+ box-shadow:0 0 0 clamp(1.5px,.23cqw,3px) #fffdf2,0 0 clamp(6px,1.2cqw,16px) 2px var(--landing)
+}
 .boai-page .boai-tile.occupied.is-current{
- z-index:4;
- box-shadow:0 0 0 1px #fff9d7,0 0 0 clamp(2px,.32cqw,4px) #ffbc35,0 0 clamp(8px,1.6cqw,18px) 2px #ffc443cf
+ --halo:var(--landing,var(--lead));z-index:4;
+ box-shadow:0 0 0 1px #fffdf2,0 0 0 clamp(2px,.36cqw,4px) var(--halo),0 0 clamp(8px,1.6cqw,18px) 2px var(--halo)
+}
+/* Bring the moving seat above occupied and empty tiles without hiding their own colour bands. */
+.boai-page .boai-board .boai-tile.lit{
+ z-index:5;--ring:clamp(2.5px,.48cqw,5px);
+ box-shadow:0 0 0 1px #fffdf2,0 0 0 var(--ring) var(--mover),0 0 0 calc(var(--ring) + .7px) #fffdf2dc,0 0 clamp(9px,2cqw,24px) var(--ring) var(--mover)
 }
 .boai-page .boai-tile.occupied .tile-meta{padding:calc(var(--rim) + .1cqh) calc(var(--rim) + .26cqw) 0;color:#263736}
 .boai-page .boai-tile.occupied .boai-tile__name{color:white;line-height:1.1;height:26%;display:grid;align-items:center;padding:0 0 1px;font-size:clamp(9px,min(1.55cqw,1.82cqh),20px);z-index:2;text-shadow:0 1px 2px #0006}
 .boai-page .boai-tile.occupied .tile-art{display:none}
 .boai-page .boai-tile.occupied:hover{filter:brightness(1.03);z-index:5}
-.boai-page button.boai-tile.occupied.is-current:hover{box-shadow:0 0 0 2px #fff6bf,0 0 0 4px #ed9824,0 0 20px #ffc542}
+.boai-page button.boai-tile.occupied.is-current:hover{box-shadow:0 0 0 2px #fffdf2,0 0 0 4px var(--halo),0 0 20px var(--halo)}
 .boai-page .boai-tile.occupied .tile-meta .idx{color:#203734}
 .boai-page .boai-tokens{position:absolute;inset:0;display:grid;pointer-events:none;z-index:1}
 .boai-page .figure-stack{position:absolute;inset:7% 0 27%;display:flex;justify-content:center;align-items:center}
@@ -828,7 +837,7 @@
  font-size:clamp(9px,min(1.35cqw,1.55cqh),17px);height:1.29em;min-width:0;flex:0 1 1.58em;border-radius:.4em;
  box-shadow:0 0 0 .09em #fff9ee,0 .12em .16em #301a1290
 }
-.boai-page .group .seat-label.now-here{box-shadow:0 0 0 .12em #ffe26b,0 0 0 .19em #754012;z-index:1}
+.boai-page .group .seat-label.now-here{box-shadow:0 0 0 .12em #fffdf2,0 0 0 .21em var(--seat);z-index:1}
 .boai-page .crowd .seat-label{font-size:clamp(9px,1.12cqw,15px);border-radius:.27em}
 @container (max-width:630px){
  .boai-page .boai-tile.occupied{--rim:clamp(1.65px,.63cqw,3.5px)}
@@ -845,20 +854,79 @@
  .boai-page .group .boai-token:not(:first-child){margin-left:-1.7cqw}
  .boai-page .group .seat-labels{bottom:7%;left:5%;right:5%;gap:.2cqw}
  .boai-page .group .seat-label{font-size:clamp(7px,2.16cqw,13px);height:1.23em;flex-basis:1.38em;border-radius:.24em}
- .boai-page .boai-tile.occupied.group .claim{top:0;bottom:auto;left:44%;transform:translateX(-50%);border-radius:0 0 2px 2px;font-size:min(1.64cqw,10px);padding:.14em 0;line-height:1.24;box-shadow:0 0 0 .6px #fff9e4}
- .boai-page .boai-tile.occupied.group .tile-meta{padding-inline:.46cqw;font-size:min(2.12cqw,12px)}
+ .boai-page .boai-tile.occupied.group .claim{top:0;bottom:auto;left:46%;transform:translateX(-50%);border-radius:0 0 2px 2px;font-size:min(1.64cqw,10px);padding:.14em 0;line-height:1.24;box-shadow:0 0 0 .6px #fff9e4}
+ .boai-page .boai-tile.occupied.group .tile-meta{padding-inline:.28cqw;font-size:min(2.12cqw,12px)}
  .boai-page .boai-tile.occupied.group .tile-meta .hearts{font-size:.9em}
  .boai-page .crowd .figure-stack{display:none}
  .boai-page .crowd .seat-labels{display:flex;flex-wrap:wrap;row-gap:.28cqw}
- .boai-page .crowd .seat-label{flex:0 0 23%;height:2.5cqw;font-size:clamp(6px,2cqw,12px)}
-
+ .boai-page .crowd .seat-label{flex:0 0 23%;height:2.5cqw;font-size:clamp(6.5px,2.25cqw,12px)}
 }
 @container (max-aspect-ratio:11/10) and (max-width:630px){
  .boai-page .crowd .seat-label{height:2.74cqw}
 }
 @container (min-aspect-ratio:11/10) and (max-width:630px){
  .boai-page .boai-tile.occupied .tile-meta{font-size:clamp(6px,2.08cqw,12px)}
- .boai-page .crowd .seat-label{height:2.55cqh;font-size:clamp(5.5px,2.18cqh,11px)}
+ .boai-page .crowd .seat-label{height:2.55cqh;font-size:clamp(6px,2.46cqh,12px)}
  .boai-page .crowd .seat-labels{bottom:5%;row-gap:.15cqw}
  .boai-page .boai-tile.occupied.group .tile-meta{padding-top:.68cqw}
 }
+
+/* 题卡的付款与余额留在滚动区外，长题和横屏都能随时核对。 */
+.boai-page .sheet.question>.respondent{
+ flex:none;margin:0;padding:11px 24px;background:#fff1d4;border-bottom:1px solid #dec397;
+}
+.boai-page .respondent .balance-caption{display:flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap;color:var(--tea);font-size:13px}
+.boai-page .balance-caption .hearts{font-size:19px}
+.boai-page .respondent .roll-proof{margin-left:8px;padding-left:14px;border-left:1px solid #d8ba8f}
+.boai-page .question .travel-path{font-size:14px;font-weight:700;color:var(--green)}
+.boai-page .question :is(.travel-path,.question-body,h2){text-wrap:balance}
+.boai-page .question .movement b{font-size:14px;white-space:normal}
+.boai-page .question .movement>span:last-child{min-width:1.6em;text-align:right}
+.boai-page .bill summary{cursor:pointer}
+.boai-page .bill-head .delta,.boai-page .bill-head span:not(.pin){white-space:nowrap}
+.boai-page .bill .bill-head .delta{font-size:15px}
+.boai-page .bill-way>span:first-child,.boai-page .bill-way>span:last-of-type{flex:none}
+.boai-page .bill-way>span:nth-child(2){color:var(--green);overflow-wrap:anywhere}
+.boai-page .bill-origin,.boai-page .bill-balance{display:flex;align-items:center;gap:10px;color:var(--tea);font-size:13px}
+.boai-page .bill-origin>span:last-child{margin-left:auto}
+.boai-page .bill-entry{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:10px}
+.boai-page .entry-key{background:#f0e5cf;color:#705131;border-radius:6px;font-size:12px;font-weight:700;line-height:1.7;padding:1px 7px}
+.boai-page .bill-entry[data-type=charge] .entry-key{color:#a82f38;background:#fbe4d7}
+.boai-page .bill-entry[data-type=reward] .entry-key{color:#116354;background:#daeee3}
+.boai-page .bill-entry .running-balance{font-size:12px;display:inline-block;margin-left:9px;color:var(--tea);font-weight:500}
+.boai-page .bill-balance{border-top:1px dashed var(--rule);padding-top:10px;margin-top:2px}
+.boai-page .bill-balance b{color:var(--green);font-size:15px;margin-right:auto}
+.boai-page .bill-balance .hearts{font-size:18px}
+@media(max-width:600px),(max-height:500px){
+ .boai-page .sheet.question>.respondent{padding:8px 14px;gap:8px}
+ .boai-page .respondent .roll-proof{padding-left:9px;margin-left:2px}
+ .boai-page .bill-lines{padding:11px;gap:10px}
+ .boai-page .bill-entry{gap:7px}
+ .boai-page .bill-head{gap:6px}
+ .boai-page .bill-head b{max-width:none}
+ .boai-page .bill summary{padding:11px}
+ .boai-page .bill .entry-key{padding:1px 6px}
+ .boai-page .question .answerer>span{white-space:nowrap}
+ .boai-page .bill-way{flex-wrap:wrap;gap:5px}
+}
+@media(max-width:405px){
+ .boai-page .respondent .roll-proof .dice-pair{display:none}
+ .boai-page .respondent .answerer b{font-size:14px}
+ .boai-page .respondent .answerer{min-width:8em;font-size:13px}
+ .boai-page .respondent .balance-caption{gap:3px}
+ .boai-page .respondent .balance-caption .hearts{font-size:16px}
+ .boai-page .sheet.question>.respondent{padding-inline:11px;gap:6px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .boai-page .veil.question-veil{align-items:end}
+ .boai-page .sheet.question>.respondent{padding-block:5px}
+ .boai-page .sheet.question .sheet-header{padding-block:8px}
+ .boai-page .respondent .figure{width:34px}
+ .boai-page .sheet.question .boai-option{min-height:42px}
+}
+
+.boai-page .building.municipal-office{background:url('/assets/municipal.webp') center/100% 100% no-repeat}
+
+.boai-page .building.duxia-library{background:url('/assets/duxia.webp') center/100% 100% no-repeat}
+
+.boai-page .building.eye-bank{background:url('/assets/eyebank.webp') center/100% 100% no-repeat}

@@ -12,11 +12,12 @@ export const reference = {
  1:'造型参考中大医院门诊入口',
  5:'校园地标 · 东南大学大礼堂',
  7:'以报告厅的讲台和座席为意象',
- 11:'城市地标 · 玄武门',
+ 11:'办公楼造型示意',
  12:'校园地标 · 南京医科大学江宁校区图书馆',
  23:'校园地标 · 南京大学杜厦图书馆',
  24:'造型参考南京玉桥献血屋',
  25:'建筑原型 · 敬文学生活动中心',
+ 27:'眼库服务楼示意',
  29:'校园地标 · 南京大学北大楼',
  30:'建筑原型 · 南雍楼',
  33:'校园地标 · 南京中医药大学汉中门校门'
@@ -51,7 +52,8 @@ export function icon(id) {
  return h('svg',{class:'glyph',viewBox:'0 0 24 24',fill:id==='heart'?'currentColor':'none',stroke:'currentColor','stroke-width':1.85,'stroke-linecap':'round','stroke-linejoin':'round',aria:{hidden:'true'}},h('path',{d:glyphs[id]}))
 }
 export const avatar = (i,cl='')=>h('i',{class:`filigree figure ${cl}`,aria:{hidden:'true'},vars:{u:`${(i%4)*100/3}%`,v:i>=4?'100%':'0%'}})
-export const place = n=>h('i',{class:'filigree building',aria:{hidden:'true'},vars:{u:n%6*20+'%',v:Math.floor(n/6)*20+'%'}})
+const siteModel={11:'municipal-office',23:'duxia-library',27:'eye-bank'}
+export const place = n=>h('i',{class:'filigree building'+(siteModel[n]?' '+siteModel[n]:''),aria:{hidden:'true'},vars:{u:n%6*20+'%',v:Math.floor(n/6)*20+'%'}})
 export const jewel = ()=>h('i',{class:'filigree jewel',aria:{hidden:'true'}})
 export const heart = v=>I('hearts',icon('heart'),String(v))
 export const seat = i=>I('pin c'+i,String(i+1))
@@ -60,10 +62,10 @@ export const who = (s,id)=>s.players.find(p=>p.id===id)
 export const count = (s,p,l)=>Object.values(s.facilities).filter(f=>f.owner===p.id&&f.level===l).length
 export const progress = s=>`${s.winners.length} / ${Math.ceil(s.players.length*RULES.winShare)}`
 // The plinth meets the bottom of each model, even for low, wide silhouettes.
-const lift=[-5,-2,6,9,0,-3,-1,0,6,3,6,12,-2,9,-1,6,-3,6,3,6,1,9,6,3,1,-1,6,-1,0,6,0,9,-3,2,6,1]
+const lift=[-5,-2,6,9,0,-3,-1,0,6,3,6,-5,-2,9,-1,6,-3,6,3,6,1,9,6,13,1,-1,6,1,0,6,0,9,-3,2,6,1]
 export const miniature=n=>h('div',{class:'miniature',vars:{ground:lift[n]+'%',base:n===29?'13%':'3%'}},place(n))
 const specialText={
- 11:'正常停留获得 1 点爱心值，下次前进时额外走 3 格。爱心值第二次归零时，直接来这里领取 1 点救济金。',
+ 11:'正常停留获得 1 点爱心值，下一回合按骰点前进时额外走 3 格，连掷和双六直达不消耗加步。爱心值第二次归零时，直接来这里领取 1 点救济金。',
  16:'正常停留获得 1 点爱心值，下回合可额外行动一次。爱心值首次归零时，直接来这里领取 3 点救济金。',
  18:'选一位伙伴回答「博爱挑战」题。对方答对，你付给对方 1 点爱心值。对方答错，向你支付 1 点。',
  29:'答对可将一处见习服务转为正式服务，答错不扣分。每人最多答题两次。拥有「南小红」称号的玩家在这里还可获得 2 点爱心值。',
@@ -117,20 +119,34 @@ export function paintOccupants(tile,seats,turn){
    I('figure-stack',...models),I('seat-labels',...labels)))
 }
 
+export function updateTile(tile,s,n,landingSeat){
+ const lastStop=landingSeat!=null
+ const t=BOARD[n],f=s.facilities[n],owner=f?.owner&&who(s,f.owner)
+ const here=s.players.filter(p=>!p.retired&&p.position===n)
+ const info=[n+' 号格',t.name,t.cost?`${t.cost} 点爱心值`:'',lastStop?'最近落点':'',
+  owner?`${owner.name}（${f.level==='formal'?'正式':'见习'}）`:'',...here.map(p=>`${p.seat+1} 号 ${p.name}`)].filter(Boolean).join('，')
+ tile.title=info
+ tile.setAttribute('aria-label',info)
+ tile.classList.toggle('last-stop',lastStop)
+ if(lastStop)tile.style.setProperty('--landing','var(--piece-'+landingSeat+')')
+ else tile.style.removeProperty('--landing')
+ tile.classList.toggle('served',Boolean(owner))
+ tile.querySelector('.claim')?.remove()
+ if(owner)tile.append(I('claim c'+owner.seat+' '+f.level,(f.level==='formal'?'★':'·')+(owner.seat+1)))
+ if(here.length||tile.dataset.seats)paintOccupants(tile,here.map(p=>p.seat),s.phase==='over'?-1:s.turn)
+}
+
 export function makeBoard(s,hit,open,{mini=false}={}){
  const center=D('garden-inset',scenery())
  if(!mini&&open)center.append(B('map-view',[icon('zoom'),I('','放大地图')],open,{title:'放大地图'}))
+ const lastMove=s?.bills?.find(b=>b.events.some(e=>e.type==='move'))?.events.findLast(e=>e.type==='move')
  const tiles=BOARD.map(t=>{
    const n=t.index,[x,y]=xy(n)
-   const f=s?.facilities?.[n], owner=f?.owner&&who(s,f.owner)
-   const here=s?.players.filter(p=>!p.retired&&p.position===n)||[]
-   const info=[n+' 号格',t.name,t.cost?`${t.cost} 点爱心值`:'',owner?`${owner.name}（${f.level==='formal'?'正式':'见习'}）`:'',...here.map(p=>`${p.seat+1} 号 ${p.name}`)].filter(Boolean).join('，')
-   const tile=h(mini?'div':'button',{class:['boai-tile','t-'+tone(t),!n?'is-start':'',owner?'served':''],
-     type:mini?null:'button',aria:mini?{}:{label:info},title:mini?null:info,data:{tile:n},vars:{x:x+1,y:y+1},on:mini?{}:{click:()=>hit(n)}},
+   const tile=h(mini?'div':'button',{class:['boai-tile','t-'+tone(t),!n?'is-start':''],
+     type:mini?null:'button',data:{tile:n},vars:{x:x+1,y:y+1},on:mini?{}:{click:()=>hit(n)}},
      I('tile-meta',I('idx',num(n)),t.cost?heart(t.cost):null),
-     I('tile-art',place(n)),I('boai-tile__name',label[n]),
-     owner?I('claim c'+owner.seat+' '+f.level,(f.level==='formal'?'★':'·')+(owner.seat+1)):null)
-   if(here.length)paintOccupants(tile,here.map(p=>p.seat),s.phase==='over'?-1:s.turn)
+     I('tile-art',place(n)),I('boai-tile__name',label[n]))
+   if(s)updateTile(tile,s,n,n===lastMove?.to?lastMove.seat:null)
    return tile
  })
  return D('frame',D('boai-board',center,...tiles))

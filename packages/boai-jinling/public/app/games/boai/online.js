@@ -72,6 +72,7 @@ export class BoaiClient {
     try {
       await this.request(`rooms/${encodeURIComponent(this.session.roomId)}/action`, {
         type, ...extra, seat: this.session.seat, token: this.session.token,
+        gameId: this.view?.gameId, actionSeq: this.view?.state?.actionSeq,
       });
     } catch (error) {
       this.onError(error.message || '操作没有生效');
@@ -84,7 +85,8 @@ export class BoaiClient {
   sendChat(text) { return this.action('chat', { text }); }
 
   apply(view) {
-    if (!view || this.closed || !this.session || view.roomId !== this.session.roomId || view.seat !== this.session.seat) return;
+    if (!view || this.closed || !this.session || view.roomId !== this.session.roomId) return;
+    if ((view.sessionSeat ?? view.seat) !== this.session.seat) return;
     if (this.view && Number(view.version) <= Number(this.view.version)) return;
     this.view = view;
     this.onState(view);

@@ -235,9 +235,16 @@ test('BOAI-06：房主离开后房主转交给在线玩家并可开局', async (
   assert.equal(left.status, 200);
   const st1 = await get(`${PREFIX}rooms/${id}/state?seat=${g1.seat}&token=${g1.token}`);
   assert.equal(st1.data.hostSeat, g1.seat, '房主应交给在线玩家');
-  assert.equal(st1.data.canStart, true, '新房主应获得开局权限');
+  assert.equal(st1.data.canSetPlayerCount, true, '新房主应能管理房间');
+  assert.equal(st1.data.canStart, false, '离席后不足三人，不能将空位计入开局人数');
   const st2 = await get(`${PREFIX}rooms/${id}/state?seat=${g2.seat}&token=${g2.token}`);
   assert.equal(st2.data.canStart, false);
+  const replacement = await post(`${PREFIX}rooms/${id}/join`, { name: '丙' });
+  assert.equal(replacement.data.seat, host.data.seat);
+  assert.equal((await post(`${PREFIX}rooms/${id}/action`, { ...replacement.data, type: 'start' })).status, 403);
+  const ready = await get(`${PREFIX}rooms/${id}/state?seat=${g1.seat}&token=${g1.token}`);
+  assert.equal(ready.data.canStart, true, '补位后应由新房主开局');
+  assert.equal((await post(`${PREFIX}rooms/${id}/action`, { ...g1, type: 'start' })).status, 200);
 });
 
 test('BOAI-07：开局按双骰合计点数降序决定行动顺序，并列重掷至互异', () => {

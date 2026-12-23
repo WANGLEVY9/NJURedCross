@@ -12,7 +12,7 @@ const pair=(key,value)=>D('pair',I('',key),h('strong',null,value))
 const read=(key,alt)=>{try{return JSON.parse(sessionStorage.getItem('boai3.'+key))??alt}catch{return alt}}
 const write=(key,value)=>{try{if(value==null)sessionStorage.removeItem('boai3.'+key);else sessionStorage.setItem('boai3.'+key,JSON.stringify(value))}catch{}}
 const pad=(val)=>String(val).padStart(2,'0')
-const stamp=(s)=>`${s.round}·${s.turn}·${s.pending?.kind||''}·${s.log.length}·${s.log.at(-1)?.text}`
+const stopName=n=>num(n)+' '+label[n]
 const money=n=>`${n>0?'+':''}${n}`
 const typeTitle={
  facility:'志愿服务',event:'城市事件',start:'起点',special:'特别地点'
@@ -20,12 +20,13 @@ const typeTitle={
 const adminNotes=[
  ['如何开局','同屏模式下，大家在同一台设备上轮流操作。联机时，各自进入同一服务的页面，用四位房间码加入。开局按双骰总点数从高到低行动，并列时自动重掷。'],
  ['怎样获胜','每人从 5 点爱心值出发。达到 30 点即成为「热血英雄」。累计获胜人数达到全体玩家的一半（向上取整）后结束。若 22 处设施都已有正式志愿者，正式服务设施最多者成为「热血守护」，本局随即结束。'],
- ['沿路前进','由博爱之家出发，按格号递增前进。正常经过或停在起点，获得 1 点。双骰点数相同时可再行动一次。双六例外，直接到前方第一个特殊格或起点，只触发落点效果。'],
+ ['沿路前进','由博爱之家出发，按格号递增前进。正常经过或停在起点，获得 1 点。双骰点数相同时可再行动一次。双六例外，直接到前方第一个特殊格或起点，只触发落点效果。市红会和事件给的加步留到下回合，连掷和双六直达都不消耗。'],
  ['成为志愿者','首次到访无人服务的设施，支付爱心值成为见习志愿者，答对题可获返还。再次到访可转正并收获爱心值。其他人在此停留须向志愿者支付爱心值，若抢先第二次到访，可能先转正。'],
  ['辨认棋格','红色设施提供献血引导服务，标价 1 点。绿色提供造血宣传服务，蓝色提供“捐友”慰问服务，均为 2 点。棋格角标显示志愿者的座位号，星号表示已转正。点任意一格可查看全名和详情。'],
  ['答题和事件','单选题由系统判定。简答题先口头回答，再自行判断对错。三献展台由指定的玩家作答。博爱挑战可以付 1 点放弃，热血事件按抽到的卡片结算。'],
  ['爱心值和大保底','爱心值首次归零，移至江苏省红十字会领取 3 点。第二次移至南京市红十字会领取 1 点。再次归零时折算并释放正式设施，若无正式设施则退场。连续两个自己的回合爱心值没有净增长，可申请一次 2 点大保底，领取后当前回合立即结束。'],
- ['关于题卡','题卡沿用社团提供的数字化版本，保留原有备注。个别条目仍待对照实体卡核实。']
+ ['查账与落点','走格光圈跟随棋色。换人后，虚线保留刚才行棋者的颜色，标出最近落点。「行动记录」保留最近 80 个回合，按实际先后列出移动与爱心值收支，连掷并入同一回合。题号在作答后公布。'],
+ ['关于题卡','题卡沿用社团提供的数字化版本，保留原有备注。两张待实物核对的题卡已暂停抽取。']
 ]
 export function loadBoaiPage(){
  if(!document.querySelector('[data-boai-style]'))document.head.append(h('link',{rel:'stylesheet',href:'/styles/boai.css',data:{boaiStyle:'1'}}))
@@ -38,7 +39,7 @@ export function loadBoaiPage(){
  let quiet=read('quiet',sys.matches),sound=read('sound',true),mode='local',name=read('nick',''),size=4,code='',chat=''
  let stepRate=read('stepRate',1)===2?2:1
  let s=null,view=null,disposed=false,overlay='',zoom=0,tile=0,player=0,back='',expanded=false,showEnd=true
- let busy=false,travel=null,waiting=0,toastId=0,chatRead=0,ledger=[],summary=null,rememberFocus=null
+ let busy=false,travel=null,waiting=0,toastId=0,chatRead=0,legacy=[],rememberFocus=null
  const audio=soundKit(()=>sound)
  const msg=(t)=>{
    clearTimeout(toastId)
@@ -52,8 +53,7 @@ export function loadBoaiPage(){
  const local=()=>mode==='local'
  const sorted=()=>s.orderResult?.map(r=>who(s,r.id))||s.players
  const save=()=>{
-  if(local())write('practice',s?{s,ledger}:null)
-  else write('room-history',s&&view?{room:view.roomId,seat:view.seat,stamp:stamp(s),ledger}:null)
+  if(local())write('practice',s?{s,ledger:legacy}:null)
  }
  const lock=(flag)=>{
    busy=flag
@@ -83,15 +83,15 @@ export function loadBoaiPage(){
  const exit=()=>{
   travel?.abort();travel=null
   if(!local())client.leave()
-  s=null;view=null;code='';chat='';summary=null;ledger=[];overlay='';showEnd=true;back='';chatRead=0;lock(false)
+  s=null;view=null;code='';chat='';legacy=[];overlay='';showEnd=true;back='';chatRead=0;lock(false)
   save();render()
  }
  const client=new BoaiClient({
   onState:next=>{
    if(disposed||!client.joined||next.roomId!==client.session.roomId)return
    const previous=s
-   const same=previous&&next.state&&stamp(previous)===stamp(next.state)&&JSON.stringify(previous)===JSON.stringify(next.state)
-   const reset=!previous||previous.phase==='over'&&next.state?.phase!=='over'
+   const reset=!previous||view?.gameId!==next.gameId||previous.phase==='over'&&next.state?.phase!=='over'
+   const same=!reset&&next.state&&previous.actionSeq===next.state.actionSeq
    view=next;mode='online'
    if(same){
      if(overlay==='chat')chatRead=view.messages.at(-1)?.at||0
@@ -100,9 +100,7 @@ export function loadBoaiPage(){
    }
    if(!next.state){s=null;lock(false);render(true);return}
    if(reset){
-    const old=previous?null:read('room-history',null)
-    ledger=old?.room===view.roomId&&old.seat===view.seat&&old.stamp===stamp(next.state)&&Array.isArray(old.ledger)?old.ledger:[]
-    summary=ledger[0]||null;showEnd=true;overlay='';s=null
+    legacy=[];showEnd=true;overlay='';s=null
    }
    receive(next.state)
   },
@@ -112,41 +110,10 @@ export function loadBoaiPage(){
    msg(e)
   }
  })
- function record(prev,next,leg){
-  const whoBefore=prev.players[prev.turn], current=next.players[prev.turn]
-  const old=prev.log, log=next.log
-  let overlap=Math.min(old.length,log.length)
-  while(overlap&&JSON.stringify(old.slice(-overlap))!==JSON.stringify(log.slice(0,overlap)))overlap--
-  const lines=log.slice(overlap)
-  const changes=next.players.flatMap((p,i)=>{
-   const q=prev.players[i]
-   if(q.position===p.position&&q.love===p.love&&p.retired===q.retired)return []
-   const delta=p.love-q.love
-   const reason=next.pending?.purpose?.type==='facilityRefund'&&next.pending?.actor===p.id
-    ?delta===-next.pending.purpose.amount?'服务付费':'到站合计'
-    :prev.pending?.purpose?.type==='facilityRefund'&&prev.pending?.actor===p.id&&delta===prev.pending.purpose.amount?'答对返还'
-    :next.pending?.title==='爱心值归零'&&delta>0?'归零结算'
-    :prev.pending?.purpose?.type==='exhibitQuiz'?'展台问答'
-    :prev.pending?.purpose?.type==='challengeAnswer'?'博爱挑战'
-    :next.pending?.title?.includes('大保底')?'大保底':''
-   return [{id:p.id,name:p.name,seat:i,from:q.position,to:p.position,before:q.love,after:p.love,retired:p.retired,reason}]
-  })
-  if(leg||(!prev.pending&&next.pending)){
-   summary={round:prev.round,seat:prev.turn,start:whoBefore.position,end:current.position,before:whoBefore.love,after:current.love,
-     dice:leg?.roll,landing:leg?.landing,event:leg?.event,lines:[],changes:[]}
-   ledger.unshift(summary);ledger.length=Math.min(ledger.length,80)
-  }
-  if(!summary||summary.seat!==prev.turn)return
-  ledger[0]=summary
-  summary.lines.push(...lines)
-  summary.end=current.position;summary.after=current.love
-  summary.changes.push(...changes)
- }
  async function receive(next){
   lock(false)
   const prev=s
   const leg=prev?route(prev,next):null
-  if(prev)record(prev,next,leg)
   const prior=travel
   prior?.abort()
   travel=null
@@ -155,7 +122,7 @@ export function loadBoaiPage(){
    const run=new AbortController()
    travel=run
    root.classList.add('rolling')
-   try{await showRoll(root,leg,audio,run,quiet,stepRate)}finally{
+   try{await showRoll(root,leg,audio,run,quiet,stepRate,next)}finally{
     if(travel===run){
      travel=null
      root.classList.remove('rolling')
@@ -184,7 +151,7 @@ export function loadBoaiPage(){
  }
  function start(){
   write('nick',name.trim())
-  summary=null;ledger=[];overlay='';showEnd=true
+  legacy=[];overlay='';showEnd=true
   s=createGame({playerCount:size,names:Array.from({length:size},(_,i)=>i===0&&name.trim()?name.trim():'玩家'+(i+1)),orderRoll:true,seed:Date.now()%2147483647})
   save();audio.play('right');render()
  }
@@ -241,7 +208,7 @@ export function loadBoaiPage(){
     D('room-ticket',I('kicker','邀请同学加入'),D('room-code',I('','房间码'),TXT('strong',view.roomId),iconButton('copy','复制',async()=>{
       try{await navigator.clipboard.writeText(view.roomId);msg('房间码已复制')}catch{msg('请手动记录房间码 '+view.roomId)}
     })),P(view.playerCount===3?'3 人到齐后即可开始。':'至少 3 人即可开始，最多 '+view.playerCount+' 人。'),
-    lan?D('invite',h('img',{src:'/invite.svg?room='+view.roomId,alt:'使用同一局域网的手机扫码加入'}),D('',TXT('b','连接同一网络后扫码加入'),P('也可以在手机浏览器中打开下方地址，再填入房间码。'),TXT('code',location.origin))):P('仅本机模式。手机加入需在游戏目录运行 node server.mjs --choose，选择局域网地址。','hint'),
+    lan?D('invite',h('img',{src:'/invite.svg?room='+view.roomId,alt:'使用同一局域网的手机扫码加入'}),D('',TXT('b','连接同一网络后扫码加入'),P('也可以在手机浏览器中打开下方地址，再填入房间码。'),TXT('code',location.origin))):P('仅本机模式。手机加入请从「同网开房.cmd」或 node server.mjs --choose 启动，选择局域网地址。','hint'),
     D('seats',...Array.from({length:view.playerCount},(_,i)=>{
        const p=arr[i];return D('room-seat'+(p?' filled':''),p?tag(i):I('vacant','+'),TXT('strong',p?.name||'等待加入'),I('',p?[p.isHost?'房主':'',view.seat===i?'你':'',p.connected?'':'离线'].filter(Boolean).join(' · '):''))
     })),
@@ -266,8 +233,8 @@ export function loadBoaiPage(){
  }
  function bar(){
    const p=s.players[s.turn],finished=s.phase==='over',pending=s.pending,canRoll=!finished&&!pending&&can()
-   const net=canRoll&&!p.retired&&!p.safetyNetUsed&&p.noGainStreak>=2
-   const notice=p.skippedTurns&&!s.immediateChain?'本回合暂停':s.immediateChain?'本回合额外行动':p.extraSteps?'本次额外前进 '+p.extraSteps+' 格':p.extraTurns?'本回合可额外行动':'轮到你了'
+   const net=canRoll&&!s.immediateChain&&!p.retired&&!p.safetyNetUsed&&p.noGainStreak>=2
+   const notice=p.skippedTurns&&!s.immediateChain?'本回合暂停':s.immediateChain?'本回合额外行动':p.extraSteps?'加走 '+p.extraSteps+' 格 · 双六保留':p.extraTurns?'本回合可额外行动':'轮到你了'
    return D('play-action c'+s.turn,
     D('now',tag(s.turn),D('now-copy',I('prompt',finished?'本局结束':pending?'正在处理':can()?notice:'等待对方行动'),D('turn-name',TXT('strong',p.name),heart(p.love))),
       B('location',[icon('pin'),I('',num(p.position)+' '+label[p.position])],()=>open('tile',p.position),{title:BOARD[p.position].name})),
@@ -275,10 +242,10 @@ export function loadBoaiPage(){
     net?B('safety','申请大保底 +2（本回合结束）',()=>open('safety')):null)
  }
  function logLine(){
-  const last=summary||ledger[0],t=s.log.at(-1)
-  if(last&&last.dice)return D('receipt',dicePair(last.dice),D('receipt-text',TXT('b',`${last.seat+1} 号 · ${num(last.start)} → ${num(last.end)} ${label[last.end]}`),
-    I('',`爱心值 ${last.before} → ${last.after}${last.event?' · '+last.event.name:''}`)))
-  return P(t?.text||'开局按双骰总点数排序。','first-log')
+  const last=s.bills?.[0],dice=last?.events.findLast(e=>e.type==='roll')?.dice
+  if(last&&dice)return D('receipt',dicePair(dice),D('receipt-text',TXT('b',`${last.seat+1} 号 · ${num(last.start)} → ${stopName(last.end)}`),
+    I('',`爱心值 ${last.before} → ${last.after} · ${last.complete?'已结算':'进行中'}`)))
+  return P(s.log.at(-1)?.text||'开局按双骰总点数排序。','first-log')
  }
  function game(){
    const messages=view?.messages||[]
@@ -313,28 +280,35 @@ export function loadBoaiPage(){
     ...(q.kind==='target'?s.players.filter(o=>!o.retired&&o.id!==q.actor).map(o=>B('boai-option',[tag(o.seat),I('',o.name)],()=>act({type:'target',target:o.seat}),{disabled:!own})):[]),
    ]
    const roll=s.lastRoll
-   const evidence=roll&&(summary?.event||((BOARD[s.players[s.turn].position]?.deck==='event')?s.lastEventCard:null))
+   const bill=s.bills?.[0]
+   const entries=bill?.events||[]
+   const leg=entries.slice(Math.max(0,entries.findLastIndex(e=>e.type==='roll')))
+   const evidence=roll&&leg.find(e=>e.type==='event')?.card
    const active=s.players[s.turn],pos=active.position
-   const text=info&&title==='爱心值归零'?(p.retired?'已无正式服务设施，本局退场。':p.zeroCount<3?'已前往'+BOARD[p.position].name+'，当前爱心值 '+p.love+' 点。':'正式服务设施已折算并释放，当前爱心值 '+p.love+' 点。'):info&&title==='回合结算'&&summary?`${active.name} 停在${BOARD[pos].name}。`:q.body
-   const receipt=info?summary?.changes?.filter(c=>c.before!==c.after).map(c=>D('movement',seat(c.seat),TXT('b',c.name),c.reason?I('reason',c.reason):null,I('',`${c.before} → ${c.after}`),I(c.after>c.before?'up':'down',money(c.after-c.before)))):null
-   const priorMoves=info&&title==='回合结算'?(summary?.lines||[]).filter(l=>!l.text.includes(' 掷出 ')&&!l.text.includes(' 抽取热血事件')).map(l=>P(l.text,'sub-log')):[]
+   const text=info&&title==='爱心值归零'?(p.retired?'已无正式服务设施，本局退场。':p.zeroCount<3?'已前往'+BOARD[p.position].name+'，当前爱心值 '+p.love+' 点。':'正式服务设施已折算并释放，当前爱心值 '+p.love+' 点。'):info&&title==='回合结算'&&bill?`${active.name} 停在${BOARD[pos].name}。`:q.body
+   const receipt=info?leg.filter(e=>e.delta).map(e=>D('movement',seat(e.seat),
+    TXT('b',e.reason),I('',`${e.before} → ${e.after}`),I(e.delta>0?'up':'down',money(e.delta)))):[]
+   const path=leg.filter(e=>e.type==='move'&&e.seat===active.seat)
+   const notes=info&&title==='回合结算'?leg.filter(e=>e.type==='status').map(e=>P(e.reason,'sub-log')):[]
+   const fee=pay?`已付 ${q.purpose.amount} 点 · 答对返还`:stopName(pos)
+   const proof=D('respondent',tag(p.seat),D('answerer',h('b',{title:p.name},p.name),I('',fee)),
+    I('balance-caption','余额',heart(p.love)),roll?D('roll-proof',dicePair(roll),TXT('b',roll.total+' 点')):null)
    const body=(text||'').replace(/^\s*\d+[.．、]\s*(?=[\u3400-\u9fff])/u,'')
    const reveal=info?body.match(/^([\s\S]+?)\n参考答案：([\s\S]+?)(?:\n解析：([\s\S]+?))?(?:\n备注：([\s\S]+))?$/):null
    const content=reveal?D('solution',P(reveal[1],'recap'),D('solution-answer',TXT('strong','参考答案'),P(reveal[2])),
      reveal[3]?P(reveal[3],'explain'):null,reveal[4]?P('原卡备注　'+reveal[4],'note'):null):P(body,'question-body')
-   return modal('question '+(info?'feedback ':'')+(q.tone||''),title,D('sheet-content',
-     D('respondent',tag(p.seat),D('answerer',h('b',{title:p.name},p.name),I('',pay?`已付 ${q.purpose.amount} 点 · 答对返还`:`${num(pos)} · ${label[pos]}`)),heart(p.love),
-     roll?D('roll-proof',dicePair(roll),TXT('b',roll.total+' 点')):null),
+   return modal('question '+(info?'feedback ':'')+(q.tone||''),title,[proof,D('sheet-content',
+     path.length>1?P('行进路线　'+[num(path[0].from),...path.map(m=>stopName(m.to))].join(' → '),'travel-path'):null,
      roll?.doubles?I('double',roll.total===12?'六六大顺 · 直达前方特殊格':'双点 · 结算后可再行动一次'):null,
      evidence?D('event-strip',place(8),D('',TXT('strong','热血事件 · '+evidence.name),P(evidence.text))):null,
-     content,priorMoves.length?D('log-cards',...priorMoves):null,
-     receipt?.length?D('account',...receipt):null,
+     content,...notes,
+     receipt.length?D('account',...receipt):null,
      answer?P(q.questionKind==='single'?'选择一项，提交后揭晓答案。':'请先口头回答，再自行判断。提交后显示参考答案。','hint'):null,
      q.note?P('原卡备注　'+q.note,'note'):null,
      D('answers',...options),
      own&&info?principal('继续',()=>act({type:'continue'}),'arrow'):null,
      !own?P('等待 '+p.name+' 操作…','waiting'):null,
-     D('question-links',B('text-btn','查看行动记录',()=>open('history')),!local()?B('text-btn','聊天',()=>open('chat')):null,B('text-btn','退出',()=>open('exit')))),
+     D('question-links',B('text-btn','查看行动记录',()=>open('history')),!local()?B('text-btn','聊天',()=>open('chat')):null,B('text-btn','退出',()=>open('exit'))))],
      false,answer?'三献问答':info?(reveal?'三献问答':'回合记录'):'请作选择')
  }
  function over(){
@@ -367,17 +341,55 @@ export function loadBoaiPage(){
    true,`${player+1} 号位`)
  }
 
+ function billEntry(e,owner){
+   let key,detail,value
+   const other=e.seat===owner?'':(e.seat+1)+' 号 · '
+   switch(e.type){
+    case 'roll':{
+     const {d1,d2,total}=e.dice
+     key=e.chained?'连掷':'掷骰'
+     detail=`${d1} + ${d2} = ${total} 点`+(e.extraSteps?' · 加 '+e.extraSteps+' 格':'')
+     break
+    }
+    case 'move':
+     key=e.jump?'转移':'落点'
+     detail=other+(e.jump?e.reason:'前进 '+e.steps+' 格')+' · '+num(e.from)+' → '+stopName(e.to)
+     break
+    case 'event':key='事件';detail=e.card.name;break
+    case 'question':
+     key='答题';detail=other+e.questionId+' · '+(e.correct?'答对':'未答对');break
+    case 'charge':
+    case 'reward':
+     key=e.type==='charge'?'费用':e.reason==='答对返还'?'奖励':'入账'
+     detail=other+e.reason
+     value=I(e.delta>0?'up':'down',money(e.delta),I('running-balance','余 '+e.after))
+     break
+    default:key='行动';detail=other+e.reason
+   }
+   return h('div',{class:'bill-entry',data:{type:e.type,eventId:e.id},title:'事件 '+e.id},
+    I('entry-key',key),I('entry-detail',detail),value)
+ }
+ function billRow(r,i){
+   const p=s.players[r.seat]
+   const stops=[r.start,...r.events.filter(e=>e.type==='move'&&e.seat===r.seat).map(e=>e.to)]
+   const pending=!r.complete&&s.pending?.kind==='quiz'
+   return h('details',{class:'bill',open:i===0,data:{bill:r.id}},h('summary',null,
+     D('bill-head',seat(r.seat),TXT('b',p.name),I('','第 '+r.round+' 轮'),I('delta',`${r.before} → ${r.after} ♥`)),
+     D('bill-way',I('',r.complete?'已结算':'进行中'),I('',stops.map(num).join(' → ')),I('',label[r.end]),icon('next'))),
+     D('bill-lines',
+      D('bill-origin',I('','起点　'+stopName(r.start)),I('','起始 '+r.before)),
+      ...r.events.map(e=>billEntry(e,r.seat)),
+      pending?P('待作答 · 提交后显示题号','hint'):null,
+      D('bill-balance',TXT('b',r.complete?'最终余额':'当前余额'),I('','净变化 '+money(r.after-r.before)),heart(r.after))))
+ }
  function history(){
-   const rows=ledger.map((r,i)=>{
-    const p=s.players[r.seat]
-    return h('details',{class:'bill',open:i===0},h('summary',null,
-      D('bill-head',seat(r.seat),TXT('b',p.name),I('','第 '+r.round+' 轮'),I('delta',`${r.before} → ${r.after} ♥`)),
-      D('bill-way',I('',r.dice?`${r.dice.d1} + ${r.dice.d2}`:'回合'),I('',[r.start,r.landing,r.end].filter((v,j,a)=>v!=null&&v!==a[j-1]).map(num).join(' → ')),I('',label[r.end]),icon('next'))),
-      D('bill-lines',...r.lines.map(l=>P(l.text)),...r.changes.filter(c=>c.seat!==p.seat&&c.before!==c.after).map(c=>P(`${c.name} 爱心值 ${c.before} → ${c.after}`))))
-   })
+   const rows=(s.bills||[]).map(billRow)
+   // 兼容更新前浏览器保留的同屏记录，不从旧日志反推金额。
+   const old=legacy.map(r=>h('details',{class:'bill'},h('summary',null,
+    (r.seat+1)+' 号 · 第 '+r.round+' 轮 · 旧版记录'),D('bill-lines',...r.lines.map(l=>P(l.text)))))
    return modal('history','行动记录',D('sheet-content',
-    ...rows,h('details',{open:!rows.length,class:'all-logs'},h('summary',null,'本局记录 · 最近 '+s.log.length+' 条'),
-     ...s.log.slice().reverse().map(l=>D('logline',I('',l.round+' 轮'),P(l.text))))),true,'爱心值与行进路线')
+    ...rows,...old,h('details',{open:!rows.length&&!old.length,class:'all-logs'},h('summary',null,'本局记录 · 最近 '+s.log.length+' 条'),
+     ...s.log.slice().reverse().map(l=>D('logline',I('',l.round+' 轮'),P(l.text))))),true,'回合账单 · 爱心值与行进路线')
  }
  function chatBox(){
    const send=()=>{
@@ -392,7 +404,7 @@ export function loadBoaiPage(){
   switch(overlay){
    case 'offline':return modal('instructions','如何联机',D('sheet-content',
     P('当前打开的是同屏版。3 至 7 人可直接在这台设备上轮流游玩。'),
-    P('如需用各自的手机，请按游戏目录的 README 准备联机环境，在该目录运行 node server.mjs --choose，选择与手机相连的局域网。'),
+    P('如需用各自的手机，请在电脑上解压完整试玩包，双击「同网开房.cmd」并选择与手机相连的局域网。开发版可在游戏目录运行 node server.mjs --choose。'),
     P('房主选择「房间联机」并创建房间。其他玩家扫码或访问同一地址，输入四位房间码加入。游玩期间请保留电脑上的服务窗口。'),
     principal('知道了',close)))
    case 'players':return modal('seating','行动顺序',D('sheet-content',P('按开局双骰总点数从高到低排列。点玩家查看服务记录。','hint'),D('roster',...sorted().map(playerRow))),true,`热血英雄 ${progress(s)}`)
@@ -495,7 +507,7 @@ export function loadBoaiPage(){
  else{
    const cache=read('practice',null)
    if(cache?.s&&Array.isArray(cache.s.players)&&cache.s.players.length>=3&&cache.s.players.length<=7){
-    s=cache.s;size=s.playerCount;ledger=cache.ledger||[];summary=ledger[0]||cache.summary||null
+    s=cache.s;size=s.playerCount;legacy=cache.ledger||[]
    }
  }
  render()

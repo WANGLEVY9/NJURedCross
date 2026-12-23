@@ -77,8 +77,8 @@ function answerIndex(answer) {
 }
 
 function answerable(list) {
-  // BT-01-017 原卡未标答案，保留在数据里供回查，但不进入抽题池，避免无人能答对。
-  return list.filter((q) => q && String(q.answer || '').trim());
+  // 保留待核原文及备注，设施、挑战、展台及回退池均不抽取。
+  return list.filter((q) => q && !['BT-01-004', 'BT-01-017'].includes(q.id) && String(q.answer || '').trim());
 }
 
 function categoryQuestions(pattern) {
@@ -135,17 +135,30 @@ function makeTarget(state, { actor, title, body, purpose = {} }) {
   return { kind: 'target', actor, title, body, purpose };
 }
 
-function addLove(player, amount) {
+// 以引擎里实际发生的顺序记账。同回合的连掷、答题和后续救济共用一张账单。
+const BILL_LIMIT = 80;
+
+function record(state, type, player, details) {
+  const bill = state.bills?.[0];
+  if (!bill || bill.complete) return;
+  const seq = state.actionSeq;
+  const id = `${seq}.${bill.events.length + 1}`;
+  bill.events.push({ id, seq, type, seat: player.seat, ...details });
+}
+
+function addLove(state, player, amount, reason) {
   // BOAI-14：爱心值不得为负。扣分先把余额压到 0，再由归零救济统一处理。
   const before = player.love;
   player.love = Math.max(0, before + amount);
-  return player.love - before;
+  const delta = player.love - before;
+  record(state, amount < 0 ? 'charge' : 'reward', player, { reason, before, delta, after: player.love });
+  return delta;
 }
 
-function transferLove(from, to, amount) {
+function transferLove(state, from, to, amount, reason) {
   const paid = Math.min(from.love, amount);
-  from.love -= paid;
-  to.love += paid;
+  addLove(state, from, -paid, `${reason} · 付给 ${to.seat + 1} 号`);
+  addLove(state, to, paid, `${reason} · 收自 ${from.seat + 1} 号`);
   return paid;
 }
 
@@ -202,7 +215,7 @@ function allTypesFormal(state, playerId) {
     BOARD.some((t) => t.kind === 'facility' && t.group === g && state.facilities[t.index]?.owner === playerId && state.facilities[t.index]?.level === 'formal'));
 }
 
-function moveTo(state, player, targetIndex, { collectStart = true } = {}) {
+function moveTo(state, player, targetIndex, { collectStart = true, reason = '前进' } = {}) {
   const from = player.position;
   const steps = (targetIndex - from + BOARD_SIZE) % BOARD_SIZE;
   // BOAI-08：终点恰好停在起点时，奖励由 resolveTile(start) 统一发放，
@@ -213,8 +226,9 @@ function moveTo(state, player, targetIndex, { collectStart = true } = {}) {
     if ((from + i) % BOARD_SIZE === 0) crossed = true;
   }
   player.position = targetIndex % BOARD_SIZE;
+  record(state, 'move', player, { from, to: player.position, steps, jump: !collectStart, reason });
   if (collectStart && crossed && !landingOnStart) {
-    addLove(player, 1);
+    addLove(state, player, 1, '经过博爱之家');
     log(state, `${player.name} 经过博爱之家，获得 1 点爱心值。`);
   }
   return crossed && !landingOnStart;
@@ -240,7 +254,7 @@ function resolveTile(state, player, tileIndex, { trigger = true } = {}) {
   const tile = BOARD[tileIndex];
   if (!tile || !trigger) return null;
   if (tile.kind === 'start') {
-    addLove(player, 1);
+    addLove(state, player, 1, '停在博爱之家');
     log(state, `${player.name} 停留在博爱之家，获得 1 点爱心值。`);
     return null;
   }
@@ -255,7 +269,7 @@ function resolveFacility(state, player, tile) {
   if (!rec.owner) {
     // BOAI-14 复测：首次进设施付费也必须钳制到 0，不能出现负余额。
     const paid = Math.min(player.love, cost);
-    addLove(player, -cost);
+    addLove(state, player, -cost, '首访服务费');
     rec.owner = player.id;
     rec.level = 'trainee';
     rec.visits[player.id] = 1;
@@ -275,10 +289,10 @@ function resolveFacility(state, player, tile) {
     rec.totalVisits += 1;
     if (rec.level === 'trainee' && rec.visits[player.id] >= 2) {
       rec.level = 'formal';
-      addLove(player, cost);
+      addLove(state, player, cost, '转正奖励');
       log(state, `${player.name} 第二次服务${tile.name}，升级为正式志愿者并收获 ${cost} 点爱心值。`, 'win');
     } else if (rec.level === 'formal') {
-      addLove(player, cost);
+      addLove(state, player, cost, '正式服务奖励');
       log(state, `${player.name} 作为${tile.name}的正式志愿者，收获 ${cost} 点爱心值。`);
     } else {
       log(state, `${player.name} 再次服务${tile.name}，尚未满足转正条件。`);
@@ -287,7 +301,7 @@ function resolveFacility(state, player, tile) {
     return null;
   }
   const owner = playerOf(state, rec.owner);
-  const paid = transferLove(player, owner, cost);
+  const paid = transferLove(state, player, owner, cost, '设施服务费');
   rec.visits[player.id] = (rec.visits[player.id] || 0) + 1;
   rec.totalVisits += 1;
   log(state, `${player.name} 停留${tile.name}，向${owner?.name || '原志愿者'}支付 ${paid} 点爱心值。`);
@@ -297,6 +311,7 @@ function resolveFacility(state, player, tile) {
     rec.owner = player.id;
     rec.level = 'formal';
     player.services[tile.group] = true;
+    record(state, 'status', player, { reason: '先于原见习志愿者转正' });
     log(state, `${player.name} 先于见习志愿者再次到此，直接成为正式志愿者。`, 'win');
   }
   return null;
@@ -323,17 +338,18 @@ function resolveEventTile(state, player, tile) {
   grantTitle(state, player);
   state.lastEventCard = { id: card.id, name: card.name, text: `${card.description}。${card.effect}` };
   log(state, `${player.name} 抽取热血事件「${card.name}」：${card.effect}`);
+  record(state, 'event', player, { card: state.lastEventCard });
   return applyEventCard(state, player, card);
 }
 
 function applyEventCard(state, player, card) {
   const id = card.id;
-  const gain = (n) => addLove(player, n);
+  const gain = (n) => addLove(state, player, n, card.name);
   // BOAI-14 复测：热血事件的扣款同样走钳制，避免负余额。
-  const lose = (n) => { addLove(player, -n); };
+  const lose = (n) => { addLove(state, player, -n, card.name); };
   const skip = (n = 1) => { player.skippedTurns += n; };
   const go = (name, trigger) => {
-    moveTo(state, player, idxOf(name), { collectStart: false });
+    moveTo(state, player, idxOf(name), { collectStart: false, reason: '事件转移' });
     log(state, `${player.name} 移动到${name}${trigger ? '并触发效果' : '（不触发效果）'}。`);
     if (!trigger) return null;
     return resolveTile(state, player, player.position);
@@ -378,7 +394,7 @@ function applyEventCard(state, player, card) {
 function resolveSpecial(state, player, tile) {
   if (tile.name === '志愿者小屋') {
     player.skippedTurns += 1;
-    addLove(player, 1);
+    addLove(state, player, 1, '志愿服务培训 · 暂停一回合');
     log(state, `${player.name} 参加志愿服务培训，获得 1 点爱心值，暂停一回合。`);
     return null;
   }
@@ -387,6 +403,7 @@ function resolveSpecial(state, player, tile) {
     // 正常结束回合，避免弹出无选项的目标选择框导致卡局。
     const others = state.players.filter((p) => !p.retired && p.id !== player.id);
     if (!others.length) {
+      record(state, 'status', player, { reason: '没有其他在场玩家，跳过科普' });
       log(state, `${player.name} 停留三献展台，但已无其他在场玩家，跳过科普效果。`);
       return null;
     }
@@ -399,9 +416,10 @@ function resolveSpecial(state, player, tile) {
     if (player.njuUses >= 2) {
       // BOAI-18：问答用尽后不再提问，但「南小红」称号的 2 点奖励照常发放。
       if (titleOf(player) === '南小红') {
-        addLove(player, 2);
+        addLove(state, player, 2, '南小红称号奖励');
         log(state, `${player.name} 持「南小红」称号停留南大红会，获得 2 点爱心值。`, 'win');
       } else {
+        record(state, 'status', player, { reason: '南大红会问答次数已用完' });
         log(state, `${player.name} 本局已两次触发南大红会，不再提问。`);
       }
       return null;
@@ -415,13 +433,13 @@ function resolveSpecial(state, player, tile) {
     });
   }
   if (tile.name === '江苏省红十字会') {
-    addLove(player, 1);
+    addLove(state, player, 1, '省红会 · 下回合额外行动');
     player.extraTurns += 1;
     log(state, `${player.name} 停留江苏省红十字会，获得 1 点爱心值，下回合额外行动一次。`);
     return null;
   }
   if (tile.name === '南京市红十字会') {
-    addLove(player, 1);
+    addLove(state, player, 1, '市红会 · 下回合加 3 格');
     player.extraSteps += 3;
     log(state, `${player.name} 停留南京市红十字会，获得 1 点爱心值，下回合额外前进三格。`);
     return null;
@@ -437,27 +455,28 @@ function handleZero(state, player) {
   player.zeroCount += 1;
   log(state, `${player.name} 的爱心值归零（第 ${player.zeroCount} 次）。`, 'danger');
   if (player.zeroCount === 1) {
-    moveTo(state, player, JS_RED, { collectStart: false });
+    moveTo(state, player, JS_RED, { collectStart: false, reason: '归零救济' });
     if (!player.relief.jiangsu) {
       player.relief.jiangsu = true;
-      addLove(player, 3);
+      addLove(state, player, 3, '省红会救济');
       log(state, `${player.name} 领取江苏省红十字会救济金 3 点爱心值。`);
     }
   } else if (player.zeroCount === 2) {
-    moveTo(state, player, NJ_RED, { collectStart: false });
+    moveTo(state, player, NJ_RED, { collectStart: false, reason: '归零救济' });
     if (!player.relief.nanjing) {
       player.relief.nanjing = true;
-      addLove(player, 1);
+      addLove(state, player, 1, '市红会救济');
       log(state, `${player.name} 领取南京市红十字会救济金 1 点爱心值。`);
     }
   } else {
     const formal = BOARD.filter((t) => t.kind === 'facility' && state.facilities[t.index]?.owner === player.id && state.facilities[t.index]?.level === 'formal');
     if (!formal.length) {
       player.retired = true;
+      record(state, 'status', player, { reason: '无正式设施可折算，退场' });
       log(state, `${player.name} 已无正式志愿者设施，遗憾退出游戏。`, 'danger');
     } else {
       const points = formal.reduce((sum, t) => sum + Math.max(1, Math.ceil((t.cost || 1) * 0.5)), 0);
-      addLove(player, points);
+      addLove(state, player, points, '正式设施折算');
       // BOAI-15：折算后应释放所有权并清空访问记录，供他人重新做服务成为见习。
       for (const t of formal) {
         const rec = state.facilities[t.index];
@@ -478,6 +497,7 @@ function handleZero(state, player) {
 function grantTitle(state, player) {
   if (player.eventCount >= 10 && !player.title) {
     player.title = '南小红';
+    record(state, 'status', player, { reason: '完成 10 次热血事件，获得「南小红」称号' });
     log(state, `${player.name} 完成 10 次热血事件，获得「南小红」称号。`, 'win');
   }
 }
@@ -505,11 +525,11 @@ function endTurnCleanup(state) {
   const previous = state.turn;
   const order = turnOrder(state);
   const span = order.length;
-  const chained = Boolean(player.chainedRoll); // 本次掷骰是否为双点连动
+  const again = player.immediateAgain && !player.retired;
   player.chainedRoll = false;
   let next = null;
   let wrapped = false;
-  if (player.immediateAgain && !player.retired) {
+  if (again) {
     next = previous; // 双点原地连动，仍属同一回合
   } else {
     const start = Math.max(0, order.indexOf(previous));
@@ -528,13 +548,14 @@ function endTurnCleanup(state) {
   }
   // BOAI-16：净收入口径——本回合结束爱心值未高于回合开始，累计一次。
   // 双点连动属于同一回合，不重复统计。
-  if (!chained) {
+  if (!again) {
     if (player.turnStartLove !== undefined && player.love <= player.turnStartLove) player.noGainStreak += 1;
     else player.noGainStreak = 0;
     player.turnStartLove = undefined;
   }
   // 下次掷骰是否仍为同一回合的连动，决定 beginTurn() 是否消费延后效果。
-  state.immediateChain = next === previous;
+  // 只剩一人在场时，轮转回本人也是新回合。
+  state.immediateChain = again;
   state.turn = next;
   if (wrapped) state.round += 1;
   state.phase = state.phase === 'over' ? 'over' : 'roll';
@@ -550,6 +571,7 @@ function beginTurn(state) {
   player.turnStartLove = player.love;
   if (player.skippedTurns > 0) {
     player.skippedTurns -= 1;
+    record(state, 'status', player, { reason: '暂停一回合' });
     log(state, `${player.name} 本回合暂停（志愿服务培训 / 事件效果）。`);
     return makeInfo(state, {
       actor: player.id, title: '暂停一回合',
@@ -558,6 +580,7 @@ function beginTurn(state) {
   }
   if (player.extraTurns > 0) {
     player.extraTurns -= 1;
+    record(state, 'status', player, { reason: '本回合获得额外行动' });
     player.immediateAgain = true;
     log(state, `${player.name} 本回合获得额外行动一次（江苏省红十字会 / 紧急支援）。`);
   }
@@ -573,6 +596,8 @@ export function createGame({ playerCount = 4, names = [], seed = 1, orderRoll = 
   const rngView = { get rngState() { return rng.value; }, set rngState(v) { rng.value = v; } };
   const state = {
     version: 1,
+    actionSeq: 0,
+    bills: [],
     rngState: rng.value,
     playerCount: count,
     players: Array.from({ length: count }, (_, i) => ({
@@ -635,21 +660,39 @@ export function createGame({ playerCount = 4, names = [], seed = 1, orderRoll = 
 }
 
 export function applyAction(input, action) {
-  const state = clone(input);
+  // 只复制仍在写入的账单，已封账的历史记录不再修改。
+  const { bills = [], ...rest } = input;
+  const state = clone(rest);
+  const player = current(state);
+  if (!player || state.phase === 'over') return reject(input, '本局已经结束');
+  state.actionSeq = (state.actionSeq || 0) + 1;
+  const prior = bills[0];
+  const continuing = prior && !prior.complete && prior.seat === state.turn && prior.round === state.round;
+  const bill = continuing ? clone(prior) : {
+    id: state.actionSeq, round: state.round, seat: player.seat,
+    start: player.position, before: player.love, events: [],
+  };
+  state.bills = continuing ? bills.slice() : [bill, ...bills.slice(0, BILL_LIMIT - 1)];
+  state.bills[0] = bill;
+  const result = resolveAction(state, action);
+  if (result.error) return reject(input, result.error);
+  bill.end = player.position;
+  bill.after = player.love;
+  bill.complete = state.phase === 'over' || (!state.pending && !state.immediateChain);
+  return result;
+}
+
+function resolveAction(state, action) {
   const type = String(action?.type || '');
-  if (state.phase === 'over') return reject(state, '本局已经结束');
   const player = current(state);
   const pending = state.pending;
-  if (pending && pending.kind !== 'info' && String(action?.seat ?? '') !== '') {
-    // 房间层会传 seat 做二次校验；单机调用可省略。
-  }
 
   if (type === 'roll') {
     if (pending) return reject(state, '请先完成当前弹窗');
     if (!player || player.retired) return reject(state, '当前无法行动');
     // 延后效果在「本次自己回合开始时」结算（BOAI-10/11/12）。
     // 复测 BOAI-10~12：双点带来的原地连动仍属同一回合，不得提前消费
-    // 本应留到下一回合的暂停 / 额外行动；用 chainedRoll 供回合末统计。
+    // 本应留到下一回合的暂停、额外行动或加步。
     player.chainedRoll = Boolean(state.immediateChain);
     if (player.chainedRoll) state.immediateChain = false;
     else {
@@ -661,12 +704,15 @@ export function applyAction(input, action) {
     const total = d1 + d2;
     state.lastRoll = { d1, d2, total, doubles: d1 === d2 };
     log(state, `${player.name} 掷出 ${d1} + ${d2} = ${total}。`);
-    let steps = total + player.extraSteps;
-    player.extraSteps = 0;
+    // 只有本次确实按点数行进才扣掉加步。双六直达不丢失未用的步数。
+    const extraSteps = player.chainedRoll || total === 12 ? 0 : player.extraSteps;
+    player.extraSteps -= extraSteps;
+    const steps = total + extraSteps;
+    record(state, 'roll', player, { dice: state.lastRoll, extraSteps, chained: player.chainedRoll });
     if (total === 12) {
       const target = nearestSpecial(player.position);
       log(state, '六六大顺：自动移动到最近的特殊格子，仅触发最终格效果。', 'win');
-      moveTo(state, player, target, { collectStart: false });
+      moveTo(state, player, target, { collectStart: false, reason: '六六大顺' });
       state.pending = resolveTile(state, player, target);
     } else {
       if (d1 === d2) {
@@ -700,11 +746,12 @@ export function applyAction(input, action) {
     // BOAI-16：连续两个自己的回合未获得爱心值，可主动申请一次大保底 2 点。
     if (pending) return reject(state, '请先完成当前弹窗');
     if (!player || player.retired) return reject(state, '当前无法行动');
+    if (state.immediateChain) return reject(state, '本回合尚未结束');
     if (player.safetyNetUsed) return reject(state, '本局大保底已使用');
     if (player.noGainStreak < 2) return reject(state, '需连续两回合未获得爱心值才可申请');
     player.safetyNetUsed = true;
     player.noGainStreak = 0;
-    addLove(player, 2);
+    addLove(state, player, 2, '大保底');
     log(state, `${player.name} 申请大保底，获得 2 点爱心值。`, 'win');
     state.pending = makeInfo(state, {
       actor: player.id, title: '大保底', tone: 'win',
@@ -722,7 +769,7 @@ export function applyAction(input, action) {
     if (!pending.options.some((o) => o.id === id)) return reject(state, '选项无效');
     if (pending.purpose.type === 'challengeEntry') {
       if (id === 'pay') {
-        addLove(actor, -1);
+        addLove(state, actor, -1, '放弃博爱挑战');
         log(state, `${actor.name} 支付 1 点爱心值放弃博爱挑战。`);
         state.pending = null;
       } else {
@@ -758,15 +805,17 @@ export function applyAction(input, action) {
     }
     const purpose = pending.purpose || {};
     log(state, `${actor.name} 作答「${q.id}」：${correct ? '正确' : '未答对'}。`, correct ? 'win' : '');
+    // 投影在提交前隐藏题号，作答后账单再公开卡号与判定。
+    record(state, 'question', actor, { questionId: q.id, correct });
     if (purpose.type === 'facilityRefund') {
-      if (correct) addLove(actor, purpose.amount || 1);
+      if (correct) addLove(state, actor, purpose.amount ?? 1, '答对返还');
     } else if (purpose.type === 'challengeAnswer') {
-      if (correct) addLove(actor, 1); else addLove(actor, -2);
+      addLove(state, actor, correct ? 1 : -2, correct ? '挑战奖励' : '挑战扣费');
     } else if (purpose.type === 'exhibitQuiz') {
       const asker = playerOf(state, purpose.asker);
       const responder = actor;
-      if (correct) transferLove(asker, responder, 1);
-      else transferLove(responder, asker, 1);
+      if (correct) transferLove(state, asker, responder, 1, '展台奖励');
+      else transferLove(state, responder, asker, 1, '展台学费');
       // BOAI-13：答题者付 1 点归零后，须立即按救济规则移动到对应红会领救济。
       const zeroPending = handleZero(state, responder);
       if (zeroPending) { state.pending = zeroPending; return ok(state); }
@@ -781,7 +830,7 @@ export function applyAction(input, action) {
           return ok(state);
         }
       }
-      if (titleOf(actor) === '南小红') addLove(actor, 2);
+      if (titleOf(actor) === '南小红') addLove(state, actor, 2, '南小红称号奖励');
     }
     state.pending = makeInfo(state, {
       actor: actor.id,
@@ -797,8 +846,9 @@ export function applyAction(input, action) {
     const tile = Number(action.tile);
     if (!pending.candidates.includes(tile)) return reject(state, '设施无效');
     state.facilities[tile].level = 'formal';
+    record(state, 'status', actor, { reason: `${BOARD[tile].name} · 转正` });
     log(state, `${actor.name} 将${BOARD[tile].name}升级为正式志愿者。`, 'win');
-    if (pending.purpose.type === 'njuPromotePick' && titleOf(actor) === '南小红') addLove(actor, 2);
+    if (pending.purpose.type === 'njuPromotePick' && titleOf(actor) === '南小红') addLove(state, actor, 2, '南小红称号奖励');
     state.pending = null;
     state.pending ||= afterTile(state, actor);
     if (!state.pending) endTurnCleanup(state);
@@ -865,7 +915,7 @@ export function actionOptions(state) {
     const cur = state?.players?.[state?.turn];
     const opts = ['roll'];
     // BOAI-16：满足大保底条件时提示可用动作（口径：净收入 / 限一次）。
-    if (cur && !cur.retired && !cur.safetyNetUsed && cur.noGainStreak >= 2) opts.push('safetyNet');
+    if (!state.immediateChain && cur && !cur.retired && !cur.safetyNetUsed && cur.noGainStreak >= 2) opts.push('safetyNet');
     return opts;
   }
   return state.pending.kind === 'info' ? ['continue'] : [state.pending.kind === 'quiz' ? 'answer' : state.pending.kind === 'choice' ? 'choose' : state.pending.kind];

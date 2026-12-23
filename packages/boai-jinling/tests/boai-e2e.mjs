@@ -1,7 +1,7 @@
 /* global URL, console, performance, process, sessionStorage */
 /* Run against the local standalone game with synthetic players and isolated storage. */
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createGame, applyAction } from '../public/app/games/boai/engine.js';
 import { QUESTION_BY_ID } from '../public/app/games/boai/data.js';
@@ -50,6 +50,48 @@ async function screenshot(page, name) {
   });
   await page.screenshot({ path: output + '/' + name + '.jpg', quality: 93, animations: 'disabled' });
 }
+// Check the actual tile and detail artwork in both the single file and a live room.
+async function checkBuildings(page) {
+  const models = [
+    [11, 'municipal', '南京市红十字会', '办公楼造型示意'],
+    [23, 'duxia', '南京大学接受站', '南京大学杜厦图书馆'],
+    [27, 'eyebank', '南京市红十字眼库', '眼库服务楼示意'],
+  ];
+  const board = page.locator('.play .boai-board');
+  const modal = page.locator('.location-sheet');
+  const offline = page.url().startsWith('file:');
+  for (const [n, file, title, description] of models) {
+    const tile = board.locator('[data-tile="' + n + '"]');
+    const art = tile.locator('.tile-art > i');
+    const readIcon = loc => loc.evaluate(async node => {
+      const src = globalThis.getComputedStyle(node).backgroundImage.slice(5, -2);
+      const image = new globalThis.Image();
+      image.src = src;
+      await image.decode();
+      return { src, size: [image.naturalWidth, image.naturalHeight] };
+    });
+    const icon = await readIcon(art);
+    assert.deepEqual(icon.size, [512, 512], title + ' 应使用独立模型');
+    const path = '/assets/' + file + '.webp';
+    const expected = await readFile(new URL('../public' + path, import.meta.url));
+    if (offline) {
+      assert.ok(icon.src === 'data:image/webp;base64,' + expected.toString('base64'), title + ' 未正确嵌入');
+    } else {
+      assert.equal(icon.src, url.origin + path);
+      const result = await page.request.get(icon.src);
+      assert.equal(result.headers()['content-type'], 'image/webp');
+      assert.ok(expected.equals(await result.body()), title + ' 联机素材与源文件不一致');
+    }
+    await tile.click();
+    assert.equal(await modal.locator('h2').innerText(), title);
+    assert.ok((await modal.locator('.tile-description').innerText()).includes(description));
+    assert.ok((await readIcon(modal.locator('.miniature > i'))).src === icon.src, title + ' 详情和棋盘应使用同款模型');
+    await modal.locator('.x').click();
+    await modal.waitFor({state: 'hidden'});
+  }
+  console.log((offline ? '离线' : '联机') + '棋盘 11、23、27 格的独立素材、详情、名称和说明均与正式版一致。');
+}
+
 async function checkLayout() {
   const page = await open(1440, 900);
   await page.goto(new URL('../play.html', import.meta.url).href);
@@ -66,6 +108,7 @@ async function checkLayout() {
     const board = await page.locator('.boai-board').boundingBox();
     assert.ok(board.x >= -1 && board.y >= -1 && board.x + board.width <= width + 1 && board.y + board.height <= height + 1);
   }
+  await checkBuildings(page);
   const settings = page.locator('.mast [title="设置"]');
   await settings.click();
   assert.ok(await page.getByRole('radio', { name: '慢速' }).isChecked());
@@ -79,6 +122,97 @@ async function checkLayout() {
   await page.locator('.boai-page #nickname').waitFor();
   await page.close();
 }
+// Read only the public projection. Keep seat credentials inside the test browser.
+async function snapshot(page) {
+  return page.evaluate(async () => {
+    const { roomId, seat, token } = JSON.parse(sessionStorage.getItem('nhrc-boai-room'));
+    const query = new globalThis.URLSearchParams({ seat, token });
+    const response = await globalThis.fetch(`/api/games/boai/rooms/${roomId}/state?${query}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('房间状态读取失败 ' + response.status);
+    const view = await response.json();
+    return { state: view.state, seat: view.seat, myTurn: view.myTurn, online: view.seats.map(s => s.connected) };
+  });
+}
+
+async function checkRefund(host, phone, fast) {
+  const expected = applyAction(createGame({ playerCount: 3, seed: 4, orderRoll: true }), { type: 'roll' }).state;
+  const { purpose, questionId } = expected.pending;
+  assert.deepEqual(purpose, { type: 'facilityRefund', amount: 2, tile: 9 });
+  const paid = await snapshot(fast);
+  assert.equal(paid.seat, 2);
+  assert.equal(paid.myTurn, true);
+  assert.deepEqual(paid.state.lastRoll, expected.lastRoll);
+  assert.equal(paid.state.players[2].love, 3);
+  assert.deepEqual(paid.state.pending.purpose, purpose);
+  assert.equal(paid.state.pending.questionId, undefined);
+  await fast.reload();
+  await fast.locator('.question .boai-option').first().waitFor();
+  const resumed = await snapshot(fast);
+  assert.equal(resumed.seat, paid.seat);
+  assert.equal(resumed.myTurn, true);
+  assert.deepEqual(resumed.state, paid.state);
+  assert.equal(await fast.locator('.respondent .hearts').innerText(), '3');
+  assert.match(await fast.locator('.respondent').innerText(), /已付\s*2/);
+  await screenshot(fast, 'paid-reload');
+  await fast.getByRole('button', { name: '查看行动记录', exact: true }).tap();
+  const pendingBill = fast.locator('.bill');
+  assert.equal(await pendingBill.locator('.bill-entry[data-type="charge"]').count(), 1);
+  assert.equal(await pendingBill.locator('.bill-balance .hearts').innerText(), '3');
+  assert.ok(!(await pendingBill.innerText()).includes(questionId));
+  await fast.getByRole('button', { name: '关闭', exact: true }).tap();
+
+  // Chromium keeps an existing SSE stream alive in offline mode. Stop it too, and
+  // block SSE retries so that only the client's own polling can catch up.
+  await phone.route('**/events?*', route => route.abort('internetdisconnected'));
+  await phone.context().setOffline(true);
+  await phone.waitForFunction(() => !globalThis.navigator.onLine);
+  await phone.evaluate(() => globalThis.stop());
+  assert.ok(await phone.evaluate(() => globalThis.fetch('/', { cache: 'no-store' }).then(() => false, () => true)));
+  const index = QUESTION_BY_ID[questionId].answer.trim().toUpperCase().charCodeAt(0) - 65;
+  await fast.locator('.boai-option').nth(index).dblclick();
+  for (const page of [host, fast]) await page.locator('.feedback').waitFor();
+  assert.equal(await phone.locator('.feedback').count(), 0);
+  const answered = await snapshot(fast);
+  assert.equal(answered.state.players[2].love, 5);
+  assert.equal(answered.online[1], false);
+  await Promise.all([
+    phone.waitForResponse(r => r.ok() && new URL(r.url()).pathname.endsWith('/state')),
+    phone.context().setOffline(false),
+  ]);
+  await phone.locator('.feedback').waitFor();
+  assert.equal((await snapshot(host)).online[1], true, '恢复轮询后，其他玩家应看见该席位在线');
+  assert.equal((await snapshot(phone)).seat, 1);
+  await fast.locator('.feedback .primary').tap();
+  for (const page of [host, phone, fast]) await page.locator('.feedback').waitFor({ state: 'hidden' });
+  const settled = await snapshot(host);
+  assert.equal(settled.state.players[2].love, 5);
+  assert.equal(settled.state.players[2].position, 9);
+  console.log('首访 9 格扣费后刷新回座，模拟断网期间答对，恢复网络后旁观端通过轮询同步，爱心值 5 → 3 → 5。');
+
+  assert.equal(settled.state.actionSeq, 3);
+  assert.equal(settled.state.bills.length, 1);
+  const [receipt] = settled.state.bills;
+  assert.equal(receipt.complete, true);
+  const { events } = receipt;
+  assert.deepEqual(events.map(e => e.type), ['roll', 'move', 'charge', 'question', 'reward']);
+  assert.equal(new Set(events.map(e => e.id)).size, events.length);
+  assert.deepEqual([receipt.before, events[2].delta, events[3].questionId, events[4].delta, receipt.after],
+    [5, -2, questionId, 2, 5]);
+  for (const page of [host, phone, fast]) {
+    const { state } = await snapshot(page);
+    assert.deepEqual(state.bills, settled.state.bills);
+    await page.getByRole('button', { name: '行动记录', exact: true }).click();
+    const bill = page.locator('.bill');
+    await bill.first().waitFor();
+    assert.equal(await bill.count(), 1);
+    const rows = await bill.locator('.bill-entry').evaluateAll(nodes => nodes.map(n => [n.dataset.type, n.dataset.eventId]));
+    assert.deepEqual(rows, events.map(e => [e.type, e.id]));
+    assert.ok((await bill.locator('.bill-entry[data-type="question"]').innerText()).includes(questionId));
+    assert.equal(await bill.locator('.bill-balance .hearts').innerText(), '5');
+  }
+  await screenshot(phone, 'reconnected-bill');
+}
+
 async function checkRoom() {
   const host = await open(1440, 900);
   const phone = await open(390, 844, 'reduce');
@@ -125,32 +259,39 @@ async function checkRoom() {
       }).observe(board, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     });
   }
-  await fast.locator('button.roll').click();
+  await checkBuildings(host);
+  const submitted = [];
+  fast.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/action')) {
+      const { type } = request.postDataJSON();
+      if (['roll', 'answer', 'continue'].includes(type)) submitted.push(type);
+    }
+  });
+  await fast.locator('button.roll').dblclick();
   for (const page of pages) {
     await page.locator('.question .boai-option').first().waitFor();
     const { steps, landed, dialog, ghosts } = await page.evaluate(() => globalThis.trace);
     assert.equal(ghosts, false);
     assert.equal(steps.at(-1).tile, '9');
     assert.ok(dialog - landed >= 1900 && dialog - landed < 3000);
+    const timing = page === phone ? '减少动态效果' : page === host ? '慢速' : '快速';
+    const period = steps.length > 1 ? Math.round((steps.at(-1).time - steps[0].time) / (steps.length - 1)) : 0;
+    console.log(`${timing}，落点第 9 格，平均 ${period} 毫秒/格，落点停留 ${Math.round(dialog - landed)} 毫秒。`);
     if (page === phone) assert.equal(steps.length, 1);
     else {
       assert.deepEqual(steps.map(s => +s.tile), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
-      const interval = (steps.at(-1).time - steps[0].time) / 8;
-      assert.ok(Math.abs(interval - (page === host ? 500 : 250)) < 90);
+      assert.ok(Math.abs(period - (page === host ? 500 : 250)) < 90);
     }
     assert.ok(await page.locator('.boai-tile.occupied[data-tile="9"]').count());
   }
-  await fast.reload();
-  await fast.locator('.boai-option').first().click();
-  for (const page of pages) await page.locator('.feedback').waitFor();
-  await fast.locator('.feedback .primary').click();
-  for (const page of pages) await page.locator('.feedback').waitFor({ state: 'hidden' });
+  await checkRefund(host, phone, fast);
+  assert.deepEqual(submitted, ['roll', 'answer', 'continue']);
 }
 try {
   await checkLayout();
   await checkRoom();
   assert.deepEqual(errors, []);
-  console.log('博爱之城桌面及手机布局、两档速度、落点高亮与三人联机验证通过。');
+  console.log('博爱之城桌面及手机布局、两档速度、落点高亮、三人联机、双击去重与三端账单验证通过。');
 } finally {
   await browser.close();
 }

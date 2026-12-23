@@ -1,7 +1,7 @@
 /* global AudioContext, cancelAnimationFrame, clearTimeout, performance, requestAnimationFrame, setTimeout, window */
 import { h } from '../../core/dom.js'
 import { BOARD } from './engine.js'
-import { I,D,B,avatar,icon,paintOccupants,num,label } from './table.js'
+import { I,D,B,avatar,icon,heart,paintOccupants,updateTile,num,label } from './table.js'
 import { facePoints,dieImage,throwPair } from './toss.js'
 
 export function die(value,flip=false){
@@ -16,7 +16,21 @@ export function route(before,after) {
  if(!after.lastRoll||before.lastRoll||before.pending||before.phase==='over')return null
  const roll=after.lastRoll
  const path=[]
- // The server resolves the turn in one action. Replay the dice leg before a forced move.
+ // Reconnect snapshots can span several actions. Never replay old dice from
+ // the previous seat, or infer a missing stop from the final balance.
+ if(after.actionSeq){
+  if(after.actionSeq!==(before.actionSeq||0)+1)return null
+  const events=after.bills[0].events.filter(e=>e.seq===after.actionSeq&&e.seat===seat)
+  const moves=events.filter(e=>e.type==='move')
+  if(!events.some(e=>e.type==='roll')||!moves.length)return null
+  for(const move of moves){
+   if(move.jump)path.push({index:move.to,jump:true})
+   else for(let i=1;i<=move.steps;i++)path.push({index:(move.from+i)%BOARD.length})
+  }
+  const event=events.find(e=>e.type==='event')?.card||null
+  return {roll,seat,start:p.position,end,path,event,landing:moves[0].to}
+ }
+ // Legacy snapshots have no itemised bill.
  if(roll.total===12){
   let i=p.position
   do{i=(i+1)%BOARD.length}while(!['special','start'].includes(BOARD[i].kind)&&i!==p.position)
@@ -159,11 +173,15 @@ function walk(board,tiles,leg,signal,audio,placeMover,rate){
   frame(last)
  })
 }
-export async function showRoll(root,leg,audio,cancel,quiet=false,rate=1){
+export async function showRoll(root,leg,audio,cancel,quiet=false,rate=1,state){
  const {seat,roll,start,end}=leg
  const signal=cancel.signal
  const board=root.querySelector('.play .boai-board')
  if(!board)return
+ // The tile's own lead may be someone we are passing. Keep the traveller's
+ // colour on the board for the whole throw, including the landing pause.
+ board.style.setProperty('--mover','var(--piece-'+seat+')')
+ board.style.setProperty('--mover-tint','var(--tint-'+seat+')')
  const tiles=[...board.querySelectorAll('.boai-tile')]
  const button=root.querySelector('.play-action .roll')
  if(button){
@@ -187,7 +205,19 @@ export async function showRoll(root,leg,audio,cancel,quiet=false,rate=1){
  // Restore at the new seat immediately in reduced motion. The result is
  // visible for a short beat, without any path, spin, or light flashes.
  const arrive=()=>{
-  placeMover(end,true)
+  if(state){
+   // During the two-second landing pause the old board is still mounted.
+   // Show the same fee, seats and labels as the already settled state.
+   const oldStop=tiles.findIndex(t=>t.classList.contains('last-stop'))
+   const changed=new Set([start,leg.landing,end])
+   if(oldStop>=0)changed.add(oldStop)
+   for(const n of changed)updateTile(tiles[n],state,n,n===end?seat:null)
+   for(const p of state.players){
+    const row=root.querySelector('.roster-row.c'+p.seat+' .love .hearts')
+    if(row&&row.textContent!==String(p.love))row.replaceWith(heart(p.love))
+   }
+   root.querySelector('.play-action .turn-name .hearts')?.replaceWith(heart(state.players[seat].love))
+  }else placeMover(end,true)
   const position=root.querySelector('.play-action .location')
   if(position){
    position.title=BOARD[end].name
