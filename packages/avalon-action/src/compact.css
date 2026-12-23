@@ -1,0 +1,1120 @@
+/* An intermediate cabinet, and a deeper one for a phone. The camera and the artwork
+   for each ratio were rendered independently from the same joinery and light rig. */
+@media (max-aspect-ratio: 7/5) {
+  .av-page .council {
+    --format: folio;
+    --wood: var(--view-folio);
+    --margin: max(2vw, env(safe-area-inset-left));
+    --plinth: 5.86vw;
+    --width: 10.47vw;
+    --depth: clamp(23px, 3.18vw, 51px);
+    --label: clamp(12px, 1.63vw, 27px);
+    --control: clamp(13px, 1.56vw, 24px);
+    --seal: clamp(32px, 5.17vw, 98px);
+    --slot: clamp(43px, 6.04vw, 119px);
+  }
+  .av-page .council .milestone {
+    font-size: clamp(10px, 1.35vw, 21px);
+  }
+  .council .c-score {
+    font-size: clamp(11px, 1.55vw, 20px);
+  }
+  .av-page .council .desk-title h1 {
+    font-size: clamp(15px, 2.12vw, 32px);
+  }
+  .av-page .council .desk-nav,
+  .av-page .council .av-tools {
+    gap: 0.24vw;
+  }
+  .council .table-center {
+    width: 36.2%;
+    --letter: 3.75vw;
+    --notes: clamp(12px, 1.7vw, 26px);
+    --tiny: clamp(13px, 1.76vw, 27px);
+    --key: clamp(14px, 2.02vw, 31px);
+  }
+  .av-page .council .press-key {
+    height: min(7dvh, 5.95vw);
+    min-height: 36px;
+    min-width: 22vw;
+  }
+  .av-page .council .clear-team {
+    font-size: clamp(12px, 1.68vw, 24px);
+  }
+  .council .flag-text {
+    font-size: 1.08em;
+  }
+  .council .leader-note {
+    right: calc(50% + var(--base) * 0.39);
+    bottom: calc(var(--row) + var(--base) * 0.46);
+  }
+  .council .east .leader-note {
+    left: calc(50% + var(--base) * 0.39);
+  }
+  .council .table-center {
+    top: 37%;
+  }
+  .council.phase-night .table-center {
+    top: 27%;
+  }
+  .council.dealing .table-center {
+    top: 17%;
+  }
+  .council .move-text {
+    letter-spacing: 0;
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  .av-page .council {
+    --plinth: 6.4vw;
+    --width: 10.9vw;
+    --depth: clamp(23px, 3.53vw, 55px);
+    --seal: 5.4vw;
+    --slot: 6.25vw;
+  }
+  .av-page .council .c-rail {
+    top: 16.7%;
+  }
+  .av-page .council .crown-rail .av-glyph {
+    width: clamp(32px, 4.2vw, 48px);
+  }
+  .council .move-title {
+    margin-top: 2.2dvh;
+  }
+  .council .mode-pop {
+    display: none;
+  }
+  .council .desk-mode {
+    margin-left: 1.2vw;
+  }
+  .council .c-joined {
+    font-size: 0.9em;
+  }
+}
+@media (max-width: 840px) {
+  .av-page .council {
+    --margin: max(2.12vw, env(safe-area-inset-left));
+  }
+  .av-page .council .desk-nav,
+  .av-page .council .av-tools {
+    gap: 0.25vw;
+  }
+  .av-page .council .desk-controls .av-btn {
+    padding: 0 0.35em;
+  }
+  .council .mode-pop {
+    display: none;
+  }
+  .council .desk-mode {
+    margin-left: 0.63em;
+  }
+  .av-page .council .crown-rail :is(.av-glyph, .av-btn) {
+    gap: 0.33em;
+  }
+  .av-page .council .crown-rail .av-glyph {
+    width: 34px;
+  }
+  .council .leader-note {
+    bottom: calc(var(--row) + var(--base) * 0.35);
+  }
+  .council .flag-text {
+    font-size: 0.98em;
+  }
+  .council .c-id .c-name {
+    letter-spacing: 0.02em;
+    padding: 0 0.05em;
+  }
+  .av-page .council .crown-rail .desk-title h1 {
+    font-size: clamp(15px, 2.62vw, 19px);
+  }
+  .council .c-name.extended {
+    padding: 0 0.03em;
+  }
+}
+@media (max-width: 690px) {
+  .av-page .council .desk-mode:not(.online .desk-mode) {
+    display: none;
+  }
+  .av-page .council .desk-controls {
+    gap: 0.7em;
+  }
+  .av-page .council .desk-controls .av-btn {
+    padding: 0 0.28em;
+  }
+  .av-page .council .desk-controls [data-do='project'] .btn-copy {
+    display: none;
+  }
+  .council .desk-controls [data-do='project'] .ico {
+    font-size: 1.15em;
+  }
+  .council .c-score {
+    margin-top: 1.12dvh;
+  }
+  .council .tally-now {
+    padding-inline-start: 0.5em;
+    margin-inline-start: 0.07em;
+  }
+  .council .move-line {
+    letter-spacing: 0.012em;
+    gap: 0.47em;
+  }
+  .council .attendees {
+    gap: 0.21em;
+  }
+  .council .attendees b {
+    font-size: 0.99em;
+  }
+  .av-page .council .c-voted {
+    font-size: 10px;
+  }
+  .av-page .council .c-job {
+    font-size: 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 640px) {
+  .av-page .council {
+    --label: clamp(11px, 2.71dvh, 16px);
+    --control: clamp(12px, 2.52dvh, 16px);
+    --head: 9%;
+    --foot: 8.75%;
+    --plinth: min(8.64dvh, 5.9vw);
+    --width: min(16.5dvh, 11.3vw);
+    --depth: clamp(18px, 4.9dvh, 29px);
+    --seal: clamp(27px, min(8.4dvh, 5.5vw), 51px);
+    --slot: clamp(35px, min(10.53dvh, 6.16vw), 65px);
+  }
+  .av-page .council :is(.crown-rail, .foot-rail) {
+    padding: 0;
+  }
+  .av-page .council .crown-rail .av-glyph {
+    width: clamp(30px, 5vw, 37px);
+  }
+  .av-page .council .place {
+    --row: var(--depth);
+    font-size: var(--label);
+  }
+  .council .leader-note {
+    bottom: calc(var(--row) + var(--base) * 0.4);
+    right: calc(50% + var(--base) * 0.48);
+  }
+  .council .east .leader-note {
+    left: calc(50% + var(--base) * 0.48);
+  }
+  .council .flag-text {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .av-page .council .c-rail {
+    top: 14.65%;
+  }
+  .council .c-score {
+    font-size: clamp(10px, 2.43dvh, 14px);
+    line-height: 1.2;
+    gap: 0.67em;
+  }
+  .av-page .council .milestone {
+    font: 400 clamp(9px, min(2.48dvh, 1.6vw), 13px) / 1.22 var(--phone);
+    gap: 0.36em;
+  }
+  .council .counter b {
+    font-size: calc(var(--seal) * 0.485);
+  }
+  .council .holes {
+    gap: 0.35em;
+  }
+  .council .table-center {
+    top: 36.2%;
+    width: 36.1%;
+    --letter: clamp(17px, min(5.45dvh, 3.66vw), 32px);
+    --notes: clamp(11px, min(2.66dvh, 1.92vw), 15.5px);
+    --tiny: clamp(11px, min(2.81dvh, 1.97vw), 17px);
+    --key: clamp(13px, 3.21dvh, 20px);
+  }
+  .av-page .council .move-title {
+    margin: 1.21dvh 0 0.52dvh;
+    min-height: 1.29em;
+  }
+  .council .move-text {
+    line-height: 1.4;
+    min-height: 1.55em;
+    letter-spacing: 0;
+    gap: 0.35em;
+  }
+  .council .c-actions {
+    margin-top: 1.55dvh;
+    gap: 1dvh;
+  }
+  .av-page .council .press-key,
+  .av-page .council.odd .press-key {
+    height: clamp(30px, 8.35dvh, 49px);
+    min-height: 0;
+    min-width: min(31dvh, 22vw);
+    padding-inline: 1.55em;
+  }
+  .av-page .council .clear-team {
+    font: 530 clamp(11px, 2.5dvh, 15px) / 1.23 var(--phone);
+    padding: 0.3em;
+    min-height: 2.2em;
+  }
+  .council .move-body.vigil .move-text,
+  .council .move-body.finish .move-text,
+  .council.phase-assassination .move-text {
+    line-height: 1.41;
+  }
+  .council .c-title {
+    padding: 0;
+  }
+  .council .move-line {
+    gap: 0.53em;
+    letter-spacing: 0.05em;
+  }
+  .council.odd .c-actions .clear-team {
+    margin-left: 0;
+  }
+  .council.odd .table-center:not(.na) {
+    top: 34.83%;
+  }
+  .council.phase-night .table-center,
+  .council.phase-night.odd .table-center {
+    top: 24%;
+  }
+  .council.dealing .table-center,
+  .council.dealing.odd .table-center {
+    top: 14.3%;
+  }
+  .council img.counter-back {
+    height: 18dvh;
+    margin-bottom: 2.6dvh;
+  }
+  .av-page .council .c-voted {
+    font-size: 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .av-page .council {
+    --label: clamp(10px, 2.9dvh, 13px);
+    --width: min(17.2dvh, 12.06vw);
+  }
+  .av-page .council .move-title {
+    line-height: 1.15;
+    min-height: 1.25em;
+  }
+  .council .leader-note .flag-text {
+    display: none;
+  }
+  .council .leader-note .captain-flag .ico {
+    height: 58%;
+  }
+  .council .move-line {
+    letter-spacing: 0;
+  }
+  .council .move-text {
+    flex-wrap: wrap;
+  }
+  .av-page .council.odd .move-title {
+    margin: 0.8dvh 0 0.4dvh;
+  }
+  .av-page .council .c-voted {
+    top: 2%;
+    font-size: 9px;
+  }
+  .council .counter-label {
+    font-size: 10px;
+  }
+  .av-page .council .place.leader {
+    --base: calc(var(--plinth) * var(--zoom) * 1.29);
+  }
+}
+@media (max-width: 560px) {
+  .av-page .council .desk-mode {
+    display: none;
+  }
+  .council .desk-controls {
+    gap: 0;
+  }
+  .av-page .council .crown-rail .inspect-id {
+    padding: 0 0.2em;
+  }
+}
+@media (max-width: 539px) and (orientation: landscape) {
+  .av-page .council .desk-title h1 {
+    display: none;
+  }
+  .av-page .council .crown-rail .av-glyph {
+    width: 31px;
+  }
+  .av-page .council .crown-rail .av-btn {
+    padding-inline: 0.2em;
+  }
+  .council .c-score {
+    font-size: 10px;
+  }
+  .council .move-title {
+    font-size: 0.95em;
+  }
+}
+
+/* Upright phones: keep the five counters at the back. A clear centre channel separates the two rows of players. */
+@media (max-aspect-ratio: 9/10), (orientation: portrait) and (max-width: 630px) {
+  .av-page .council {
+    --format: tall;
+    --wood: var(--view-tall);
+    --margin: max(2.33vw, env(safe-area-inset-left));
+    --plinth: min(9.8vw, 5.26dvh);
+    --width: min(16.95vw, 11.3dvh);
+    --depth: clamp(19px, min(5.64vw, 2.89dvh), 33px);
+    --label: clamp(11px, min(3.33vw, 1.85dvh), 22px);
+    --control: clamp(12px, min(3.44vw, 1.95dvh), 21px);
+    --head: 8.05%;
+    --foot: 7.23%;
+    --seal: clamp(26px, min(9.73vw, 5.08dvh), 72px);
+    --slot: min(13.46vw, 8.45dvh);
+  }
+  .council .place {
+    --zoom: var(--mz) !important;
+    left: var(--u) !important;
+    top: var(--v) !important;
+  }
+  .av-page .council .place {
+    --tag: var(--width);
+    --row: var(--depth);
+    font-size: var(--label);
+  }
+  .av-page .council .place.leader {
+    --base: calc(var(--plinth) * var(--zoom) * 1.414);
+    --tag: calc(var(--width) * 1.045);
+  }
+  .av-page .council .c-rail {
+    top: 12.32%;
+  }
+  .av-page .council .milestone {
+    font: 500 clamp(10px, min(2.72vw, 1.53dvh), 18px) / 1.23 var(--phone);
+    letter-spacing: 0;
+    gap: 0.43em;
+  }
+  .council .c-score {
+    font-size: clamp(10px, min(3.12vw, 1.65dvh), 19px);
+    margin-top: 0.92dvh;
+    gap: 0.85em;
+    line-height: 1.23;
+  }
+  .council .c-score .holes {
+    gap: 0.39em;
+  }
+  .council .c-score .c-stones {
+    gap: 0.4em;
+  }
+  .av-page .council .c-voted {
+    font-size: clamp(9px, min(2.53vw, 1.44dvh), 16px);
+    top: calc(var(--base) * 0.44);
+    left: 8%;
+    transform: translate(-30%, -54%);
+    gap: 0;
+    z-index: 5;
+    width: 2.19em;
+    border-radius: 50%;
+    height: 2.19em;
+  }
+  .av-page .council .c-voted span {
+    display: none;
+  }
+  .av-page .council .east .c-voted {
+    left: 90%;
+  }
+  .av-page .council .c-joined {
+    font-size: 0.94em;
+    left: calc(50% + var(--base) * 0.39);
+  }
+  .av-page .council .east .c-joined {
+    left: auto;
+    right: calc(50% + var(--base) * 0.39);
+  }
+  .council .leader-note,
+  .council .east .leader-note {
+    right: calc(50% + var(--base) * 0.5);
+    left: auto;
+    bottom: calc(var(--row) + var(--base) * 0.42);
+    width: calc(var(--base) * 0.47);
+    height: calc(var(--base) * 0.79);
+  }
+  .council .east .leader-note {
+    right: auto;
+    left: calc(50% + var(--base) * 0.5);
+  }
+  .council .leader-note .flag-text {
+    display: none;
+  }
+  .av-page .council .leader-note .captain-flag .ico {
+    height: 60%;
+  }
+  .council .c-job {
+    font-size: clamp(9px, 2.6vw, 16px);
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .av-page .council .table-center {
+    top: 37.16%;
+    width: 38.7%;
+    --letter: clamp(16px, min(5.6vw, 3.12dvh), 38px);
+    --notes: clamp(11px, min(3.34vw, 1.68dvh), 21px);
+    --tiny: clamp(11px, min(3.52vw, 1.96dvh), 23px);
+    --key: clamp(14px, min(4.28vw, 2.41dvh), 28px);
+  }
+  .av-page .council .move-title {
+    margin: 2dvh auto 1.11dvh;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    min-height: 1.26em;
+    line-height: 1.23;
+  }
+  .council .line-words {
+    white-space: normal;
+    flex-wrap: wrap;
+    row-gap: 0.25em;
+    column-gap: 0.35em;
+    letter-spacing: 0;
+  }
+  .council .move-line {
+    gap: 0.29em;
+  }
+  .council .move-text {
+    flex-wrap: wrap;
+    gap: 0.22em;
+    min-height: 1.87em;
+    text-wrap: balance;
+    line-height: 1.6;
+  }
+  .council .attendees {
+    gap: 0.18em;
+  }
+  .council .attendees b {
+    font-size: 0.98em;
+  }
+  .council .tally-now {
+    display: block;
+    width: 100%;
+    margin: 0.36em 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .council .c-actions {
+    margin-top: 2.15dvh;
+  }
+  .av-page .council .press-key {
+    min-width: min(36.4vw, 21.5dvh);
+    padding: 0 1.19em;
+    height: clamp(36px, min(10.48vw, 5.91dvh), 74px);
+  }
+  .av-page .council .press-key .punch {
+    gap: 0.32em;
+    letter-spacing: 0.046em;
+  }
+  .av-page .council .clear-team,
+  .av-page .council.odd .clear-team {
+    position: static;
+    left: auto;
+    top: auto;
+    margin: 0;
+    transform: none;
+    font-size: var(--notes);
+    padding: 0.5em 1em;
+    min-height: 36px;
+  }
+  .av-page .council.phase-over .c-actions {
+    flex-direction: column;
+  }
+  .council.phase-over.odd .c-actions .clear-team {
+    display: inline-flex;
+  }
+  .av-page .council.phase-night .table-center {
+    top: 26.2%;
+  }
+  .av-page .council.dealing .table-center {
+    top: 18%;
+  }
+  .av-page .council .issue .move-title {
+    white-space: normal;
+    line-height: 1.35;
+    font-size: var(--key);
+  }
+  .council img.counter-back {
+    height: 17.8dvh;
+    max-width: 27.4vw;
+    object-fit: contain;
+  }
+  .council .move-body.vigil .move-text,
+  .council .move-body.finish .move-text,
+  .council.phase-assassination .move-text {
+    line-height: 1.61;
+  }
+  .av-page .council .desk-title h1 {
+    font-size: clamp(14px, 3.74vw, 24px);
+    letter-spacing: 0.052em;
+  }
+  .av-page .council .crown-rail .av-glyph {
+    width: clamp(31px, 8.47vw, 51px);
+  }
+  .av-page .council .crown-rail .av-btn,
+  .av-page .council .crown-rail .av-glyph {
+    min-height: 36px;
+  }
+  .av-page .council .crown-rail .ico {
+    width: 1.4em;
+    height: 1.4em;
+  }
+  .av-page .council .foot-rail .av-btn {
+    min-height: 36px;
+    gap: 0.33em;
+    text-shadow: 0 1px #140a06;
+  }
+  .council .desk-status > span,
+  .council .c-stones {
+    gap: 0.38em;
+  }
+  .council .foot-rail .holes {
+    gap: 0.28em;
+  }
+  .av-page .council .foot-rail .desk-controls {
+    gap: 0.57em;
+  }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  .av-page .council.online .desk-title h1,
+  .av-page .council .desk-nav [data-do='fullscreen'] {
+    display: none;
+  }
+  .av-page .council.online .desk-mode {
+    display: block;
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .av-page .council .desk-title h1 {
+    font-size: 14.5px;
+    letter-spacing: 0.035em;
+  }
+  .av-page .council .crown-rail .inspect-id {
+    padding-inline: 0.31em;
+  }
+  .av-page .council .crown-rail,
+  .av-page .council .foot-rail {
+    left: max(1.55vw, env(safe-area-inset-left));
+    right: max(1.55vw, env(safe-area-inset-right));
+  }
+  .av-page .council .desk-title,
+  .av-page .council .desk-nav,
+  .av-page .council .av-tools {
+    gap: 0;
+  }
+  .av-page .council .crown-rail .av-glyph {
+    width: clamp(28px, 8.7vw, 37px);
+  }
+  .av-page .council .foot-rail .desk-controls {
+    gap: 0.38em;
+  }
+}
+@media (max-width: 365px) and (orientation: portrait) {
+  .av-page .council {
+    --control: 12px;
+    --margin: 1.3vw;
+    --width: 17.2vw;
+    --label: 10.8px;
+    --seal: 8.8vw;
+  }
+  .av-page .council .crown-rail .inspect-id .ico,
+  .av-page .council .desk-status > span > .ico {
+    display: none;
+  }
+  .av-page .council .desk-title h1 {
+    font-size: 13px;
+  }
+  .av-page .council .press-key {
+    font-size: 13px;
+  }
+  .council .attendees b {
+    font-size: 0.92em;
+  }
+  .av-page .council .counter-label {
+    font-size: 10px;
+  }
+  .council .move-body.vigil .move-text {
+    line-height: 1.53;
+  }
+  .av-page .council .desk-controls [data-do='roles'] .btn-copy {
+    display: none;
+  }
+}
+@media (max-width: 325px) and (orientation: portrait) {
+  .av-page .council .desk-title h1 {
+    display: none;
+  }
+  .av-page .council .crown-rail .inspect-id .ico {
+    display: block;
+  }
+  .av-page .council .press-key {
+    padding-inline: 0.74em;
+  }
+  .av-page .council .move-line .line-words {
+    white-space: normal;
+    letter-spacing: 0;
+    gap: 0.22em;
+  }
+}
+
+/* The lock belongs to the public nameplate. A token on the enamel denotes membership. */
+.av-page .council .c-voted {
+  top: calc(100% - 0.5 * var(--row));
+  left: auto;
+  right: calc(100% + 2px);
+  transform: translateY(-50%);
+  width: 1.82em;
+  height: 1.82em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 0.21em;
+  font-size: clamp(11px, calc(0.83 * var(--label)), 24px);
+}
+.av-page .council .east .c-voted {
+  right: auto;
+  left: calc(100% + 2px);
+}
+.av-page .council .c-voted .ico {
+  height: 92%;
+  width: 92%;
+  stroke-width: 1.85;
+}
+.av-page .council .c-voted > span {
+  display: none;
+}
+.av-page .council.odd .near-row.leader {
+  --base: calc(var(--plinth) * var(--zoom) * 1.36);
+}
+.council.odd.dealing .table-center {
+  top: 15.2%;
+}
+.council.odd.dealing .counter-back {
+  height: 15dvh;
+  margin-bottom: 2.2dvh;
+}
+.council.odd .issue .move-title {
+  font-size: var(--key);
+  line-height: 1.21;
+}
+.av-page .council .back-row .leader-note {
+  right: calc(50% + var(--base) * 0.46);
+  bottom: calc(var(--row) + var(--base) * 0.38);
+}
+.av-page .council .back-row.east .leader-note {
+  left: calc(50% + var(--base) * 0.46);
+  right: auto;
+}
+@media (min-aspect-ratio: 9/10) {
+  .av-page .council .back-row.leader {
+    --base: calc(var(--plinth) * var(--zoom) * 1.34);
+  }
+  .av-page .council .back-row .c-joined {
+    left: calc(50% + var(--base) * 0.365);
+  }
+  .av-page .council .back-row.east .c-joined {
+    left: auto;
+    right: calc(50% + var(--base) * 0.365);
+  }
+  .av-page .council .back-row .leader-note {
+    font-size: 0.91em;
+  }
+}
+@media (max-aspect-ratio: 8/5) and (min-aspect-ratio: 9/10) {
+  .av-page .council .c-rail {
+    --slot: min(6.04vw, 9.49dvh);
+    --seal: min(5.02vw, 7.44dvh);
+  }
+  .av-page .council .milestone {
+    font-size: clamp(9px, 1.29vw, 24px);
+  }
+  .av-page .council :is(.count-9, .count-10) {
+    --zoom: 1;
+  }
+  .av-page .council .back-row .leader-note {
+    right: calc(50% + var(--base) * 0.39);
+    bottom: calc(var(--row) + var(--base) * 0.54);
+    height: calc(var(--base) * 0.72);
+    width: calc(var(--base) * 0.47);
+  }
+  .av-page .council .back-row.east .leader-note {
+    left: calc(50% + var(--base) * 0.39);
+    right: auto;
+  }
+  .av-page .council .back-row .flag-text {
+    display: none;
+  }
+  .av-page .council .back-row .captain-flag .ico {
+    height: 56%;
+  }
+  .av-page .council .back-row .c-plaque {
+    width: 96%;
+    left: 2%;
+  }
+  .av-page .council .place {
+    --tag: calc(min(10.29vw, 15.55dvh) * var(--zoom));
+  }
+  .av-page .council .back-row .c-joined {
+    font-size: 0.865em;
+  }
+  .av-page .council .place:not(.back-row, .near-row).leader {
+    --base: calc(var(--plinth) * var(--zoom) * 1.34);
+  }
+  .av-page .council .move-line {
+    max-width: 30vw;
+  }
+}
+@media (max-width: 1110px), (orientation: portrait) {
+}
+@media (min-aspect-ratio: 9/10) and (max-height: 500px) {
+  .av-page .council :is(.crown-rail, .foot-rail) :is(.av-glyph, .av-btn) {
+    height: 8.32dvh;
+    min-height: 0;
+  }
+  .av-page .council .c-voted {
+    font-size: 9px;
+  }
+  .av-page .council.odd .near-row.leader {
+    --base: calc(var(--plinth) * var(--zoom) * 1.16);
+  }
+  .av-page .council.odd .counter-back {
+    height: 12.1dvh;
+    margin-bottom: 1.2dvh;
+  }
+  .av-page .council.odd .move-title {
+    margin: 0.7dvh 0 0.2dvh;
+  }
+  .av-page .council.odd .move-body .c-actions {
+    margin-top: 1.09dvh;
+  }
+  .council .c-job {
+    font-size: 9px;
+  }
+  .av-page .council.odd .table-center {
+    top: 34%;
+  }
+  .av-page .council.odd.phase-night .table-center {
+    top: 22.3%;
+  }
+  .av-page .council.odd.dealing .table-center {
+    top: 15.4%;
+  }
+  .av-page .council .c-score {
+    line-height: 1;
+  }
+
+  .av-page .council .back-row .leader-note {
+    height: calc(var(--base) * 0.74);
+    bottom: calc(var(--row) + var(--base) * 0.46);
+  }
+  .av-page .council .back-row .c-joined {
+    font-size: 0.86em;
+  }
+}
+@media (max-aspect-ratio: 9/10), (orientation: portrait) and (max-width: 630px) {
+  .av-page .council .move-line .line-words {
+    font-size: min(3.34vw, 1.96dvh);
+    text-wrap: balance;
+    white-space: nowrap;
+    column-gap: 0.3em;
+  }
+  .av-page .council .move-title {
+    letter-spacing: 0.012em;
+    font-size: calc(var(--letter) * 0.97);
+  }
+  .av-page .council .c-voted {
+    font-size: clamp(10px, 2.66vw, 16px);
+  }
+  .av-page .council .move-body {
+    width: 100%;
+    min-width: 0;
+  }
+  .av-page .council .move-text,
+  .av-page .council .move-title,
+  .av-page .council .move-line {
+    max-width: 100%;
+  }
+  .av-page .council .move-body :is(.move-text, .move-title) {
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .av-page .council .move-body.issue .move-title {
+    font-size: var(--key);
+    max-width: 100%;
+  }
+  .av-page .council .press-key {
+    font-size: clamp(12px, min(3.95vw, 2.31dvh), 24px);
+    height: clamp(36px, min(10.57vw, 5.7dvh), 69px);
+    padding-inline: 1.12em;
+    min-width: min(35vw, 21dvh);
+  }
+  .av-page .council .press-key .punch {
+    gap: 0.22em;
+    letter-spacing: 0.02em;
+  }
+  .av-page .council .move-body.vigil .move-title,
+  .av-page .council .move-body.finish .move-title {
+    font-size: min(4.26vw, 2.4dvh);
+  }
+  .av-page .council .move-body.vigil .move-text {
+    line-height: 1.6;
+  }
+  .av-page .council .place.leader:not(.near-row) {
+    --base: calc(var(--plinth) * var(--zoom) * 1.32);
+  }
+  .av-page .council .place .leader-note {
+    bottom: calc(var(--row) + var(--base) * 0.31);
+    height: calc(var(--base) * 0.736);
+  }
+  .av-page .council .c-joined {
+    font-size: calc(var(--label) * 0.88);
+    left: calc(50% + var(--base) * 0.35);
+  }
+  .av-page .council .east .c-joined {
+    left: auto;
+    right: calc(50% + var(--base) * 0.35);
+  }
+  .av-page .council .back-row .c-joined {
+    top: calc(var(--rise) - var(--base) * 0.29);
+  }
+  .av-page .council .place.leader .c-joined {
+    top: calc(var(--rise) - var(--base) * 0.22);
+  }
+  .av-page .council.odd .near-row.leader {
+    --base: calc(var(--plinth) * var(--zoom) * 1.39);
+  }
+  .av-page .council.odd.phase-night.dealing .table-center {
+    top: 17%;
+  }
+  .av-page .council.odd.dealing .counter-back {
+    height: 17.8dvh;
+    margin-bottom: 2.9dvh;
+  }
+  .av-page .council .c-job {
+    font-size: clamp(9px, min(2.55vw, 1.47dvh), 16px);
+  }
+  .av-page .council .back-row .c-voted {
+    width: 1.66em;
+    height: 1.66em;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 607px) {
+  .av-page .council .place:not(.back-row) .leader-note {
+    height: calc(var(--base) * 0.608);
+    width: calc(var(--base) * 0.389);
+    bottom: calc(var(--row) + var(--base) * 0.235);
+  }
+  .av-page .council .place .leader-note .flag-text {
+    display: none;
+  }
+  .av-page .council .place .captain-flag .ico {
+    height: 55%;
+  }
+  .av-page .council .place {
+    --tag: calc(min(10.1vw, 16.7dvh) * var(--zoom));
+  }
+  .av-page .council .place:not(.back-row, .near-row) {
+    --rise: calc(var(--base) * 0.86);
+  }
+  .av-page .council .place:not(.back-row, .near-row).leader {
+    --rise: calc(var(--base) * 0.73);
+  }
+}
+
+@media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 7/5) {
+  .av-page .council :is(.near-row, .back-row) .leader-note {
+    width: calc(var(--base) * 0.424);
+    height: calc(var(--base) * 0.679);
+  }
+  .av-page .council .near-row .leader-note {
+    bottom: calc(var(--row) + var(--base) * 0.27);
+  }
+  .av-page .council .near-row.west .leader-note {
+    right: calc(50% + var(--base) * 0.457);
+  }
+  .av-page .council .near-row.east .leader-note {
+    left: calc(50% + var(--base) * 0.457);
+  }
+  .av-page .council .near-row .flag-text {
+    display: none;
+  }
+  .av-page .council .near-row .captain-flag .ico {
+    height: 57%;
+  }
+}
+
+/* Mirror the selection seals towards the centre. The outside edge is for
+   the flag and the sealed-vote marker, including on the public display. */
+.av-page .council .place {
+  --badge-x: calc(50% + var(--base) * 0.55 + 1px);
+}
+.av-page .council .place.west .leader-note {
+  right: var(--badge-x);
+  left: auto;
+}
+.av-page .council .place.east .leader-note {
+  left: var(--badge-x);
+  right: auto;
+}
+.av-page .council .place.west .c-joined {
+  left: var(--badge-x);
+  right: auto;
+}
+.av-page .council .place.east .c-joined {
+  left: auto;
+  right: var(--badge-x);
+}
+@media (min-height: 608px) {
+  .av-page .council .place:not(.leader) .markbase {
+    top: calc(var(--rise) - max(2px, var(--base) * 0.08));
+  }
+  .av-page .council .near-row:not(.leader) .markbase {
+    top: calc(var(--rise) - max(3px, var(--base) * 0.115));
+  }
+}
+@media (min-height: 608px) and (min-aspect-ratio: 9/10) {
+  .av-page .council:is(.count-9, .count-10) .place:not(.back-row, .near-row) .markbase {
+    width: calc(var(--base) * 0.87);
+    height: calc(var(--base) * 0.87);
+  }
+}
+@media (max-aspect-ratio: 9/10), (orientation: portrait) and (max-width: 630px) {
+  .av-page .council .place .markbase,
+  .av-page .council .place:not(.leader) .markbase {
+    top: calc(var(--rise) - var(--base) * 0.1 - 1px);
+  }
+}
+@media (min-aspect-ratio: 7/5), (orientation: landscape) and (max-height: 607px) {
+  .av-page .council .back-row.west .c-voted {
+    left: calc(100% + 2px);
+    right: auto;
+  }
+  .av-page .council .back-row.east .c-voted {
+    left: auto;
+    right: calc(100% + 2px);
+  }
+}
+/* Reserve a lane for each badge. The tilted WebGL camera projects a slightly
+   larger silhouette than the cut-out art, especially in the two side columns. */
+@media (orientation: landscape) and (max-height: 607px) {
+  .av-page .council {
+    --rail-key: clamp(32px, 9.6dvh, 42px);
+    --rail-gap: clamp(4px, 1.25dvh, 8px);
+    --margin: clamp(14px, 2.5vw, 32px);
+  }
+  .av-page .council :is(.crown-rail, .foot-rail) {
+    left: max(var(--margin), calc(env(safe-area-inset-left) + 8px));
+    right: max(var(--margin), calc(env(safe-area-inset-right) + 8px));
+    height: var(--rail-key);
+  }
+  .av-page .council .crown-rail {
+    top: calc(env(safe-area-inset-top) + var(--rail-gap));
+  }
+  .av-page .council .foot-rail {
+    bottom: calc(env(safe-area-inset-bottom) + var(--rail-gap));
+  }
+  .av-page .council :is(.crown-rail, .foot-rail) :is(.av-glyph, .av-btn) {
+    height: var(--rail-key);
+    touch-action: manipulation;
+  }
+  .av-page .council .crown-rail .av-glyph {
+    width: clamp(34px, 5.5vw, 42px);
+  }
+  .av-page .council .desk-nav,
+  .av-page .council .av-tools {
+    gap: clamp(2px, 0.5vw, 6px);
+  }
+  .av-page .council .counter-label .ticket-unit {
+    display: none;
+  }
+  .av-page .council .press-key,
+  .av-page .council.odd .press-key {
+    min-height: 34px;
+  }
+  .av-page .council .clear-team {
+    min-width: 54px;
+    min-height: 32px;
+  }
+  .av-page .council.odd .c-actions .clear-team {
+    margin-left: 4px;
+  }
+  .av-page .council .place {
+    --mesh: 0.87;
+  }
+  /* The side locks need room around a cut-out. At normal insets the camera
+    coordinates remain untouched, with no shift on the first vote. */
+  .av-page .council .place:not(.near-row, .back-row) {
+    left: clamp(
+      calc(env(safe-area-inset-left) + var(--tag) * 0.5 + 22px),
+      var(--x),
+      calc(100% - env(safe-area-inset-right) - var(--tag) * 0.5 - 22px)
+    );
+  }
+  .av-page .council.even .near-row {
+    top: calc(var(--y) - min(6px, env(safe-area-inset-bottom)));
+  }
+  .av-page .council:is(.count-9, .count-10) .place:not(.near-row, .back-row) {
+    --mesh: 0.81;
+  }
+  .av-page .council .place .markbase {
+    width: calc(var(--base) * var(--mesh));
+    height: calc(var(--base) * var(--mesh));
+    top: calc(var(--rise) - 2px);
+  }
+  .av-page .council .place.near-row:not(.leader) .markbase {
+    top: calc(var(--rise) - 3px);
+  }
+  .av-page .council .place.leader .markbase {
+    top: calc(var(--rise) - 1px);
+  }
+  .av-page .council .place .piece-fallback .mini-chief {
+    width: 108%;
+    left: 53.6%;
+    bottom: calc(19% + 2px);
+  }
+  .av-page .council .place .piece-fallback .turned-pawn {
+    width: 173%;
+    height: 154%;
+    bottom: calc(5% + 2px);
+  }
+  .av-page .council:is(.count-9, .count-10) .place:not(.near-row, .back-row) .piece-fallback .turned-pawn {
+    width: 164%;
+    height: 146%;
+    bottom: calc(5.5% + 2px);
+  }
+  .av-page .council .place .c-joined {
+    top: calc(var(--rise) - var(--base) * 0.37);
+    transform: translateY(-50%);
+  }
+}
+@media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 17/10) {
+  .av-page .council:is(.count-9, .count-10) .place:not(.near-row, .back-row) .c-joined {
+    --badge-x: calc(50% + var(--base) * 0.5 + 1px);
+    font-size: min(0.9em, 1.43vw);
+  }
+}
+@media (orientation: landscape) and (max-height: 607px) and (max-aspect-ratio: 17/10) {
+  .av-page .council .back-row .c-voted {
+    font-size: clamp(9px, 1.2vw, 11px);
+  }
+}
+/* On the shortest boards leave space between the two rear locks and the score. */
+@media (orientation: landscape) and (max-height: 607px) and (max-width: 635px) {
+  .av-page .council .c-rail {
+    --slot: min(5.63vw, 9.49dvh);
+    --seal: min(4.85vw, 7.44dvh);
+  }
+  .av-page .council .back-row .c-voted {
+    width: 1.58em;
+    height: 1.58em;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) and (max-width: 640px) {
+  .av-page .council .counter-label {
+    font-size: clamp(9px, 1.78vw, 10px);
+    letter-spacing: 0;
+  }
+}

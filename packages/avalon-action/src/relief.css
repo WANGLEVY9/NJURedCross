@@ -1,0 +1,254 @@
+/* Keep the 08 palette and typography. A shallow bevel on the original face,
+   a solid lower edge and a short cast shadow give the keys their thickness. */
+.av-page[data-scene] {
+  --bevel: linear-gradient(178deg, #ffffff27 0%, #ffffff07 28%, transparent 54%, #1609041c);
+  --imprint: inset 0 1.4px #fff7e665, inset 0 0 0 1px #fff1d423;
+}
+.av-page[data-scene] :is(.hall-menu .hall-key, .av-btn.av-solid, .av-btn.av-dark, .council .press-key) {
+  --key-rise: clamp(3px, 0.49dvh, 6px);
+  --down: var(--key-rise);
+  --side: #64231d;
+  background-image: var(--bevel);
+  background-size: 100% 100%;
+  background-blend-mode: normal;
+  border-radius: clamp(9px, 0.65em, 20px);
+  box-shadow:
+    var(--imprint),
+    0 var(--down) var(--side),
+    0 calc(var(--down) + 3px) calc(2.45 * var(--down) + 1px) #07191052;
+  text-shadow: 0 1px 1px #270b0559;
+  transition:
+    translate 0.12s,
+    box-shadow 0.12s,
+    filter 0.12s;
+}
+.av-page[data-scene='home'] .hall-menu .hall-key.major {
+  --key-rise: clamp(4px, 0.7dvh, 9px);
+  --imprint: inset 0 1.7px #ffdeb398, inset 0 0 0 1px #f7c39059;
+}
+.av-page[data-scene='home'] .hall-menu .hall-key.minor,
+.av-page[data-scene] .av-btn.av-dark {
+  --side: #0b261d;
+  background-color: #1e4034;
+  --imprint: inset 0 1.5px #f4dfb757, inset 0 0 0 1px #efdfb932;
+}
+.av-page[data-scene='home'] :is(.hall-menu, .hall-duo) {
+  gap: clamp(13px, 1.95dvh, 26px);
+  border: 0;
+}
+.av-page[data-scene='home'] .hall-duo:after {
+  display: none;
+}
+.av-page[data-scene='home'] .hall-menu .hall-key.minor .ink-chevron {
+  opacity: 0.72;
+}
+.av-page[data-scene='home'] .hall-menu .hall-key.major:before {
+  display: block;
+  content: '';
+  inset: 9% auto auto 4%;
+  width: 12%;
+  height: 16%;
+  border: 0;
+  border-radius: 55% 35%;
+  background: linear-gradient(170deg, #fff5ce52, transparent 66%);
+  transform: skewX(-30deg);
+}
+.av-page[data-scene] :is(.av-solid, .av-dark, .council .press-key):disabled {
+  background-image: none;
+  box-shadow:
+    inset 0 2px 4px #04191054,
+    inset 0 0 0 1px #f7e4be4f;
+  text-shadow: none;
+}
+/* Bridge the few pixels the face moves during a press. A press that starts
+   near an edge must still finish on the same key after it settles. */
+.av-page[data-scene]
+  :is(.hall-menu .hall-key, .av-btn.av-solid, .av-btn.av-dark, .council .press-key):enabled:is(
+    :hover,
+    :active,
+    [data-key-down]
+  )::after {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: 0 0 -1px;
+  border: 0;
+  background: none;
+  clip-path: none;
+  pointer-events: auto;
+}
+.av-page[data-scene]
+  :is(.hall-menu .hall-key, .av-btn.av-solid, .av-btn.av-dark, .council .press-key):enabled:is(
+    :active,
+    [data-key-down]
+  )::after {
+  top: calc(-1 * var(--key-rise));
+  bottom: 0;
+}
+@media (hover: hover) {
+  .av-page[data-scene]
+    :is(.hall-menu .hall-key, .av-btn.av-solid, .av-btn.av-dark, .council .press-key):enabled:hover {
+    --down: calc(var(--key-rise) + 1px);
+    translate: 0 -1px;
+    transform: none;
+    filter: brightness(1.08);
+    background-image: var(--bevel);
+  }
+}
+.av-page[data-scene]
+  :is(.hall-menu .hall-key, .av-btn.av-solid, .av-btn.av-dark, .council .press-key):enabled:is(
+    :active,
+    [data-key-down]
+  ) {
+  --down: 1px;
+  transform: none;
+  translate: 0 calc(var(--key-rise) - 1px);
+  filter: brightness(0.97);
+  transition-duration: 40ms;
+}
+
+/* Small controls are shallower. They use existing icon colours and hit boxes. */
+.av-page[data-scene] :is(.hall-head, .prep-toolbar) .av-glyph,
+.av-page[data-scene='home'] .hall-piece .inspect-label {
+  border-radius: 50%;
+  background: var(--bevel), #16261dd9;
+  color: #fff1d4;
+  box-shadow:
+    var(--imprint),
+    0 2.5px #0a1e16,
+    0 4px 8px #0b24194f;
+  transition:
+    translate 0.12s,
+    box-shadow 0.12s,
+    filter 0.12s;
+}
+.av-page[data-scene] :is(.hall-head, .prep-toolbar) .av-glyph .ico {
+  filter: none;
+}
+.av-page[data-scene] :is(.hall-head, .prep-toolbar) .av-glyph:enabled:is(:active, [data-key-down]),
+.av-page[data-scene='home'] .hall-piece:is(:active, [data-key-down]) .inspect-label {
+  translate: 0 1px;
+  box-shadow:
+    inset 0 1px 3px #071e1677,
+    0 1px #0a1e16;
+}
+.av-page[data-scene='play'] .council .crown-rail .av-glyph {
+  isolation: isolate;
+}
+.av-page[data-scene='play'] .council .crown-rail .av-glyph:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: clamp(25px, 4.6dvh, 92%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: linear-gradient(#ffffff1c, #120a052b);
+  box-shadow:
+    inset 0 1px #fff5df35,
+    0 2px #1308045e;
+}
+.av-page[data-scene='play'] .council .crown-rail .av-glyph:is(:active, [data-key-down]):before {
+  box-shadow: inset 0 2px #18090977;
+}
+.av-page[data-scene='play'] .council .clear-team {
+  isolation: isolate;
+  contain: layout;
+  text-shadow: 0 1px 2px #152919;
+}
+.av-page[data-scene='play'] .council .clear-team:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px 0;
+  border-radius: clamp(6px, 0.53em, 14px);
+  pointer-events: none;
+  background: var(--bevel), #153e30;
+  box-shadow:
+    inset 0 1px #fff7e65e,
+    0 2px #0b281f,
+    0 3px 5px #081e1747;
+}
+.av-page[data-scene='play'] .council .clear-team:enabled:is(:active, [data-key-down]):before {
+  box-shadow: inset 0 1px 3px #081e17b0;
+}
+.av-page[data-scene='play'] .council .place .c-plaque,
+.av-page[data-scene='play'] .council .milestone .counter {
+  background-image: linear-gradient(#ffffff13, transparent 50%, #0d11090b);
+  box-shadow:
+    inset 0 1px #fffae839,
+    0 1.5px #0c291ca3,
+    0 2.5px 4px #061c1530;
+}
+.av-page[data-scene='play'] .council .place:enabled:is(:active, [data-key-down]) .c-plaque,
+.av-page[data-scene='play'] .council .milestone:enabled:is(:active, [data-key-down]) .counter {
+  transform: translateY(1px);
+  box-shadow: inset 0 1.5px #0b1e1655;
+}
+.av-page[data-scene]
+  :is(.prep-box, .av-dialog:not([data-panel='guide']))
+  :is(.av-pill, .av-person, .entry-role, .ticket) {
+  background-image: var(--bevel);
+  background-blend-mode: normal;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 1px #fffae83b,
+    0 2.5px #0b241c,
+    0 4px 5px #0b221b47;
+}
+.av-page[data-scene]
+  :is(.prep-box, .av-dialog:not([data-panel='guide']))
+  :is(.av-pill, .av-person, .entry-role, .ticket).selected {
+  background-image: var(--bevel);
+  box-shadow:
+    inset 0 1.5px #fff9e5,
+    0 2px #b29f7e,
+    0 3px 4px #07191038;
+}
+.av-page[data-scene]
+  :is(.prep-box, .av-dialog)
+  :is(.av-pill, .av-person, .entry-role, .ticket):enabled:is(:active, [data-key-down]) {
+  box-shadow: inset 0 2px 3px #0b251a45;
+  filter: none;
+  translate: 0 1px;
+  transform: none;
+}
+.av-page[data-scene] .av-dialog .toggle-pill {
+  box-shadow: inset 0 2px 3px #061e1857;
+}
+.av-page[data-scene] .av-dialog .toggle-pill:before {
+  box-shadow:
+    inset 0 1px #fffff69c,
+    0 2px 3px #0a221d63;
+}
+@media (min-aspect-ratio: 851/1000) and (max-height: 660px) {
+  .av-page[data-scene='home'] :is(.hall-menu, .hall-duo) {
+    gap: clamp(8px, 2.2dvh, 12px);
+  }
+  .av-page[data-scene='home'] .hall-menu .hall-key,
+  .av-page[data-scene='home'] .hall-menu .hall-key.major {
+    --key-rise: 3px;
+  }
+  .av-page[data-scene='home'] .hall-piece .inspect-label {
+    top: 29%;
+  }
+  .av-page[data-scene='play'] .council .press-key {
+    --key-rise: 2.5px;
+    border-radius: 8px;
+  }
+  .av-page[data-scene='play'] .council .clear-team:before {
+    inset: 3px 0;
+  }
+}
+@media (max-aspect-ratio: 104/100) and (min-height: 530px), (max-aspect-ratio: 17/20) {
+  .av-page[data-scene='home'] :is(.hall-menu, .hall-duo) {
+    gap: clamp(9px, 1.46dvh, 17px);
+  }
+  .av-page[data-scene='home'] .hall-menu .hall-key,
+  .av-page[data-scene='home'] .hall-menu .hall-key.major {
+    --key-rise: clamp(3px, 0.52dvh, 6px);
+  }
+}

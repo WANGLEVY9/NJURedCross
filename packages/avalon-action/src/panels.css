@@ -1,0 +1,300 @@
+/* Same paper, type and ink as the first screen. Scope ends at the setup screen. */
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  :is(.prep-box, .av-dialog:not([data-panel='zoom']) .sheet) {
+  background: var(--paper-grain), radial-gradient(ellipse at 8% 0, #28483a, #173729 80%);
+  background-blend-mode: soft-light, normal;
+  border: 1px solid #d6bd8599;
+  border-radius: 8px;
+  box-shadow: 0 14px 40px #0d151082;
+  scrollbar-color: #b4975e91 transparent;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  :is(.prep-heading, .sheet-head)
+  :is(h1, h2) {
+  font-family: var(--print);
+  font-weight: 660;
+  letter-spacing: 0.06em;
+  color: #f8e9c7;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .sheet-head .av-glyph {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: #f0d4a2;
+  border-radius: 4px;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  :is(.sculpture-tools button, .zoom-exit) {
+  background: #123125c7;
+  box-shadow: none;
+  color: #ffe7b5;
+  border: 1px solid #d1b5826b;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) :is(.sheet, .prep-box) p {
+  color: #e1dcc9;
+  letter-spacing: 0.012em;
+  line-break: strict;
+  text-wrap: pretty;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-row {
+  gap: 0;
+  background: #0e281eaa;
+  border-radius: 5px;
+  padding: 3px;
+  flex-wrap: nowrap;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) :is(.av-pill, .entry-role) {
+  background: #0f2b2173;
+  color: #e4decc;
+  border: 1px solid #d3c2994a;
+  border-radius: 3px;
+  box-shadow: none;
+  font-weight: 400;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-row .av-pill {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  min-height: 37px;
+  flex: 1 1 0;
+  padding-inline: 5px;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .entry-role {
+  background: none;
+  color: var(--camp);
+  border-color: #dbcda529;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  :is(.av-row .av-pill, .av-pill, .entry-role).selected {
+  color: #252d21;
+  background: var(--paper-grain), #ead5ab;
+  background-blend-mode: soft-light, normal;
+  font-weight: 600;
+  border-color: transparent;
+  box-shadow: none;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .entry-role.selected .index-text {
+  color: #252d21;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  :is(input:not([type='range']), select) {
+  background: #10281f;
+  border: 1px solid #cba9686e;
+  border-radius: 4px;
+  color: #fff0d7;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) input::placeholder {
+  color: #acb9ad;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .toggle-line[aria-checked='false']
+  .toggle-pill {
+  background: #455e4e;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .toggle-line[aria-checked='true']
+  .toggle-pill {
+  background: #d1ac68;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .toggle-line[aria-checked='true']
+  .toggle-pill:before {
+  background: #fff3ce;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .settings-list .av-rule {
+  display: block;
+  text-align: left;
+  color: #f5e4be;
+  letter-spacing: 0.06em;
+  border-top: 1px solid var(--hair);
+  padding-top: 18px;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-rule .wing {
+  display: none;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-quiet {
+  color: #eee2c4;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-dark {
+  border-radius: 4px;
+  background: none;
+  border: 1px solid #c9af7870;
+  color: #ead2a2;
+  box-shadow: none;
+  font-weight: 580;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-dark:after {
+  display: none;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-solid {
+  background: var(--paper-grain), radial-gradient(ellipse at 25% 0, #a1392b, #8e291e 74%);
+  background-blend-mode: soft-light, normal;
+  color: #fff1d4;
+  box-shadow:
+    0 3px 6px #0a140e4d,
+    inset 0 1px #e3a06b70;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px #44190f88;
+  border-radius: 3px;
+  border: 0;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-solid:after {
+  clip-path: none;
+  inset: 3px;
+  border-radius: 1px;
+  border-color: #f4d99d78;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .av-toast,
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .sheet-message {
+  background: #1e3e2efa;
+  border-color: #d8b77b;
+  border-radius: 5px;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .showcase:before {
+  background: radial-gradient(ellipse, #091b11e8, #0f231800 68%);
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .av-dialog[data-panel='guide']
+  .av-row {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--hair);
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .av-dialog[data-panel='guide']
+  .av-row
+  .av-pill {
+  white-space: nowrap;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding-inline: 1px;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .av-dialog[data-panel='guide']
+  .av-row
+  .av-pill.selected {
+  color: #ffe4aa;
+  background: none;
+  border-bottom-color: #dbbb77;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .av-dialog[data-panel='guide']
+  .sheet-head {
+  padding: 0;
+  border: 0;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .av-dialog[data-panel='guide']
+  .sheet {
+  gap: 15px;
+}
+.av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+  .av-dialog[data-panel='guide']
+  .paper-block {
+  gap: 17px;
+}
+@media (hover: hover) {
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    :is(.av-glyph, .av-pill:not(.selected), .entry-role:not(.selected), .av-dark):enabled:hover {
+    background-color: #efdfb818;
+    border-color: #e3c8998f;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    :is(.av-pill, .entry-role).selected:hover {
+    filter: none;
+  }
+}
+@media (max-width: 360px) {
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .sheet .av-row .av-pill {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    .av-dialog:not([data-panel='zoom'])
+    .sheet {
+    padding-inline: 13px;
+  }
+}
+
+/* Keep the short-view controls reachable without scrolling. */
+@media (max-height: 480px) and (min-width: 512px) {
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    .av-dialog[data-panel='settings'] {
+    width: min(93vw, 654px);
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    .av-dialog[data-panel='settings']
+    .sheet {
+    gap: 13px;
+    padding: 15px 19px;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    .av-dialog[data-panel='settings']
+    .sheet-head {
+    padding-bottom: 6px;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .settings-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto;
+    gap: 15px clamp(22px, 4.2vw, 42px);
+    align-items: center;
+    font-size: 14px;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .settings-list .toggle-line {
+    width: 100%;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    .settings-list
+    [data-do='option:sound'] {
+    grid-area: 1/1;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    .settings-list
+    [data-do='option:music'] {
+    grid-area: 2/1;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .settings-list .volume-line {
+    grid-area: 3/1;
+    gap: 9px;
+    white-space: nowrap;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    .settings-list
+    input[type='range'] {
+    width: 100%;
+    min-width: 35px;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .settings-list .av-rule {
+    grid-area: 1/2;
+    padding: 0;
+    border: 0;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play']) .settings-list .av-row {
+    grid-area: 2/2;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup'], [data-scene='play'])
+    .settings-list
+    [data-do='option:reduce'] {
+    grid-area: 3/2;
+  }
+}
+@media (pointer: coarse) {
+  .av-page .hall-head .av-glyph:before,
+  .av-page[data-scene='setup'] .prep-toolbar .av-glyph:before {
+    content: '';
+    position: absolute;
+    inset: -4px -2px;
+  }
+}
+
+.av-page .av-dialog[data-panel='exhibit'].light-view::backdrop {
+  background: #07190fdb;
+  backdrop-filter: none;
+}
+.av-page .showcase {
+  contain: layout paint;
+  isolation: isolate;
+}

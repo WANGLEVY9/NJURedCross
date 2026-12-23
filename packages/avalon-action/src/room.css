@@ -1,0 +1,303 @@
+/* Room, camera framing, play pieces and panel dimensions from the hall proof. */
+.av-page:is([data-scene='home'], [data-scene='setup']) {
+  --life-width: min(169dvh, 99vw);
+  --life-cx: 74.6vw;
+  --left-axis: 18.95vw;
+  --rail: min(26.4vw, 53dvh, 630px);
+  --face-height: calc(var(--life-width) * 0.5625);
+  --text: #fff2dc;
+  --sub: #e0d8c0;
+  --gold: #edcb8a;
+  --light: #ffedc7;
+  --ink: #17261f;
+  --blue: #1a362c;
+  --line: #dfbc777a;
+  --hair: #e1c3834a;
+  background: #223b2c;
+}
+.av-page:is([data-scene='home'], [data-scene='setup']) .av-landscape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: url('../art/window-watercolor.png') center 40% / cover no-repeat;
+}
+.av-page:is([data-scene='home'], [data-scene='setup']) .av-tableau {
+  position: absolute;
+  display: block;
+  inset: auto auto 0 var(--life-cx);
+  height: auto;
+  width: var(--life-width);
+  min-width: 0;
+  aspect-ratio: 16/9;
+  transform: translateX(-50%);
+  background: url('../art/salon-glaze.webp') center bottom / 100% 100% no-repeat;
+  filter: drop-shadow(0 1.1dvh 1.1dvh #31180e70);
+}
+.av-page[data-scene='home'] .av-shade {
+  background:
+    linear-gradient(0deg, #0e261c2b, transparent 12%, transparent 89%, #2d200e36),
+    linear-gradient(90deg, #0a291d38, transparent 42%);
+  pointer-events: none;
+}
+.av-page:is([data-scene='home'], [data-scene='setup']) .av-fireflies {
+  display: none;
+}
+.av-page[data-scene='home'] .av-stage {
+  overflow: hidden;
+}
+
+@media (max-aspect-ratio: 155/100) {
+  .av-page:is([data-scene='home'], [data-scene='setup']) {
+    --left-axis: 20.3vw;
+    --rail: 30vw;
+    --life-cx: 75.9vw;
+  }
+  .av-page[data-scene='home'] .av-shade {
+    background:
+      linear-gradient(90deg, #172f22b8 0%, #193321ab 27%, #182c1e5a 35%, transparent 43%),
+      linear-gradient(0deg, #0b241b40, transparent 15%);
+  }
+}
+
+@media (max-aspect-ratio: 135/100) {
+  .av-page:is([data-scene='home'], [data-scene='setup']) {
+    --left-axis: 21.5vw;
+    --rail: 33vw;
+  }
+  .av-page[data-scene='home'] .av-shade {
+    background:
+      linear-gradient(90deg, #152f22d9 0%, #1c3628cc 27%, #172d20a3 36%, transparent 45%),
+      linear-gradient(0deg, #0b241b42, transparent 16%);
+  }
+}
+
+@media (min-aspect-ratio: 851/1000) and (max-height: 660px) {
+  .av-page:is([data-scene='home'], [data-scene='setup']) {
+    --rail: max(222px, min(32.6vw, 54dvh));
+    --left-axis: max(20.7vw, calc(var(--rail) * 0.5 + 19px));
+  }
+}
+
+@media (max-aspect-ratio: 104/100) and (min-height: 530px), (max-aspect-ratio: 17/20) {
+  .av-page:is([data-scene='home'], [data-scene='setup']) {
+    --safehead: max(env(safe-area-inset-top), 1.85dvh, 13px);
+    --safebase: max(env(safe-area-inset-bottom), 1.58dvh, 12px);
+    --left-axis: 50vw;
+    --life-cx: 54.5vw;
+    --rail: min(88.2vw, 55dvh, 580px);
+    --controls: calc(var(--safebase) + clamp(166px, 22.7dvh, 296px));
+    --upper-ui: clamp(125px, 22.7dvh, 350px);
+    --available-height: calc((100dvh - var(--controls) - var(--upper-ui) + 1.5dvh) * 0.937);
+    --face-height: min(var(--available-height), 110.6vw);
+    --bottom-ui: calc(
+      var(--controls) + var(--face-height) * 0.067 + (var(--available-height) - var(--face-height)) * 0.34
+    );
+    --life-width: calc(var(--face-height) * 1.177885);
+    --room-height: max(min(72dvh, 163vw), 94.75vw);
+    --room-width: calc(var(--room-height) * 1.776833);
+    background: #1d3a2b;
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup']) .av-landscape {
+    height: var(--room-height);
+    width: var(--room-width);
+    inset: calc(var(--upper-ui) - var(--room-height) * 0.184) auto auto calc(20vw - var(--room-width) * 0.519);
+    background-size: 100% 100%;
+    background-position: center center;
+    mask-image: linear-gradient(180deg, transparent 0%, #0005 12%, #000 25%, #000 83%, transparent);
+  }
+  .av-page:is([data-scene='home'], [data-scene='setup']) .av-tableau {
+    width: calc(var(--face-height) * 2.7826087);
+    height: calc(var(--face-height) * 1.2173913);
+    bottom: calc(var(--bottom-ui) - var(--face-height) * 0.2173913);
+    aspect-ratio: 16/7;
+    left: var(--life-cx);
+    background-image: url('../art/ledge-glaze.webp');
+    filter: none;
+    mask-image: linear-gradient(to bottom, #000 87%, transparent 99.4%);
+  }
+  .av-page[data-scene='home'] .av-shade {
+    background:
+      linear-gradient(180deg, #10261bb3, transparent 27%, transparent 75%, #162e21d9 97%),
+      linear-gradient(
+        0deg,
+        #153125 0%,
+        #203e30 calc(var(--controls) - 2.8dvh),
+        #25463424 var(--controls),
+        transparent calc(var(--controls) + 2dvh)
+      );
+  }
+}
+
+@media (max-aspect-ratio: 104/100) and (max-height: 725px) and (min-height: 530px),
+  (max-aspect-ratio: 17/20) and (max-height: 529px) {
+  .av-page:is([data-scene='home'], [data-scene='setup']) {
+    --upper-ui: max(124px, 22dvh);
+    --rail: min(90vw, 358px);
+    --controls: calc(var(--safebase) + 162px);
+  }
+}
+
+@media (max-aspect-ratio: 42/100) {
+  .av-page:is([data-scene='home'], [data-scene='setup']) {
+    --life-cx: 56vw;
+    --room-height: 150vw;
+  }
+  .av-page .hall-head .av-tools {
+    gap: 4px;
+  }
+}
+
+/* Retain the existing rulebook, cards and settings. Carry the lobby finish through these controls. */
+.av-page[data-scene='setup'] .av-shade {
+  background:
+    linear-gradient(90deg, #1027196b 0%, #1027194f 36%, #10271900 62%),
+    linear-gradient(0deg, #0a1d1526, transparent 38%, #14302015);
+}
+.av-page[data-scene='setup'] .prep-left {
+  display: none;
+}
+.av-page[data-scene='setup'] .preparation {
+  gap: 1.5dvh;
+  padding-bottom: max(18px, 3dvh, env(safe-area-inset-bottom));
+}
+.av-page[data-scene='setup'] .prep-grid {
+  display: block;
+  margin: auto auto auto 0;
+  max-width: none;
+  width: clamp(473px, 40.5vw, 590px);
+  padding: 0;
+}
+.av-page[data-scene='setup'] .prep-toolbar .av-quiet {
+  color: #f9eccb;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 3px #0e150dc9;
+}
+.av-page[data-scene='setup'] .prep-box {
+  width: 100%;
+  padding: clamp(23px, 2.3vw, 38px);
+}
+.av-page:is([data-scene='home'], [data-scene='setup']) .av-dialog::backdrop {
+  background: #04180e91;
+  backdrop-filter: blur(5px);
+}
+.av-page:is([data-scene='home'], [data-scene='setup']).av-low .av-dialog::backdrop {
+  background: #071e13c2;
+  backdrop-filter: none;
+}
+@media (max-height: 860px) {
+  .av-page[data-scene='setup'] .prep-box {
+    gap: 9px;
+    padding: 22px 27px;
+  }
+  .av-page[data-scene='setup'] .prep-body {
+    gap: 13px;
+  }
+  .av-page[data-scene='setup'] .prep-box h1 {
+    font-size: 28px;
+  }
+  .av-page[data-scene='setup'] .size-list .av-pill {
+    min-height: 43px;
+  }
+  .av-page[data-scene='setup'] .config-summary {
+    gap: 8px;
+    padding-block: 10px;
+  }
+  .av-page[data-scene='setup'] .config-track {
+    gap: 5px 8px;
+  }
+  .av-page[data-scene='setup'] .host-preference {
+    gap: 8px;
+  }
+}
+@media (max-height: 750px) and (min-width: 801px) {
+  .av-page[data-scene='setup'] .preparation {
+    padding-block: 2dvh;
+    gap: 8px;
+  }
+  .av-page[data-scene='setup'] .prep-body {
+    gap: 10px;
+  }
+  .av-page[data-scene='setup'] .prep-box {
+    padding: 17px 25px;
+    gap: 6px;
+  }
+  .av-page[data-scene='setup'] .count-area {
+    gap: 7px;
+  }
+  .av-page[data-scene='setup'] .host-preference {
+    gap: 6px;
+  }
+}
+@media (max-aspect-ratio: 109/100), (max-width: 900px), (max-height: 520px) {
+  .av-page[data-scene='setup'] .prep-grid {
+    margin: auto;
+    width: min(100%, 540px);
+  }
+  .av-page[data-scene='setup'] .av-shade {
+    background: linear-gradient(#0d211952, #112b209c 48%, #0e261bb8);
+  }
+  .av-page[data-scene='setup'] .prep-box {
+    padding: 21px;
+  }
+  .av-page[data-scene='setup'] .prep-toolbar .av-glyph {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-width: 540px) {
+  .av-page[data-scene='setup'] .preparation {
+    padding: 14px 12px max(18px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .av-page[data-scene='setup'] .prep-box h1 {
+    font-size: 24px;
+  }
+  .av-page[data-scene='setup'] .prep-box {
+    padding: 19px;
+    gap: 9px;
+  }
+  .av-page[data-scene='setup'] .prep-toolbar .av-quiet {
+    font-size: 14px;
+  }
+  .av-page[data-scene='setup'] .prep-body {
+    gap: 12px;
+  }
+  .av-page[data-scene='setup'] .prep-toolbar .av-tools {
+    gap: 7px;
+  }
+  .av-page[data-scene='setup'] .prep-toolbar .av-glyph {
+    width: 35px;
+    height: 35px;
+  }
+}
+@media (max-width: 370px) {
+  .av-page[data-scene='setup'] .preparation {
+    padding-inline: 8px;
+  }
+  .av-page[data-scene='setup'] .prep-box {
+    padding: 17px 14px;
+  }
+  .av-page[data-scene='setup'] .prep-body .av-pill {
+    padding-inline: 5px;
+  }
+  .av-page[data-scene='setup'] .av-quiet {
+    padding-inline: 1px;
+  }
+  .av-page[data-scene='setup'] .cast-roles {
+    gap: 3px 9px;
+  }
+}
+
+/* Lift the piece out of the still life while examining it. */
+.av-page[data-scene='home']:has(.av-dialog[open][data-panel='exhibit']) :is(.hall-piece, .av-tableau) {
+  visibility: hidden;
+}
+.av-page[data-scene='home'] .av-dialog[data-panel='exhibit']::backdrop {
+  background: rgba(10, 29, 20, 0.65);
+}
+.av-page[data-scene='home'] .av-dialog[data-panel='exhibit'] .sheet {
+  background: radial-gradient(ellipse at 49% 44%, #7c8967 0%, #49684d 31%, #244536 60%, #132f23 100%);
+}
