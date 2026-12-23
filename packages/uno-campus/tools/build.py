@@ -1,0 +1,53 @@
+"""Build an entirely local, single HTML game from the same frontend. Python 3.10+ stdlib."""
+import base64,json,re,sys
+from pathlib import Path
+if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf8')
+base=Path(__file__).resolve().parents[1]
+pub=base/'public'
+def data(p):
+    fmt={'.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg'}[p.suffix]
+    return 'data:'+fmt+';base64,'+base64.b64encode(p.read_bytes()).decode('ascii')
+def bundle():
+    built=[];visited=set()
+    pattern=r"""(?m)^import\s*\{([^}]+)\}\s*from\s*['"]\./([\w-]+\.js)['"]\s*;"""
+    def collect(module):
+        if module in visited:return
+        text=(pub/'app/games/uno'/module).read_text('utf-8')
+        for names,dep in re.findall(pattern,text):collect(dep)
+        text=re.sub(pattern,lambda m:'const {'+m[1]+'}=modules['+json.dumps(m[2])+'];',text)
+        exported=re.findall(r"""(?m)^export\s+(?:async\s+)?(?:class|function|const)\s+([\w$]+)""",text)
+        text=re.sub('(?m)^export ', '',text)
+        if re.search(r'(?m)^(import|export)\s',text):raise RuntimeError(module+' 有未转换的模块指令')
+        built.append('modules['+json.dumps(module)+']=(()=>{\n'+text+'\nreturn {'+','.join(exported)+'};})();\n')
+        visited.add(module)
+    collect('ui.js')
+    return """'use strict';\n(()=>{const modules=Object.create(null);\n"""+''.join(built)+'})();'
+def build(dest):
+    assets=pub/'assets/uno'
+    originals = sorted((base.parents[1]/'public/assets/uno').glob('*.webp'))
+    if len(originals)!=59:
+        raise RuntimeError('找不到主仓库原始牌图。请保留完整的仓库目录。')
+    files={p.name:data(p) for p in sorted([*originals,*assets.iterdir()],key=lambda p:p.name) if p.suffix in ('.webp','.mp3','.wav')}
+    for name in ['north.webp','nju.png','njurc.webp','honggege.webp']: files[name]=data(pub/'assets/workshop'/name)
+    for p in sorted((pub/'assets/campus').glob('*.webp')): files[p.name]=data(p)
+    credit=(assets/'audio-credits.txt').read_text('utf-8')
+    contents=(pub/'index.html').read_text('utf-8')
+    styles=re.findall(r'<link rel="stylesheet" href="/styles/([a-z-]+\.css)">',contents)
+    css='\n'.join((pub/'styles'/name).read_text('utf8') for name in styles)
+    for name in styles[1:]: contents=contents.replace('<link rel="stylesheet" href="/styles/'+name+'">','')
+    css=re.sub(r'url\("/assets/workshop/([\w-]+\.(?:webp|png|svg))"\)',lambda m:'url("'+data(pub/'assets/workshop'/m[1])+'")',css)
+    if 'url("/' in css:raise RuntimeError('有未嵌入的样式资源')
+    contents=contents.replace('href="/assets/uno/avatar-xiaohong.webp"','href="'+files['avatar-xiaohong.webp']+'"')
+    contents=contents.replace('<link rel="stylesheet" href="/styles/studio.css">','<style>'+css+'</style>')
+    contents=contents.replace('<meta charset="utf-8">',"""<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; media-src data: blob:; script-src 'unsafe-inline'; connect-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">""")
+    js='globalThis.UNO_LOCAL_FILES='+json.dumps(files,separators=(',',':'))+';\n'
+    js+='globalThis.UNO_CREDITS='+json.dumps(credit,ensure_ascii=False)+';\n'+bundle()
+    if '</script' in js.lower():raise RuntimeError('script boundary')
+    contents=contents.replace('<script type="module" src="/app/games/uno/ui.js"></script>','<script>'+js+'</script>')
+    assert 'UNO_LOCAL_FILES=' in contents and '南小红' in contents and '\ufffd' not in contents
+    dest.write_text(contents,'utf-8',newline='\n')
+    print('Offline build:',dest.name,round(dest.stat().st_size/2**20,2),'MiB,',len(files),'embedded assets + workshop textures')
+if __name__=='__main__':
+    build(Path(sys.argv[1]) if len(sys.argv)>1 else base/'南小红UNO-双击试玩.html')

@@ -53,6 +53,7 @@
     "lint": "eslint . --max-warnings=0",
     "preview": "node scripts/preview-site.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
+    "preview:uno-campus": "node packages/uno-campus/server.mjs",
     "preview:workflow": "node scripts/preview-workflow.mjs",
     "preview:special": "node scripts/preview-special.mjs",
     "preview:admin": "node scripts/preview-admin.mjs",
