@@ -1,4 +1,4 @@
-/* global URL, console, process */
+/* global URL, console, process, TextEncoder */
 // 台式机运行的独立房间服务，只有选择的网卡和本目录内的公开资源可用。
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
@@ -8,6 +8,24 @@ import { spawn } from 'node:child_process';
 import { extname } from 'node:path';
 import { handleBoaiRequest } from './lib/games/boai-room.mjs';
 import { inviteSvg } from './lib/invitation.js';
+import { json } from './lib/http/response.js';
+import { observer } from '../../lib/observability.js';
+import { clientTelemetry } from '../../lib/client-telemetry.js';
+
+const telemetry = process.env.PLATFORM_TELEMETRY === 'true' ||
+  (process.env.NODE_ENV === 'production' && process.env.PLATFORM_TELEMETRY !== 'false');
+// Separate from game traffic. Enough for seven seats behind one address.
+const reports = new Map();
+function limitReports(req) {
+  const minute = Math.floor(Date.now()/60000);
+  const ip = req.socket.remoteAddress;
+  if (reports.get(ip)?.minute !== minute) {
+    for (const [key,slot] of reports) if (slot.minute !== minute) reports.delete(key);
+    if (reports.size >= 512) throw Object.assign(new Error(),{statusCode:429});
+    reports.set(ip,{minute,count:0});
+  }
+  if (++reports.get(ip).count > 160) throw Object.assign(new Error(),{statusCode:429});
+}
 const ips=[...new Set(Object.values(networkInterfaces()).flat().filter(e=>!e.internal && e.family==='IPv4' && /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(e.address)).map(e=>e.address))];
 const argv=process.argv.slice(2);
 const opt=key=>argv.find(a=>a.startsWith('--'+key+'='))?.slice(key.length+3);
@@ -47,6 +65,18 @@ async function collect(dir,key='/'){
   }
 }
 await collect(new URL('./public/',import.meta.url));
+// Only these browser dependencies are public. Never walk the platform's web root.
+const shared = new URL('../../public/app/',import.meta.url);
+for (const name of ['core/api.js','core/public-read-cache.js','core/upload-retry.js',
+  'core/abort-signals.js','core/telemetry.js','shared/telemetry-route.js']) {
+  const path = name === 'core/telemetry.js' ? 'platform/telemetry.js' : name;
+  assets.set('/app/'+path,{url:new URL(name,shared),type:types['.js']});
+}
+if (telemetry) {
+  const index=assets.get('/index.html');
+  const source=await readFile(index.url,'utf8');
+  index.body=new TextEncoder().encode(source.replace('<html ', '<html data-telemetry '));
+}
 let origin,authority;
 async function route(req,res) {
   function fail(status,msg){
@@ -60,6 +90,10 @@ async function route(req,res) {
   if(url.origin!==origin)return fail(403,'来源不符。');
   if(url.pathname.startsWith('/api/')){
     if(req.method==='POST'&&req.headers['content-type']?.split(';')[0]!=='application/json')return fail(415,'请求格式错误。');
+    if (telemetry && url.pathname==='/api/telemetry/client') {
+      if (Number(req.headers['content-length'])>2048) return fail(413,'请求内容过长。');
+      return clientTelemetry(req,res,{json,limit:limitReports});
+    }
     if(!await handleBoaiRequest(req,res,url))fail(404,'房间请求无效。');
     return;
   }
@@ -78,11 +112,17 @@ async function route(req,res) {
    'Cache-Control':path.startsWith('/assets/')?'private,max-age=3600':'no-cache'});
   res.end(req.method==='HEAD'?undefined:asset.body);
 }
-const server=createServer((req,res)=>{route(req,res).catch(()=>{if(!res.headersSent)res.writeHead(500,headers);res.end();});});
+const server=createServer((req,res)=>observer.http(req,res,()=>route(req,res).catch(error=>{
+  if (res.destroyed || res.writableEnded) return;
+  if (res.headersSent) return res.destroy();
+  const status = [413,429].includes(error?.statusCode) ? error.statusCode : 500;
+  json(res,status,{ok:false,message:'请求处理失败。'});
+})));
 server.on('error',e=>{console.error('启动失败。',e.code||'请检查网卡设置。');process.exitCode=1;});
 server.listen(port,host,()=>{
   authority=host+':'+server.address().port;origin='http://'+authority;
   console.log(origin+'/games/boai');
+  server.once('close',observer.startRuntime());
   console.log('请保留此窗口。关闭后本次房间和牌局会清除。');
   if(open&&process.platform==='win32'){
     const browser=spawn('rundll32.exe',['url.dll,FileProtocolHandler',origin+'/games/boai'],{detached:true,windowsHide:true,stdio:'ignore'});

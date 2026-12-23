@@ -28,7 +28,7 @@ const adminNotes=[
  ['查账与落点','走格光圈跟随棋色。换人后，虚线保留刚才行棋者的颜色，标出最近落点。「行动记录」保留最近 80 个回合，按实际先后列出移动与爱心值收支，连掷并入同一回合。题号在作答后公布。'],
  ['关于题卡','题卡沿用社团提供的数字化版本，保留原有备注。两张待实物核对的题卡已暂停抽取。']
 ]
-export function loadBoaiPage(){
+export function loadBoaiPage(transport){
  if(!document.querySelector('[data-boai-style]'))document.head.append(h('link',{rel:'stylesheet',href:'/styles/boai.css',data:{boaiStyle:'1'}}))
  const root=D('boai-page')
  const offline=location.protocol==='file:'
@@ -87,6 +87,7 @@ export function loadBoaiPage(){
   save();render()
  }
  const client=new BoaiClient({
+   transport,
   onState:next=>{
    if(disposed||!client.joined||next.roomId!==client.session.roomId)return
    const previous=s

@@ -211,7 +211,10 @@ function writeStream(room, seat, req, res) {
   if (!room.listeners.has(seat)) room.listeners.set(seat, new Set());
   room.listeners.get(seat).add(res);
   const entry = room.seats[seat];
-  res.write(`event: state\ndata: ${JSON.stringify(projectRoom(room, seat))}\n\n`);
+  // EventSource hides response headers. Return the server-generated trace on
+  // the first state event of each connection, including native reconnects.
+  const id = res.getHeader('X-Request-ID');
+  res.write(`${id ? 'id: '+id+'\n' : ''}event: state\ndata: ${JSON.stringify(projectRoom(room, seat))}\n\n`);
 
   const heartbeat = setInterval(() => {
     if (!res.writableEnded) { try { res.write(': ping\n\n'); } catch { /* closed */ } }

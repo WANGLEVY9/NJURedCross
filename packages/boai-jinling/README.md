@@ -39,7 +39,13 @@ node server.mjs --choose
 
 大厅主动离席即可补位。刷新或短时断线保留座位，开局后不能中途换人。请保留原标签页和服务窗口。中间有空座时，开局按实际在座顺序分配连续棋号。新版页面从开局起携带局号，服务端按局号与动作序号校验，重复请求不会再次结算。旧版房主未带局号开局时仍兼容旧协议，无法识别跨阶段的无编号重报。请全员使用本次同一版本。
 
-联机服务只处理本游戏的静态资源、邀请二维码与房间操作。邀请二维码包含本局地址和房间码，座位凭证保存在各自标签页中。
+邀请二维码包含本局地址和房间码，座位凭证保存在各自标签页中。独立服务复用仓库的请求和监控模块，只额外开放运行所需的浏览器脚本。
+
+### 联机监控
+
+本地开发默认关闭。启动前设置 `PLATFORM_TELEMETRY=true` 可开启，生产环境沿用平台默认值，设置 `PLATFORM_TELEMETRY=false` 可关闭。浏览器只向开房的同源服务发送耗时，服务在终端输出结构化记录。单文件试玩不需要启动服务，也不会上报。
+
+开启后可用 `X-Request-ID` 对照服务端和浏览器采样记录。实时推送用首条状态事件的编号关联本次连接。浏览器记录页面渲染、慢资源、请求结果和首帧耗时，快速成功按平台规则抽样。写入 12 秒超时后不自动重发，请先核实房间状态。监控路径会隐藏房间编号和查询参数，不记录昵称、聊天或凭证。浏览器记录标记为不受信任，仅供排查使用。
 
 ## 开发和复测
 
@@ -47,7 +53,7 @@ node server.mjs --choose
 - [棋盘](public/app/games/boai/table.js)、[走格动画](public/app/games/boai/effects.js)和[双骰动画](public/app/games/boai/toss.js)由浏览器绘制。中央使用 3600 × 3360 的[预渲染地图](public/assets/map.webp)，玩家版无需加载三维模型。
 - 第 11、23、27 格使用独立的 [市红会](public/assets/municipal.webp)、[杜厦图书馆](public/assets/duxia.webp)、[眼库](public/assets/eyebank.webp) 渲染图，棋盘和详情共用同一素材。其余 33 格继续使用 [地点图集](public/assets/sites.webp)。
 - 标题使用 Ma Shan Zheng 字体子集，附[字体许可](public/assets/brush-OFL.txt)。
-- [客户端页面](public/app/portal/pages/boai.js)和[房间逻辑](lib/games/boai-room.mjs)在包内独立运行。主站入口和路由由维护者另行接入。
+- [客户端页面](public/app/portal/pages/boai.js)和[房间逻辑](lib/games/boai-room.mjs)由独立服务提供。主站入口和路由由维护者另行接入。
 
 在本目录运行规则和房间测试。修改源码或素材后，用 Python 3.10 以上版本重新生成单文件试玩版。
 
@@ -57,3 +63,5 @@ python build-offline.py
 ```
 
 浏览器测试使用仓库已有的 Playwright 和本机 Chrome。在本目录打开两个终端，第一个运行 `node server.mjs --port=4317`，第二个运行 `node tests/boai-e2e.mjs`。可用环境变量 `BOAI_CHROMIUM` 指定 Chromium 的可执行文件。测试会检查三处建筑在离线和联机时的素材、文字和详情，同屏布局、两档速度、落点停留、三人联机和刷新回座。
+
+在本目录运行 `node tests/boai-telemetry-browser.mjs` 可独立启动环回服务，检查渲染、开房、状态轮询、实时推送、404 响应、写入超时和监控脱敏。

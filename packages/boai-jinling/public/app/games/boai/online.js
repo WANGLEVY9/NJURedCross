@@ -1,4 +1,4 @@
-/* global EventSource, document, fetch, location, window */
+/* global EventSource, document, location, window, AbortController, DOMException, performance */
 /* ==========================================================================
    博爱之城 · 联机客户端
    同源 SSE 推状态 + 普通 POST 提交动作；低频轮询兜底防代理缓冲。
@@ -20,7 +20,8 @@ function saveSession(data) {
 }
 
 export class BoaiClient {
-  constructor({ onState, onError = () => {}, onExpired = () => {} } = {}) {
+  constructor({ transport, onState, onError = () => {}, onExpired = () => {} } = {}) {
+    this.transport = transport;
     this.onState = onState;
     this.onError = onError;
     this.onExpired = onExpired;
@@ -40,15 +41,19 @@ export class BoaiClient {
   }
 
   async request(path, body) {
-    const response = await fetch(`${PREFIX}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body || {}),
-      cache: 'no-store',
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.ok === false) throw new Error(data.message || `请求失败（${response.status}）`);
-    return data;
+    // Never replay a write after a timeout. The next room view is authoritative.
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(new DOMException('Timeout','TimeoutError')), 12000);
+    try {
+      return await this.transport.request(PREFIX + path, {
+        method:'POST', body:body || {}, signal:controller.signal, retryCsrf:false,
+      });
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('请求超时，请先核对房间状态。');
+      throw error;
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
 
   async create(name, playerCount) {
@@ -97,30 +102,57 @@ export class BoaiClient {
     this.disconnect();
     const active = this.session;
     const url = `${PREFIX}rooms/${encodeURIComponent(this.session.roomId)}/events?${this.query}`;
+    // Only time the handshake through the first usable state, not every frame.
+    // A reconnect gets its own server request ID in the first SSE event.
+    let started, deadline;
+    const finish = (outcome, requestId) => {
+      if (started == null) return;
+      window.clearTimeout(deadline);
+      const durationMs = performance.now() - started;
+      started = null;
+      this.transport.reportTiming({route:url.split('?')[0],method:'GET',phase:'api',
+        requestId, status:requestId ? 200 : 0, durationMs, outcome});
+    };
+    const begin = () => {
+      started = performance.now();
+      deadline = window.setTimeout(() => finish('timeout'), 12000);
+    };
+    this.cancelStream = () => finish('aborted');
+    begin();
     try {
-      this.source = new EventSource(url);
-      this.source.addEventListener('state', (event) => {
-        try { if (this.session === active) this.apply(JSON.parse(event.data)); } catch { /* 忽略坏帧 */ }
+      const source = this.source = new EventSource(url);
+      source.addEventListener('state', event => {
+        if (this.source !== source || this.session !== active) return;
+        let view;
+        try { view = JSON.parse(event.data); }
+        catch { finish('incomplete', event.lastEventId); return; }
+        finish('success', event.lastEventId);
+        this.apply(view);
       });
-      this.source.addEventListener('error', () => { if (this.session === active) this.onError('连接波动，正在自动重连…'); });
-    } catch { this.source = null; }
+      source.addEventListener('error', () => {
+        if (this.source !== source || this.session !== active) return;
+        finish('network');
+        if (source.readyState === EventSource.CONNECTING) begin();
+        this.onError('连接波动，正在自动重连…');
+      });
+    } catch { finish('network'); this.source = null; }
 
     const poll = async () => {
-      if (!this.session || this.closed || document.hidden) return;
+      if (this.session !== active || this.closed || document.hidden || this.pollController) return;
+      const controller = this.pollController = new AbortController();
       try {
         const version = this.view ? `&version=${encodeURIComponent(this.view.version)}` : '';
-        const response = await fetch(`${PREFIX}rooms/${encodeURIComponent(this.session.roomId)}/state?${this.query}${version}`, { cache: 'no-store' });
-        if (this.session !== active || this.closed) return;
-        if (response.status === 403 || response.status === 404) {
+        const path = `${PREFIX}rooms/${encodeURIComponent(active.roomId)}/state?${this.query}${version}`;
+        const data = await this.transport.request(path,{signal:controller.signal});
+        if (this.pollController === controller && data.ok && !data.unchanged) this.apply(data);
+      } catch (error) {
+        if (this.pollController === controller && (error.status === 403 || error.status === 404)) {
           this.forget();
           this.onExpired('房间已关闭或座位已失效，请重新加入。');
-          return;
         }
-        if (response.ok) {
-          const data = await response.json();
-          if (this.session === active && data.ok && !data.unchanged) this.apply(data);
-        }
-      } catch { /* 交给下一次轮询 */ }
+      } finally {
+        if (this.pollController === controller) this.pollController = null;
+      }
     };
     const sseOk = () => this.source && this.source.readyState === 1;
     const tick = () => {
@@ -135,6 +167,10 @@ export class BoaiClient {
   }
 
   disconnect() {
+    this.cancelStream?.();
+    this.cancelStream = null;
+    this.pollController?.abort();
+    this.pollController = null;
     if (this.source) { this.source.close(); this.source = null; }
     if (this.pollTimer) { window.clearTimeout(this.pollTimer); this.pollTimer = null; }
     if (this.heartbeat) { window.clearInterval(this.heartbeat); this.heartbeat = null; }
