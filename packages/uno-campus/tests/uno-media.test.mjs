@@ -88,7 +88,7 @@ test('取消授权或离房后返回的音轨立即停止，不向房间发 hell
 });
 
 test('59 条本地播报覆盖全牌组，片段连续且不超出音频长度', async () => {
-  const { createDeck } = await import('../public/app/games/uno/engine.js');
+  const { createDeck } = await import('../../shared/src/uno.js');
   const { CLIPS } = await import('../public/app/games/uno/clips.js');
   const { readFileSync } = await import('node:fs');
   const wav = readFileSync(new URL('../public/assets/uno/calls.wav', import.meta.url));

@@ -7,7 +7,7 @@ import {FOLEY} from '../public/app/games/uno/foley-bank.js';
 import {CLIPS} from '../public/app/games/uno/clips.js';
 import {TableFoley} from '../public/app/games/uno/foley.js';
 import {UnoAnnouncer,cardSpeech} from '../public/app/games/uno/announce.js';
-import {createDeck} from '../public/app/games/uno/engine.js';
+import {createDeck} from '../../shared/src/uno.js';
 
 function verify(file,entries){
   const wav=readFileSync(new URL('../public/assets/uno/'+file,import.meta.url));

@@ -1,5 +1,5 @@
 /* 轻量电脑对手：只依赖规则引擎，不碰 DOM，可单独测试。 */
-import { legalMoves, canPlay, COLORS } from './engine.js';
+import { legalMoves, canPlay, COLORS, canChallenge } from './engine.js';
 
 /** 指定手牌里数量最多的颜色，让万能牌尽量转成自己的优势色。 */
 export function bestColor(hand) {
@@ -28,6 +28,16 @@ function weight(card, state) {
  */
 export function chooseAiMove(state, playerIndex = state.turn, difficulty = 'normal') {
   const me = state.players[playerIndex];
+  // 试验房规只用可见历史和自己的手牌，绝不查看对手手牌或质疑底稿。
+  if (state.profile === 'duel' && canChallenge(state, playerIndex) && difficulty !== 'easy') {
+    const last = state.pendingChallenge.by;
+    const count = state.players[last]?.hand.length || 0;
+    const risk = count >= 6 ? 42 : count >= 3 ? 27 : 14;
+    const publicRoll = (state.discardPile.length * 31 + state.round * 13 + state.turn * 17 + count * 7) % 100;
+    if (!me.hand.some(c => c.kind === 'wild4' || c.kind === 'wild') && publicRoll < risk) {
+      return { type: 'challenge' };
+    }
+  }
   // 喊 UNO：标准/困难必喊；简单档 60% 概率（偶尔忘喊，给对方翻盘机会）。
   if (state.phase === 'playing' && me && me.hand.length === 2 && !me.saidUno) {
     if (difficulty !== 'easy' || Math.random() < 0.6) return { type: 'uno' };
@@ -51,8 +61,16 @@ export function chooseAiMove(state, playerIndex = state.turn, difficulty = 'norm
   const hand = state.players[playerIndex].hand;
 
   // 罚牌叠加：AI 默认认罚抽牌；只有面对单张 +2（pendingDraw ≤ 2）时才有一半概率反叠 +2。
-  // 不主动质疑 +4（无证据机制），避免误判。
+  // 原规则仍沿用原有保守策略。试验房规支持连叠和变色转罚。
   if (state.pendingDraw > 0) {
+    if (state.profile === 'duel' && difficulty !== 'easy') {
+      const options = hand.filter(c => ids.includes(c.id));
+      const best = ['draw2', 'wild', 'wild4'].map(kind => options.find(card => card.kind === kind)).find(Boolean);
+      if (best) {
+        const chosenColor = best.color ? null : pickColor(state, playerIndex, difficulty, best);
+        return { type: 'play', cardId: best.id, chosenColor };
+      }
+    }
     const stack2 = ids.find((id) => hand.find((card) => card.id === id)?.kind === 'draw2');
     if (stack2 && state.pendingDraw <= 2 && Math.random() < 0.5) {
       return { type: 'play', cardId: stack2, chosenColor: null };
@@ -88,8 +106,16 @@ export function chooseAiMove(state, playerIndex = state.turn, difficulty = 'norm
   };
 }
 
-/** 万能牌选色：困难档尽量选「被威胁对手（下家）手里最少」的颜色以压制；其余用自己多数色。 */
+/** 万能牌选色：校园困难档只看公开记录与自己的牌，其余牌局保留各自的原有策略。 */
 function pickColor(state, playerIndex, difficulty, playedCard) {
+  if (difficulty === 'hard' && state.profile) {
+    // 校园牌桌困难档也只能根据已出的牌和自己的手牌选色。
+    const own = state.players[playerIndex].hand.filter(card => card.id !== playedCard.id);
+    const recent = state.discardPile.slice(-8);
+    const score = color => 10 * own.filter(card => card.color === color).length
+      - recent.filter(card => card.color === color).length;
+    return COLORS.reduce((best, color) => score(color) > score(best) ? color : best, COLORS[0]);
+  }
   if (difficulty === 'hard') {
     const next = nextOpponentIndex(state, playerIndex);
     if (next >= 0) {

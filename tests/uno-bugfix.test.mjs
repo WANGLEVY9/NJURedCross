@@ -65,6 +65,7 @@ test('质疑成功：出牌者握有出牌前当前色，自罚整叠且回合�
   assert.equal(resolved.pendingChallenge, null);
   assert.equal(resolved.pendingDraw, 0);
   assert.equal(resolved.pendingDrawKind, null);
+  assert.match(resolved.log.at(-1), /出牌时有红色牌/);
   assert.equal(resolved.players[0].hand.length, 6, '出牌者原 2 张 + 自罚 4 张');
   assert.equal(resolved.players[1].hand.length, 1, '质疑者不被罚');
   assert.equal(resolved.turn, 1, '回合停在质疑者，可继续出牌');
@@ -168,4 +169,16 @@ test('摸到不能出的牌会正常跳过回合，守卫不误伤', () => {
   assert.equal(first.drewCard, null);
   assert.equal(first.turn, 1, '摸到不能出的牌正常跳过');
   assert.equal(first.players[0].hand.length, 2);
+});
+
+test('忘喊 UNO 罚摸到原色牌不能让 +4 质疑成立', () => {
+  const s = table([[card({ kind: 'wild4', color: null }), card({ color: 'b' })], [card()], [], []]);
+  s.drawPile.push(card({ color: 'r' }));
+  const played = playWild4(s);
+  assert.equal(played.players[0].hand.length, 3);
+  assert.ok(played.players[0].hand.some(c => c.color === 'r'));
+  const result = challengeCard(JSON.parse(JSON.stringify(played)), 1);
+  assert.equal(result.players[1].hand.length, 7);
+  assert.match(result.log.at(-1), /没有红色牌/);
+  assert.ok(result.flash.includes(result.players[1].name));
 });

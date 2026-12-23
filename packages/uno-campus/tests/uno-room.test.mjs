@@ -3,8 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import process from 'node:process';
-import { chooseAiMove } from '../public/app/games/uno/ai.js';
-import { createGame } from '../public/app/games/uno/engine.js';
+import { chooseAiMove, createGame } from '../../shared/src/uno.js';
 // Account fixtures use a disposable stats file and no external mirror.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

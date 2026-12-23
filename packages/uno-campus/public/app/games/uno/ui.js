@@ -7,10 +7,9 @@ import { Table } from './table.js';
 import { Sound,tracks } from './sound.js';
 import { bindPush } from './press-talk.js';
 import { UnoVoice } from './voice.js';
-import { Room,joinRoom } from './client.js';
 import { startSolo,randomSeed } from './practice.js';
-import { command,aiAction,projectLocal,tableChange,caption,profiles,challengeCost } from './gameplay.js';
-import { nextRound,describeCard,COLOR_LABELS } from './engine.js';
+import { command,aiAction,projectLocal,tableChange,caption,profiles } from './gameplay.js';
+import { nextRound,describeCard,COLOR_LABELS,challengeCost } from '../../../../../shared/src/uno.js';
 import { toast } from './common.js';
 setupIcons();
 $('clubEmblem').setAttribute('href',asset('njurc.webp'));
@@ -452,7 +451,7 @@ function refreshLog(){
 }
 function friends(){
  if(localFile){
-   panelPage('friends','好友房','<div class="copy"><p>单文件版可离线进行完整人机对局。要与好友同桌，请先启动随包的「启动好友房.cmd」，再从浏览器的本机地址进入。</p></div>'+
+   panelPage('friends','好友房','<div class="copy"><p>单文件版可离线进行完整人机对局。要与好友同桌，可在仓库根目录运行 npm run preview:uno-campus，或双击本地包内的「启动好友房.cmd」。</p></div>'+
    '<a class="primary block" target="_blank" rel="noopener" href="http://127.0.0.1:17771/">打开本机房间服务</a>'+bodyButton('close','继续单人局','soft block'));return;
  }
  panelPage('friends','好友房','<p class="subtitle">人机局会暂存，离开房间后可以继续。</p>'+
@@ -476,6 +475,7 @@ async function enter(code='',restore=null){
  joining=true;
  try{
    const name=($('name')?.value||'').trim()||'小红';
+   const { Room, joinRoom } = await import('./client.js');
    const auth=restore||await joinRoom(name,code,myPortrait);
    if(!restore)store('name',name);
    store('room',auth,true);
@@ -743,8 +743,14 @@ window.addEventListener('pagehide',()=>{
  clearTimeout(botTimer);stopHold();voice.dispose();room?.close();sound.reset();sound.pause();
 });
 window.addEventListener('pageshow',e=>{if(e.persisted&&room)location.reload();else if(e.persisted)schedule();});
-audioUi();micUi();
-solo=cachedSolo();presentSolo(false);
-const restored=!localFile&&store('room',undefined,true);
-if(roomQuery){friends();}
-else if(restored?.roomId&&restored?.token)void enter('',restored);
+// Bind handlers and paint the first hand before the controls become interactive.
+export function mountTable() {
+  audioUi();
+  micUi();
+  solo = cachedSolo();
+  presentSolo(false);
+  $('app').inert = false;
+  const restored = !localFile && store('room', undefined, true);
+  if (roomQuery) friends();
+  else if (restored?.roomId && restored?.token) void enter('', restored);
+}

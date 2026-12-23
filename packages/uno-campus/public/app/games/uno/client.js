@@ -1,17 +1,29 @@
 // 同源房间。只在本标签页保留凭证；房间码可分享，凭证不写入邀请链接。
-const base='/api/games/uno/rooms';
-async function api(path,body){
-  const controller=new AbortController();
-  const t=setTimeout(()=>controller.abort(),6600);
-  try{
-    const options={signal:controller.signal,cache:'no-store'};
-    if(body)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const response=await fetch(path, options);
-    const value=await response.json().catch(()=>({}));
-    if(!response.ok||!value.ok) throw Object.assign(new Error(value.message||'请检查本机房间服务'),{status:response.status});
-    return value;
-  }catch(e){if(e.status)throw e;throw new Error('暂时连不上房间，正在等待本机服务');}
-  finally{clearTimeout(t);}
+import { request } from '../../../../../../public/app/core/api.js';
+import { reportTiming } from '../../../../../../public/app/core/telemetry.js';
+
+const base = '/api/games/uno/rooms';
+async function api(path, body) {
+  const controller = new AbortController();
+  // This deadline covers headers, body and any retry of a read. Never retry a room action.
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('Room request timed out', 'TimeoutError'));
+  }, 6600);
+  try {
+    const result = await request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      body, signal: controller.signal, retryCsrf: false,
+    });
+    if (!result?.ok) throw new Error('房间回复格式不正确');
+    return result;
+  } catch (error) {
+    // ApiError.path can contain a seat credential. Keep the status for reconnect,
+    // but never let the URL, response body or transport error leave this boundary.
+    if (error.status) throw Object.assign(new Error(error.message), { status: error.status });
+    throw new Error(controller.signal.aborted ? '连接房间超时，正在重连' : '暂时连不上房间，正在等待本机服务');
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function joinRoom(name,code='',portrait=0){
@@ -61,13 +73,23 @@ export class Room {
     if(this.stopped||!window.EventSource)return;
     this.stream?.close();
     const s=this.stream=new EventSource(this.path+'events'+this.query);
-    s.onopen=()=>{if(this.stream===s){this.ready=true;this.link('');}};
+    // EventSource cannot set a custom trace header. Report connection attempts,
+    // never the event payload, credential query or the lifetime of an open stream.
+    let began = performance.now();
+    const connected = outcome => {
+      const now = performance.now();
+      if (began !== null) {
+        reportTiming({ route: this.path + 'events', method: 'GET', phase: 'api', outcome, durationMs: now - began });
+      }
+      began = outcome === 'success' ? null : now;
+    };
+    s.onopen=()=>{if(this.stream===s){connected('success');this.ready=true;this.link('');}};
     s.addEventListener('state',ev=>{
       if(this.stream!==s)return;
       let view;try{view=JSON.parse(ev.data);}catch{return;}
       this.ready=true;this.link('');this.accept(view);
     });
-    s.onerror=()=>{if(this.stream===s&&!this.stopped){this.ready=false;this.link('正在重连');void this.poll();}};
+    s.onerror=()=>{if(this.stream===s&&!this.stopped){connected('network');this.ready=false;this.link('正在重连');void this.poll();}};
   }
   async poll(){
     if(this.stopped||this.offline||this.checking)return;

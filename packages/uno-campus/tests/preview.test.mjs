@@ -117,3 +117,47 @@ test('房间事件超时中断后释放连接，日志不保留昵称、房间�
   const all = JSON.stringify(events) + stderr;
   for (const secret of [name, roomId, token, 'token=', 'seat=']) assert.ok(!all.includes(secret));
 });
+
+test('只开放共享规则及请求依赖，HTTP 响应与仓库对应文件逐字节相同', async () => {
+  for (const url of ['/shared/src/uno.js', '/public/app/games/uno/engine.js', '/public/app/games/uno/ai.js',
+    '/public/app/games/uno/hand-sort.js', '/public/app/core/api.js', '/public/app/core/telemetry.js',
+    '/public/app/shared/telemetry-route.js']) {
+    const result = await request(url);
+    assert.equal(result.status, 200);
+    const file = url.startsWith('/shared/') ? '../..' + url : '../../..' + url;
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()), await readFile(new URL(file, import.meta.url)));
+  }
+  for (const url of ['/shared/src/index.js', '/public/app/games/uno/client.js', '/public/index.html', '/app/games/uno/engine.js']) {
+    const result = await request(url);
+    assert.equal(result.status, 404);
+    await result.text();
+  }
+});
+
+test('统一遥测入口只接收合法耗时并二次脱敏，不保存请求原文', async () => {
+  const clientTrace = '92345678-abcd-4123-8acb-000000000123';
+  const response = await request('/local-info', { headers: { 'X-Client-Trace-ID': clientTrace } });
+  await response.text();
+  const http = await traceFor(response);
+  assert.equal(http.clientTrace, clientTrace);
+  const report = body => request('/api/telemetry/client', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body),
+  });
+  const data = {
+    requestId: http.requestId, clientTrace, method: 'GET', status: 0, durationMs: 6600,
+    route: '/api/games/uno/rooms/QZ6X/state?seat=0&token=test-room-secret',
+    phase: 'api', outcome: 'timeout', message: 'private-transport-message',
+  };
+  assert.equal((await report(data)).status, 204);
+  const invalid = await report({ ...data, durationMs: -1 });
+  assert.equal(invalid.status, 400);
+  await invalid.text();
+  for (let i = 0; i < 50 && !events.some(event => event.type === 'browser'); i++) await sleep(20);
+  const records = events.filter(event => event.type === 'browser' && event.clientTrace === clientTrace);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].route, '/api/games/uno/rooms/:id/state');
+  assert.equal(records[0].requestId, http.requestId);
+  assert.equal(records[0].outcome, 'timeout');
+  assert.equal(records[0].durationMs, 6600);
+  assert.doesNotMatch(JSON.stringify(events) + stderr, /QZ6X|test-room-secret|private-transport-message/);
+});

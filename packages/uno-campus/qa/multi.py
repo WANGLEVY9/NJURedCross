@@ -16,13 +16,21 @@ def get(p):
  return p.evaluate("""async()=>{
  const {roomId:r,seat:s,token:t}=JSON.parse(sessionStorage.getItem('wutong-uno.v1.room'));
  return (await fetch('/api/games/uno/rooms/'+r+'/state?seat='+s+'&token='+t)).json()}""")
+def open_table(p,url):
+ # Separate cold document/graphics startup from the budget of the first click.
+ # A static toolbar can exist before either the hand or its listeners are ready.
+ start=time.monotonic()
+ p.goto(url)
+ p.wait_for_selector('#app[data-graphics]:not([inert]) #hand button')
+ print('First playable hand (ms)',round(1000*(time.monotonic()-start)),flush=True)
+
 def seat(b,url,name,w,h,code='',mobile=False,denied=False):
  c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=1,has_touch=mobile,is_mobile=mobile)
  c.add_init_script(probe)
  if denied:c.add_init_script("Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:()=>Promise.reject(new DOMException('denied', 'NotAllowedError'))})")
  p=bind(c.new_page())
  p.set_default_timeout(8500)
- p.goto(url+('?room='+code if code else ''))
+ open_table(p,url+('?room='+code if code else ''))
  if not code:hit(p,'friends')
  p.fill('#name',name)
  if code:p.locator('#joinForm button').click()

@@ -1,6 +1,6 @@
 // Deterministic integration exercise. AI randomness is isolated to this process.
 import assert from 'node:assert/strict';
-import {createGame,rankingOf,createDeck} from '../public/app/games/uno/engine.js';
+import {createGame,rankingOf,createDeck} from '../../shared/src/uno.js';
 import {aiAction,tableChange} from '../public/app/games/uno/gameplay.js';
 
 const runs=Number(process.argv[2]||25);

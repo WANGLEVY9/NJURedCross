@@ -1,11 +1,11 @@
-import {createGame,playCard} from './engine.js';
+import {createGame,playCard} from '../../../../../shared/src/uno.js';
 import {tableChange} from './gameplay.js';
 // 练习使用完整的 108 张牌，以确定洗牌种子与合法操作到达所需局面。
 export function randomSeed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
 export function startSolo(preset='',opts={}){
  const known={special:14,choice:70,transfer:271,red:66,blue:301,many:112,finish:21};
  const practice=Object.hasOwn(known,preset);
- const options=practice?{seed:known[preset],playerCount:preset==='finish'?2:4,
+ const options=practice?{profile:'legacy',seed:known[preset],playerCount:preset==='finish'?2:4,
    cardsPerPlayer:preset==='many'?20:preset==='finish'?2:7}:
    {seed:randomSeed(),playerCount:opts.count||4,winCondition:opts.win||'first',profile:opts.profile||'legacy'};
  let state=createGame(options),event=null,seq=0;

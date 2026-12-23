@@ -1,4 +1,7 @@
 // 本地试玩专用。默认只监听本机，不加载学校账户、线上数据库、外部 STUN 或平台中间件。
+import { clientTelemetry } from '../../lib/client-telemetry.js';
+import { createRateLimiter } from '../../lib/http/rate-limit.js';
+import { json } from '../../lib/http/response.js';
 import { observer } from '../../lib/observability.js';
 import { headers } from './lib/table-headers.js';
 import { inviteSvg } from './lib/invitation.js';
@@ -28,6 +31,14 @@ if(tls&&(!param('cert')||!param('key')))throw Error('使用 HTTPS 时，请同�
 const scheme = tls ? 'https' : 'http';
 const allowed = new Set([host+':'+port]);
 if(host==='127.0.0.1')allowed.add('localhost:'+port);
+const enforceLimit = createRateLimiter();
+// Only expose the exact public ESM dependencies. No directory-mount of the repository.
+const modules = new Map([
+  ['/shared/src/uno.js', '../shared/src/uno.js'],
+  ...['games/uno/engine', 'games/uno/ai', 'games/uno/hand-sort', 'core/api',
+    'core/telemetry', 'shared/telemetry-route', 'core/abort-signals', 'core/public-read-cache', 'core/upload-retry']
+    .map(name => ['/public/app/' + name + '.js', '../../public/app/' + name + '.js']),
+]);
 const types = {'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8',
   '.png':'image/png','.css':'text/css; charset=utf-8','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav',
   '.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2'};
@@ -52,15 +63,28 @@ async function route(req,res){
   }
   if(url.pathname.startsWith('/api/')){
     if(req.method==='POST' && req.headers['content-type']?.split(';')[0]!=='application/json') return fail(res,415,'需要 JSON');
+    if (url.pathname === '/api/telemetry/client') {
+      try {
+        await clientTelemetry(req, res, { json, limit: request => enforceLimit(request, 'telemetry', 12_000) });
+      } catch (error) {
+        if (res.writableEnded || res.destroyed) return;
+        if (error.statusCode === 429) {
+          return json(res, 429, { ok: false, retryAfterSeconds: error.retryAfterSeconds });
+        }
+        if (res.headersSent) return res.destroy();
+        return json(res, error.statusCode === 413 ? 413 : 400, { ok: false });
+      }
+      return;
+    }
     if(!await handleUnoRequest(req,res,url,null))fail(res,404,'房间不存在或已关闭');
     return;
   }
   if(!['HEAD','GET'].includes(req.method))return fail(res,405,'请求方式不支持');
   const path=url.pathname==='/'?'/index.html':url.pathname;
   if(!/^\/(?:[\w-]+\/)*[\w-]+\.[a-z0-9]+$/.test(path) || !types[extname(path)])return fail(res,404,'找不到文件');
-  // Only the original card art and avatars are shared with the web portal.
+  // Reuse the original card art and avatars without copying their bytes.
   const shared=/^\/assets\/uno\/[\w-]+\.webp$/.test(path);
-  const file=new URL((shared?'../../public':'./public')+path,import.meta.url);
+  const file=new URL(modules.get(path) ?? ((shared?'../../public':'./public')+path),import.meta.url);
   const meta=await stat(file).catch(()=>null);
   if(!meta?.isFile())return fail(res,404,'找不到文件');
   let start=0,end=meta.size-1,status=200;

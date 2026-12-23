@@ -4,7 +4,7 @@ def test(folder='.'):
  with game(folder=folder) as (b,url):
   p=bind(b.new_page(viewport=dict(width=390,height=844),is_mobile=True,has_touch=True))
   try:
-   p.goto(url);p.wait_for_selector('#hand button')
+   open_table(p,url)
    hit(p,'menu');snap(p,'newGuide',950);hit(p,'gege')
    p.locator('[data-pose="14"]').tap()
    hit(p,'wear')

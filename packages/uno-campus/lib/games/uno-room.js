@@ -15,10 +15,9 @@ import process from 'node:process';
 import { setInterval, clearInterval, setTimeout, clearTimeout } from 'node:timers';
 import { json, securityHeaders } from '../../../../lib/http/response.js';
 import {
-  createGame, nextRound, playCard, chooseColor, drawCard, passTurn, callUno,
+  chooseAiMove, createGame, nextRound, playCard, chooseColor, drawCard, passTurn, callUno,
   legalMoves, canPlay, topCard, statusText, rankingOf, COLORS, challengeCard,
-} from '../../public/app/games/uno/engine.js';
-import { chooseAiMove } from '../../public/app/games/uno/ai.js';
+} from '../../../shared/src/uno.js';
 import { applyOpening,makeOpening } from '../../public/app/games/uno/dice.js';
 import { poses,validPose } from '../../public/app/games/uno/poses.js';
 import { tableChange } from '../../public/app/games/uno/gameplay.js';

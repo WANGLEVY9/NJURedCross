@@ -5,7 +5,7 @@ def test(folder='.'):
     one=b.new_context(viewport=dict(width=1170,height=700))
     one.add_init_script("Object.defineProperty(window, 'EventSource', {value:undefined})")
     a=bind(one.new_page())
-    a.goto(url);hit(a,'friends');a.fill('#name','路遥');hit(a,'create')
+    open_table(a,url);hit(a,'friends');a.fill('#name','路遥');hit(a,'create')
     a.wait_for_selector('[data-page=lobby][open]');code=a.locator('.roomCode strong').inner_text()
     q=seat(b,url,'晨晨',390,844,code,True)
     try:

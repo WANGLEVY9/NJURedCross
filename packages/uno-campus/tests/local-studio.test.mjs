@@ -2,13 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createDeck,createGame,nextRound,legalMoves,topCard,canChallenge,rankingOf } from '../public/app/games/uno/engine.js';
+import { createDeck,createGame,nextRound,legalMoves,topCard,canChallenge,rankingOf,chooseAiMove,challengeCost } from '../../shared/src/uno.js';
 import { makeOpening,applyOpening,dieAxes,rollDie,dieAt,upperFace } from '../public/app/games/uno/dice.js';
 import { dieMesh } from '../public/app/games/uno/dice-model.js';
 import { tokenMesh } from '../public/app/games/uno/tokens.js';
 import { startSolo } from '../public/app/games/uno/practice.js';
-import { command,aiAction,caption,projectLocal,tableChange,challengeCost } from '../public/app/games/uno/gameplay.js';
-import { chooseAiMove } from '../public/app/games/uno/ai.js';
+import { command,aiAction,caption,projectLocal,tableChange } from '../public/app/games/uno/gameplay.js';
 const cards=s=>s.players.flatMap(p=>p.hand).concat(s.discardPile,s.drawPile);
 function valid(s){
  const c=cards(s);

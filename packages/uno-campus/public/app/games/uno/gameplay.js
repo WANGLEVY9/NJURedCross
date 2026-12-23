@@ -1,14 +1,10 @@
 // 只导出当前席位能看到的信息。动画、文字与声音共用事件号，网络版本号不等于出牌次数。
-import { topCard, legalMoves, canChallenge, rankingOf, COLOR_LABELS, describeCard, challengeCard, drawCard, playCard, passTurn, callUno, chooseColor } from './engine.js';
-import { chooseAiMove } from './ai.js';
+import { chooseAiMove, topCard, legalMoves, canChallenge, rankingOf, COLOR_LABELS, describeCard, challengeCard, drawCard, playCard, passTurn, callUno, chooseColor } from '../../../../../shared/src/uno.js';
 
 export const profiles = {
   legacy: '社团原规则',
   duel: '可质疑 · 叠罚加二',
 };
-export function challengeCost(s) {
-  return s.profile === 'duel' ? Math.max(4, s.pendingDraw || 0) + 2 : 6;
-}
 export function command(s, type, data = {}) {
   if (type === 'play') return playCard(s, s.turn, data.cardId, data.chosenColor);
   if (type === 'color') return chooseColor(s, data.color);

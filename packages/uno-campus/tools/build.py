@@ -8,20 +8,45 @@ def data(p):
     fmt={'.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg'}[p.suffix]
     return 'data:'+fmt+';base64,'+base64.b64encode(p.read_bytes()).decode('ascii')
 def bundle():
-    built=[];visited=set()
-    pattern=r"""(?m)^import\s*\{([^}]+)\}\s*from\s*['"]\./([\w-]+\.js)['"]\s*;"""
-    def collect(module):
-        if module in visited:return
-        text=(pub/'app/games/uno'/module).read_text('utf-8')
-        for names,dep in re.findall(pattern,text):collect(dep)
-        text=re.sub(pattern,lambda m:'const {'+m[1]+'}=modules['+json.dumps(m[2])+'];',text)
-        exported=re.findall(r"""(?m)^export\s+(?:async\s+)?(?:class|function|const)\s+([\w$]+)""",text)
-        text=re.sub('(?m)^export ', '',text)
-        if re.search(r'(?m)^(import|export)\s',text):raise RuntimeError(module+' 有未转换的模块指令')
-        built.append('modules['+json.dumps(module)+']=(()=>{\n'+text+'\nreturn {'+','.join(exported)+'};})();\n')
-        visited.add(module)
-    collect('ui.js')
-    return """'use strict';\n(()=>{const modules=Object.create(null);\n"""+''.join(built)+'})();'
+    # Resolve the same ESM graph as Node and the HTTP preview. The only
+    # non-local entry is the identity facade of the native UNO modules.
+    repo=base.parents[1]
+    local=pub/'app/games/uno'
+    native=repo/'public/app/games/uno'
+    facade=repo/'packages/shared/src/uno.js'
+    built=[];visited=set();visiting=set()
+    named=r"""(?m)^import\s*\{([^}]+)\}\s*from\s*['"]([.\w/-]+\.js)['"]\s*;"""
+    forward=r"""(?m)^export \* from ['"]([.\w/-]+\.js)['"];"""
+    def collect(path):
+        path=path.resolve()
+        if path.parent not in (local,native) and path!=facade:
+            raise RuntimeError(f'离线包不应引入此依赖：{path.name}')
+        key=json.dumps(path.relative_to(repo).as_posix())
+        if key in visited:return key
+        if key in visiting:raise RuntimeError(f'循环依赖：{path.name}')
+        visiting.add(key)
+        text=path.read_text('utf-8')
+        if path==facade:
+            deps=re.findall(forward,text)
+            if not deps or any(line.strip() and not line.startswith('//') for line in re.sub(forward,'',text).splitlines()):
+                raise RuntimeError('共享 UNO 入口应只转发原生模块')
+            exports=['modules['+collect(path.parent/dep)+']' for dep in deps]
+            built.append('modules['+key+']=Object.assign({},'+','.join(exports)+');\n')
+        else:
+            def bind(match):
+                dep=collect(path.parent/match[2])
+                return 'const {'+match[1]+'}=modules['+dep+'];'
+            text=re.sub(named,bind,text)
+            exported=re.findall(r"""(?m)^export\s+(?:async\s+)?(?:class|function|const)\s+([\w$]+)""",text)
+            if re.search(r'(?m)^(?:import\s|export (?!class |(?:async )?function |const ))',text):
+                raise RuntimeError(path.name+' 有未转换的模块指令')
+            text=re.sub('(?m)^export ', '',text)
+            built.append('modules['+key+']=(()=>{\n'+text+'\nreturn {'+','.join(exported)+'};})();\n')
+        visited.add(key)
+        visiting.remove(key)
+        return key
+    entry=collect(local/'ui.js')
+    return """'use strict';\n(()=>{const modules=Object.create(null);\n"""+''.join(built)+'modules['+entry+'].mountTable();})();'
 def build(dest):
     assets=pub/'assets/uno'
     originals = sorted((base.parents[1]/'public/assets/uno').glob('*.webp'))
@@ -45,7 +70,7 @@ def build(dest):
     js='globalThis.UNO_LOCAL_FILES='+json.dumps(files,separators=(',',':'))+';\n'
     js+='globalThis.UNO_CREDITS='+json.dumps(credit,ensure_ascii=False)+';\n'+bundle()
     if '</script' in js.lower():raise RuntimeError('script boundary')
-    contents=contents.replace('<script type="module" src="/app/games/uno/ui.js"></script>','<script>'+js+'</script>')
+    contents=contents.replace('<script type="module" src="/app/games/uno/bootstrap.js"></script>','<script>'+js+'</script>')
     assert 'UNO_LOCAL_FILES=' in contents and '南小红' in contents and '\ufffd' not in contents
     dest.write_text(contents,'utf-8',newline='\n')
     print('Offline build:',dest.name,round(dest.stat().st_size/2**20,2),'MiB,',len(files),'embedded assets + workshop textures')

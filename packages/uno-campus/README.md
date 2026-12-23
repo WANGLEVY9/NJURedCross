@@ -45,10 +45,11 @@ python packages/uno-campus/tools/build.py
 
 ## 验证
 
-以下命令从仓库根目录执行。模拟脚本的参数是每组对局数。
+以下命令从仓库根目录执行。第一条验证校园牌桌，第二条一并复测平台已有的 UNO 用例。模拟脚本的参数是每组对局数。
 
 ```sh
 npm run test:uno-campus
+node --test --test-timeout=120000 tests/uno*.test.mjs packages/uno-campus/tests/*.test.mjs
 node packages/uno-campus/tools/simulate.mjs 80
 ```
 
@@ -67,6 +68,8 @@ python -B qa/verify.py .
 ## 源码与资源
 
 - 入口为 [server.mjs](server.mjs) 和 [public/index.html](public/index.html)。本包在开发目录内提供独立运行环境，使用仓库现有的 `qrcode`、HTTP 响应和观测模块。访客服务不会加载 `.env`，也不写平台账号战绩。合入线上路由前需另行核对登录、统计、房间兼容性、语音权限和正式素材授权。
+- 人机局、好友房和离线打包均通过 [共享入口](../shared/src/uno.js) 复用[平台 UNO 引擎](../../public/app/games/uno/engine.js)、电脑决策与排序。原有牌局维持质疑失败抽六张，选择叠罚房规才启用整叠再加两张。加四质疑检查出牌瞬间的手牌，避免忘喊 UNO 罚摸到的同色牌干扰结果。
+- 联机版通过[平台请求模块](../../public/app/core/api.js)处理入座、动作与轮询，6.6 秒内未完成的请求会超时。诊断信息只发往同源的本机服务，沿用[平台采样和脱敏规则](../../docs/TELEMETRY.md)。需要在本机检查时，为预览进程设置环境变量 `PLATFORM_TELEMETRY=true`。离线包不载入该网络模块。
 - [社团原始牌图](../../public/assets/uno/)按[逐文件摘要](docs/original-art.sha256)核对。54 张牌面、1 张牌背及 4 张原头像均由原目录提供。北大楼、红格格动作和头像使用社团工程导出的素材。名称、商标、徽标与插画的使用范围参见[仓库许可说明](../../docs/LICENSING.md)。
 - [音乐与声音署名](public/assets/uno/audio-credits.txt)也可从游戏内「牌桌设置 → 美术与音乐」查看。新中英文报牌来自离线合成的预设音色，保留原版中文。包内无模型权重、真人麦克风录音或在线合成服务。
 - [拟音来源](docs/foley.json)、[乐器采样](docs/instruments.json)和[第三方许可](docs/licenses/)对应拟音与伴奏。可选的声音制作脚本位于 `tools`，运行游戏不需要这些制作工具。

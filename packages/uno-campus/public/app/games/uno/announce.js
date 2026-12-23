@@ -1,7 +1,7 @@
 import { VOICE_LINES } from './voice-lines.js';
 import { voicePreset, voiceBank, introBytes } from './voice-bank.js';
 import { CLIPS } from './clips.js';
-import { COLOR_LABELS, KIND_LABELS } from './engine.js';
+import { COLOR_LABELS, KIND_LABELS } from '../../../../../shared/src/uno.js';
 
 const STORE_KEY = 'nhrc-uno-announce';
 
