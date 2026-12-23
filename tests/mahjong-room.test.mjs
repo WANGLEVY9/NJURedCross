@@ -2,14 +2,18 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createObserver } from '../lib/observability.js';
 import { handleMahjongRequest } from '../lib/games/mahjong-room.js';
 
 const PREFIX = '/api/games/mahjong/';
+const traces = [];
+const observer = createObserver({ sink: record => traces.push(record) });
 let server;
 let base;
 
 before(async () => {
-  server = http.createServer((req, res) => {
+  server = http.createServer((req, res) => observer.http(req, res, () => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     void handleMahjongRequest(req, res, url, null).then((handled) => {
       if (!handled && !res.writableEnded && !res.destroyed) {
@@ -17,7 +21,7 @@ before(async () => {
         res.end('{"ok":false,"message":"route_not_found"}');
       }
     }).catch(() => { if (!res.writableEnded) res.destroy(); });
-  });
+  }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -135,4 +139,84 @@ test('非法房间与凭证拒绝', async () => {
   assert.equal(bad.status, 403);
   const nf = await post(`${PREFIX}rooms/${room.id}/action`, { ...room.host, type: 'no_such_action' });
   assert.equal(nf.status, 409, '未知动作在牌局回合校验阶段被拒绝');
+});
+
+async function interruptStream(room, session) {
+  const path = `${PREFIX}rooms/${room.id}`;
+  const stream = await fetch(`${base}${path}/events?${creds(session)}`);
+  const requestId = stream.headers.get('X-Request-ID');
+  const reader = stream.body.getReader();
+  let first = '';
+  try {
+    while (!first.includes('event: state')) {
+      const chunk = await reader.read();
+      assert.equal(chunk.done, false);
+      first += new TextDecoder().decode(chunk.value);
+    }
+  } finally {
+    await reader.cancel();
+  }
+  for (let i = 0; i < 100; i++) {
+    const view = (await get(`${path}/state?${creds(room.host)}`)).data;
+    if (!view.seats[session.seat].connected) return { first, requestId };
+    await delay(10);
+  }
+  assert.fail('未能观察到最后一条推送连接断开');
+}
+
+test('推送短暂中断保留大厅座位，轮询可原位重连，首帧关联 HTTP 请求', async () => {
+  const room = await openRoom();
+  const path = `${PREFIX}rooms/${room.id}`;
+  const guest = room.guests[0];
+  const { first, requestId } = await interruptStream(room, guest);
+  await delay(150);
+  assert.equal((await post(path + '/join', { name: '替补' })).status, 409);
+  assert.equal((await post(path + '/action', { ...room.host, type: 'start' })).status, 409);
+  const back = await get(`${path}/state?${creds(guest)}&live=1`);
+  assert.equal(back.status, 200);
+  assert.equal(back.data.seats[guest.seat].connected, true);
+  assert.equal((await post(path + '/action', { ...room.host, type: 'start' })).status, 200);
+  assert.equal((await post(path + '/join', { name: '迟到' })).status, 409);
+  assert.ok(requestId);
+  assert.ok(first.includes('id: ' + requestId + '\nevent: state'));
+  const record = traces.find(r => r.requestId === requestId);
+  assert.equal(record.aborted, true);
+  assert.ok(!record.route.includes(room.id) && !record.route.includes('?'));
+  assert.ok(!JSON.stringify(record).includes(guest.token));
+});
+
+test('大厅断开 30 秒后才允许补位，并发加入只有一人能拿到空席', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const room = await openRoom();
+  const path = `${PREFIX}rooms/${room.id}`;
+  const guest = room.guests[1];
+  await interruptStream(room, guest);
+  now += 29_999;
+  assert.equal((await post(path + '/join', { name: '稍早' })).status, 409);
+  for (const member of room.all.filter(s => s !== guest)) {
+    assert.equal((await get(`${path}/state?${creds(member)}&live=1`)).status, 200);
+  }
+  now += 1;
+  const attempts = await Promise.all(['甲', '乙', '丙'].map(name => post(path + '/join', { name })));
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409, 409]);
+  const replacement = attempts.find(r => r.status === 200).data;
+  assert.equal(replacement.seat, guest.seat);
+  assert.notEqual(replacement.token, guest.token);
+  assert.equal((await get(`${path}/state?${creds(guest)}&live=1`)).status, 403);
+});
+
+test('房主刷新期间保留席位，大厅主动离席后凭证即失效，房主交接和补位不等待超时', async () => {
+  const room = await openRoom();
+  const path = `${PREFIX}rooms/${room.id}`;
+  await interruptStream(room, room.host);
+  assert.equal((await post(path + '/join', { name: '替补' })).status, 409);
+  const back = await get(`${path}/state?${creds(room.host)}&live=1`);
+  assert.equal(back.data.hostSeat, room.host.seat);
+  assert.equal((await post(path + '/leave', room.host)).data.keepSeat, false);
+  assert.equal((await get(`${path}/state?${creds(room.host)}&live=1`)).status, 403);
+  const joined = await post(path + '/join', { name: '替补' });
+  assert.equal(joined.status, 200);
+  assert.equal(joined.data.seat, room.host.seat);
+  assert.equal((await get(`${path}/state?${creds(joined.data)}`)).data.hostSeat, room.guests[0].seat);
 });

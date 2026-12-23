@@ -730,7 +730,7 @@
 }
 .mj-page .mj-option[data-suit="p"]:enabled { background:linear-gradient(#396586,#14344e); }
 .mj-page .mj-option[data-choice="peng"] { background:linear-gradient(#a66c35,#773717); }
-.mj-page .mj-claim>.mj-tile { --tile-w:56px; margin:10px auto 6px; }
+.mj-page .mj-claim .mj-tile { --tile-w:56px; margin:10px auto 6px; }
 .mj-page .mj-claim .mj-option { font:400 33px/1.12 var(--mj-calligraphy); }
 .mj-page .mj-claim .mj-option--pass { font-size:25px; }
 .mj-page .mj-claim h2 { font-size:22px; }
@@ -1100,7 +1100,7 @@
   .mj-page .mj-modal h2 { margin-block:1px; font-size:23px; }
   .mj-page .mj-modal .mj-hint { font-size:12px; }
   .mj-page .mj-option .mj-tile { --tile-w:23px; }
-  .mj-page .mj-claim>.mj-tile { --tile-w:28px; margin-block:1px; }
+  .mj-page .mj-claim .mj-tile { --tile-w:28px; margin-block:1px; }
   .mj-options { margin-top:7px; }
   .mj-page .mj-option { padding:5px; min-height:32px; font-size:16px; }
   .mj-game.is-finale .mj-modal-wrap { padding-block:2px; }

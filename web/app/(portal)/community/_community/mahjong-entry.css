@@ -1,0 +1,32 @@
+/* Only the Mahjong entry. Keep the native tile and illustration fallbacks. */
+@import '../../../../../public/styles/mahjong-entry.css';
+
+.community-view .community-program--mahjong .program__cover {
+  background: linear-gradient(135deg, #032c2e4d, #1847373d), url('/assets/mahjong/lake-pavilion.png') 50% 55% / cover;
+}
+.community-view .community-program--mahjong .program__cover .community-art--mahjong {
+  position: relative;
+  inset: auto;
+  width: min(88%, 235px);
+  height: 100%;
+  opacity: 1;
+  transform: none;
+}
+.community-view .community-program--mahjong .community-program__copy { margin: 18px 0 22px; }
+@media (min-width: 960px) {
+  .community-view .community-programs > .community-program--mahjong:last-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(230px, 36%) 1fr;
+    column-gap: clamp(24px, 3vw, 48px);
+  }
+  .community-view .community-program--mahjong .program__cover {
+    grid-row: 1 / 5;
+    height: auto;
+    min-height: 220px;
+  }
+  .community-view .community-program--mahjong .program__cover .community-art--mahjong {
+    width: min(90%, 290px);
+    height: 190px;
+  }
+}

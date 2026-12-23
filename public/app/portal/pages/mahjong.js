@@ -5,7 +5,7 @@
    ========================================================================== */
 import { h } from '../../core/dom.js';
 import {
-  createGame, applyAction, canWin, tingTiles, claimChoices,
+  createGame, applyAction, canSelfDraw, tingTiles, claimChoices, gangChoices, aiAction,
   MODES, FAN_TUODAO, FAN_XUECAN, PLAYER_COUNT,
 } from '../../games/mahjong/engine.js';
 import { tileLabel, tileSuit } from '../../games/mahjong/data.js';
@@ -13,7 +13,7 @@ import { MahjongClient } from '../../games/mahjong/online.js';
 
 import { createAudio } from '../../games/mahjong/audio.js';
 import { createMotion } from '../../games/mahjong/motion.js';
-import { createTable } from '../../games/mahjong/table.js';
+import { createTable, fitTableLayout, overlayHeight } from '../../games/mahjong/table.js';
 
 import { face, tool, icon, portrait, deskLog, recordSheet, verdict } from '../../games/mahjong/scenery.js';
 import { createRiver, recordRiver } from '../../games/mahjong/river.js';
@@ -354,8 +354,8 @@ export function loadMahjongPage() {
     const pending = state.pending;
     if (!pending) {
       const canDraw = canAct() && !state.drew && state.phase === 'playing';
-      const canSelfHu = canAct() && state.drew && canWin(state, mySeat());
-      const canGang = canAct() && state.drew && hasGang(state);
+      const canSelfHu = canAct() && canSelfDraw(state, mySeat());
+      const gangTile = canAct() ? gangChoices(state, mySeat())[0] : null;
       const ting = canAct() && state.drew && !canSelfHu ? tingTiles(state, mySeat()) : [];
       game.ting=ting;
       const own=state.players[mySeat()];
@@ -367,7 +367,7 @@ export function loadMahjongPage() {
         h('span',{class:'mj-turn-tip',text:tip}),
         h('button', { class: 'mj-btn mj-btn--primary', type: 'button', disabled: !canDraw, on: canDraw ? { click: () => dispatch({ type: 'draw', seat: mySeat() }) } : {} }, '摸牌'),
         h('button', { class: 'mj-btn mj-btn--primary', type: 'button', disabled: !canSelfHu, on: canSelfHu ? { click: () => dispatch({ type: 'hu', seat: mySeat() }) } : {} }, '自摸和牌'),
-        h('button', { class: 'mj-btn', type: 'button', disabled: !canGang, on: canGang ? { click: () => dispatch({ type: 'gang', seat: mySeat(), tile: gangTile(state) }) } : {} }, '开杠'),
+        h('button', { class: 'mj-btn', type: 'button', disabled: !gangTile, on: gangTile ? { click: () => dispatch({ type: 'gang', seat: mySeat(), tile: gangTile }) } : {} }, '开杠'),
         h('span', { class: 'mj-ting', text: ting.length ? `打出可听\u3000${ting.map(tileLabel).join(' ')}` : '' }));
     }
 
@@ -376,7 +376,7 @@ export function loadMahjongPage() {
       return modal(h('div', { class: 'mj-modal mj-choices' },
         h('span', { class: 'mj-kicker', text: '血战到底 · 开局' }),
         h('h2', { text: '请定缺' }),
-        h('p', { class: 'mj-hint', text: isMe ? '选择一门花色，摸到须先打完，缺门未净不能和牌。' : `${state.players[pending.actor].name} 正在定缺…` }),
+        h('p', { class: 'mj-hint', text: isMe ? '缺门牌须先打完，不能碰杠。缺门未清不能和牌。' : `${state.players[pending.actor].name} 正在定缺…` }),
         h('div', { class: 'mj-options' },
           ...['m', 's', 'p'].map((suit) => h('button', {
             class: 'mj-option', type: 'button', disabled: !isMe, data:{ suit },
@@ -411,24 +411,6 @@ export function loadMahjongPage() {
       class: 'mj-modal-wrap',
       attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex:'-1' },
     }, content);
-  }
-
-  function hasGang(state) {
-    const hand = state.players[mySeat()].hand;
-    const counts = {};
-    hand.forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
-    return Object.values(counts).some((c) => c >= 4)
-      || state.players[mySeat()].melds.some((m) => m.type === 'peng' && hand.includes(m.tiles[0]));
-  }
-
-  function gangTile(state) {
-    const hand = state.players[mySeat()].hand;
-    const counts = {};
-    hand.forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
-    const four = Object.keys(counts).find((t) => counts[t] >= 4);
-    if (four) return four;
-    const peng = state.players[mySeat()].melds.find((m) => m.type === 'peng' && hand.includes(m.tiles[0]));
-    return peng ? peng.tiles[0] : '';
   }
 
   function resultNode(state) {
@@ -470,31 +452,6 @@ export function loadMahjongPage() {
           h('input',{class:'mj-input',attrs:{type:'text',maxlength:'120','aria-label':'说点什么…',placeholder:'说点什么…'},
             value:chatText,on:{input:e=>{chatText=e.target.value;}}}),
           h('button',{class:'mj-btn',type:'button',on:{click:()=>void sendChat()}},'发送'))));
-  }
-
-  // 单机模式：其余三家由简单 AI 自动推进（定缺 / 响应 / 摸打），避免流程卡住。
-  function aiAction(state) {
-    const p = state.pending;
-    if (p) {
-      if (p.actor === 0) return null;
-      if (p.kind === 'missing') return { type: 'missing', suit: 'm' };
-      if (p.kind === 'claim') {
-        return canWin(state, p.actor, p.tile)
-          ? { type: 'claim', choice: 'hu' }
-          : { type: 'claim', choice: 'pass' };
-      }
-      return null;
-    }
-    if (state.phase !== 'playing' || state.turn === 0) return null;
-    const seat = state.turn;
-    if (!state.drew) return { type: 'draw', seat };
-    if (canWin(state, seat)) return { type: 'hu', seat };
-    const player = state.players[seat];
-    const hand = player?.hand || [];
-    if (!hand.length) return null;
-    const missing = state.mode === 'xuecan' ? player.missing : null;
-    const tile = (missing && hand.find((t) => tileSuit(t) === missing)) || hand[hand.length - 1];
-    return { type: 'discard', seat, tile };
   }
 
   function maybeAutoAdvance() {
@@ -554,102 +511,10 @@ export function loadMahjongPage() {
     game = null;
   }
 
-  function overlayHeight(el) {
-    if (!el || !['fixed','sticky'].includes(getComputedStyle(el).position)) return 0;
-    return el.getBoundingClientRect().height;
+  function fitTable() {
+    if (!disposed) fitTableLayout(root, top, game);
   }
 
-  function fitTable() {
-    if (!game || disposed || !root.isConnected) return;
-    const header=document.querySelector('.phead');
-    const topH=overlayHeight(header);
-    const bottomH=overlayHeight(document.querySelector('.mobile-dock'));
-    // 矮横屏的导航在文档流中。开局或旋转时仅对齐一次，允许手动上下滑动。
-    if (game.forceAlign && (header || window.scrollY>0)) {
-      const offset=root.getBoundingClientRect().top-topH;
-      if (Math.abs(offset)>1) window.scrollTo({top:Math.max(0,window.scrollY+offset),behavior:'instant'});
-    }
-    const oldScroll=window.scrollY;
-    const rect=root.getBoundingClientRect();
-    const zoom=rect.width / (root.offsetWidth || 1) || 1;
-    const available=(window.innerHeight - topH - bottomH) / zoom;
-    const {felt,rack}=game.table;
-    game.node.style.setProperty('--mj-tools-w',(top.lastElementChild.offsetWidth+15)+'px');
-    game.node.style.setProperty('--mj-brand-w',(top.firstElementChild.offsetWidth+15)+'px');
-    const before=(felt.getBoundingClientRect().top - rect.top)/zoom;
-    const rail=parseFloat(getComputedStyle(game.table.node).paddingBottom);
-    const short = window.innerHeight <= 560 && window.innerWidth > window.innerHeight;
-    const width=felt.clientWidth;
-    const floor=short && width>485 ? 144 : (width<560 ? 213 : 237);
-    const gap=parseFloat(getComputedStyle(game.node).rowGap);
-    const controlH=game.node.querySelector('.mj-actions')?.offsetHeight;
-    const controls=controlH || game.buttonHeight || (short ? 32 : window.innerHeight<=715 && width<560 ? 37 : 44);
-    if (controlH) game.buttonHeight=controlH;
-    const after=rack.offsetHeight + rail + controls + gap + parseFloat(getComputedStyle(root).paddingBottom);
-    const limit = Math.min(1000, Math.max(420,width*1.92));
-    let height=Math.max(floor,Math.min(limit,Math.floor(available-before-after)));
-    const setGeometry=()=>{
-      felt.style.setProperty('--mj-table-h',height+'px');
-      felt.classList.toggle('is-short',height < 360);
-      felt.classList.toggle('is-low',width>485 && height < 231);
-      felt.classList.toggle('is-portrait',width < height*1.21);
-      felt.classList.toggle('is-wide',width > height*2);
-      felt.classList.toggle('is-verywide',width>=620 || (width>485 && width>height*2.15));
-      felt.classList.toggle('is-compact',height<330 || width<555);
-    };
-    const byPos=pos=>felt.querySelector('.mj-seat[data-pos="'+pos+'"]');
-    const north=byPos(2),south=byPos(0),east=byPos(1),west=byPos(3);
-    const middle=felt.querySelector('.mj-table__center');
-    const compass=felt.querySelector('.mj-compass');
-    // 用实际字体、昵称、副露行数和和牌标记测量上下两席的占地。
-    // 过矮的设备优先保住可点的牌和按钮，必要时允许纵向滚动。
-    for (let i=0;i<4;i++) {
-      setGeometry();
-      const lateral=Math.max(east.offsetHeight,west.offsetHeight);
-      const busy = !!felt.querySelector('.mj-meld') && width<586;
-      const occupied=Math.max(middle.offsetHeight,compass.offsetHeight,busy ? lateral : 0);
-      const needed=Math.ceil(Math.max(south.offsetHeight,north.offsetHeight)*2+occupied+24);
-      if (height>=needed && height>=lateral+14) break;
-      height=Math.max(needed,lateral+14);
-    }
-    setGeometry();
-    const topSpace=(height-Math.max(middle.offsetHeight,compass.offsetHeight))/2-5;
-    const inset=el=>Math.max(6,Math.min(topSpace-el.offsetHeight,height*.12-el.offsetHeight/2));
-    felt.style.setProperty('--mj-north',inset(north)+'px');
-    felt.style.setProperty('--mj-south',inset(south)+'px');
-    game.table.fitRivers();
-    game.node.style.setProperty('--mj-reserve',(controls+gap)+'px');
-    root.style.setProperty('--mj-vp',Math.max(available,0)+'px');
-    // 试算较矮的牌桌会让浏览器把整个页面的滚动位置截到零。
-    // 在本次同步测量内恢复原位置，保留玩家手动回看日志的进度。
-    if (oldScroll > window.scrollY) window.scrollTo({top:oldScroll,behavior:'instant'});
-    const modal = game.node.querySelector('.mj-modal-wrap');
-    const orient=window.innerWidth > window.innerHeight;
-    const frame=game.node.getBoundingClientRect();
-    const clipBottom=window.innerHeight-bottomH;
-    if (modal) {
-      const reserve=game.node.querySelector('.mj-roombar')?.offsetHeight||0;
-      const span=Math.max(110,available-10);
-      const top=Math.max(reserve,(topH-frame.top)/zoom);
-      const bottom=Math.max(0,(frame.bottom-clipBottom)/zoom);
-      game.node.style.setProperty('--mj-modal-height',span+'px');
-      game.node.style.setProperty('--mj-modal-start',Math.min(top,Math.max(0,frame.height/zoom-115))+'px');
-      game.node.style.setProperty('--mj-modal-end',Math.min(bottom,Math.max(0,frame.height/zoom-top-115))+'px');
-    } else if (game.orient!==orient || game.hadDialog || game.forceAlign || game.lastWidth!==window.innerWidth
-        || Math.abs(frame.height-(game.previousHeight||0))>2) {
-      const delta=frame.bottom-clipBottom;
-      if (delta>0 || rect.top<topH-1) {
-        const top=Math.max(0,window.scrollY + rect.top-topH);
-        window.scrollTo({top:Math.max(top,window.scrollY+delta+3),behavior:'instant'});
-      }
-    }
-    game.orient=orient;
-    game.lastWidth=window.innerWidth;
-    game.previousHeight=frame.height;
-    game.hadDialog=!!modal;
-    if (game.forceAlign) game.log.scrollTop=game.log.scrollHeight;
-    game.forceAlign=false;
-  }
   function requestFit() {
     if (viewportFrame || disposed) return;
     viewportFrame = window.requestAnimationFrame(()=>{viewportFrame=0;fitTable();});

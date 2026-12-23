@@ -13,6 +13,10 @@
       "types": "./types/index.d.ts",
       "default": "./src/index.js"
     },
+    "./mahjong": {
+      "types": "./types/mahjong.d.ts",
+      "default": "./src/mahjong.js"
+    },
     "./abort-signals": {
       "types": "./types/abort-signals.d.ts",
       "default": "./src/abort-signals.js"

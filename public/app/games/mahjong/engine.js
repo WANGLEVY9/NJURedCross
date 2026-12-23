@@ -149,14 +149,42 @@ function missingCleared(player) {
   return !all.some((tile) => tileSuit(tile) === player.missing);
 }
 
-/** 玩家能否和牌（含摸入/点炮的那张 newTile）。 */
+function missingTile(state, player, tile) {
+  return state.mode === 'xuecan' && tileSuit(tile) === player.missing;
+}
+
+/** 仅判定牌型。点炮时 newTile 为他人的出牌，自摸时手牌已含所摸牌。 */
 export function canWin(state, seat, newTile = null) {
   const player = playerOf(state, seat);
   if (!player || player.won) return false;
   if (state.mode === 'xuecan' && !missingCleared(player)) return false;
+  if (newTile && missingTile(state, player, newTile)) return false;
   const tiles = [...player.hand, ...(newTile ? [newTile] : [])];
   const meldCount = player.melds.length;
   return winningCounts(handCounts(tiles), tiles.length, meldCount);
+}
+
+/** 吃碰后也要出牌（drew），但只有实际摸牌或杠后补牌才有本席的 lastDrawn。 */
+export function canSelfDraw(state, seat) {
+  return state.phase === 'playing' && !state.pending && state.turn === seat && state.drew
+    && state.lastDrawn?.seat === seat && state.players[seat].hand.includes(state.lastDrawn.tile)
+    && canWin(state, seat);
+}
+
+/** 与动作校验共用暗杠和补杠候选，原生牌桌优先选择暗杠。 */
+export function gangChoices(state, seat) {
+  const player = playerOf(state, seat);
+  if (!player || player.won || state.phase !== 'playing' || state.pending || state.turn !== seat || !state.drew) return [];
+  const counts = tileCounts(player.hand);
+  const choices = [];
+  for (const [tile, count] of counts) {
+    if (count === 4 && !missingTile(state, player, tile)) choices.push(tile);
+  }
+  for (const meld of player.melds) {
+    const tile = meld.tiles[0];
+    if (meld.type === 'peng' && counts.get(tile) === 1 && !missingTile(state, player, tile)) choices.push(tile);
+  }
+  return choices;
 }
 
 /** 沿用原判型口径，只模拟手牌，不复制牌墙、对手手牌、结算和整局日志。 */
@@ -177,6 +205,7 @@ export function tingTiles(state, seat) {
     const d = RANK.get(discard);
     counts[d] -= 1;
     for (let draw = 0; draw < limit; draw += 1) {
+      if (missingTile(state, player, KINDS[draw])) continue;
       counts[draw] += 1;
       const won = winningCounts(counts, hand.length, melds.length);
       counts[draw] -= 1;
@@ -191,7 +220,7 @@ export function tingTiles(state, seat) {
 export function claimChoices(state, seat) {
   const p = state?.pending;
   const player = state?.players[seat];
-  if (p?.kind !== 'claim' || !player || player.won || seat === p.by) return [];
+  if (p?.kind !== 'claim' || !player || player.won || seat === p.by || missingTile(state, player, p.tile)) return [];
   const choices = [];
   if (p.stage === 'hu' && canWin(state, seat, p.tile)) choices.push('hu');
   const count = player.hand.filter(t => t === p.tile).length;
@@ -344,7 +373,7 @@ function collectClaimants(state, tile, by) {
   for (let step = 1; step < count; step += 1) {
     const seat = (by + step) % count;
     const player = state.players[seat];
-    if (player.won) continue;
+    if (player.won || missingTile(state, player, tile)) continue;
     const countOfTile = player.hand.filter((t) => t === tile).length;
     if (canWin(state, seat, tile)) hu.push(seat);
     // 同一玩家可碰时不再重复排入吃，避免同一席位被询问两次；碰/杠优先于吃。
@@ -500,6 +529,7 @@ function applyClaimChoice(state, action) {
   const player = playerOf(state, seat);
 
   if (choice === 'pass') { advanceClaim(state); return ok(state); }
+  if (missingTile(state, player, tile)) return reject(state, '不能响应缺门牌。');
 
   if (choice === 'hu') {
     if (pending.stage !== 'hu') return reject(state, '胡牌响应阶段已结束。');
@@ -621,10 +651,9 @@ export function applyAction(state, action) {
 
   if (type === 'hu') {
     if (state.pending) return reject(state, '请先处理当前提示。');
-    if (!state.drew) return reject(state, '只能自摸和牌。');
     const seat = Number(action.seat ?? state.turn);
-    if (!canWin(state, seat)) return reject(state, '当前牌型不能和牌。');
-    const winTile = state.lastDrawn?.tile || null;
+    if (!canSelfDraw(state, seat)) return reject(state, '只有自己摸到和牌时才能自摸。');
+    const winTile = state.lastDrawn.tile;
     settleWin(state, seat, { selfDraw: true, fromSeat: null, winTile, gangDraw: Boolean(state.gangDraw) });
     return ok(state);
   }
@@ -634,20 +663,18 @@ export function applyAction(state, action) {
     if (!state.drew) return reject(state, '摸牌后才能开杠。');
     const seat = Number(action.seat ?? state.turn);
     const tile = String(action.tile || '');
+    if (!gangChoices(state, seat).includes(tile)) return reject(state, '没有可开杠的牌。');
     const player = playerOf(state, seat);
-    const have = player.hand.filter((t) => t === tile).length;
-    if (have >= 4) {
+    const meld = player.melds.find((m) => m.type === 'peng' && m.tiles[0] === tile);
+    if (!meld) {
       for (let i = 0; i < 4; i += 1) player.hand.splice(player.hand.indexOf(tile), 1);
       player.melds.push({ type: 'angang', tiles: [tile, tile, tile, tile], from: seat });
       settleGang(state, seat, 'angang');
-    } else if (have === 1 && player.melds.some((m) => m.type === 'peng' && m.tiles[0] === tile)) {
+    } else {
       player.hand.splice(player.hand.indexOf(tile), 1);
-      const meld = player.melds.find((m) => m.type === 'peng' && m.tiles[0] === tile);
       meld.type = 'bugang';
       meld.tiles = [tile, tile, tile, tile];
       settleGang(state, seat, 'bugang');
-    } else {
-      return reject(state, '没有可开杠的牌。');
     }
     player.hand = sortHand(player.hand);
     player.handCount = player.hand.length;
@@ -657,6 +684,22 @@ export function applyAction(state, action) {
   }
 
   return reject(state, '未知动作。');
+}
+
+/** 单机局的 0 号位由真人操作，其余三家按相同的响应与自摸条件推进。 */
+export function aiAction(state) {
+  const seat = actorSeat(state);
+  if (state.phase !== 'playing' || seat === 0) return null;
+  if (state.pending?.kind === 'missing') return { type: 'missing', suit: 'm' };
+  if (state.pending?.kind === 'claim') {
+    return { type: 'claim', choice: claimChoices(state, seat).includes('hu') ? 'hu' : 'pass' };
+  }
+  if (!state.drew) return { type: 'draw', seat };
+  if (canSelfDraw(state, seat)) return { type: 'hu', seat };
+  const player = state.players[seat];
+  if (!player.hand.length) return null;
+  const tile = player.hand.find(t => missingTile(state, player, t)) || player.hand.at(-1);
+  return { type: 'discard', seat, tile };
 }
 
 /** 给某座位使用的投影：隐藏他人手牌、牌墙内容与定缺。 */

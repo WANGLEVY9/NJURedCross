@@ -10,28 +10,47 @@ import { combineSignals } from './abort-signals.js';
 
 
 
-// Record the initial SSE handshake, never the stream contents or its lifetime.
-// The browser keeps its native reconnect policy while callers can also poll.
-export function openEventStream(path, { signal, timeoutMs = 8500, EventSourceImpl = globalThis.EventSource } = {}) {
+// Only a usable state finishes the handshake. EventSource keeps its own
+// reconnect policy. A slow stream can still deliver data after timing out.
+export function openEventStream(path, {
+  signal, timeoutMs = 8500, EventSourceImpl = globalThis.EventSource, onState,
+} = {}) {
   signal?.throwIfAborted();
-  const start = performance.now();
-  let source, timer, reported = false;
-  const finish = outcome => {
-    if (reported) return;
-    reported = true;
+  let source, timer, started;
+  const finish = (outcome, id) => {
+    if (started == null) return;
     clearTimeout(timer);
-    reportTiming({ route: path, method: 'GET', status: outcome === 'success' ? 200 : 0,
-      durationMs: performance.now() - start, outcome });
+    const durationMs = performance.now() - started;
+    started = null;
+    // Only forward a server UUID. Never send arbitrary SSE IDs or frame data.
+    const requestId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : undefined;
+    reportTiming({ route: path, method: 'GET', status: outcome === 'success' || outcome === 'incomplete' ? 200 : 0,
+      requestId, durationMs, outcome });
   };
+  const begin = () => {
+    started = performance.now();
+    timer = setTimeout(() => finish('timeout'), timeoutMs);
+  };
+  begin();
   try {
     source = new EventSourceImpl(path);
-    source.addEventListener('open', () => finish('success'), { once: true });
-    source.addEventListener('error', () => finish('network'), { once: true });
+    source.addEventListener('state', event => {
+      if (signal?.aborted) return;
+      let view;
+      try { view = JSON.parse(event.data); }
+      catch { finish('incomplete', event.lastEventId); return; }
+      const valid = view && typeof view === 'object' && !Array.isArray(view) && onState?.(view) !== false;
+      finish(valid ? 'success' : 'incomplete', event.lastEventId);
+    });
+    source.addEventListener('error', () => {
+      if (signal?.aborted) return;
+      finish('network');
+      if (source.readyState === 0) begin(); // CONNECTING: browser will retry.
+    });
     signal?.addEventListener('abort', () => {
       finish('aborted');
       source.close();
     }, { once: true });
-    timer = setTimeout(() => finish('timeout'), timeoutMs);
     return source;
   } catch (error) {
     finish('network');

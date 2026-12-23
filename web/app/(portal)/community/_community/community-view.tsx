@@ -50,6 +50,7 @@ import {
 } from './community-copy';
 import { EMPTY_WARMTH_STATE, loadBirthdayCapability, loadWarmthState, type WarmthState } from './community-data';
 import { ClimateCard, UnoCard } from './game-cards';
+import { MahjongCard } from './mahjong-card';
 import { LegacyCards } from './legacy-view';
 import { useCommunityNavigate } from './navigate';
 import { ProgramSkeleton } from './program-cards';
@@ -171,6 +172,7 @@ export function CommunityView() {
           )}
           <UnoCard />
           <ClimateCard />
+          <MahjongCard />
         </div>
         {loading ? (
           <span className="sr-only" role="status">

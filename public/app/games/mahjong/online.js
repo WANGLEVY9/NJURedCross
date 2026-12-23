@@ -18,7 +18,9 @@ function saveSession(data) {
   } catch { /* 隐私模式下仍可用当前页。 */ }
 }
 
+/** @template View */
 export class MahjongClient {
+  /** @param {{ onState?: (view: View | null) => void, onError?: (message: string) => void }} [callbacks] */
   constructor({ onState, onError = () => {} } = {}) {
     this.onState = onState;
     this.onError = onError;
@@ -111,12 +113,16 @@ export class MahjongClient {
   sendChat(text) { return this.action('chat', { text }); }
 
   apply(view, generation) {
-    if (!view || this.closed || generation !== this.generation || !this.session) return;
-    if (view.roomId !== this.session.roomId || view.seat !== this.session.seat || !Number.isFinite(view.version)) return;
-    if (this.view && view.version <= this.view.version) return;
+    if (!view || this.closed || generation !== this.generation || !this.session) return false;
+    if (view.roomId !== this.session.roomId || view.seat !== this.session.seat ||
+        !Number.isSafeInteger(view.version) || !Array.isArray(view.seats) || !view.seats[view.seat] ||
+        !['lobby', 'playing', 'over'].includes(view.phase) || (view.phase !== 'lobby' && !view.state)) return false;
+    // 轮询可能先拿到同一版本，已接收的有效首帧无需再次渲染。
+    if (this.view && view.version <= this.view.version) return true;
     this.view = view;
     this.warned = false;
     this.onState(view);
+    return true;
   }
 
   poll() {
@@ -148,15 +154,18 @@ export class MahjongClient {
     this.disconnect();
     const gen = this.generation;
     const url = PREFIX + roomPath(this.session) + 'events?' + this.query;
+    let streaming = false;
     try {
       this.stream = new AbortController();
-      this.source = openEventStream(url, { signal: this.stream.signal });
-      this.source.addEventListener('state', event => {
-        let data;
-        try { data = JSON.parse(event.data); } catch { return; }
-        this.apply(data, gen);
+      this.source = openEventStream(url, {
+        signal: this.stream.signal,
+        onState: view => {
+          streaming = this.apply(view, gen);
+          return streaming;
+        },
       });
       this.source.addEventListener('error', () => {
+        streaming = false;
         if (gen === this.generation && !this.closed) tick();
       });
     } catch { this.source = null; }
@@ -164,7 +173,8 @@ export class MahjongClient {
       if (!this.session || this.closed || gen !== this.generation) return;
       window.clearTimeout(this.pollTimer);
       void this.poll();
-      this.pollTimer = window.setTimeout(tick, this.source?.readyState === 1 ? 10000 : 2400);
+      // 代理可能已放行响应头但缓冲正文，真正收到有效状态前仍按快速轮询兜底。
+      this.pollTimer = window.setTimeout(tick, streaming ? 10000 : 2400);
     };
     this.visibilityHandler = () => { if (!document.hidden) tick(); };
     document.addEventListener('visibilitychange', this.visibilityHandler);
