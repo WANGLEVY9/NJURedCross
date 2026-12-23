@@ -109,13 +109,24 @@ test('房间事件超时中断后释放连接，日志不保留昵称、房间�
   const signal = AbortSignal.timeout(2200);
   const stream = await request(path, { signal });
   assert.equal(stream.status, 200);
-  await assert.rejects(stream.text(), error => signal.aborted &&
-    ['TimeoutError', 'AbortError'].includes(error.name));
+  const reader = stream.body.getReader();
+  let first = '';
+  while (!first.includes('event: state')) {
+    const { done, value } = await reader.read();
+    assert.equal(done, false);
+    first += new TextDecoder().decode(value);
+  }
+  const id = stream.headers.get('x-request-id');
+  assert.match(id, /^[a-f0-9-]{36}$/);
+  assert.ok(first.includes('id: ' + id + '\n'));
+  await assert.rejects(async () => {
+    while (!(await reader.read()).done) { /* ignore additional state frames */ }
+  }, error => signal.aborted && ['TimeoutError', 'AbortError'].includes(error.name));
   const log = await traceFor(stream);
   assert.equal(log.aborted, true);
   assert.ok(log.durationMs > 0);
   const all = JSON.stringify(events) + stderr;
-  for (const secret of [name, roomId, token, 'token=', 'seat=']) assert.ok(!all.includes(secret));
+  for (const secret of [name, '/' + roomId, token, 'token=', 'seat=']) assert.ok(!all.includes(secret));
 });
 
 test('只开放共享规则及请求依赖，HTTP 响应与仓库对应文件逐字节相同', async () => {

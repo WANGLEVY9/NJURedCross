@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { once } from 'node:events';
 import process from 'node:process';
 import { chooseAiMove, createGame } from '../../shared/src/uno.js';
 // Account fixtures use a disposable stats file and no external mirror.
@@ -675,4 +676,30 @@ test('AI 安全门禁：对手只剩 1 张时优先出压制牌（加二/加四/
   ];
   const move2 = chooseAiMove(state, 1, 'normal');
   assert.notEqual(move2.cardId, 'd2r', '无威胁时不再优先压制牌');
+});
+
+test('加入尚未读完时最后一名真人离席，不向已关闭的房间发放座位', async t => {
+  const host = (await request('rooms', { name: '房主' })).data;
+  const path = '/api/games/uno/rooms/' + host.roomId + '/join';
+  // The request handler has already captured the room by the time this
+  // listener runs. Hold the JSON body until the last player has left.
+  const pending = once(server, 'request');
+  const client = http.request(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+  t.after(() => client.destroy());
+  const result = once(client, 'response');
+  client.flushHeaders();
+  await pending;
+  const left = await act(host.roomId, host.seat, host.token, 'leave');
+  assert.equal(left.status, 200);
+  assert.ok(!unoRoomForTest(host.roomId));
+  client.end(JSON.stringify({ name: '迟到的同学' }));
+  const [response] = await result;
+  let body = '';
+  for await (const chunk of response) body += chunk;
+  const reply = JSON.parse(body);
+  assert.equal(response.statusCode, 409);
+  assert.equal(reply.ok, false);
+  assert.equal(reply.seat, undefined);
+  assert.equal(reply.token, undefined);
+  assert.ok(!unoRoomForTest(host.roomId));
 });

@@ -109,3 +109,97 @@ test('6600 毫秒房间截止时间只中断一次，统一入口将其记作超
   assert.equal(reports[0].status, 0);
   privateFieldsAbsent(reports);
 });
+
+function streaming(t) {
+  const { reports } = capture(t, assert.fail);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  class Stream extends EventTarget {
+    static CONNECTING = 0;
+    readyState = 0;
+    open() { this.readyState = 1; this.onopen?.(); }
+    retry() { this.readyState = 0; this.onerror?.(); }
+    close() { this.readyState = 2; }
+    state(version, id = requestId, extra = {}) {
+      const data = JSON.stringify({ ...auth, version, seats: [{name: actor}], ...extra });
+      this.dispatchEvent(new MessageEvent('state', { data, lastEventId: id }));
+    }
+  }
+  globalThis.window.EventSource = Stream;
+  const updates = [];
+  const room = new Room(auth, v => updates.push(v.version), () => {}, assert.fail);
+  const poll = t.mock.method(room, 'poll', () => {});
+  room.listen();
+  return { room, stream: room.stream, reports, updates, poll };
+}
+
+test('只有首条有效状态才能确认实时连接，重连换用新的请求编号，重复版本不重复渲染', t => {
+  const { room, stream, reports, updates, poll } = streaming(t);
+  stream.open();
+  assert.equal(room.ready, false);
+  assert.deepEqual(reports, []);
+  stream.state(1);
+  stream.state(2);
+  assert.equal(room.ready, true);
+  stream.retry();
+  assert.equal(room.ready, false);
+  assert.ok(poll.mock.callCount() > 0);
+  stream.open();
+  const nextId = '12345678-abcd-4123-8acb-000000000124';
+  stream.state(2, nextId);
+  stream.state(3, nextId);
+  t.mock.timers.tick(10000);
+  assert.deepEqual(updates, [1, 2, 3]);
+  assert.deepEqual(reports.map(r => [r.outcome, r.requestId, r.status]), [
+    ['success', requestId, 200], ['success', nextId, 200],
+  ]);
+  assert.ok(reports.every(r => r.route === '/api/games/uno/rooms/:id/events'));
+  privateFieldsAbsent(reports);
+});
+
+test('实时握手超时或只打开无状态均保持轮询，迟到的状态仍能同步且不重复计时', t => {
+  const { room, stream, reports, updates } = streaming(t);
+  t.mock.timers.tick(6599);
+  assert.deepEqual(reports, []);
+  t.mock.timers.tick(1);
+  assert.equal(room.ready, false);
+  stream.retry();
+  stream.open();
+  t.mock.timers.tick(6600);
+  assert.equal(room.ready, false);
+  stream.state(3);
+  assert.equal(room.ready, true);
+  assert.deepEqual(updates, [3]);
+  assert.deepEqual(reports.map(r => r.outcome), ['timeout', 'timeout']);
+  privateFieldsAbsent(reports);
+});
+
+test('实时握手网络失败、无效首帧与主动离线分别计时，失效连接不再影响当前牌局', t => {
+  const { room, stream, reports, updates } = streaming(t);
+  stream.retry();
+  stream.open();
+  stream.state(1, auth.token, { seat: 2 });
+  assert.equal(room.ready, false);
+  room.listen();
+  stream.state(2);
+  room.disconnect();
+  t.mock.timers.tick(10000);
+  assert.deepEqual(updates, []);
+  assert.deepEqual(reports.map(r => r.outcome), ['network', 'incomplete', 'aborted']);
+  privateFieldsAbsent(reports);
+});
+
+test('关闭服务端监控时仍能同步，构造连接失败仅记录网络结果并保留轮询', t => {
+  const { room, stream, reports, updates } = streaming(t);
+  stream.state(1, '');
+  assert.equal(room.ready, true);
+  assert.deepEqual(updates, [1]);
+  globalThis.window.EventSource = class {
+    constructor() { throw new Error('not-for-logs'); }
+  };
+  room.listen();
+  t.mock.timers.tick(10000);
+  assert.equal(room.ready, false);
+  assert.deepEqual(reports.map(r => r.outcome), ['success', 'network']);
+  assert.ok(reports.every(r => r.requestId === undefined));
+  privateFieldsAbsent(reports);
+});

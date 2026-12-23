@@ -382,7 +382,10 @@ function writeStream(room, seat, req, res) {
   room.listeners.get(seat).add(res);
   const entry = room.seats[seat];
   seenSeat(room,seat);
-  res.write(`event: state\ndata: ${JSON.stringify(project(room, seat))}\n\n`);
+  // EventSource cannot read response headers. Link the first state to this HTTP request.
+  const requestId = res.getHeader('X-Request-ID');
+  const id = requestId ? `id: ${requestId}\n` : '';
+  res.write(`${id}event: state\ndata: ${JSON.stringify(project(room, seat))}\n\n`);
 
   const heartbeat = setInterval(() => {
     if (!res.writableEnded) { try { res.write(': ping\n\n'); } catch { /* closed */ } }
@@ -855,6 +858,8 @@ export async function handleUnoRequest(req, res, url, user = null) {
   if (parts.length === 2 && parts[1] === 'join' && req.method === 'POST') {
     let body;
     try { body = await readBody(req); } catch { fail(res, 413, '请求内容过大或格式错误'); return true; }
+    // The last human can leave (and even free the code for reuse) while we await the body.
+    if (rooms.get(roomId) !== room) { fail(res, 409, '房间已经关闭，无法加入'); return true; }
     if (room.phase !== 'lobby') { fail(res, 409, '对局已开始，无法加入'); return true; }
     if (room.seats.length >= MAX_SEATS && !room.seats.some(e=>e.kind==='empty')) { fail(res, 409, '房间已满'); return true; }
     const gap=room.seats.findIndex(e=>e.kind==='empty');

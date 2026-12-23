@@ -3,12 +3,13 @@ import { request } from '../../../../../../public/app/core/api.js';
 import { reportTiming } from '../../../../../../public/app/core/telemetry.js';
 
 const base = '/api/games/uno/rooms';
+const ROOM_TIMEOUT_MS = 6600;
 async function api(path, body) {
   const controller = new AbortController();
   // This deadline covers headers, body and any retry of a read. Never retry a room action.
   const timer = setTimeout(() => {
     controller.abort(new DOMException('Room request timed out', 'TimeoutError'));
-  }, 6600);
+  }, ROOM_TIMEOUT_MS);
   try {
     const result = await request(path, {
       method: body === undefined ? 'GET' : 'POST',
@@ -39,7 +40,7 @@ export class Room {
     this.version=-1;this.stopped=false;this.checking=false;this.ready=false;
     this.offline=false;
     this.disconnect=()=>{
-      this.offline=true;this.ready=false;this.stream?.close();this.stream=null;
+      this.offline=true;this.stopStream();
       this.link('网络中断，等待重连');
     };
     this.recover=()=>{
@@ -59,7 +60,7 @@ export class Room {
     if(this.stopped)return;
     this.accept(view);this.listen();
     this.timer=setInterval(()=>{if(!this.ready)void this.poll();},1550);
-    this.heartbeat=setInterval(()=>{if(this.offline)return;void this.send('ping').catch(e=>this.issue(e));if(this.stream?.readyState===2)this.listen();},9000);
+    this.heartbeat=setInterval(()=>{if(this.offline)return;void this.send('ping').catch(e=>this.issue(e));if(!this.stream||this.stream.readyState===2)this.listen();},9000);
     window.addEventListener('online',this.recover);
     window.addEventListener('offline',this.disconnect);
     document.addEventListener('visibilitychange',this.recover);
@@ -69,27 +70,69 @@ export class Room {
     if([404,401].includes(error?.status)){this.close();this.expired(error.message);return;}
     this.ready=false;this.link('正在重连');
   }
+  stopStream(){
+    this.cancelStream?.();
+    this.cancelStream = null;
+    const stream = this.stream;
+    this.stream = null;
+    this.ready = false;
+    stream?.close();
+  }
   listen(){
-    if(this.stopped||!window.EventSource)return;
-    this.stream?.close();
-    const s=this.stream=new EventSource(this.path+'events'+this.query);
-    // EventSource cannot set a custom trace header. Report connection attempts,
-    // never the event payload, credential query or the lifetime of an open stream.
-    let began = performance.now();
-    const connected = outcome => {
-      const now = performance.now();
-      if (began !== null) {
-        reportTiming({ route: this.path + 'events', method: 'GET', phase: 'api', outcome, durationMs: now - began });
-      }
-      began = outcome === 'success' ? null : now;
+    if(this.stopped || this.offline || !window.EventSource)return;
+    this.stopStream();
+    // Opening an HTTP stream doesn't mean the first usable state arrived.
+    // Keep polling until it does, even after the observation deadline.
+    let began, deadline;
+    const finish = (outcome, id) => {
+      if (began == null) return;
+      clearTimeout(deadline);
+      const durationMs = performance.now() - began;
+      began = null;
+      // An SSE id is arbitrary server text. Only forward request UUIDs.
+      const requestId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) ? id : undefined;
+      reportTiming({
+        route: base + '/:id/events', method: 'GET', phase: 'api', outcome, durationMs, requestId,
+        status: outcome === 'success' || outcome === 'incomplete' ? 200 : 0,
+      });
     };
-    s.onopen=()=>{if(this.stream===s){connected('success');this.ready=true;this.link('');}};
-    s.addEventListener('state',ev=>{
-      if(this.stream!==s)return;
-      let view;try{view=JSON.parse(ev.data);}catch{return;}
-      this.ready=true;this.link('');this.accept(view);
+    const begin = () => {
+      began = performance.now();
+      deadline = setTimeout(() => finish('timeout'), ROOM_TIMEOUT_MS);
+    };
+    begin();
+    let source;
+    try {
+      source = new window.EventSource(this.path + 'events' + this.query);
+    } catch {
+      finish('network');
+      return;
+    }
+    this.stream = source;
+    this.cancelStream = () => finish('aborted');
+    source.addEventListener('state', event => {
+      if (this.stream !== source) return;
+      let view;
+      try { view = JSON.parse(event.data); } catch { /* fall back to polling */ }
+      if (view?.roomId !== this.auth.roomId || view.seat !== this.auth.seat ||
+          !Number.isSafeInteger(view.version) || view.version < 0 || !Array.isArray(view.seats)) {
+        finish('incomplete', event.lastEventId);
+        this.ready = false;
+        return;
+      }
+      finish('success', event.lastEventId);
+      this.ready = true;
+      this.link('');
+      this.accept(view);
     });
-    s.onerror=()=>{if(this.stream===s&&!this.stopped){connected('network');this.ready=false;this.link('正在重连');void this.poll();}};
+    source.onerror = () => {
+      if (this.stream !== source) return;
+      finish('network');
+      if (source.readyState === window.EventSource.CONNECTING) begin();
+      this.ready = false;
+      this.link('正在重连');
+      void this.poll();
+    };
   }
   async poll(){
     if(this.stopped||this.offline||this.checking)return;
@@ -113,7 +156,7 @@ export class Room {
     }
   }
   close(){
-    this.stopped=true;this.stream?.close();this.stream=null;
+    this.stopped=true;this.stopStream();
     clearInterval(this.timer);clearInterval(this.heartbeat);
     window.removeEventListener('online',this.recover);
     window.removeEventListener('offline',this.disconnect);
