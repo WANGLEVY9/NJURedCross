@@ -16,11 +16,40 @@ button:not(.pile,.uno-card--button),a.primary{
 .pill{padding-inline:1.08em}
 #record,#sort{border-radius:14px}
 #sort{font-weight:600}
-#social i,#mic i,#sound i,.round i{width:1.35em;height:1.35em}
+#social i,#mic i,.round i{width:1.35em;height:1.35em}
 #sound.active,#mic.active{border-color:#c9faffad;background:linear-gradient(160deg,#d1faff35,#84dcff13);
  color:var(--turn);box-shadow:0 3px 6px #06132a33,inset 0 0 9px #8cdef824}
-#sound.active:after{right:9%;bottom:9%;width:.36em;box-shadow:0 0 6px var(--turn);background:var(--turn)}
-#sound.active .icon{transform:rotate(-9deg)}
+/* The note, spinner and level bars share one stable hit area. */
+#sound{flex:none;position:relative;isolation:isolate}
+#sound>*{pointer-events:none}
+#sound .music-note{width:51%;height:51%;fill:currentColor}
+#sound .music-meter{display:none}
+#sound[data-state=loading] .music-note{width:41%;height:41%}
+#sound[data-state=loading]:before{
+ content:"";position:absolute;inset:14%;border-radius:50%;border:2px solid #e5f5ff35;
+ border-top-color:var(--turn);border-right-color:var(--turn);animation:music-wait .9s linear infinite;
+}
+#sound[data-state=playing] .music-note{display:none}
+#sound[data-state=playing] .music-meter{display:flex;align-items:center;justify-content:space-between;width:53%;height:50%}
+#sound .music-meter i{
+ width:12%;height:84%;border-radius:10px;background:currentColor;animation:music-level .86s ease-in-out infinite alternate;
+}
+#sound .music-meter i:nth-child(1){height:48%;animation-delay:-.5s}
+#sound .music-meter i:nth-child(2){height:79%;animation-delay:-.3s;animation-duration:.61s}
+#sound .music-meter i:nth-child(3){height:100%;animation-delay:-.9s}
+#sound .music-meter i:nth-child(4){height:74%;animation-delay:-.64s;animation-duration:.7s}
+#sound .music-meter i:nth-child(5){height:42%;animation-delay:-.13s}
+@keyframes music-wait{to{transform:rotate(1turn)}}
+@keyframes music-level{0%{transform:scaleY(.48)}48%{transform:scaleY(1)}100%{transform:scaleY(.68)}}
+@media (hover:hover) and (pointer:fine){
+ #sound[data-state=playing]:hover .music-meter{width:37%;height:43%}
+ #sound[data-state=playing]:hover .music-meter i{display:none;animation:none}
+ #sound[data-state=playing]:hover .music-meter :is(i:first-child,i:last-child){display:block;width:33%;height:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ #sound .music-meter i,#sound[data-state=loading]:before{animation:none}
+}
+#app[data-graphics=eco] #sound .music-meter i{animation:none}
 #record em{background:#ff7991;border:1px solid white;right:1px;top:1px;box-shadow:none}
 #actions button,.buttons button,.soft,.primary,.secondary,.shout,.uno-mixer button{
  border-radius:14px;letter-spacing:.012em;font-weight:655;line-height:1.43;

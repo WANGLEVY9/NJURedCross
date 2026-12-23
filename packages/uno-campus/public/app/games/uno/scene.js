@@ -335,7 +335,7 @@ export class Scene {
  }
  async show(view,animation,origin,tracks=[]){
    this.stop();this.view=view;
-   if(!view||view.phase==='lobby'||!view.top||document.hidden||this.unavailable||this.quality==='eco'){
+   if(!view||view.phase==='lobby'||!view.top||this.el.inert||document.hidden||this.unavailable||this.quality==='eco'){
      this.flat();return;
    }
    const ticket=this.ticket;

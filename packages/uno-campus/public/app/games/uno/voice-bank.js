@@ -32,6 +32,7 @@ function partialWave(bytes,size) {
 
 export async function voiceBank(id,short,signal) {
   const file=files[voicePreset(id)];
+  if(globalThis.UNO_AUDIO_PENDING)await globalThis.UNO_AUDIO_PENDING;
   const embedded=globalThis.UNO_LOCAL_FILES?.[file];
   const path=embedded||'/assets/uno/'+file;
   const size=short&&!embedded&&introBytes(id);

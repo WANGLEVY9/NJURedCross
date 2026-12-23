@@ -17,7 +17,13 @@ export class Sound {
    this.song=tracks.find(t=>t.id===store('song'))||tracks[0];
    this.bgm=clamp(store('bgm')??.46);this.sfx=clamp(store('sfx')??.68);
    this.intensity=0;this.enabled=false;this.wanted=store('music')===true;this.speakers=new Set();this.cueUntil=0;this.epoch=0;
-   const onInput=()=>{if(!document.hidden)this.unlock();};
+   const onInput=event=>{
+     // The music button owns this gesture. Auto-resuming on pointerup before
+     // its click would immediately pause a saved track on the first tap.
+     if(document.hidden||event.target?.closest?.('[data-action="music"]')||
+        document.getElementById?.('app')?.inert)return;
+     this.unlock();
+   };
    // Some mobile devices spend a few hundred ms opening an audio output.
    // Never block the start of a gesture or turn a quick swipe into a long press.
    document.addEventListener('pointerup',onInput,{passive:true,capture:true});
@@ -55,8 +61,12 @@ export class Sound {
    if(this.wanted&&!this.enabled&&!this.loading)void this.start();
  }
  async start(){
-   const epoch=++this.epoch;this.loading=true;
+   const epoch=++this.epoch;this.loading=true;this.change?.();
    try{
+     if(globalThis.UNO_AUDIO_PENDING){
+       await globalThis.UNO_AUDIO_PENDING;
+       if(epoch!==this.epoch||!this.wanted)return;
+     }
      if(this.song.id==='wutong'&&this.ctx){
        if(!this.bed)this.bed=fetch(asset('wutong.wav')).then(r=>r.arrayBuffer()).then(d=>this.ctx.decodeAudioData(d));
        if(!this.finale)this.finale=fetch(asset('wutong-finale.wav')).then(r=>r.arrayBuffer()).then(d=>this.ctx.decodeAudioData(d)).catch(()=>null);
@@ -78,10 +88,10 @@ export class Sound {
        if(epoch!==this.epoch)return;
        if(this.music.trackId!==this.song.id)this.song=this.music.track;
      }
-     this.enabled=true;this.mix();this.change?.();
+     this.enabled=true;this.mix();
    }catch{
-     if(epoch===this.epoch){this.bed=null;this.wanted=false;this.enabled=false;toast('未能播放，请点击音符重试');this.change?.();}
-   }finally{if(epoch===this.epoch)this.loading=false;}
+     if(epoch===this.epoch){this.bed=null;this.wanted=false;this.enabled=false;store('music',false);toast('未能播放，请点击音符重试');}
+   }finally{if(epoch===this.epoch){this.loading=false;this.change?.();}}
  }
  pause(){
    ++this.epoch;this.loading=false;this.enabled=false;
@@ -98,7 +108,7 @@ export class Sound {
    }
    this.music.stop();this.change?.();
  }
- toggle(value=!this.wanted){
+ toggle(value=!(this.enabled||this.loading)){
    this.wanted=!!value;store('music',this.wanted);
    if(this.wanted)this.unlock();else this.pause();
    this.change?.();

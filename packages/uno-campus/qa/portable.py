@@ -3,6 +3,18 @@ def test_file(path=None):
     path=path or next(Path('.').glob('*.html'))
     with game(file=path) as (b,url):
         p=bind(b.new_page(viewport={'width':1270,'height':770},device_scale_factor=1))
+        p.add_init_script("""window.firstTable=null;requestAnimationFrame(function frame(){
+          const app=document.querySelector('#app');
+          if(!app || !app.offsetWidth || getComputedStyle(app).visibility==='hidden' || +getComputedStyle(app).opacity===0){
+            requestAnimationFrame(frame);return;
+          }
+          window.firstTable={
+            interactive:!app.inert && !!app.querySelector('#sound svg'),
+            count:app.querySelectorAll('#hand button').length,
+            ready:[...app.querySelectorAll('#hand img,#topCard,#deckBack,#portrait,#foes .avatar img')]
+              .every(img=>img.complete && img.naturalWidth>0)
+          };
+        });""")
         p.add_init_script("""window.audios=[];const C=window.AudioContext;window.AudioContext=class extends C{
         constructor(...a){super(...a);audios.push(this)}
         createBufferSource(){const n=super.createBufferSource(),start=n.start.bind(n);n.start=(...args)=>{window.sources=window.sources||[];sources.push([n.buffer?.duration,n.loop,args[1]||0,args[2]||0]);start(...args)};return n}
@@ -10,10 +22,14 @@ def test_file(path=None):
         seen=[]
         p.on('request',lambda r:seen.append(r.url[:90]) if r.url.startswith(('http:','https:')) else None)
         p.goto(url)
-        p.wait_for_selector('.uno-card--button');p.wait_for_timeout(550)
+        p.wait_for_selector('.uno-card--button')
+        # Inspect only the first visible frame, even on a slow compositor.
+        until(p,'window.firstTable != null')
+        first=p.evaluate('window.firstTable')
+        assert first==dict(interactive=True,count=7,ready=True),first
         assert p.locator('#hand button').count()==7
         assert p.locator('.is-playable').count()==3
-        assert p.locator('#app').get_attribute('data-graphics')=='webgl2'
+        p.locator('#app[data-graphics=webgl2]').wait_for()
         assert p.evaluate("document.images.length>=22 && [...document.images].every(x=>!!x.naturalWidth||!x.src)")
         shot(p,'portable')
         hit(p,'music');until(p,'window.sources?.some(e=>e[0]>42&&e[1]===true)',timeout=6500)

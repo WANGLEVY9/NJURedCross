@@ -4,4 +4,9 @@ import { observePageResources, timeBrowserPhase } from '../../../../../../public
 import { mountTable } from './ui.js';
 
 observePageResources();
-await timeBrowserPhase('/games/uno', 'render', mountTable);
+try {
+  await timeBrowserPhase('/games/uno', 'render', mountTable);
+} catch (error) {
+  // The first-hand loader already explains a failed image and offers retry.
+  if (!document.getElementById('startup')?.dataset.error) throw error;
+}

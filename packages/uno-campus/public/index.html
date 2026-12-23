@@ -7,14 +7,28 @@
 <meta name="color-scheme" content="dark">
 <title>南小红 UNO · 校园牌桌</title>
 <link rel="icon" href="/assets/uno/avatar-xiaohong.webp">
+<link rel="preload" href="/assets/campus/gege-09.webp" as="image">
+<link rel="preload" href="/assets/uno/back.webp" as="image">
+<link rel="modulepreload" href="/app/games/uno/ui.js">
+<script defer src="/app/games/uno/launch.js"></script>
 <link rel="stylesheet" href="/styles/studio.css">
 <link rel="stylesheet" href="/styles/surface.css">
 <link rel="stylesheet" href="/styles/controls.css">
 <link rel="stylesheet" href="/styles/roll.css">
 <link rel="stylesheet" href="/styles/campus.css">
+<link rel="stylesheet" href="/styles/startup.css">
 </head>
 <body>
-<main id="app" inert aria-label="南小红 UNO">
+<section id="startup" aria-label="南小红 UNO">
+  <div class="welcome">
+    <img src="/assets/campus/gege-09.webp" alt="" draggable="false" width="400" height="336" fetchpriority="high">
+    <strong>南小红 <b>UNO</b></strong>
+    <p role="status" id="startupStatus">正在理牌</p>
+    <a href="" id="startupRetry">重新加载</a>
+    <noscript>请使用启用了 JavaScript 的浏览器打开游戏。</noscript>
+  </div>
+</section>
+<main id="app" hidden inert aria-busy="true" aria-label="南小红 UNO">
   <header class="tools">
     <div class="identity">
       <button class="round" data-action="menu" aria-label="开局菜单" title="开始新局或切换模式"><i data-icon="menu"></i></button>
@@ -27,7 +41,14 @@
       <button id="social" class="pill" data-action="friends"><i data-icon="people"></i><span>好友房</span></button>
       <button id="push" class="pill" type="button" aria-label="按住说话，松开静音" title="按住说话 · 快捷键 V" aria-pressed="false" hidden><i data-icon="volume"></i><span>按住说话</span></button>
       <button id="mic" class="pill" data-action="voice" hidden><i data-icon="mic"></i><span>连麦</span></button>
-      <button id="sound" class="round" data-action="music" aria-label="播放背景音乐" title="背景音乐"><i data-icon="music"></i></button>
+      <button id="sound" type="button" class="round" data-action="music" data-state="off" aria-pressed="false" aria-label="播放背景音乐" title="播放背景音乐">
+        <svg class="music-note" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M9 17.4V5.9l11-2.2v11.5M9 9.5l11-2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <ellipse cx="6.25" cy="17.9" rx="3.75" ry="3" transform="rotate(-20 6.25 17.9)"/>
+          <ellipse cx="17.25" cy="15.7" rx="3.75" ry="3" transform="rotate(-20 17.25 15.7)"/>
+        </svg>
+        <span class="music-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
       <button class="round" data-action="settings" aria-label="桌布、画面和声音设置" title="设置 · 更换桌布"><i data-icon="sliders"></i></button>
     </nav>
   </header>
@@ -107,7 +128,6 @@
     <button class="soft" id="skipRoll">跳过动画</button></div>
 </dialog>
 <div id="toast" hidden role="status"></div>
-<noscript>请使用支持 JavaScript 的浏览器打开本地试玩版。</noscript>
 <script type="module" src="/app/games/uno/bootstrap.js"></script>
 </body>
 </html>

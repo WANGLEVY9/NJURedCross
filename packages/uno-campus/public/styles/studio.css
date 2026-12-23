@@ -81,7 +81,6 @@ h1 b{font-weight:900;font-style:italic;font-family:"Arial Black","Segoe UI",sans
  border-radius:4px;max-width:26vw;text-overflow:ellipsis;overflow:hidden}
 
 #mic.active,#sound.active{background:#c5e4ff26;border-color:#a6d4ff;color:#d6f5ff}
-#sound.active::after{content:"";position:absolute;bottom:4%;right:3%;width:.48em;aspect-ratio:1;border-radius:50%;background:#b4f1ff}
 #mic.active i{color:var(--mint)}
 #link{position:absolute;z-index:7;top:calc(var(--edge) + 3px);left:24%;color:var(--accent);background:var(--ink);padding:.24em .7em;border-radius:1em}
 #foes{position:absolute;inset:0;z-index:2;pointer-events:none}
@@ -410,7 +409,7 @@ html[data-motion=still] #hand :is(.raised,.touching,.is-chosen,:focus-visible) .
   #link{top:5%;left:25%;font-size:12px}
 }
 @media (orientation:landscape) and (max-height:470px) and (max-width:735px){
-  #sound{display:none}#mode{font-size:12px}
+  #mode{font-size:12px}
   #social span,#mic span{display:none}#mic,#social{width:var(--tool);padding:0;font-size:16px}
 }
 @media (orientation:landscape) and (max-height:470px) and (max-width:585px){

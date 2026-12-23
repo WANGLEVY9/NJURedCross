@@ -11,7 +11,8 @@ export class TableFoley {
  ready(){
    const {ctx,sfx}=this.bus;
    if(!ctx||!sfx||this.bank||this.loading||performance.now()<(this.retry||0))return;
-   this.loading=fetch(asset('tabletop.wav')).then(r=>{
+   const load=()=>fetch(asset('tabletop.wav'));
+   this.loading=(globalThis.UNO_AUDIO_PENDING?.then(load) || load()).then(r=>{
      if(!r.ok)throw Error('tabletop');
      return r.arrayBuffer();
    }).then(bytes=>ctx.decodeAudioData(bytes)).then(buf=>{this.bank=buf;})

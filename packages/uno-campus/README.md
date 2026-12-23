@@ -1,5 +1,7 @@
 # 南小红 UNO 校园牌桌
 
+打开时，红格格会在理牌画面迎接你。首手牌、头像和牌堆就绪后即可操作，无需等待音乐加载。如果图片加载失败，点「重新加载」即可重试。右上角音符可开启背景音乐，加载中再点可取消，播放时点跳动的音量条可暂停。
+
 这是与平台现有牌桌并行的独立试玩版。人机局在浏览器内运行。好友房使用本机进程中的临时房间，访客可用昵称入座。现有 `/games/uno` 入口、登录、线上战绩与部署配置保持原样。
 
 ![四人体验局，三个虚拟对手和带原画的七张手牌](docs/desktop.png)
@@ -57,13 +59,13 @@ node packages/uno-campus/tools/simulate.mjs 80
 
 ```sh
 cd packages/uno-campus
-python -B qa/verify.py . portable speak stream music
+python -B qa/verify.py . startup portable speak stream music
 python -B qa/verify.py . mobile hands drag hover
 python -B qa/verify.py . voices multi rejoin rally polling
 python -B qa/verify.py .
 ```
 
-最后一条运行全部 21 组。`stream` 会延迟首条语音，检查旧动作不在下一手之后补报。`multi` 与 `rejoin` 覆盖四席语音和断线恢复。手工验收还需测试不同手机的实际帧率、发热、触控边缘、收音及通话延迟。
+最后一条运行全部 22 组。`startup` 会延迟脚本、首手牌和音乐，检查图片重试以及刷新后的首次点击。`portable` 会检查单文件版首次显示的手牌。`stream` 会延迟首条语音，检查旧动作不在下一手之后补报。`multi` 与 `rejoin` 覆盖四席语音和断线恢复。手工验收还需测试不同手机的实际帧率、发热、触控边缘、收音及通话延迟。
 
 ## 源码与资源
 

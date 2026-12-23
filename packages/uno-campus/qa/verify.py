@@ -4,6 +4,7 @@ sys.stdout.reconfigure(encoding="utf8")
 dest=Path(sys.argv[1] if len(sys.argv)>1 else '.').resolve();root=Path('output')/('verified-edge' if os.environ.get('UNO_QA_BROWSER')=='msedge' else 'verified-ui');root.mkdir(exist_ok=True,parents=True)
 checks=Path(__file__).resolve().parent
 units={'style':'s','campus':'s','ritual':'s','toss':'s','mobile':'s','drag':'s','hands':'s','motion':'a','avatar':'a','voices':'a','multi':'a','rejoin':'a','rally':'a','polling':'a','area':'a','music':'s','speak':'s','stream':'a','hover':'s','portable':'s','launch':'a'}
+units['startup']='a'
 report={}
 for u in sys.argv[2:] or units:
  t=time.monotonic();arg=dest/'南小红UNO-双击试玩.html' if units[u]=='s' else dest

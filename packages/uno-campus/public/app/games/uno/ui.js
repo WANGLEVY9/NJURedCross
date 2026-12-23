@@ -11,6 +11,9 @@ import { startSolo,randomSeed } from './practice.js';
 import { command,aiAction,projectLocal,tableChange,caption,profiles } from './gameplay.js';
 import { nextRound,describeCard,COLOR_LABELS,challengeCost } from '../../../../../shared/src/uno.js';
 import { toast } from './common.js';
+import { revealFirstHand } from './first-hand.js';
+const app = $('app');
+app.hidden = false;
 setupIcons();
 $('clubEmblem').setAttribute('href',asset('njurc.webp'));
 useCloth();
@@ -53,7 +56,7 @@ async function wear(k){
 }
 const isHost=()=>view.hostSeat===view.seat;
 const guest=()=>view.roomId&&view.phase==='lobby';
-const blocked=()=>opening.box.open||!room&&sheet.open;
+const blocked=()=>app.hasAttribute('inert')||opening.box.open||!room&&sheet.open;
 const actionIcons={start:'play',practice:'magic',again:'repeat',rematch:'repeat',restart:'play',startRoom:'play',
  friends:'people',join:'people',leaveAsk:'exit',leave:'exit',credits:'palette',addAi:'add',removeAi:'minus',
  new:'dice',create:'add',results:'trophy',startVoice:'mic',hang:'exit',mixer:'sliders',resumeVoice:'sound',doChallenge:'question'};
@@ -99,13 +102,20 @@ sheet.addEventListener('click',ev=>{
  if(sheet.dataset.locked!=='yes'&&(ev.clientX<b.left||ev.clientY<b.top||ev.clientX>b.right||ev.clientY>b.bottom))back();
 });
 function audioUi(){
- const on=sound.wanted;
+ const on=sound.wanted && sound.enabled;
+ const waiting=!on && sound.wanted && !!sound.loading;
+ const action=waiting?'取消加载':on?'暂停':'播放';
+ const button=$('sound');
  panel.querySelector('.hearLine')?.classList.toggle('playing',!!sound.narrating);
- $('sound').classList.toggle('active',on);$('sound').setAttribute('aria-pressed',String(on));
- $('sound').setAttribute('aria-label',on?'暂停背景音乐':'播放背景音乐');
- $('sound').title=on?'暂停 · '+sound.song.name:'播放 · '+sound.song.name;
+ button.dataset.state=waiting?'loading':on?'playing':'off';
+ button.classList.toggle('active',on);
+ button.setAttribute('aria-pressed',String(on));
+ button.setAttribute('aria-busy',String(waiting));
+ button.setAttribute('aria-label',action+'背景音乐');
+ button.title=action+' · '+sound.song.name;
  if($('musicToggle')){
-   $('musicToggle').setAttribute('aria-pressed',String(on));$('musicToggle').textContent=on?'已开启':'已关闭';
+   $('musicToggle').setAttribute('aria-pressed',String(on));
+   $('musicToggle').textContent=waiting?'取消加载':on?'已开启':'已关闭';
    $('musicList').value=sound.song.id;
  }
 }
@@ -218,8 +228,8 @@ function applyView(v,animate=true){
      sound.trigger(v.event,v,!!origin?.held);
      // Challenge and penalty results are on the cloth and in the live log.
    }
-   if(v.needColor)colorPanel();
-   if(v.phase==='over'){
+   if(v.needColor&&!app.hasAttribute('inert'))colorPanel();
+   if(v.phase==='over'&&!app.hasAttribute('inert')){
      endTimer=setTimeout(()=>{if(view.phase==='over'&&!page)results();},current&&!reduceMotion()?1130:0);
    }
    if(page==='record')refreshLog();
@@ -674,6 +684,7 @@ async function action(id,el){
  }
 }
 document.addEventListener('click',ev=>{
+ if(app.hasAttribute('inert'))return;
  const el=ev.target.closest('[data-action]');if(!el||el.disabled)return;
  if(opening.box.open||sheet.open&&!sheet.contains(el))return;
  if(!['play','draw','pass','deck','sort','color','uno','doChallenge','testVoice','voicePack','music','hang','mute'].includes(el.dataset.action))sound.tap(['close','backRoom','leaveAsk'].includes(el.dataset.action));
@@ -721,6 +732,7 @@ panel.addEventListener('submit',ev=>{
  }
 });
 document.addEventListener('keydown',ev=>{
+ if(app.hasAttribute('inert'))return;
  if(sheet.open||opening.box.open||voice.dialog?.open||ev.altKey||ev.ctrlKey||ev.metaKey||ev.repeat||!view)return;
  if(ev.key==='Escape'){ev.preventDefault();menu();return;}
  if(!view.myTurn)return;
@@ -744,13 +756,22 @@ window.addEventListener('pagehide',()=>{
 });
 window.addEventListener('pageshow',e=>{if(e.persisted&&room)location.reload();else if(e.persisted)schedule();});
 // Bind handlers and paint the first hand before the controls become interactive.
-export function mountTable() {
+export async function mountTable() {
   audioUi();
   micUi();
   solo = cachedSolo();
   presentSolo(false);
-  $('app').inert = false;
+  await revealFirstHand(app, $('startup'));
+  // Show the complete paper cards first. Compiling 3D shaders can take
+  // several frames on a cold phone. Never interrupt a move made meanwhile.
+  const initial = view;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (view === initial && !table.scene.world && !table.scene.busy) void table.scene.show(view, null);
+  }));
   const restored = !localFile && store('room', undefined, true);
   if (roomQuery) friends();
   else if (restored?.roomId && restored?.token) void enter('', restored);
+  else if (view.needColor) colorPanel();
+  else if (view.phase === 'over') results();
+  else schedule();
 }
