@@ -450,6 +450,8 @@ if(url.pathname==='/api/auth/account'){
  return json(res,200,{ok:true,account:profile,profileMapping:{state:'已同步',options:{},readonly:{}}});
 }
 if(url.pathname==='/api/auth/session')return json(res,200,sessionPayload());
+// 外壳在每个门户页读 capabilities；预览必须应答，否则广场暖场程序区 404。
+if(url.pathname==='/api/public/warmth/capabilities')return json(res,200,{birthday:{enabled:true,ready:true}});
 if(url.pathname==='/api/auth/login'){
  let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw||'{}');
  applyPreviewAccount(body.username);

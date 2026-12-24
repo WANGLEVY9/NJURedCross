@@ -3116,3 +3116,15 @@ lint 作用域教训：packages/boai public 树原本不在 browser-globals 覆�
 CI-only 门再分歧：check-telemetry-boundaries 只在 ci.yml 跑，本地 check 不含 ⇒
 tracked boai online.js 的 EventSource（1 处，uno client 同类游戏传输）触顶。
 按 uno 同例加 ceiling 1；本地 check 链对齐 CI（+links/security/telemetry），消除此类分歧。
+
+## 8u. 内建广场其余游戏可靠性/交互验收（2026-12-24）
+
+Owner 要求除艾瓦隆外其余卡片与游戏做响应/可靠性/交互测试。
+新增 4 spec（双项目 16 例）：plaza-game-cards（四卡首帧可见/href 正确/无横溢/
+进-背-再进往返稳定/零 404 零 CSP 零 pageerror）、game-boai-practice（同屏开局+
+掷骰推进+重载续局或干净大厅）、game-uno-campus-practice（体验局发牌+摸牌手牌+1+
+重载重新发牌）、game-mahjong-practice（单机发牌+出牌手牌减+重载回选择页）。
+预览补 /api/public/warmth/capabilities 合成应答（外壳每页读，原 404 属 fixture 缺口）。
+boai 重载断言允许续局（同屏记录恢复是特性）；UNO 改确定性摸牌（出牌可能开 wild 选色面板）。
+生产真实网络实测：博爱掷骰落账（玩家4 掷5 到东大医学院）、校园UNO 摸牌 7→8、
+麻将出牌 14→0→14 轮转；艾瓦隆此前已验。16/16 绿后提交部署。
