@@ -3056,3 +3056,15 @@ catalog/drafts/capabilities 仍受账号与名单快照 5s 窗口反复冷读影
 BOARD_LABELS 又只配中文名，英文 board key 查不到 → 显示「other操作/other记录」。
 修复：audit-labels.ts 全覆盖（约 130 个具体动作、族前缀、英文+中文板块键、未知归平台）；
 server.js AUDIT_BOARDS 补齐缺失前缀。历史存为 other 的行也按具体动作码显示动词，不再出现 other 文案。
+
+## 8q. MR 审查与合并（2026-12-24，#148–#153）
+
+恢复 Project verification / CI result distribution；批准 fork 首次贡献者运行。
+评估：#148 补录按岗位撤回逻辑正确（歧义拒绝/身份交叉校验/撤回不可再确认），无新增负载；
+#149/#152/#153 仅 packages 独立游戏，零平台承压；#150 纯文档；#151 唯一接入运行时，
+房间限额完备（48 房/2h TTL/席位心跳/IP 与动作限流/SSE 背压/清扫），2C2G 可承受。
+单独 CI 的 npm audit 失败均因 axios 旧版高危，#149 升级 1.23 后整合 audit 0 漏洞。
+本地整合 verify 4006+107 全绿、check:web 绿、定向浏览器 137/138（1 例时序 flaky 复跑过）。
+落地 main a45d4902（#149 走 API 合并，其余整合直推），PR 均已关闭并留言。
+麻将 4 张大 PNG 转 WebP（5.5MB→0.5MB）同步 CSS 引用。生产 manifest=a45d4902，
+wood/seat-art webp 200，/games/mahjong、/games/uno、/community 200。
