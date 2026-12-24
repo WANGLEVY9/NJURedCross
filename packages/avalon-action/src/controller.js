@@ -20,7 +20,6 @@ import { configFor, ROLES } from './data.js';
 import { practiceNames, decide, discuss } from './practice.js';
 import { hall as entry } from './hall.js';
 import { setup, nameEditor } from './foyer.js';
-import { showSurface } from './display.js';
 import { watchKeys } from './relief.js';
 import { table } from './table.js';
 import {
@@ -146,7 +145,20 @@ export default function loadAvalonPage() {
   const audio = soundscape(ui.settings),
     fx = glints(dust, ui.settings),
     motion = choreography(stage, ui.settings);
-  const surface = showSurface(stage, ui.settings);
+  // Static pieces remain usable while the 3D renderer loads or if it fails.
+  let surface, requestedSurface = false;
+  function mountSurface() {
+    if (surface) return surface.mount();
+    if (requestedSurface || ui.page !== 'play') return;
+    requestedSurface = true;
+    import('./display.js').then(({ showSurface }) => {
+      if (disposed) return;
+      surface = showSurface(stage, ui.settings);
+      surface.mount();
+    }).catch(() => {
+      console.warn('牌桌使用预渲染画面');
+    });
+  }
   const scope = new AbortController(),
     signal = scope.signal;
   let disposed = false,
@@ -258,7 +270,7 @@ export default function loadAvalonPage() {
       stage.scrollTop = 0;
       lastPage = ui.page;
     }
-    surface.mount();
+    mountSurface();
     if (ui.mode === 'shared') projectTable();
   }
   function cleanupSheet() {
@@ -971,7 +983,7 @@ export default function loadAvalonPage() {
       scope.abort();
       endCast();
       cleanupSheet();
-      surface.dispose();
+      surface?.dispose();
       motion.clear();
       fx.dispose();
       audio.dispose();

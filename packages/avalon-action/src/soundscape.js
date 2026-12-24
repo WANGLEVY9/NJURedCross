@@ -148,7 +148,13 @@ export function soundscape(settings, library = globalThis.AVALON_SOUND) {
     // Decoding may finish after changing scenes, muting or leaving the page.
     // No queued private actions are replayed when returning from the background.
     const job = Promise.resolve()
-      .then(() => ctx.decodeAudioData(bytes(library.files[key])))
+      .then(async () => {
+        if (!library.urls) return bytes(library.files[key]);
+        const response = await fetch(library.urls[key]);
+        if (!response.ok) throw new Error('音频加载失败');
+        return response.arrayBuffer();
+      })
+      .then((data) => ctx.decodeAudioData(data))
       .then((buffer) => {
         if (disposed) return;
         if (key === 'tabletop') {
