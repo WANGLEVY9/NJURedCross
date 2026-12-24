@@ -3113,3 +3113,6 @@ python pin 更新为 emit-style-bundles + build-game-mounts 两条命令。50/50
 lint 作用域教训：packages/boai public 树原本不在 browser-globals 覆盖内，/* global */
 注释是必需的；删注释须同时把对应子树（仅 app/games/boai，入库部分）加入 globals 配置，
 宽覆盖会把其余带注释文件翻成 no-redeclare。定向 lint 绿≠全量绿，提交前以全量门 marker 判定。
+CI-only 门再分歧：check-telemetry-boundaries 只在 ci.yml 跑，本地 check 不含 ⇒
+tracked boai online.js 的 EventSource（1 处，uno client 同类游戏传输）触顶。
+按 uno 同例加 ceiling 1；本地 check 链对齐 CI（+links/security/telemetry），消除此类分歧。
