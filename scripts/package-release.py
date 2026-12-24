@@ -91,6 +91,11 @@ def build_web_runtime():
 def package(destination, baseline=None):
     names = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
     files = {name: hashlib.sha256(Path(name).read_bytes()).hexdigest() for name in names if name and runtime_path(name)}
+    # 原生壳的 app*.css 是运行时虚拟 bundle；nginx 直 serv /styles/ 需要真实文件。
+    subprocess.run(['node', 'scripts/emit-style-bundles.mjs', 'public'], check=True)
+    for bundle in sorted(Path('public/styles').glob('app*.css')):
+        name = bundle.as_posix()
+        files[name] = hashlib.sha256(bundle.read_bytes()).hexdigest()
     web_runtime = build_web_runtime()
     if web_runtime is not None:
         files[WEB_RUNTIME_MEMBER] = hashlib.sha256(web_runtime.read_bytes()).hexdigest()
