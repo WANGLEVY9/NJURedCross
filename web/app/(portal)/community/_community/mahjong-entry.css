@@ -2,7 +2,7 @@
 @import '../../../../../public/styles/mahjong-entry.css';
 
 .community-view .community-program--mahjong .program__cover {
-  background: linear-gradient(135deg, #032c2e4d, #1847373d), url('/assets/mahjong/lake-pavilion.png') 50% 55% / cover;
+  background: linear-gradient(135deg, #032c2e4d, #1847373d), url('/assets/mahjong/lake-pavilion.webp') 50% 55% / cover;
 }
 .community-view .community-program--mahjong .program__cover .community-art--mahjong {
   position: relative;

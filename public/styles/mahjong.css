@@ -27,9 +27,9 @@
   --mj-base: #061c21;
   --mj-space: clamp(9px,2.4vw,40px);
   --mj-calligraphy:"Qixia Brush","STKaiti","KaiTi",var(--mj-herald);
-  --mj-scene:url("/assets/mahjong/lake-pavilion.png");
+  --mj-scene:url("/assets/mahjong/lake-pavilion.webp");
   --mj-tablecloth:url("/assets/mahjong/brocade.webp");
-  --mj-grain:url("/assets/mahjong/wood.png");
+  --mj-grain:url("/assets/mahjong/wood.webp");
   --mj-frame:url("/assets/mahjong/rose-frame.webp");
   --mj-corner: url("/assets/mahjong/corner.svg");
   --mj-jade: linear-gradient(130deg,#173c39f2 0%,#0b292bf5 56%,#09242af2 100%);
@@ -312,7 +312,7 @@
 .mj-page .mj-sheet h2 { color:var(--mj-light); font:700 23px/1.5 var(--mj-herald); padding-right:23px; margin-bottom:15px; }
 .mj-club {
   display:inline-block; width:31px; height:41px; vertical-align:middle; border-radius:4px; margin-right:10px;
-  background:#fff url("/assets/mahjong/club-sheet.png") calc(41900% / 718) calc(49800% / 3395) / calc(78000% / 62) calc(347800% / 83);
+  background:#fff url("/assets/mahjong/club-sheet.webp") calc(41900% / 718) calc(49800% / 3395) / calc(78000% / 62) calc(347800% / 83);
 }
 .mj-page .mj-rule-list,.mj-record ol { list-style:none; margin:18px 0; padding:0; }
 .mj-rule-list li,.mj-record li {
@@ -329,7 +329,7 @@
 .mj-portrait {
   flex:none; width:var(--avatar,42px); aspect-ratio:1; display:inline-block; border-radius:50%;
   border:2px solid #d4b478; box-shadow:0 0 0 1px #301a0726,0 3px 5px #0316129e,inset 0 0 6px #231008a1;
-  background:#154136 url("/assets/mahjong/seat-art.png") 0 0 / 200% 200% no-repeat;
+  background:#154136 url("/assets/mahjong/seat-art.webp") 0 0 / 200% 200% no-repeat;
 }
 .mj-portrait[data-seat="1"] { background-position:100% 0; }
 .mj-portrait[data-seat="2"] { background-position:0 100%; }
