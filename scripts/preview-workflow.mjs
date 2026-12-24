@@ -26,6 +26,7 @@ import {FEEDBACK_TABLE,FEEDBACK_COLUMNS,feedbackActivityChoices,feedbackRoutes} 
 /** Isolated browser QA: synthetic in-memory rows; no .env, SMTP or SeaTable. */
 import http from 'node:http';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
 import {createWorkflow,WF,workflowApprovalHash} from '../lib/events/workflow.js';
 import {BLOOD_SOURCE_TABLE} from '../lib/events/blood-source.js';
 import {workflowRoutes} from '../lib/events/workflow-api.js';
@@ -237,6 +238,9 @@ if(process.env.PREVIEW_LEAVE_EXAMPLES==='1'){
  const future=(await workflow.publicRead()).events.find(row=>row['报名日期']==='2030-10-23'&&row['活动ID'].startsWith('BS-'));
  const booking=await workflow.register(future._id,account);await workflow.confirm(booking._id);
 }
+// 游戏挂载是发布期生成物（CI 检出无 public/games）；预览启动时重建，
+// 浏览器验收才能测到真实游戏包而非 404 空壳。
+execFileSync(process.execPath, [fileURLToPath(new URL('./build-game-mounts.mjs', import.meta.url))], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: 'inherit' });
 const staticFile=createStaticHandler(fileURLToPath(new URL('../public/',import.meta.url)));
 const session={username:'synthetic-reviewer',role:process.env.PREVIEW_SUPER_ADMIN==='1'?'super_admin':'platform_admin',csrf:'synthetic-ui'};
 if(projectPeoplePreview)session.username='synthetic-organizer';

@@ -3088,3 +3088,18 @@ platform/telemetry.js→主站 core/telemetry.js；挂载缺失基建回退主�
 路由 /games/uno-campus、/games/boai、/games/avalon；广场卡（原生+Next）UNO→校园版、气候位→博爱之城、新增艾瓦隆；
 旧 /games/uno、/games/climate 保留契约。boai 联机 /api/games/boai/ 同源+限流；uno 复用 /api/games/uno/。
 生产实测三游戏 iframe 均启动渲染（UNO 牌桌/博爱开局屏/艾瓦隆 DOM），建房 200。
+
+## 8t. 艾瓦隆卡加载/白屏修复（2026-12-24）
+
+Owner 报障：/games/avalon 长时间「正在加载牌桌…」随后整页空白。
+根因两层：① 包内联 script/style 被站点响应头 CSP（script-src/style-src 'self'）与包 meta CSP
+交集拦截，游戏 DOM 不渲染（8s 轮「DOM 存在」验收是假绿，未断言渲染）；② 单文件 14.5MB，
+HTML 不进缓存、每请求现压 Brotli，首字节与下载都慢。
+修复：build-game-mounts 发布期外置 app.js/app.css、meta CSP 同步 'self'；static.js 对
+/games/avalon/ 补 font-src data:（内嵌字体），大游戏包直读发布期预压缩 .br/.gz 侧车，
+>512KB 游戏 js 跳过逐请求重写；preview-workflow 启动重建挂载（CI 无生成物），
+playwright webServer 超时 180s。
+测试：tests/game-mount-delivery.test.mjs 3 绿（侧车/回退/304/CSP 作用域）；
+tests/browser/avalon-loading.spec.mjs 桌面+移动 <1s 见「单人练习」且零 CSP 报错；
+定向回归 uno/plaza/route-styles/boot 30/30。教训：deepEqual 大 buffer 失败差分会自旋爆内存，
+断言应比明文+content-length。全量 verify 后台运行中。
