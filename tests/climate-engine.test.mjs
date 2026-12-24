@@ -140,21 +140,30 @@ test('山洪日门槛 N/2-1 且最低 2', () => {
   assert.equal(s.dayState.result.executed, to);
 });
 
-test('平票无人处决 → 可复表决；复表决唯一最高且达标才处决', () => {
-  let s = createGame({ playerCount: 8, seed: 1 });
+test('首轮平票后锁定票数和结算结果，开启复表决后才接受新票', () => {
+  const s = createGame({ playerCount: 8, seed: 1 });
   s.phase = 'day'; s.day = 1; flipWeather(s);
-  const p = s.players.map((x) => x.id);
-  // 两名不同提名者分别提名 b、c
-  s = nominate(s, p[0], p[1]); s = nominate(s, p[2], p[3]);
-  // 首轮：b 与 c 各 1 票平票 → 无人达 4 票门槛
-  setVotes(s, { [p[0]]: p[1], [p[2]]: p[3] }); s = resolveVote(s);
-  assert.equal(s.dayState.result.executed, null, '平票不处决');
-  assert.equal(canRunoff(s), true, '至少两名候选得票 → 可复表决');
-  s = startRunoff(s);
-  // 复表决：b 获 4 票（门槛 4），唯一最高 → 处决 b
-  setVotes(s, { [p[0]]: p[1], [p[2]]: p[1], [p[4]]: p[1], [p[5]]: p[1] });
-  s = resolveVote(s);
-  assert.equal(s.dayState.result.executed, p[1], '复表决 4 票达标处决 b');
+  const [a, b, c, d, e, f] = s.players.map((x) => x.id);
+  nominate(s, a, b);
+  nominate(s, c, d);
+  resolveVote(setVotes(s, { [a]: b, [c]: d }));
+  assert.deepEqual(s.dayState.result.tally, { [b]: 1, [d]: 1 });
+  assert.equal(s.dayState.result.executed, null);
+  assert.equal(ballotOpen(s), false);
+  assert.equal(canRunoff(s), true);
+
+  const settled = structuredClone(s);
+  const majority = { [a]: b, [c]: b, [e]: b, [f]: b };
+  setVotes(s, majority);
+  assert.deepEqual(s, settled, '不能改写已结算的选票');
+  resolveVote(s);
+  assert.deepEqual(s, settled, '重复结算不能改变结果或追加日志');
+
+  startRunoff(s);
+  assert.equal(ballotOpen(s), true);
+  resolveVote(setVotes(s, majority));
+  assert.equal(s.dayState.result.round, 2);
+  assert.equal(s.dayState.result.executed, b, '复表决 4 票达标处决 b');
 });
 
 test('极端日：白天结束韧性 −1；后勤支援可抵消；归零灾谣胜', () => {
