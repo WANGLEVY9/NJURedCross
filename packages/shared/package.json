@@ -17,6 +17,10 @@
       "types": "./types/uno.d.ts",
       "default": "./src/uno.js"
     },
+    "./mahjong": {
+      "types": "./types/mahjong.d.ts",
+      "default": "./src/mahjong.js"
+    },
     "./abort-signals": {
       "types": "./types/abort-signals.d.ts",
       "default": "./src/abort-signals.js"
