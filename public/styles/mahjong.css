@@ -206,7 +206,7 @@
   border-radius:11px; border:1px solid #c3c19480; color:#fff3cc;
   background:radial-gradient(ellipse at 54% 10%,#9bf3d178,transparent 58%),linear-gradient(#206f6a,#0c4d45 44%,#073330);
   box-shadow:inset 0 2px 3px #fffeed47,0 4px 6px #000f185c;
-  transition:border-color .2s,box-shadow .2s;
+  transition:border-color .2s,box-shadow .2s,filter .15s;
 }
 .mj-page .mj-mode[data-mode="xuecan"] {
   background:radial-gradient(ellipse at 47% 14%,#ffa8718f,transparent 59%),linear-gradient(#a14b33,#742b24 44%,#481419);
@@ -241,7 +241,10 @@
 .mj-mode__sub { font-size:clamp(12px,.92vw,17px); letter-spacing:.04em; color:#ffefd4; }
 .mj-page .mj-hint { color:#eaf0e2; font:400 clamp(14px,1.02vw,18px)/1.65 var(--mj-font); }
 .mj-page .mj-hint--muted { font-size:clamp(13px,.94vw,16px); color:var(--mj-muted); margin-top:3px; }
-.mj-intro { min-height:5.8em; font-size:clamp(14px,1vw,18px); }
+/* 说明共用同一格，按较长的一组撑开，切换时表单和摆件都留在原位。 */
+.mj-intro { display:grid; min-height:5.8em; font-size:clamp(14px,1vw,18px); }
+.mj-intro > div { grid-area:1 / 1; }
+.mj-intro > [aria-hidden="true"] { visibility:hidden; }
 
 
 .mj-page .mj-input {
@@ -300,7 +303,7 @@
   .mj-page :is(.mj-btn,.mj-mode,.mj-option):enabled:hover { border-color:#fff4d4;filter:brightness(1.16); }
   .mj-page :is(.mj-btn,.mj-option):enabled:hover { transform:translateY(-2px); }
 }
-.mj-page :is(.mj-btn,.mj-option,.mj-mode):enabled:active { transform:translateY(2px);filter:brightness(.94); }
+.mj-page :is(.mj-btn,.mj-option):enabled:active { transform:translateY(2px);filter:brightness(.94); }
 .mj-page .mj-sheet {
   position:fixed; inset:0; margin:auto; padding:32px; background-color:#07282d;
   width:min(560px,92vw); max-height:86dvh; overflow:auto; scrollbar-color:#b99c5b transparent;
@@ -567,7 +570,7 @@
   filter:blur(4px);
 }
 
-/* 牌身是离线烘焙的陶瓷、嵌线和玉底。旋转内层，按钮热区始终留在原位。 */
+/* 陶瓷牌面、嵌线和玉底整块移动，按钮热区始终留在原位。 */
 .mj-page .mj-tile {
   --tile-w:clamp(36px,min(7cqw,14cqh),62px);
   --tile-h:calc(var(--tile-w) * 1.42);
@@ -596,7 +599,7 @@
 }
 .mj-piece::after {
   content:""; position:absolute; inset:4% 3% 10%; border-radius:inherit; opacity:0;
-  background:radial-gradient(ellipse at var(--mj-glint,30%) 0%,#fff9,transparent 54%);
+  background:radial-gradient(ellipse at 30% 0%,#fff9,transparent 54%);
   transition:opacity .17s;
 }
 .mj-tile__face {
@@ -625,14 +628,20 @@
   transform:translateY(-3px); filter:drop-shadow(0 1px 1px #fee48e) drop-shadow(0 0 6px #ffc0469e);
 }
 .mj-hand .mj-tile:is(.is-raised,.is-held,:focus-visible) { z-index:5; }
-.mj-hand .mj-tile.is-pickable:is(.is-raised,.is-held,:focus-visible) .mj-piece {
-  transform:perspective(420px) translateY(-9px) rotateY(var(--mj-roll,0deg)) rotateX(var(--mj-pitch,-7deg));
+.mj-hand .mj-tile.is-pickable:is(.is-held,:focus-visible) .mj-piece {
+  transform:perspective(420px) translateY(-9px) rotateX(-7deg);
   filter:drop-shadow(0 0 1px #ffd761) drop-shadow(0 0 5px #ffd05cac) drop-shadow(0 10px 4px #27150594);
   transition-timing-function:cubic-bezier(.16,.89,.33,1.18);
 }
-.mj-hand .mj-tile.is-pickable:is(.is-raised,.is-held,:focus-visible) .mj-piece::after { opacity:.69; }
+.mj-hand .mj-tile.is-pickable:is(.is-held,:focus-visible) .mj-piece::after { opacity:.69; }
 .mj-hand .mj-tile.is-pickable:active:not(.is-held) .mj-piece {
-  transform:perspective(440px) translateY(-4px) rotateX(6deg); transition-duration:54ms;
+  transform:translateY(-2px); transition-duration:54ms;
+}
+/* 鼠标选牌只轻抬一次，牌面在同一张牌内保持平稳。 */
+.mj-hand .mj-tile.is-pickable.is-raised .mj-piece {
+  transform:translateY(-6px);
+  filter:drop-shadow(0 0 1px #ffd761) drop-shadow(0 6px 3px #210c04a6);
+  transition:transform 110ms ease-out,filter 110ms ease-out;
 }
 .mj-page .mj-seat__hand .mj-tile {
   --tile-w:clamp(20px,min(3.25cqw,8.5cqh),47px);
@@ -664,11 +673,11 @@
 .mj-relief-ready .mj-tile:is(.has-face,.mj-tile--back) .mj-tile__face { display:none; }
 .mj-relief-ready .mj-piece::after {
   inset:1.6% 1.2% 19.5%; border-radius:11% / 9%;
-  background:radial-gradient(ellipse at var(--mj-glint,30%) -6%,#fffc,transparent 46%),
+  background:radial-gradient(ellipse at 30% -6%,#fffc,transparent 46%),
     linear-gradient(115deg,transparent 27%,#fffffff0 27.7%,#fff4 31%,transparent 49%);
-  background-size:100% 100%,200% 100%; background-position:center,var(--mj-glint,30%) center;
+  background-size:100% 100%,200% 100%; background-position:center,30% center;
 }
-.mj-relief-ready .mj-hand .mj-tile.is-pickable:is(.is-raised,.is-held,:focus-visible) .mj-piece::after { opacity:.39; }
+.mj-relief-ready .mj-hand .mj-tile.is-pickable:is(.is-held,:focus-visible) .mj-piece::after { opacity:.39; }
 .mj-relief-ready .mj-hand .mj-tile:not(.is-drawn,.is-raised,.is-held,:focus-visible,.is-blocked,.is-priority):enabled .mj-piece {
   filter:drop-shadow(0 1px .7px #130904ce) drop-shadow(1px 4px 2px #210c0499);
 }

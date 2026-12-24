@@ -280,28 +280,46 @@ export function loadMahjongPage() {
     } finally { sending = false; }
   }
 
-  function modeBar() {
-    const playing = Boolean(stateNow());
-    return h('div', { class: 'mj-modes' },
-      ...MODES && Object.values(MODES).map((m) => h('button', {
-        class: `mj-mode${mode === m.id ? ' is-active' : ''}`, type: 'button',
-        disabled: playing, attrs:{'aria-pressed':String(mode === m.id)}, data:{ mode:m.id },
-        on: playing ? {} : { click: () => {
-          if (waiting || m.id===mode) return;
+  function modePicker() {
+    const options = Object.values(MODES).map(m => {
+      const button = h('button', {
+        class:'mj-mode', type:'button', data:{ mode:m.id },
+        on:{ click:() => {
+          if (waiting || mode === m.id) return;
           sound.cue('switch',m.id==='tuodao'?-.23:.23);
           mode = m.id;
-          render();
-          root.querySelector('.mj-mode.is-active')?.focus({preventScroll:true});
+          root.dataset.mode = mode;
+          syncSelection();
+          button.focus({preventScroll:true});
         } },
       },
         h('span',{class:'mj-mode__art',attrs:{'aria-hidden':'true'}}),
         h('span',{class:'mj-mode__tick',attrs:{'aria-hidden':'true'}},icon('check')),
         h('span', { class: 'mj-mode__name', text: m.name }),
-        h('span', { class: 'mj-mode__sub', text: m.tileCount + ' 张 · ' + (m.canChi ? '可吃' : '定缺不可吃') }))));
+        h('span', { class: 'mj-mode__sub', text: m.tileCount + ' 张 · ' + (m.canChi ? '可吃' : '定缺不可吃') }));
+      const description = h('div', null,
+        h('p',{class:'mj-hint',text:m.desc}),
+        h('p',{class:'mj-hint mj-hint--muted',text:m.note}));
+      return { id:m.id, button, description };
+    });
+
+    // 保留大厅和摆件节点，避免每次切换都重新播放入场动画。
+    function syncSelection() {
+      for (const { id, button, description } of options) {
+        const selected = id === mode;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+        description.setAttribute('aria-hidden', String(!selected));
+      }
+    }
+    syncSelection();
+    return [
+      h('div',{class:'mj-modes'}, options.map(item => item.button)),
+      h('div',{class:'mj-intro',attrs:{'aria-live':'polite','aria-atomic':'true'}}, options.map(item => item.description)),
+    ];
   }
 
   function lobbyNode() {
-    const modeInfo = MODES[mode];
     const name = h('input',{
       class:'mj-input',attrs:{type:'text',maxlength:'16','aria-label':'你的昵称',placeholder:'如：南小红'},
       value:nickname,on:{input:e=>{ nickname=e.target.value; }},
@@ -320,10 +338,7 @@ export function loadMahjongPage() {
       h('div',{class:'mj-still-life',attrs:{'aria-hidden':'true'}}),
       h('section',{class:'mj-card mj-entry'},
         h('h2',{class:'mj-legend',text:'选择玩法'}),
-        modeBar(),
-        h('div',{class:'mj-intro',attrs:{'aria-live':'polite'}},
-          h('p',{class:'mj-hint',text:modeInfo.desc}),
-          h('p',{class:'mj-hint mj-hint--muted',text:modeInfo.note})),
+        modePicker(),
         h('label',{class:'mj-nick'},icon('brush'),h('span',{text:'你的昵称'}),name),
         h('div',{class:'mj-action-row mj-play'},
           h('button',{class:'mj-btn mj-btn--primary',type:'button',on:{click:startLocal}},'单机练习'),

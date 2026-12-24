@@ -24,6 +24,56 @@ async function shot(page, name) {
   checks.push(`截图 ${name}`);
 }
 
+async function switchToBloodBattle(page, touch = false) {
+  const stable = await page.locator('.mj-still-life, .mj-entry, .mj-nick, .mj-code').elementHandles();
+  assert.equal(stable.length, 4);
+  await page.evaluate(async nodes => {
+    await globalThis.document.fonts.ready;
+    await Promise.all(nodes.flatMap(el => el.getAnimations().map(a => a.finished)));
+  }, stable);
+  const layout = () => page.evaluate(nodes => nodes.map(el => [
+    el.isConnected, el.offsetTop, el.offsetHeight, globalThis.getComputedStyle(el).opacity,
+    el.getAnimations().some(a => a.playState === 'running'),
+  ]), stable);
+  const before = await layout();
+  const next = page.locator('.mj-mode', { hasText: '血战到底' });
+  if (touch) await next.tap();
+  else await next.click();
+  assert.deepEqual(await layout(), before, '切换玩法应复用大厅，摆件和表单不得重播入场动画或跳位');
+  assert.equal(await next.getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.mj-mode[aria-pressed="true"]').count(), 1);
+  const text = page.locator('.mj-intro > div:visible');
+  assert.equal(await text.count(), 1);
+  assert.match(await text.innerText(), /108/);
+  checks.push(`${touch ? '触屏' : '鼠标'}切换玩法，摆件、面板及输入区稳定`);
+}
+
+async function checkHandHover(page, tile) {
+  const piece = tile.locator('.mj-piece');
+  const settled = async () => piece.evaluate(async el => {
+    await Promise.all(el.getAnimations().map(animation => animation.finished));
+    const rect = el.getBoundingClientRect();
+    return { x:rect.x, y:rect.y, width:rect.width, height:rect.height };
+  });
+  const button = await tile.boundingBox();
+  const resting = await settled();
+  await tile.hover({ position:{ x:5, y:5 } });
+  const raised = await settled();
+  assert.ok(raised.y < resting.y, '移入手牌时牌身应轻抬');
+  assert.deepEqual({ ...raised, y:resting.y }, resting, '牌身只能垂直平移');
+  await tile.hover({ position:{ x:button.width-5, y:button.height-5 } });
+  assert.deepEqual(await settled(), raised, '鼠标在同一张牌内移动时牌身应稳定');
+  assert.deepEqual(await tile.boundingBox(), button, '抬牌不能改变点击热区');
+  await page.mouse.move(0, 0);
+  assert.deepEqual(await settled(), resting, '移出后应准确回位');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await tile.hover();
+  assert.deepEqual(await settled(), resting, '开启减少动态效果后悬停应保持原位');
+  await page.mouse.move(0, 0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  checks.push('手牌悬停整块轻抬、牌内移动稳定、热区固定及移出归位');
+}
+
 // Use deterministic deals in an isolated browser response, never in the shipped game.
 async function checkMeld(seed, discard, label, kind, viewport, reducedMotion = 'no-preference') {
   const page = await browser.newPage({ viewport, hasTouch: viewport.width < 900, reducedMotion });
@@ -89,7 +139,7 @@ try {
   await checkMeld(3228, '8m', '杠', 'gang', { width: 844, height: 390 });
   await checkMeld(5, '4m', '碰', 'peng', { width: 390, height: 844 }, 'reduce');
   // ---------- 桌面：大厅 + 两种模式 ----------
-  const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });
   const page = await desktop.newPage();
   watch(page, 'desktop');
   const resp = await page.goto(`${BASE}/games/mahjong`, { waitUntil: 'domcontentloaded' });
@@ -104,9 +154,7 @@ try {
   await shot(page, '01-lobby-desktop');
 
   // 切到血战到底
-  await page.locator('.mj-mode', { hasText: '血战到底' }).click();
-  assert.match(await page.locator('.mj-hint').first().innerText(), /108/);
-  checks.push(`切模式后提示：${(await page.locator('.mj-hint').first().innerText()).slice(0, 24)}`);
+  await switchToBloodBattle(page);
   await shot(page, '02-mode-xuecan');
 
   // ---------- 桌面：推倒胡单机 ----------
@@ -129,6 +177,7 @@ try {
   const pickable = page.locator('.mj-myhand .mj-tile.is-pickable');
   assert.equal(await pickable.count(), 14);
   checks.push(`可点击手牌数：${await pickable.count()}`);
+  await checkHandHover(page, pickable.nth(5));
   if (await pickable.count()) {
     await pickable.first().click();
     await page.waitForTimeout(200);
@@ -173,10 +222,11 @@ try {
 
   // 血战定缺弹窗
   const mp2 = await mobile.newPage();
+  await mp2.setViewportSize({ width: 320, height: 700 });
   watch(mp2, 'mobile-xuecan');
   await mp2.goto(`${BASE}/games/mahjong`, { waitUntil: 'domcontentloaded' });
   await mp2.waitForSelector('.mj-lobby', { timeout: 15000 });
-  await mp2.locator('.mj-mode', { hasText: '血战到底' }).click();
+  await switchToBloodBattle(mp2, true);
   await mp2.getByRole('button', { name: '单机练习' }).click();
   await mp2.waitForSelector('.mj-modal', { timeout: 10000 });
   checks.push(`定缺弹窗：${await mp2.locator('.mj-modal h2').innerText()}`);

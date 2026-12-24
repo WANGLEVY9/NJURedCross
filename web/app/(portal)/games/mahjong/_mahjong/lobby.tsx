@@ -40,9 +40,13 @@ export function Lobby({ mode, name, busy, saved, onName, select, practice, enter
             </button>
           ))}
         </div>
-        <div className="mj-intro" aria-live="polite">
-          <p className="mj-hint">{MODES[mode].desc}</p>
-          <p className="mj-hint mj-hint--muted">{MODES[mode].note}</p>
+        <div className="mj-intro" aria-live="polite" aria-atomic="true">
+          {Object.values(MODES).map(m => (
+            <div key={m.id} aria-hidden={m.id !== mode}>
+              <p className="mj-hint">{m.desc}</p>
+              <p className="mj-hint mj-hint--muted">{m.note}</p>
+            </div>
+          ))}
         </div>
         <label className="mj-nick">
           <Paintbrush className="mj-icon" /><span>你的昵称</span>
