@@ -32,6 +32,9 @@ import {
 } from '../src/activity-management.js';
 import {
   normalizeTimeRange,
+  canResumeManualHoursDraft,
+  manualHoursClosePrompt,
+  registrationTimeLabel,
   pendingReviewFirst,
   positionOptionLabel,
   runningHourDefaults,
@@ -111,9 +114,12 @@ test('every console contract forward is the native binding, not a copy', () => {
     [hasRegistrationResult, nativeManagement.hasRegistrationResult],
     [selectedPendingIds, nativeManagement.selectedPendingIds],
     [selectedResultIds, nativeManagement.selectedResultIds],
+    [canResumeManualHoursDraft, nativeRunning.canResumeManualHoursDraft],
+    [manualHoursClosePrompt, nativeRunning.manualHoursClosePrompt],
     [runningPositions, nativeRunning.runningPositions],
     [positionOptionLabel, nativeRunning.positionOptionLabel],
     [normalizeTimeRange, nativeRunning.normalizeTimeRange],
+    [registrationTimeLabel, nativeRunning.registrationTimeLabel],
     [runningParticipants, nativeRunning.runningParticipants],
     [runningHours, nativeRunning.runningHours],
     [runningHourDefaults, nativeRunning.runningHourDefaults],
@@ -397,6 +403,23 @@ test('a participation resolves to one position, and only an unambiguous ledger r
   assert.equal(ambiguous.ambiguous, true);
 });
 
+test('an unfinished manual hours draft may await a position but never stand in for a removed one', () => {
+  const jobs = [{ id: 'first' }, { id: 'second' }];
+  const unassigned = { eventId: '' };
+  const pending = { submitted: { requestId: 'pending' } };
+  assert.equal(canResumeManualHoursDraft(jobs, null), false);
+  assert.equal(canResumeManualHoursDraft(jobs, {}), false);
+  assert.equal(canResumeManualHoursDraft(jobs, unassigned), true);
+  assert.equal(canResumeManualHoursDraft(jobs.slice(0, 1), unassigned), false);
+  assert.equal(canResumeManualHoursDraft(jobs, { ...unassigned, ...pending }), false);
+  assert.equal(canResumeManualHoursDraft(jobs, { eventId: 'removed' }), false);
+  assert.equal(canResumeManualHoursDraft(jobs, unassigned, true), false);
+  assert.equal(canResumeManualHoursDraft(jobs, { eventId: 'second' }, true), false);
+  assert.equal(canResumeManualHoursDraft(jobs, { eventId: 'second', ...pending }, true), true);
+  assert.match(manualHoursClosePrompt(true).description, /保留在当前浏览器会话中/);
+  assert.match(manualHoursClosePrompt(false).description, /可能无法恢复/);
+});
+
 test('position option text leads with the name, and time ranges normalise to one spelling', () => {
   assert.equal(
     positionOptionLabel({ 岗位: '引导岗', 报名日期: '2026-12-07', 报名时段: '08:00-11:00', 地点: '校医院' }),
@@ -410,6 +433,7 @@ test('position option text leads with the name, and time ranges normalise to one
   assert.equal(normalizeTimeRange('14:00:00-16:00:00'), '14:00—16:00');
   assert.equal(normalizeTimeRange('14:00—16:00'), '14:00—16:00');
   assert.equal(normalizeTimeRange(null), '');
+  assert.equal(registrationTimeLabel('2030-01-02', '2030-01-02 09:00:00 — 2030-01-02 12:00:00'), '2030-01-02 09:00—12:00');
 });
 
 test('preset hours fall back position → row → activity, and unreviewed rows sort first', () => {

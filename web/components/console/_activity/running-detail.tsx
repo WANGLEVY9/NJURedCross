@@ -58,7 +58,6 @@ import {
   readAttendanceDetail,
   readHoursSupplement,
   readRunningReview,
-  readSupplementDirectory,
   registrationPhotoUrl,
   reopenRegistration,
   reopenRunningReview,
@@ -70,13 +69,12 @@ import {
   RUNNING_IMPORT_MAX_BYTES,
   type ActivityDetailPayload,
   type AttendanceDetailPayload,
-  type ManualHoursInput,
   type RegistrationRow,
   type RunningReviewEntry,
   type RunningReviewPayload,
-  type SupplementDirectoryItem,
   type SupplementRow,
 } from './roster-api';
+import { useManualHoursDialog } from './manual-hours-dialog';
 import { useInformationPreview } from './information-detail';
 
 export interface RunningDetailProps extends ActivityDetailProps {
@@ -188,26 +186,7 @@ export function RunningDetail({
   const [reasonBusy, setReasonBusy] = useState(false);
   const [reasonController, setReasonController] = useState<OverlayController | null>(null);
 
-  const [supplementOpen, setSupplementOpen] = useState(false);
-  const [supplementBusy, setSupplementBusy] = useState(false);
-  const [supplementController, setSupplementController] = useState<OverlayController | null>(null);
-  const [supplementForm, setSupplementForm] = useState({
-    accountId: '',
-    name: '',
-    studentId: '',
-    department: '',
-    positionId: '',
-    serviceHours: '',
-    trainingHours: '',
-    travelHours: '',
-    work: '',
-    location: '',
-    dates: '',
-    reason: '',
-  });
-  const [directoryQuery, setDirectoryQuery] = useState('');
-  const [directoryItems, setDirectoryItems] = useState<SupplementDirectoryItem[]>([]);
-  const [directoryError, setDirectoryError] = useState<ErrorLike | null>(null);
+  const { open: openManualHours } = useManualHoursDialog();
 
   const [attendance, setAttendance] = useState<{ row: RegistrationRow; detail: AttendanceDetailPayload | null; error: ErrorLike | null; loading: boolean; photoFailed: boolean } | null>(null);
 
@@ -303,7 +282,7 @@ export function RunningDetail({
   const supplementGroups = useMemo(() => {
     const groups = new Map<string, SupplementRow[]>();
     for (const item of supplements) {
-      const key = item.position || '未标岗位';
+      const key = item.positionLabel || item.position || '未标岗位';
       groups.set(key, [...(groups.get(key) ?? []), item]);
     }
     return [...groups];
@@ -349,7 +328,6 @@ export function RunningDetail({
   const editorGuard = useDrawerDraft(editorController, { isBusy: () => editorBusy });
   const leaveGuard = useDrawerDraft(leaveController, { isBusy: () => leaveBusy });
   const reasonGuard = useDrawerDraft(reasonController, { isBusy: () => reasonBusy });
-  const supplementGuard = useDrawerDraft(supplementController, { isBusy: () => supplementBusy });
 
   const closeEditor = useCallback(() => {
     editorGuard?.markSaved();
@@ -536,109 +514,38 @@ export function RunningDetail({
     setBusy(true);
     try {
       const latest = await readHoursSupplement(eventId);
+      if (disposed.current) return;
       if (latest.result?.canSupplement !== true) {
-        const failure = new Error('当前账号不能为该活动补录人员') as Error & { status?: number };
-        failure.status = 403;
-        throw failure;
+        notify({ tone: 'warning', title: '当前账号不能为该活动补录人员' });
+        return;
       }
-      setSupplementForm({
-        accountId: '',
-        name: '',
-        studentId: '',
-        department: '',
-        positionId: jobs[0]?._id ?? '',
-        serviceHours: '',
-        trainingHours: '',
-        travelHours: '',
-        work: '',
-        location: '',
-        dates: '',
-        reason: '',
+      const positions = jobs.flatMap((job) =>
+        job._id ? [{ id: job._id, name: positionOptionLabel(job), event: job }] : [],
+      );
+      if (!positions.length) {
+        notify({ tone: 'warning', title: '当前项目没有可补录的岗位，请刷新后核对' });
+        return;
+      }
+      openManualHours({
+        key: `supplement:${eventId}`,
+        positions,
+        activity: { eventId, stage: 'running', token: review.token },
+        submit: (body) => addHoursSupplement(eventId, body),
+        onSaving: setBusy,
+        onSaved: refreshAll,
       });
-      setDirectoryQuery('');
-      setDirectoryItems([]);
-      setDirectoryError(null);
-      setSupplementOpen(true);
     } catch (caught) {
       notify({ tone: 'error', title: '补录入口加载失败', message: (caught as Error)?.message });
     } finally {
       setBusy(false);
     }
-  }, [busy, eventId, jobs, notify, review.canRecord]);
-
-  // E29：q.trim().length < 2 时服务端直接返回空数组，不必额外请求。
-  useEffect(() => {
-    const query = directoryQuery.trim();
-    if (!supplementOpen || query.length < 2) {
-      setDirectoryItems([]);
-      setDirectoryError(null);
-      return;
-    }
-    let alive = true;
-    const timer = window.setTimeout(() => {
-      readSupplementDirectory(eventId, query).then(
-        (payload) => {
-          if (alive) {
-            setDirectoryItems(payload.items ?? []);
-            setDirectoryError(null);
-          }
-        },
-        (caught: ErrorLike) => {
-          if (alive) setDirectoryError(caught);
-        },
-      );
-    }, 150);
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [directoryQuery, eventId, supplementOpen]);
-
-  const submitSupplement = useCallback(async () => {
-    if (supplementBusy) return;
-    const form = supplementForm;
-    if (!form.name.trim() || !form.studentId.trim() || !form.reason.trim()) {
-      notify({ tone: 'warning', title: '请填写姓名、学号与补录原因' });
-      return;
-    }
-    setSupplementBusy(true);
-    try {
-      const body: ManualHoursInput = {
-        requestId: crypto.randomUUID(),
-        eventId: form.positionId || eventId,
-        token: review.token,
-        accountId: form.accountId || undefined,
-        name: form.name.trim(),
-        studentId: form.studentId.trim(),
-        department: form.department.trim(),
-        reason: form.reason.trim(),
-        evidenceChecked: true,
-        details: {
-          serviceHours: form.serviceHours || '0',
-          trainingHours: form.trainingHours || '0',
-          travelHours: form.travelHours || '0',
-          work: form.work,
-          location: form.location,
-          dates: form.dates,
-        },
-      };
-      await addHoursSupplement(eventId, body);
-      supplementGuard?.markSaved();
-      setSupplementBusy(false);
-      setSupplementOpen(false);
-      await refreshAll();
-      notify({ tone: 'success', title: '补录已提交，等待主席团确认' });
-    } catch (caught) {
-      setSupplementBusy(false);
-      notify({ tone: 'error', title: '补录未保存', message: (caught as Error)?.message });
-    }
-  }, [eventId, notify, refreshAll, review.token, supplementBusy, supplementForm, supplementGuard]);
+  }, [busy, eventId, jobs, notify, openManualHours, refreshAll, review.canRecord, review.token]);
 
   const revoke = useCallback(
     async (item: SupplementRow) => {
       const confirmed = await confirmAction({
         title: '撤回这条补录？',
-        description: `${item.name ?? ''} · ${item.studentId ?? ''}`,
+        description: `${item.name ?? ''} · ${item.studentId ?? ''} · ${item.positionLabel || item.position || '未标岗位'} · 服务 ${item.serviceHours ?? '—'} 小时`,
         confirmLabel: '撤回补录',
       });
       if (!confirmed) return;
@@ -947,11 +854,11 @@ export function RunningDetail({
 
           {supplements.length ? (
             <section className="stack-2">
-              <h3 className="activity-section-title t-h3 text-ink">{`已补录 ${supplements.length} 人`}</h3>
+              <h3 className="activity-section-title t-h3 text-ink">{`已补录 ${supplements.length} 条`}</h3>
               <p className="t-caption text-muted">补录人员不计入初审名单；主席团确认后才计入最终时长表。</p>
               {supplementGroups.map(([position, group]) => (
                 <div key={position} className="stack-2">
-                  <h4 className="t-title text-ink">{`${position} · ${group.length} 人`}</h4>
+                  <h4 className="t-title text-ink">{`${position} · ${group.length} 条`}</h4>
                   {group.map((item) => (
                     <div key={item.id} className="row-between row-wrap">
                       <span className="t-caption text-muted">
@@ -1281,106 +1188,6 @@ export function RunningDetail({
             disabled={reasonBusy}
             value={reasonText}
             onInput={(change) => setReasonText(change.target.value)}
-          />
-        </div>
-      </Surface>
-
-      <Surface
-        open={supplementOpen}
-        title="手动添加人员"
-        width={720}
-        onOpenChange={(open) => {
-          if (!open) setSupplementOpen(false);
-        }}
-        onController={setSupplementController}
-        footer={
-          <>
-            <Button variant="ghost" disabled={supplementBusy} onClick={() => setSupplementOpen(false)}>
-              取消
-            </Button>
-            <span className="flex-1" />
-            <Button variant="primary" loading={supplementBusy} onClick={() => void submitSupplement()}>
-              提交补录
-            </Button>
-          </>
-        }
-      >
-        <div className="stack-3">
-          <Notice tone="neutral">补录人员不进初审名单，提交后由主席团逐条确认才计入最终时长表。</Notice>
-          <Field
-            label="搜索人员（姓名或学号，至少 2 个字）"
-            name="supplementSearch"
-            type="search"
-            value={directoryQuery}
-            onInput={(change) => setDirectoryQuery(change.target.value)}
-          />
-          {directoryError ? (
-            <ErrorState title="人员目录加载失败" error={directoryError} onRetry={() => setDirectoryQuery((previous) => `${previous} `)} />
-          ) : null}
-          {directoryItems.length ? (
-            <div className="stack-1">
-              {directoryItems.map((person) => (
-                <Button
-                  key={person.accountId}
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    setSupplementForm((previous) => ({
-                      ...previous,
-                      accountId: person.accountId,
-                      name: person.name ?? previous.name,
-                      studentId: person.studentId ?? previous.studentId,
-                      department: person.department ?? previous.department,
-                    }))
-                  }
-                >
-                  {`${person.name ?? ''} · ${person.studentId ?? ''} · ${person.department ?? ''}`}
-                </Button>
-              ))}
-            </div>
-          ) : null}
-          <Field
-            label="岗位"
-            name="supplementPosition"
-            options={jobs.map((job) => ({ value: job._id ?? '', label: positionOptionLabel(job) }))}
-            value={supplementForm.positionId}
-            onInput={(change) => setSupplementForm((previous) => ({ ...previous, positionId: change.target.value }))}
-          />
-          {(
-            [
-              ['name', '姓名'],
-              ['studentId', '学号'],
-              ['department', '部门'],
-              ['serviceHours', '服务时长'],
-              ['trainingHours', '培训时长'],
-              ['travelHours', '交通时长'],
-              ['dates', '服务日期'],
-              ['location', '地点'],
-              ['work', '工作内容'],
-            ] as const
-          ).map(([key, label]) => (
-            <Field
-              key={key}
-              label={label}
-              name={`supplement-${key}`}
-              type={key.endsWith('Hours') ? 'number' : 'text'}
-              min={key.endsWith('Hours') ? 0 : null}
-              step={key.endsWith('Hours') ? 0.1 : null}
-              disabled={supplementBusy}
-              value={supplementForm[key]}
-              onInput={(change) => setSupplementForm((previous) => ({ ...previous, [key]: change.target.value }))}
-            />
-          ))}
-          <Field
-            label="补录原因"
-            name="supplementReason"
-            multiline
-            rows={3}
-            required
-            maxLength={500}
-            disabled={supplementBusy}
-            value={supplementForm.reason}
-            onInput={(change) => setSupplementForm((previous) => ({ ...previous, reason: change.target.value }))}
           />
         </div>
       </Surface>

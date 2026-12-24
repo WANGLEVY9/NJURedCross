@@ -433,6 +433,16 @@
   height: 18px;
   accent-color: var(--accent);
 }
+/* 多个岗位可能同名，窄屏也要能核对班次、日期和地点。 */
+.manual-hours-dialog .select-menu__trigger {
+  min-height: 40px;
+  height: auto;
+  padding-block: var(--s2);
+}
+.manual-hours-dialog .select-menu__value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .hours-fields__section {
   display: grid;
   gap: var(--s3);
