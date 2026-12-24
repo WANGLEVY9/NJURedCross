@@ -13,6 +13,10 @@
       "types": "./types/index.d.ts",
       "default": "./src/index.js"
     },
+    "./uno": {
+      "types": "./types/uno.d.ts",
+      "default": "./src/uno.js"
+    },
     "./abort-signals": {
       "types": "./types/abort-signals.d.ts",
       "default": "./src/abort-signals.js"

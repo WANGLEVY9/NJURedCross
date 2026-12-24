@@ -1,0 +1,162 @@
+/* A single view of the North Building. Keep large scenes inside dialogs. */
+#sheet>header.scenic{
+ min-height:clamp(113px,17dvh,150px);padding:1.4em;
+ align-items:center;isolation:isolate;overflow:hidden;
+}
+#sheet>header.scenic .round{align-self:flex-start;background:#122c45bd;position:absolute;right:12px;top:11px}
+#sheet>header.scenic #heading{display:block;max-width:48%;text-wrap:balance;
+ text-shadow:0 2px 5px #12344e85;font-size:clamp(21px,min(5.8vw,3.7dvh),29px);font-weight:820;letter-spacing:-.02em}
+.scenic #heading i{display:none}
+#sheet>header.scenic #heading:after{
+ content:"";display:block;margin-top:.43em;width:2.25em;height:.13em;border-radius:.1em;
+ background:linear-gradient(108deg,#ff7488 23%,transparent 23% 26%,#ffd560 26% 49%,transparent 49% 52%,#62dfb3 52% 75%,transparent 75% 78%,#73cfff 78%)}
+.campusLead,.lawn,.dusk{position:absolute;inset:0;width:100%;height:100%}
+.campusLead{z-index:-1}
+.lawn{object-fit:cover;object-position:50% 19%;pointer-events:none}
+.dusk{background:linear-gradient(90deg,color-mix(in srgb,var(--panel) 88%,#0d1723) 0%,color-mix(in srgb,var(--panel) 73%,transparent) 29%,transparent 65%),
+ linear-gradient(0deg,#10233759,transparent 40%);pointer-events:none}
+.campusLead .guide{position:absolute;left:57%;top:1%;height:103%;width:36%;padding:0;background:none;border:0;min-height:0;
+ display:grid;place-items:center;box-shadow:none;overflow:visible}
+.campusLead .guide:focus-visible{outline-offset:-5px}
+.campusLead .guide:before,.laurel:before,.photoStage:before{
+ position:absolute;content:"";top:87%;width:68%;height:11%;border-radius:50%;pointer-events:none;
+ background:radial-gradient(ellipse,#07182a70,transparent 70%)}
+.host,.showGege,.laurel img.hero{width:100%;height:100%;object-fit:contain;position:absolute;z-index:1;
+ filter:drop-shadow(1px 4px 4px #102e422f)}
+.campusLead .host{pointer-events:none;transition:translate .22s cubic-bezier(.14,.78,.36,1.08)}
+@media(hover:hover){.campusLead .guide:hover .host{translate:0 -3px}}
+#panel .laurel{height:clamp(108px,15dvh,148px);overflow:hidden;isolation:isolate;
+ margin:0 0 1em;border-radius:15px;position:relative;justify-content:flex-start;background:var(--inset)}
+.laurel .dusk{background:linear-gradient(90deg,#091a35d9,#11254f70 53%,transparent 88%)}
+.laurel .lawn{object-position:center 10%}
+#panel .laurel img.hero{right:0;width:43%;bottom:0;background:transparent;border:0;border-radius:0;box-shadow:none;transform:none}
+.laurel h3{width:52%;padding-left:.95em;position:relative;z-index:1;color:#fff;line-height:1.25;
+ font-size:clamp(20px,min(4.3vw,3.85dvh),27px);text-shadow:0 2px 4px #06182fb0;max-height:3.85em;
+ overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+#panel .laurel:before{width:32%;right:5%;z-index:1}
+#panel .streamers{z-index:2}
+#referee{display:block;width:5.3em;height:4.4em;object-fit:contain;align-self:center;margin:-.8em -.52em -.4em .1em;
+ filter:drop-shadow(0 2px 3px #0b21335e)}
+#ritual #rollRound{white-space:nowrap}
+#panel .choice{padding-block:.44em;gap:.66em}
+#panel .choice .guideThumb{flex:0 0 auto;width:3.7em;height:3.28em;object-fit:contain;filter:drop-shadow(0 3px 3px #0b11254a)}
+#panel .choice span{flex:1;min-width:0}
+#panel .choice i{flex:none;color:var(--muted)}
+#panel .choice small{line-height:1.44;white-space:normal}
+#panel .choices .choice{white-space:normal}
+
+.photoStage{position:relative;isolation:isolate;display:grid;place-items:center;
+ border-radius:16px;margin:0 0 .9em;overflow:hidden;height:clamp(168px,29dvh,260px);background:#c1e5fc}
+.photoStage .lawn{object-position:50% 45%;filter:blur(1.5px);transform:scale(1.035)}
+.photoStage .dusk{background:linear-gradient(180deg,#24405205,transparent 60%,#0b25472e)}
+.photoStage:before{top:86.5%;width:43%;height:13%;z-index:1}
+.photoStage .showGege{max-width:98%;height:98%;width:auto;max-height:100%;z-index:2}
+.photoStage #takeLabel{position:absolute;left:10px;bottom:10px;font-weight:650;font-size:.78em;color:white;
+ padding:.35em .72em;letter-spacing:.045em;border-radius:10px;background:#091c37a8;z-index:3}
+.showControls{display:grid;grid-template-columns:1fr 1fr;gap:.63em;margin-bottom:1.2em}
+.showControls button{min-height:40px;padding:.45em .24em;font-size:.94em}
+.outfitLabel{color:var(--muted);font-size:.95em;line-height:1.5;margin:.55em 0}
+.poseGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.48em;align-items:stretch}
+.poseButton{padding:.36em .1em .52em;flex-direction:column;gap:.19em;font-size:.8em;border-radius:12px;
+ background:var(--inset);box-shadow:0 1px #e5f2ff10,inset 0 2px 6px #0525392b;min-width:0;white-space:normal;
+ border:1px solid #ffffff13;color:var(--muted)}
+.poseButton .tinyGege{display:block;width:100%;aspect-ratio:400/344;object-fit:contain;pointer-events:none;transition:translate .16s}
+.poseButton span{font-weight:600;font-size:.965em;line-height:1.42}
+.showControls button[aria-pressed=true],.poseButton[aria-pressed=true]{color:white;
+ border-color:var(--turn);background:color-mix(in srgb,var(--turn) 18%,var(--inset))}
+@media(hover:hover){
+ .poseButton:hover .tinyGege{translate:0 -3px}
+ .poseButton:hover{border-color:var(--turn);color:#fff}
+}
+#emojiDeck{margin:.5em 0 .85em;border-radius:12px}
+#emojiDeck summary{display:flex;align-items:center;gap:.6em;cursor:pointer;width:fit-content;
+ min-height:39px;font-size:.97em;color:var(--turn);font-weight:630}
+#emojiDeck summary:after{content:"";border-right:1.7px solid;border-bottom:1.7px solid;height:.48em;width:.48em;rotate:45deg;margin-top:-.2em}
+#emojiDeck[open] summary:after{rotate:225deg;margin-top:.3em}
+#emojiDeck .subtitle{margin-top:0;margin-bottom:.65em}
+#messages .chatPose{width:3.6em;height:3.1em;object-fit:contain;vertical-align:middle;margin:.04em .52em .2em 0}
+.avatar .emoji{position:absolute;inset:2%;display:grid;place-items:center;z-index:9;pointer-events:none;
+ background:radial-gradient(circle,#faffff 66%,#deebfc 75%,transparent 76%);border-radius:50%;
+ box-shadow:0 3px 8px #09183144}
+.avatar .emoji .stamp{inset:0;width:100%;height:100%;border-radius:0;background:none;object-fit:contain;pointer-events:none;padding:0}
+@media(max-width:480px),(max-height:490px){
+ #sheet>header.scenic{padding:1.2em}
+ .campusLead .guide{left:53%;top:5%;height:97%;width:36%}
+ #panel .choice .guideThumb{width:3em;height:2.8em}
+ #panel .choice{padding-inline:.6em;gap:.44em}
+ #panel .choice strong{font-size:.98em}
+ .poseGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #referee{height:3.6em;width:4.35em;margin:-.56em -.53em -.48em 0}
+ .laurel h3{padding-left:.72em}
+}
+@media(max-width:360px){
+ #sheet>header.scenic #heading{font-size:19px}
+ .campusLead .guide{left:52%;width:34%}
+ #referee{width:3.7em;height:3.1em}
+ #ritual header{gap:.34em}
+ #rollTitle{font-size:16px}
+ #panel .choices .choice .guideThumb{width:2.6em}
+ .poseGrid{gap:.35em}
+}
+@media(orientation:landscape) and (max-height:490px){
+ #sheet>header.scenic{min-height:62px;padding:.4em 1.25em}
+ #sheet>header.scenic #heading{font-size:20px}
+ .campusLead .guide{width:18%;left:64%}
+ #panel .choice .guideThumb{width:2.95em}
+ #panel .laurel{height:76px}
+ #referee{height:2.65em;width:3.5em;margin:-.3em -.1em}
+ .photoStage{height:41dvh}
+ .poseGrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .showControls{grid-template-columns:repeat(4,minmax(0,1fr));gap:.4em;margin-bottom:.4em}
+ .showControls button{font-size:.91em}
+ .showControls .icon{display:none}
+}
+@media(prefers-reduced-motion:reduce){.host,.tinyGege{transition:none!important}}
+
+
+.nearby{font-size:.92em;margin:.48em 0}
+.nearby summary{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.42em;
+ font-weight:630;padding:.63em;color:var(--turn);border-radius:12px;background:var(--inset)}
+.nearby img{width:min(210px,65vw,55dvh);display:block;aspect-ratio:1;border-radius:12px;margin:1em auto .48em}
+.nearby small{display:block;text-align:center;color:var(--muted)}
+
+#panel .laurel img.lawn{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;
+ border:0;box-shadow:none;background:none;border-radius:0;transform:none}
+#panel .laurel img.hero{position:absolute;inset:auto 0 0 auto;z-index:1}
+.avatar .emoji img.stamp{border:0;box-shadow:none;background:none}
+#sheet .guide{border-radius:25%}
+#app[data-phase="playing"] #record em:not([hidden]){animation:arrived .24s ease-out}
+@keyframes arrived{from{scale:.5}to{scale:1}}
+
+
+/* Small play badge on the guide, and the same portrait at every table. */
+#sheet .visit,.avatar .changeAvatar{
+ position:absolute;z-index:5;border-radius:50%;display:grid;place-items:center;
+ background:linear-gradient(155deg,#315d83,#18365d);border:1px solid #d2efffba;color:#fff;
+ box-shadow:0 2px 6px #09182f50;padding:0;min-height:0;
+}
+#sheet .visit{bottom:12%;right:4%;width:1.76em;height:1.76em;pointer-events:none}
+#sheet .visit .icon{width:.92em;height:.92em;margin-left:.08em}
+#sheet .changeAvatar{width:100%;height:100%;inset:0;border:none;background:none;box-shadow:none}
+#sheet .changeAvatar .icon{position:absolute;bottom:0;right:-3px;background:#204362;border:1px solid #daeeffbc;
+ border-radius:50%;padding:3px;width:1.5em;height:1.5em;box-shadow:0 1px 4px #04152d78}
+.wardrobe{display:flex;align-items:center;gap:.6em;margin:.15em 0 .58em}
+#panel .wardrobe .outfitLabel{margin:0 auto 0 0}
+#panel .wardrobe button{font-size:.88em;padding:.48em .82em;min-height:37px;border-radius:10px}
+#panel #wear{background:color-mix(in srgb,var(--turn) 12%,var(--inset));border:1px solid #bbe7ff52;color:var(--turn)}
+#panel #wear:disabled{opacity:.7;cursor:default}
+#panel .showControls{margin-bottom:.68em}
+.poseButton.worn{position:relative}
+.poseButton.worn:after{content:"";position:absolute;right:6%;top:6%;width:8px;height:8px;
+ border-radius:50%;background:var(--turn);box-shadow:0 0 0 2px var(--panel)}
+.portraitLink{display:inline-flex;align-items:center;gap:.6em}
+#sheet .portraitLink img,#peopleLevel img,.dieName img{background:#fff6eb;aspect-ratio:1;object-fit:contain;border-radius:50%}
+#sheet .portraitLink img{width:2.3em;box-shadow:0 0 0 2px #c7edff4a}
+@media(max-width:480px),(max-height:460px){
+ #sheet .visit{right:4%;width:1.52em;height:1.52em}
+ #panel .wardrobe{gap:.4em}
+ #panel .wardrobe button{padding-inline:.61em}
+}
+@media(orientation:landscape) and (max-height:490px){
+ #sheet .visit{right:5%;bottom:5%;font-size:.84em}
+}

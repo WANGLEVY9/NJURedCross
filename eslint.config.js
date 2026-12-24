@@ -20,7 +20,7 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['server.js', 'lib/**/*.js', 'scripts/**/*.mjs', 'tests/**/*.mjs', 'packages/shared/test/**/*.mjs', 'eslint.config.js', 'playwright.config.mjs', '.github/scripts/**/*.cjs'],
+    files: ['server.js', 'lib/**/*.js', 'scripts/**/*.mjs', 'tests/**/*.mjs', 'packages/shared/test/**/*.mjs', 'packages/uno-campus/**/*.mjs', 'packages/uno-campus/lib/**/*.js', 'eslint.config.js', 'playwright.config.mjs', '.github/scripts/**/*.cjs'],
     languageOptions: { globals: globals.node },
   },
   {
@@ -28,7 +28,7 @@ export default [
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
-    files: ['public/**/*.js'],
+    files: ['public/**/*.js', 'packages/uno-campus/public/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
   // tseslint's recommended preset ships unscoped entries; re-scope every entry

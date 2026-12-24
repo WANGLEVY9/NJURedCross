@@ -46,13 +46,15 @@
     "test:identity": "node scripts/test-identity-flow.mjs",
     "test:volunteer-profile": "node scripts/test-volunteer-profile.mjs",
     "profile-mapping:preview": "node --env-file=.env scripts/run-coordinated-script.mjs extend-volunteer-profile-schema.mjs",
-    "test": "npm run test:permissions && npm run test:identity && npm run test:volunteer-profile && npm run test:node",
+    "test": "npm run test:permissions && npm run test:identity && npm run test:volunteer-profile && npm run test:node && npm run test:uno-campus",
     "test:infrastructure": "node --test tests/infrastructure.test.mjs",
     "verify": "npm run check && npm run check:browser-contracts && npm run lint && npm test",
     "audit:dependencies": "npm audit --omit=dev",
     "lint": "eslint . --max-warnings=0",
     "preview": "node scripts/preview-site.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
+    "preview:uno-campus": "node packages/uno-campus/server.mjs",
+    "test:uno-campus": "node --test --test-timeout=120000 packages/uno-campus/tests/*.test.mjs",
     "preview:workflow": "node scripts/preview-workflow.mjs",
     "preview:special": "node scripts/preview-special.mjs",
     "preview:admin": "node scripts/preview-admin.mjs",
@@ -105,7 +107,7 @@
       "unzipper": "0.12.5"
     },
     "seatable-api": {
-      "axios": "1.20.0"
+      "axios": "1.23.0"
     },
     "archiver-utils": {
       "glob": "14.0.8"
