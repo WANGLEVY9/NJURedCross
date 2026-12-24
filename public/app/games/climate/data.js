@@ -14,7 +14,9 @@ function assetSuffix() {
 }
 export const ICON = (id) => `/assets/climate/roles/${id}.webp${assetSuffix()}`;
 export const PORTRAIT = (id) => `/assets/climate/portraits/${id}.webp${assetSuffix()}`;
-export const WEATHER_ART = (id) => `/assets/climate/weather/${id}.webp${assetSuffix()}`;
+const lightning = () => `/assets/climate/thunderstorm.png${assetSuffix()}`;
+const otherWeather = (id) => `/assets/climate/weather/${id}.webp${assetSuffix()}`;
+export const WEATHER_ART = (id) => id === 'thunderstorm' ? lightning() : otherWeather(id);
 export const LOGO = `/assets/climate/logo.webp${assetSuffix()}`;
 
 /** 类别 → 展示色（规则书：哨兵绿 / 协助者蓝 / 灾谣者紫 / 首领红）。 */
@@ -38,7 +40,7 @@ export const ROLES = {
     id: 'observer', name: '观测员', alias: [], category: 'sentinel', night: 'normal', uses: 2,
     title: '火眼甄别',
     ability: '每个普通夜，你可以查看接下来两张未翻开的天气卡，并可交换顺序。整局最多 2 次；首夜不能使用。只剩 1 张时可查看该张并消耗 1 次，也可放弃；不跨轮补足。',
-    card: '首夜及普通夜看后 2 张未翻天气，可调换顺序；整局 2 次。',
+    card: '普通夜看后 2 张未翻天气，可调换顺序；整局 2 次。',
     slogan: '关注官方气象预警，不信谣、不传谣——早期预警是减轻损失最有效的手段。',
     note: '高温照常；台风、寒潮取消，抢修可恢复。',
   },

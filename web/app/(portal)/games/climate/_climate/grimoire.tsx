@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/panel';
 import { Art, CategoryChip } from './bits';
 import { CATEGORY, ICON, PORTRAIT, ROLES, WEATHER } from './data';
-import { eliminate, type GameState, type PlayerState } from './engine';
+import { hostGuide } from '../../../../../../packages/shared/src/climate-session.js';
+import { ballotCandidates, eliminate, restoreSeat, type GameState, type PlayerState } from './engine';
 import type { ClimateAction, ClimateState } from './page-state';
 import { PhaseControl } from './phase-controls';
 
@@ -89,36 +90,22 @@ function SelectedPanel({ game, selectedSeat, dispatch }: { game: GameState; sele
         </div>
       </div>
       <div className="cl-detail__actions">
-        {!p.left ? (
+        {game.winner ? null : !p.left ? (
           <Button
             size="sm"
             variant="danger"
-            onClick={() => dispatch({ type: 'act', run: (st) => eliminate(st, p.id, 'night'), message: `${p.name} 已离队` })}
+            onClick={() => window.confirm(p.name + ' 将立即离队，可能触发首领接任或终局。确认离队？') && dispatch({ type: 'act', run: (st) => eliminate(st, p.id, 'night'), message: `${p.name} 已离队` })}
           >
             设为离队（夜间）
           </Button>
-        ) : null}
-        <Button
-          size="sm"
-          onClick={() =>
-            dispatch({
-              type: 'act',
-              // 原生同样不写日志：act() 据日志长度判为「没有生效」，但座位确实已恢复。
-              run: (st) => {
-                const q = st.players.find((x) => x.id === p.id);
-                if (q) {
-                  q.left = false;
-                  q.leftReason = null;
-                  q.leftDay = null;
-                }
-                return st;
-              },
-              message: `${p.name} 恢复未离队`,
-            })
-          }
-        >
-          设为未离队
-        </Button>
+        ) : (
+          <Button size="sm" onClick={() => {
+            if (window.confirm('仅恢复 ' + p.name + ' 的在场状态，已结算的技能、接任与韧性保持不变。确认恢复？'))
+              dispatch({ type: 'act', run: st => restoreSeat(st, p.id), message: p.name + ' 已恢复在场' });
+          }}>
+            设为未离队
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -159,7 +146,7 @@ function SideCards({ game }: { game: GameState }) {
   );
 }
 
-export function Grimoire({ state, dispatch }: { state: ClimateState; dispatch: Dispatch<ClimateAction> }) {
+export function Grimoire({ state, dispatch, conceal }: { conceal: () => void; state: ClimateState; dispatch: Dispatch<ClimateAction> }) {
   const game = state.game;
   if (!game) {
     return (
@@ -171,18 +158,28 @@ export function Grimoire({ state, dispatch }: { state: ClimateState; dispatch: D
   return (
     <div className="cl-wrap">
       <StatusStrip game={game} />
+      <div className="cl-host-guide">
+        <strong>下一步</strong>
+        <span>{hostGuide(game, state.voteDraft, ballotCandidates(game))}</span>
+      </div>
+      <nav className="cl-host-nav" aria-label="主持快捷操作">
+        {['座位', '流程', '日志'].map((label, i) => (
+          <Button key={label} onClick={() => document.getElementById(['cl-seats', 'cl-phase', 'cl-history'][i])?.scrollIntoView({ block: 'start' })}>{label}</Button>
+        ))}
+        <Button onClick={conceal}>遮屏</Button>
+      </nav>
       <div className="cl-grimoire-grid">
         <div className="cl-grimoire-main">
-          <Panel title="魔典座位" description="真实身份与秘密仅协调员可见；点选席位查看详情。">
+          <div id="cl-seats"><Panel title="魔典座位" description="真实身份与秘密仅协调员可见；点选席位查看详情。">
             <div className="cl-seat-ring">
               {game.players.map((p) => (
                 <Seat key={p.id} player={p} game={game} selected={state.selectedSeat === p.id} dispatch={dispatch} />
               ))}
             </div>
-          </Panel>
+          </Panel></div>
           <SelectedPanel game={game} selectedSeat={state.selectedSeat} dispatch={dispatch} />
-          <PhaseControl state={state} game={game} dispatch={dispatch} />
-          <LogPanel game={game} />
+          <div id="cl-phase" className="cl-flow"><PhaseControl state={state} game={game} dispatch={dispatch} /></div>
+          <div id="cl-history"><LogPanel game={game} /></div>
         </div>
         <aside className="cl-grimoire-side">
           <SideCards game={game} />

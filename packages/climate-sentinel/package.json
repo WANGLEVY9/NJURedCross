@@ -1,0 +1,19 @@
+{
+  "name": "@njuredcross/climate-sentinel",
+  "private": true,
+  "license": "MPL-2.0",
+  "description": "气候哨兵 · 三维观测桌与离线主持工具",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "cd ../.. && node scripts/build-climate.mjs",
+    "build:example": "cd ../.. && node scripts/build-climate.mjs --table-review",
+    "test": "cd ../.. && node --test \"tests/climate-*.test.mjs\"",
+    "test:table": "cd ../.. && node tests/climate-merged.mjs && node tests/climate-cold.mjs && node tests/climate-scenes.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "three": "0.180.0"
+  }
+}

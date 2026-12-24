@@ -12,6 +12,7 @@ import { Panel } from '@/components/ui/panel';
 import { PlayerSelect } from './bits';
 import { NIGHT_ORDER, ROLES, WEATHER } from './data';
 import {
+  ballotOpen, ballotSummary, ballotCandidates, threshold, dayWarning, firstProgress, nightStatus,
   canRunoff,
   claimPreach,
   claimSupport,
@@ -89,6 +90,7 @@ function WinPanel({ game, dispatch }: { game: GameState; dispatch: Dispatch<Clim
 function FirstNightControl({ game, fnPick, dispatch }: { game: GameState; fnPick: FirstNightPick; dispatch: Dispatch<ClimateAction> }) {
   const has = (role: string) => game.players.some((p) => p.role === role && !p.left);
   const swap = game.secret.hoarderSwap;
+  const { records, current, pending } = firstProgress(game);
   const steps = [
     '灾谣互认：灾谣阵营睁眼，确认初始首领与同伴。',
     has('hoarder') ? '囤积者：秘密展示被换走的旧哨兵牌。' : '囤积者：本局无。',
@@ -104,14 +106,14 @@ function FirstNightControl({ game, fnPick, dispatch }: { game: GameState; fnPick
     <Panel title="首夜夜曲" description="按固定顺序唤醒；没有对应角色也保留口令，不通过省略暴露名单。">
       <ol className="cl-steps">
         {steps.map((t, i) => (
-          <li key={t} className={i === 0 ? 'is-now' : undefined}>
-            {t}
+          <li key={t} className={i === current ? 'is-now' : undefined}>
+            {records[i - 1] ? "已完成 · " + records[i - 1]?.text : t}
           </li>
         ))}
       </ol>
       {has('hoarder') || has('disruptor') || has('puppeteer') || has('evaluator') ? (
         <div className="cl-fn-acts">
-          {has('hoarder') ? (
+          {has('hoarder') && !records[0] ? (
             <div className="cl-fn-act">
               <span className="cl-fn-act__label">囤积者</span>
               <span className="cl-fn-act__hint t-secondary">
@@ -122,7 +124,7 @@ function FirstNightControl({ game, fnPick, dispatch }: { game: GameState; fnPick
               </Button>
             </div>
           ) : null}
-          {has('disruptor') ? (
+          {has('disruptor') && !records[1] ? (
             <div className="cl-fn-act">
               <span className="cl-fn-act__label">干扰者</span>
               <PlayerSelect
@@ -146,7 +148,7 @@ function FirstNightControl({ game, fnPick, dispatch }: { game: GameState; fnPick
               </Button>
             </div>
           ) : null}
-          {has('puppeteer') ? (
+          {has('puppeteer') && !records[2] ? (
             <div className="cl-fn-act">
               <span className="cl-fn-act__label">推手（看两名）</span>
               <PlayerSelect
@@ -183,7 +185,7 @@ function FirstNightControl({ game, fnPick, dispatch }: { game: GameState; fnPick
               </Button>
             </div>
           ) : null}
-          {has('evaluator') ? (
+          {has('evaluator') && !records[3] ? (
             <div className="cl-fn-act">
               <span className="cl-fn-act__label">评估员</span>
               <PlayerSelect
@@ -212,7 +214,7 @@ function FirstNightControl({ game, fnPick, dispatch }: { game: GameState; fnPick
         </div>
       ) : null}
       <div className="cl-day-actions cl-flow__foot">
-        <Button variant="primary" onClick={() => dispatch({ type: 'act', run: endFirstNight, message: '首夜结束，进入第一日' })}>
+        <Button variant="primary" onClick={() => window.confirm((pending.length ? '尚未处理：' + pending.join('、') + '。' : '') + '确认已完成互认和首夜口令，进入第一日？') && dispatch({ type: 'act', run: endFirstNight, message: '首夜结束，进入第一日' })}>
           完成首夜 → 进入第一日
         </Button>
       </div>
@@ -227,9 +229,10 @@ function FirstNightControl({ game, fnPick, dispatch }: { game: GameState; fnPick
 function DayControl({ state, game, dispatch }: { state: ClimateState; game: GameState; dispatch: Dispatch<ClimateAction> }) {
   const w = game.weather.current ? WEATHER[game.weather.current] : null;
   const ds = game.dayState;
-  const nominees = Array.from(new Set(ds.nominations.map((n) => n.to)));
+  const nominees = ballotCandidates(game);
+  const open = ballotOpen(game) && nominees.length > 0;
   const alivePlayers = game.players.filter((p) => !p.left);
-  const need = Math.ceil(alivePlayers.length / 2);
+  const need = ds.result?.round === ds.voteRound ? ds.result.need : threshold(game);
   const vagrant = game.players.find((p) => p.role === 'vagrant' && !p.left);
   const { voteDraft, nomFrom, nomTo, evacTarget, partnerTarget } = state;
 
@@ -243,7 +246,8 @@ function DayControl({ state, game, dispatch }: { state: ClimateState; game: Game
       dispatch({ type: 'toast', message: '请先在上方填写选票。' });
       return;
     }
-    dispatch({ type: 'act', run: (st) => resolveVote(setVotes(st, payload)), message: '表决已结算' });
+    if (!open || !window.confirm(ballotSummary(game, voteDraft) + '\n待录选票按弃权处理。确认结算？')) return;
+    dispatch({ type: 'act', run: (st) => ballotOpen(st) ? resolveVote(setVotes(st, payload)) : st, message: '表决已结算' });
     dispatch({ type: 'draft', patch: { voteDraft: {} } });
   };
 
@@ -269,7 +273,7 @@ function DayControl({ state, game, dispatch }: { state: ClimateState; game: Game
         </div>
         {ds.noNominate ? <p className="cl-warn">寒潮次日：今日不得提名或表决。</p> : null}
 
-        {w && !ds.noNominate ? (
+        {w && ballotOpen(game) && ds.voteRound === 1 ? (
           <div className="cl-sub">
             <h3 className="cl-sub__title t-title">疏散宣称</h3>
             <p className="cl-sub__hint t-secondary">整局一次，提名开始前公开身份并指定一人；被指定者当日不能被提名。协调员不当场认证。</p>
@@ -330,7 +334,7 @@ function DayControl({ state, game, dispatch }: { state: ClimateState; game: Game
           </div>
         ) : null}
 
-        {w && !ds.noNominate ? (
+        {w && ballotOpen(game) && ds.voteRound === 1 ? (
           <div className="cl-sub">
             <h3 className="cl-sub__title t-title">提名</h3>
             <p className="cl-sub__hint t-secondary">每人每日最多提名一人；不能提名自己，也不能提名已被疏散保护的人。</p>
@@ -380,11 +384,12 @@ function DayControl({ state, game, dispatch }: { state: ClimateState; game: Game
       </Panel>
 
       <Panel title="表决计票" description={`门槛 ${need} 票（存活 ${alivePlayers.length} 人）。每位未离队玩家一票。`}>
-        {!nominees.length ? <p className="cl-sub__hint t-secondary">尚无候选人：先在上方登记提名，选票才会出现候选项。</p> : null}
+        {!ds.noNominate && !nominees.length ? <p className="cl-sub__hint t-secondary">尚无候选人：先在上方登记提名，选票才会出现候选项。</p> : null}
+        {open && <p aria-live="polite">{ballotSummary(game, voteDraft)}</p>}
         <div className="cl-vote-grid">
-          {alivePlayers.map((p) => {
+          {open && alivePlayers.map((p) => {
             const draft = voteDraft[p.id];
-            const current = draft && nominees.includes(draft) ? draft : 'abstain';
+            const current = draft === 'abstain' || nominees.includes(draft) ? draft : '';
             return (
               <div key={p.id} className="cl-vote-row">
                 <span className="cl-vote-row__name">{p.name}</span>
@@ -393,16 +398,16 @@ function DayControl({ state, game, dispatch }: { state: ClimateState; game: Game
                   name={`climate-vote-${p.id}`}
                   label={`${p.name} 的选票`}
                   labelHidden
-                  options={[{ value: 'abstain', label: '弃权' }, ...nominees.map((id) => ({ value: id, label: nameOf(game, id) }))]}
+                  options={[{ value: '', label: '待录入' }, { value: 'abstain', label: '弃权' }, ...nominees.map((id) => ({ value: id, label: nameOf(game, id) }))]}
                   value={current}
-                  onInput={(event) => dispatch({ type: 'vote', voterId: p.id, value: event.target.value || 'abstain' })}
+                  onInput={(event) => dispatch({ type: 'vote', voterId: p.id, value: event.target.value })}
                 />
               </div>
             );
           })}
         </div>
         <div className="cl-vote-actions">
-          <Button variant="primary" onClick={submitVotes}>
+          <Button variant="primary" disabled={!open} onClick={submitVotes}>
             提交表决并结算
           </Button>
           {canRunoff(game) ? (
@@ -420,14 +425,14 @@ function DayControl({ state, game, dispatch }: { state: ClimateState; game: Game
         {ds.result ? (
           <div className="cl-vote-result">
             <strong>{`第 ${ds.result.round} 轮：门槛 ${ds.result.need}，最高 ${ds.result.top} 票`}</strong>
-            <span className="t-secondary">{ds.result.executed ? `处决 ${nameOf(game, ds.result.executed)}` : '无人处决'}</span>
+            <span className="t-secondary">{ds.result.executed ? `处决 ${nameOf(game, ds.result.executed)}` : ds.result.tied.length > 1 ? '最高票并列，无人处决' : '未达门槛，无人处决'}</span>
           </div>
         ) : null}
       </Panel>
 
       <Panel title="进入夜晚" description="结算大使损失、宣讲、天气扣减与到期标记后进入普通夜。">
         <div className="cl-day-actions">
-          <Button variant="primary" disabled={Boolean(game.winner)} onClick={() => dispatch({ type: 'act', run: finishDay, message: '白天结算完成，进入夜晚' })}>
+          <Button variant="primary" disabled={Boolean(game.winner)} onClick={() => window.confirm(dayWarning(game)) && dispatch({ type: 'act', run: finishDay, message: '白天结算完成，进入夜晚' })}>
             {game.winner ? '游戏已结束' : '结束白天 → 入夜'}
           </Button>
         </div>
@@ -453,6 +458,7 @@ function NightControl({ state, game, dispatch }: { state: ClimateState; game: Ga
   return (
     <div className="cl-flow">
       <Panel title={`第 ${game.day} 夜 · 夜曲 ${info.index}/${info.total}`} description={sub}>
+        <p>当前：{info.label} · 下一步：{NIGHT_ORDER[game.step + 1]?.label ?? "进入白天"}</p>
         <div className="cl-night-grid">
           <div className="cl-night-main">
             {info.key === 'stationchief' ? (
@@ -571,16 +577,16 @@ function NightControl({ state, game, dispatch }: { state: ClimateState; game: Ga
           <ol className="cl-night-order">
             {NIGHT_ORDER.map((n, i) => (
               <li key={n.key} className={i === game.step ? 'is-now' : i < game.step ? 'is-done' : undefined}>
-                {`${i + 1}. ${n.label}`}
+                {`${i + 1}. ${n.label} ${nightStatus(game, i)}`}
               </li>
             ))}
           </ol>
         </div>
         <div className="cl-night-actions">
-          <Button size="sm" onClick={() => dispatch({ type: 'act', run: (st) => nightAction(st, { type: 'ack' }) })}>
+          <Button size="sm" disabled={info.key === "dawn"} onClick={() => dispatch({ type: 'act', run: (st) => nightAction(st, { type: 'ack' }) })}>
             跳过本窗口 →
           </Button>
-          <Button variant="primary" onClick={() => dispatch({ type: 'act', run: dawn, message: '天亮了' })}>
+          <Button variant="primary" onClick={() => window.confirm(info.key === 'dawn' ? '确认进入黎明？' : '将跳过当前及后续夜间窗口，确认直接进入黎明？') && dispatch({ type: 'act', run: dawn, message: '天亮了' })}>
             黎明 → 进入白天
           </Button>
         </div>

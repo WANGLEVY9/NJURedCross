@@ -1,4 +1,5 @@
 'use client';
+import { guide } from '../../../../../../packages/shared/src/climate-session.js';
 
 /** 图鉴与玩法说明：原生 climate.js roleCard / rolesNode / weatherNode / rulesNode。科普文案逐字照搬。 */
 import { Badge } from '@/components/ui/badge';
@@ -117,7 +118,7 @@ export function RulesView() {
           ))}
         </ol>
       </Panel>
-      <Panel title="值班提示" description="若切换浏览器会话或刷新页面，当前对局状态不会保留；本工具为线下围桌辅助，不存档。">
+      <Panel title="值班提示" description={guide}>
         <p className="cl-note t-secondary">本游戏由南京大学红十字会学生分会改编，非官方、非商业的内部娱乐活动；角色与科普内容正式宣传前须经相关气象、应急或红十字工作者审核。</p>
       </Panel>
     </div>

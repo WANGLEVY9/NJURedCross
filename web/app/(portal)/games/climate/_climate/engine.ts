@@ -112,6 +112,8 @@ export interface DayState {
 }
 
 export interface LogEntry {
+  firstAction?: string;
+  skippedStep?: number;
   day: number;
   phase: string;
   kind: string;
@@ -432,7 +434,7 @@ export function declareEvacuate(s: GameState, targetId: string | null) {
   return s;
 }
 export function nominate(s: GameState, fromId: string, toId: string) {
-  if (s.phase !== 'day' || s.dayState.noNominate) return s;
+  if (!ballotOpen(s) || s.dayState.voteRound !== 1) return s;
   const from = P(s, fromId);
   const to = P(s, toId);
   // 规则：不能提名自己，也不能提名已离队者。
@@ -483,37 +485,88 @@ export function claimSupport(s: GameState) {
 }
 /** 提交表决。votes 形如 { [voterId]: candidateId|'abstain' }。 */
 export function setVotes(s: GameState, votes: Record<string, string>) {
-  if (s.phase !== 'day') return s;
+  if (s.phase !== 'day' || s.winner || s.dayState.noNominate || s.dayState.result?.executed) return s;
   s.dayState.votes = { ...(s.dayState.votes || {}), ...votes };
   return s;
 }
-function countVotes(s: GameState) {
+export function ballotCandidates(s: GameState) {
+  const { nominations, result, voteRound } = s.dayState;
+  const alive = new Set(s.players.filter(p => !p.left).map(p => p.id));
+  if (voteRound === 2 && result?.round === 1) {
+    const cutoff = result.topVotes[1]?.votes ?? Infinity;
+    return Object.keys(result.tally).filter(id => alive.has(id) && result.tally[id] >= cutoff);
+  }
+  return [...new Set(nominations.map(n => n.to))].filter(id => alive.has(id));
+}
+
+export function nightStatus(s: GameState, index: number) {
+  if (index >= s.step) return index === s.step ? '当前' : '';
+  return s.log.some(l => l.day === s.day && l.skippedStep === index) ? '已跳过' : '已处理';
+}
+
+export function firstProgress(s: GameState) {
+  const roles = ['hoarder', 'disruptor', 'puppeteer', 'evaluator'];
+  const records = roles.map(role => s.log.find(l => l.firstAction === (role === 'puppeteer' ? 'puppeteerFirst' : role)));
+  const pending = roles.filter((role, i) => !records[i] && s.players.some(p => p.role === role && !p.left));
+  return { records, pending: pending.map(role => ROLES[role].name), current: pending.length ? roles.indexOf(pending[0]) + 1 : 5 };
+}
+
+export function activeVotes(s: GameState, votes: Record<string, string>) {
+  const candidates = ballotCandidates(s);
+  return Object.fromEntries(Object.entries(votes).filter(([id, choice]) =>
+    P(s, id)?.left === false && (choice === 'abstain' || candidates.includes(choice))
+  ));
+}
+
+export function ballotSummary(s: GameState, votes: Record<string, string>) {
+  const ids = ballotCandidates(s);
+  const tally = countVotes(s, votes);
+  const alive = s.players.filter(p => !p.left);
+  const missing = alive.filter(p => votes[p.id] !== 'abstain' && !ids.includes(votes[p.id])).length;
+  const abstain = alive.filter(p => votes[p.id] === 'abstain').length;
+  const totals = ids.map(id => P(s, id).name + ' ' + (tally[id] ?? 0) + ' 票');
+  return ['已录 ' + (alive.length - missing) + '/' + alive.length, '待录 ' + missing, '弃权 ' + abstain, ...totals].join(' · ');
+}
+
+export function dayWarning(s: GameState) {
+  const pending = !s.weather.current ? '尚未翻天气。' : canRunoff(s) ? '仍可复表决。' :
+    ballotOpen(s) && ballotCandidates(s).length ? '本轮尚未结算，草稿将清空。' : '';
+  return pending + '确认结束白天并结算韧性与离队情况？';
+}
+
+export function ballotOpen(s: GameState) {
+  const d = s.dayState;
+  return s.phase === 'day' && !s.winner && !d.noNominate && d.result?.round !== d.voteRound;
+}
+
+export function countVotes(s: GameState, votes = s.dayState.votes) {
+  const candidates = ballotCandidates(s);
   const tally: Record<string, number> = {};
   const votedFor = (voterId: string) => {
-    const choice = s.dayState.votes[voterId];
+    const choice = votes[voterId];
     if (!choice || choice === 'abstain') return null;
-    return s.dayState.nominations.some((n) => n.to === choice) ? choice : null;
+    return candidates.includes(choice) ? choice : null;
   };
-  for (const [voterId, choice] of Object.entries(s.dayState.votes)) {
+  for (const [voterId, choice] of Object.entries(votes)) {
     const voter = P(s, voterId);
     if (!voter || voter.left || choice === 'abstain') continue;
     // 流浪汉：本人与结对对象都未中毒时，只有结对对象投出有效票，本人的票才计入。
     if (voter.role === 'vagrant' && !isPoisoned(s, voter)) {
       const partner = voter.claims?.partner;
-      if (!partner || !votedFor(partner)) continue;
+      if (!partner || P(s, partner)?.left || !votedFor(partner)) continue;
     }
-    if (!s.dayState.nominations.some((n) => n.to === choice)) continue;
+    if (!candidates.includes(choice)) continue;
     tally[choice] = (tally[choice] || 0) + 1;
   }
   return tally;
 }
-function threshold(s: GameState, _round = 1) {
+export function threshold(s: GameState, _round = 1) {
   const n = aliveCount(s);
   if (currentWeather(s)?.id === 'flood') return Math.max(2, ceil(n, 2) - 1);
   return ceil(n, 2);
 }
 export function resolveVote(s: GameState) {
-  if (s.phase !== 'day') return s;
+  if (s.phase !== 'day' || s.winner || s.dayState.noNominate || s.dayState.result?.executed) return s;
   const tally = countVotes(s);
   const need = threshold(s, s.dayState.voteRound);
   const entries = Object.entries(tally).sort((a, b) => b[1] - a[1]);
@@ -525,7 +578,7 @@ export function resolveVote(s: GameState) {
   const result: VoteResult = { round: s.dayState.voteRound, tally, need, top, tied, executed,
     topVotes: entries.slice(0, 2).map(([id, v]) => ({ id, votes: v })) };
   s.dayState.result = result;
-  note(s, 'vote', `第 ${s.dayState.voteRound} 轮表决：门槛 ${need}，${executed ? `${P(s, executed).name} 达到门槛` : '无人达到门槛'}。`);
+  note(s, 'vote', `第 ${s.dayState.voteRound} 轮表决：门槛 ${need}，${executed ? `${P(s, executed).name} 达到门槛` : tied.length > 1 ? '最高票并列，无人处决' : '无人达到门槛'}。`);
 
   if (executed) {
     s.night.executedToday = executed;
@@ -571,7 +624,18 @@ function execute(s: GameState, targetId: string, when: string) {
 
 /** 协调员手动让一名玩家离队（规则争议时纠错用），走与处决相同的接任与胜负判定。 */
 export function eliminate(s: GameState, targetId: string, when = 'night') {
+  if (s.winner || P(s, targetId)?.left) return s;
   return execute(s, targetId, when);
+}
+
+export function restoreSeat(s: GameState, targetId: string) {
+  const p = P(s, targetId);
+  if (s.winner || !p?.left) return s;
+  p.left = false;
+  p.leftReason = null;
+  p.leftDay = null;
+  note(s, 'correction', p.name + ' 已由协调员恢复在场。');
+  return s;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -599,12 +663,14 @@ export function finishDay(s: GameState) {
   // 5 天气扣减
   const ambassadorLoss = s.players.reduce((sum, p) => sum + (p.ambassadorLoss || 0), 0);
   temp -= ambassadorLoss;
+  if (ambassadorLoss) for (const player of s.players) delete player.ambassadorLoss;
   const extremeLoss = isExtreme(s) && !s.dayState.supportGranted ? 1 : 0;
   temp -= extremeLoss;
   if (extremeLoss) note(s, 'weather', `极端天气扣减韧性 −1${s.dayState.supportGranted ? '（已被支援抵消）' : ''}。`);
   if (ambassadorLoss) note(s, 'ambassador', `大使损失韧性 −${ambassadorLoss}。`);
   // 6 中间值不截断，最终 ≤0 判负
   const final = Math.max(0, Math.min(RESILIENCE_MAX, temp));
+  note(s, 'summary', `白天结算 · 韧性 ${s.resilience} → ${final}${isExtreme(s) && s.dayState.supportGranted ? "（支援抵消天气损失）" : ""}。`);
   s.resilience = final;
   if (temp <= 0) {
     s.winner = 'evil'; s.winReason = '社区韧性归零。';
@@ -664,8 +730,8 @@ export function firstNightAction(s: GameState, action: NightActionInput) {
 
   if (type === 'hoarder') {
     const swap = s.secret.hoarderSwap;
-    if (swap) note(s, 'info', `囤积者：秘密展示被换走的 ${ROLES[swap.removed].name}，换入 ${ROLES[swap.added].name}。`);
-    else note(s, 'info', '囤积者：本局无囤积者替换。');
+    if (swap) note(s, 'info', `囤积者：秘密展示被换走的 ${ROLES[swap.removed].name}，换入 ${ROLES[swap.added].name}。`, { firstAction: type });
+    else note(s, 'info', '囤积者：本局无囤积者替换。', { firstAction: type });
     return s;
   }
   if (type === 'disruptor') {
@@ -673,7 +739,7 @@ export function firstNightAction(s: GameState, action: NightActionInput) {
     if (!who || !t || t.left) return s;
     t.poisoned = true; s.night.disrupted = t.id;
     markAct(who, 0);
-    note(s, 'poison', `${who.name} 首夜误导了 ${t.name}（持续至次日白天结束）。`);
+    note(s, 'info', `${who.name} 首夜误导了 ${t.name}（持续至次日白天结束）。`, { firstAction: type });
     return s;
   }
   if (type === 'puppeteerFirst') {
@@ -682,7 +748,7 @@ export function firstNightAction(s: GameState, action: NightActionInput) {
     const b = action.targetId2 ? P(s, action.targetId2) : undefined;
     if (!who || !a || !b || a.left || b.left || a.id === b.id) return s;
     markAct(who, 0);
-    note(s, 'info', `推手首夜查验：${a.name} 是 ${ROLES[a.role].name}，${b.name} 是 ${ROLES[b.role].name}。`);
+    note(s, 'info', `推手首夜查验：${a.name} 是 ${ROLES[a.role].name}，${b.name} 是 ${ROLES[b.role].name}。`, { firstAction: type });
     return s;
   }
   if (type === 'evaluator') {
@@ -692,7 +758,7 @@ export function firstNightAction(s: GameState, action: NightActionInput) {
     const category = ROLES[t.role]?.category;
     const yes = category === 'minion' || (t.role === 'newcomer' && !isPoisoned(s, t));
     markAct(who, 0);
-    note(s, 'info', `评估员首夜查验 ${t.name}：${yes ? '是灾谣者' : '不是灾谣者'}。`);
+    note(s, 'info', `评估员首夜查验 ${t.name}：${yes ? '是灾谣者' : '不是灾谣者'}。`, { firstAction: type });
     return s;
   }
   return s;
@@ -721,6 +787,7 @@ export function nightAction(s: GameState, action: NightActionInput) {
   if (s.phase !== 'night') return s;
   const type = String(action.type || '');
   const actor = action.actorId ? P(s, action.actorId) : null;
+  const lastEntry = s.log.at(-1);
   const step = NIGHT_ORDER[s.step];
   const key = step?.key;
   const w = currentWeather(s);
@@ -728,7 +795,7 @@ export function nightAction(s: GameState, action: NightActionInput) {
 
   if (type === 'ack') {
     const skipped = NIGHT_ORDER[s.step];
-    if (skipped) note(s, 'skip', `跳过「${skipped.label}」窗口。`);
+    if (skipped) note(s, 'skip', `跳过「${skipped.label}」窗口。`, { skippedStep: s.step });
     s.step = Math.min(NIGHT_ORDER.length - 1, s.step + 1);
     return s;
   }
@@ -943,7 +1010,7 @@ export function nightAction(s: GameState, action: NightActionInput) {
     }
     default: break;
   }
-  if (action.type !== 'ack') s.step = Math.min(NIGHT_ORDER.length - 1, s.step + 1);
+  if (s.log.at(-1) !== lastEntry) s.step = Math.min(NIGHT_ORDER.length - 1, s.step + 1);
   return s;
 }
 
@@ -962,6 +1029,7 @@ export function dawn(s: GameState) {
   const leftTonight = s.players.filter((p) => p.leftDay === s.day - 1 && ['convert','bomb'].includes(p.leftReason ?? ''));
   note(s, 'dawn', leftTonight.length ? `昨夜 ${leftTonight.map((p) => p.name).join('、')} 离队。` : '昨夜无人离队。');
   s.phase = 'day'; s.step = 0;
+  s.weather.current = null;
   s.dayState = {
     nominations: [], nomineeAsked: {}, evacuate: null, supportAsked: null, supportGranted: false,
     preachReady: null, preachFired: s.night.preachReady ? false : true, votes: {}, voteRound: 1, result: null,

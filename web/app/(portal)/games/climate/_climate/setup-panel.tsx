@@ -20,6 +20,7 @@ export function SetupPanel({ state, dispatch, route }: { state: ClimateState; di
   const roster = script.rosters?.[playerCount];
 
   const start = () => {
+    if (state.game && !state.game.winner && !window.confirm('当前对局尚未结束，开始新局会清除全部进度。确认重新发牌？')) return;
     // 发牌是本页唯一的实计算：按 render 阶段观测一次，不随主持操作重复上报。
     void timeBrowserPhase(route, 'render', () => {
       dispatch({ type: 'start', game: createGame({ playerCount, scriptId, seed, useHoarder }) });

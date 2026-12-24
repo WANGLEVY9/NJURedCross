@@ -1,6 +1,8 @@
+import { hostGuide, publicBoard, saveSession, readSession, clearSession, hasSession } from '../public/app/games/climate/session.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  activeVotes, restoreSeat, eliminate, ballotCandidates, ballotOpen, ballotSummary, countVotes, threshold, firstProgress, dayWarning,
   createGame, makeRng, flipWeather, nominate, setVotes, resolveVote, canRunoff, startRunoff,
   finishDay, nightAction, dawn, project, nightStepInfo, checkVictory, RESILIENCE_START, RESILIENCE_MAX,
   setPartner, firstNightAction, endFirstNight, declareEvacuate, claimPreach,
@@ -83,7 +85,7 @@ test('project(seat) 隐藏他人真实身份与秘密记录', () => {
   const other = view.players.find((p) => p.id !== me);
   assert.equal(other.role, null);
   assert.equal(other.team, null);
-  assert.equal(view.players.find((p) => p.id === me).role, s.players[0].role);
+  assert.equal(view.players.find((p) => p.id === me).role, s.players[0].displayRole);
   assert.equal(view.isSelf, me);
 });
 
@@ -267,14 +269,16 @@ test('流浪汉：未结对或对象弃权时本人票不计，对象投有效�
   const [vag, , b, c] = s.players;
   nominate(s, s.players[1].id, b.id);
 
-  setVotes(s, { [vag.id]: b.id }); resolveVote(s);
-  assert.equal(s.dayState.result.tally[b.id] ?? 0, 0, '未结对：票不计');
+  const alone=structuredClone(s);
+  setVotes(alone, { [vag.id]: b.id }); resolveVote(alone);
+  assert.equal(alone.dayState.result.tally[b.id] ?? 0, 0, '未结对：票不计');
 
   setPartner(s, vag.id, c.id);
-  setVotes(s, { [c.id]: 'abstain' }); resolveVote(s);
-  assert.equal(s.dayState.result.tally[b.id] ?? 0, 0, '对象弃权：票仍不计');
+  const abstain=structuredClone(s);
+  setVotes(abstain, { [vag.id]: b.id, [c.id]: 'abstain' }); resolveVote(abstain);
+  assert.equal(abstain.dayState.result.tally[b.id] ?? 0, 0, '对象弃权：票仍不计');
 
-  setVotes(s, { [c.id]: b.id }); resolveVote(s);
+  setVotes(s, { [vag.id]: b.id, [c.id]: b.id }); resolveVote(s);
   assert.equal(s.dayState.result.tally[b.id], 2, '对象投有效票：本人票计入');
 });
 
@@ -359,16 +363,20 @@ test('首夜：评估员对首领回「否」、对灾谣者回「是」，新�
   firstNightAction(s, { type: 'evaluator', targetId: disruptor.id });
   assert.match(s.log.at(-1).text, /是灾谣者/);
 
-  firstNightAction(s, { type: 'evaluator', targetId: s.players[5].id });
-  assert.match(s.log.at(-1).text, /不是灾谣者/, '首领不属于灾谣者类别');
+  const leaderCase=fixture(s.players.map(p=>p.role),{phase:'firstNight', day:0});
+  firstNightAction(leaderCase, { type: 'evaluator', targetId: s.players[5].id });
+  assert.match(leaderCase.log.at(-1).text, /不是灾谣者/, '首领不属于灾谣者类别');
 
-  firstNightAction(s, { type: 'evaluator', targetId: newcomer.id });
-  assert.match(s.log.at(-1).text, /是灾谣者/, '新居民按灾谣呈现');
+  const newCase=fixture(s.players.map(p=>p.role),{phase:'firstNight', day:0});
+  firstNightAction(newCase, { type: 'evaluator', targetId: newcomer.id });
+  assert.match(newCase.log.at(-1).text, /是灾谣者/, '新居民按灾谣呈现');
 
   firstNightAction(s, { type: 'disruptor', targetId: evaluator.id });
   assert.equal(evaluator.poisoned, true, '首夜误导生效');
 
   firstNightAction(s, { type: 'puppeteerFirst', targetId: newcomer.id, targetId2: puppeteer.id });
+  assert.equal(s.log.some(l=>l.firstAction==='puppeteerFirst'),false,'推手不能查自己');
+  firstNightAction(s, { type: 'puppeteerFirst', targetId: newcomer.id, targetId2: disruptor.id });
   assert.match(s.log.at(-1).text, /推手首夜查验/);
 });
 
@@ -429,4 +437,223 @@ test('寒潮次日禁提名：只认昨日标记，不要求当日又是寒潮�
 
   nominate(s, s.players[0].id, s.players[1].id);
   assert.equal(s.dayState.nominations.length, 0, '禁提名日提名应被拒');
+});
+
+test('首夜完成记录只向主持人展示，未执行的能力仍有提示', () => {
+  const s = fixture(['evaluator','disruptor','observer','guardian','panicseed'], {phase:'firstNight', day:0});
+  assert.equal(firstProgress(s).pending.length, 2);
+  firstNightAction(s, {type:'evaluator', targetId:s.players[1].id});
+  assert.equal(firstProgress(s).pending.length, 1);
+  assert.ok(firstProgress(s).records[3].text.includes(s.players[1].name));
+  assert.ok(!project(s, s.players[2].id).log.some(l => l.firstAction));
+});
+
+test('山洪实时计票使用实际门槛，未录、弃权和无效票分开', () => {
+  const s = fixture(['vagrant','observer','evaluator','preacher','empath','panicseed']);
+  s.weather.current = 'flood';
+  const [a,b,c] = s.players.map(p => p.id);
+  nominate(s,b,c);
+  const votes = {[a]:c,[b]:'abstain'};
+  assert.match(ballotSummary(s,votes), /已录 2\/6 · 待录 4 · 弃权 1/);
+  assert.equal(threshold(s),2);
+  assert.deepEqual(countVotes(s,votes),{});
+  assert.match(dayWarning(s),/尚未结算/);
+  resolveVote(setVotes(s,votes));
+  assert.equal(s.dayState.result.need,2);
+  assert.equal(ballotOpen(s),false);
+});
+
+test('复表决保留第二名同票者，排除低票候选，清空首轮票', () => {
+  const s = createGame({playerCount:13,seed:1});
+  s.phase='day';
+  const ids=s.players.map(p=>p.id);
+  const [a,b,c,d]=ids;
+  for(let i=0;i<4;i++) nominate(s,ids[i+4],ids[i]);
+  const voters=s.players.filter(p=>p.role!=='vagrant');
+  resolveVote(setVotes(s,Object.fromEntries([a,a,a,b,b,c,c,d].map((id,i)=>[voters[i].id,id]))));
+  startRunoff(s);
+  assert.deepEqual(new Set(ballotCandidates(s)),new Set([a,b,c]));
+  assert.deepEqual(s.dayState.votes,{});
+  assert.deepEqual(countVotes(s,{[voters[0].id]:d}),{});
+  assert.equal(ballotOpen(s),true);
+});
+
+test('寒潮禁投，白天重复结算不重复扣减', () => {
+  const s=fixture(['observer','guardian','evaluator','empath','panicseed']);
+  s.dayState.noNominate=true;
+  resolveVote(setVotes(s,{[s.players[0].id]:s.players[1].id}));
+  assert.equal(s.dayState.result,null);
+  s.weather.current='heatwave';
+  finishDay(s);
+  const before=JSON.stringify(s);
+  finishDay(s);
+  assert.equal(JSON.stringify(s),before);
+  assert.ok(s.log.some(l=>l.kind==='summary'));
+});
+
+test('无效夜间动作不推进，主动跳过单独标记', () => {
+  const s = fixture(['observer','guardian','evaluator','empath','panicseed'], {phase:'night'});
+  nightAction(s, {type:'station', actorId:s.players[0].id});
+  assert.equal(s.step,0);
+  nightAction(s, {type:'ack'});
+  assert.equal(s.step,1);
+  assert.equal(s.log.at(-1).skippedStep,0);
+});
+
+test('大使首日处决损失不结转到第二日', () => {
+  const s = createGame({ playerCount: 12, scriptId: 'blackout', seed: 2 });
+  const amb = s.players.find(p => p.role === 'ambassador');
+  s.phase = 'day'; s.day = 1;
+  nominate(s, s.players.find(p => p !== amb).id, amb.id);
+  resolveVote(setVotes(s, Object.fromEntries(s.players.map(p => [p.id, amb.id]))));
+  finishDay(s);
+  assert.equal(s.resilience, 1);
+  dawn(s);
+  assert.equal(s.day, 2);
+  finishDay(s);
+  assert.equal(s.resilience, 1);
+});
+
+test('手动离队移除候选票，恢复在场写入日志且重复点击不生效', () => {
+  const s = fixture(['observer','guardian','evaluator','empath','panicseed']);
+  const [a,b] = s.players;
+  nominate(s,a.id,b.id);
+  const votes = {[a.id]:b.id};
+  eliminate(s,b.id);
+  assert.deepEqual(ballotCandidates(s),[]);
+  assert.deepEqual(activeVotes(s,{...votes,[b.id]:'abstain'}),{});
+  assert.deepEqual(countVotes(s,votes),{});
+  assert.match(ballotSummary(s,votes),/待录 4/);
+  restoreSeat(s,b.id);
+  assert.equal(b.left,false);
+  assert.equal(s.log.at(-1).kind,'correction');
+  const length = s.log.length;
+  restoreSeat(s,b.id);
+  assert.equal(s.log.length,length);
+});
+
+test('结对对象离队后旧票不能激活流浪汉选票', () => {
+  const s = fixture(['vagrant','observer','guardian','evaluator','empath','panicseed']);
+  const [a,b,c] = s.players;
+  nominate(s,b.id,c.id);
+  setPartner(s,a.id,b.id);
+  const votes = {[a.id]:c.id,[b.id]:c.id};
+  assert.deepEqual(activeVotes(s,votes),votes);
+  assert.equal(countVotes(s,votes)[c.id],2);
+  eliminate(s,b.id);
+  assert.deepEqual(countVotes(s,votes),{});
+});
+
+function snapshot(game) {
+  return { game, playerCount: game.playerCount, seed: game.seed, scriptId: game.scriptId, useHoarder:true,
+    targetDraft:null, targetDraft2:null, nomFrom:null, nomTo:null, evacTarget:null, partnerTarget:null,
+    voteDraft:{s0:'s1'}, fnPick:{disruptor:'s1',puppeteerA:null,puppeteerB:null,evaluator:null} };
+}
+function storage(t) {
+  const items = new Map();
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{
+    setItem:(k,v)=>items.set(k,v), getItem:k=>items.get(k)??null, removeItem:k=>items.delete(k)
+  }});
+  t.after(()=>{delete globalThis.sessionStorage});
+  return items;
+}
+for (const playerCount of [5,13]) {
+  test(playerCount+' 人公开页排除私密信息及夜间离队',()=>{
+    const g=createGame({playerCount,seed:1});
+    g.players[0].name='秘密标签';
+    assert.deepEqual(publicBoard(g),{title:'首夜',rows:['社区韧性 3 / 4']});
+    endFirstNight(g);
+    const board=publicBoard(g);
+    assert.deepEqual(board.rows,['社区韧性 3 / 4','累计离队 · 暂无']);
+    finishDay(g);
+    const night=publicBoard(g);
+    g.players[0].left=true;
+    g.step=3;
+    g.secret.misreport='隐藏内容';
+    assert.deepEqual(publicBoard(g),night);
+  });
+  test(playerCount+' 人寒潮跨日恢复与连续推进一致',t=>{
+    storage(t);
+    const g=createGame({playerCount,seed:1});
+    endFirstNight(g);
+    g.weather.deck.unshift('coldwave');
+    flipWeather(g);
+    saveSession(snapshot(g));
+    const recovered=readSession();
+    assert.deepEqual(recovered.voteDraft,{s0:'s1'});
+    assert.equal(recovered.fnPick.disruptor,'s1');
+    finishDay(g); finishDay(recovered.game);
+    saveSession(recovered);
+    const resumed=readSession().game;
+    dawn(g); dawn(resumed);
+    assert.deepEqual(resumed,g);
+    assert.equal(resumed.weather.current,null);
+    assert.equal(resumed.dayState.noNominate,true);
+    clearSession();
+    assert.equal(hasSession(),false);
+  });
+}
+test('损坏记录与不兼容版本均拒绝恢复',t=>{
+  const items=storage(t);
+  const g=createGame({playerCount:8,seed:4});
+  saveSession(snapshot(g));
+  const [key]=items.keys();
+  for(const raw of ['{',JSON.stringify({version:2,data:snapshot(g)}),JSON.stringify({version:1,data:snapshot({...g,players:[]})})]){
+    items.set(key,raw);
+    assert.throws(readSession);
+  }
+});
+
+test('宣讲结算前后恢复只加一次韧性',t=>{
+  storage(t);
+  const g=fixture(['preacher','observer','evaluator','empath','stationchief','panicseed']);
+  g.weather.current='cloudy';
+  g.night.preachReady=g.players[0].id;
+  claimPreach(g);
+  nominate(g,g.players[1].id,g.players[2].id);
+  resolveVote(setVotes(g,Object.fromEntries(g.players.slice(1).map(p=>[p.id,g.players[2].id]))));
+  saveSession(snapshot(g));
+  const resumed=readSession().game;
+  finishDay(g); finishDay(resumed);
+  assert.deepEqual(resumed,g);
+  assert.equal(g.resilience,4);
+  saveSession(snapshot(resumed));
+  const after=readSession().game;
+  finishDay(after);
+  assert.deepEqual(after,g);
+});
+
+test('复表决草稿恢复后不丢票，公开页不展示个人投票',t=>{
+  storage(t);
+  const g=createGame({playerCount:8,seed:1});
+  endFirstNight(g); flipWeather(g);
+  const [a,b,c,d]=g.players.map(p=>p.id);
+  nominate(g,a,b); nominate(g,c,d);
+  resolveVote(setVotes(g,{[a]:b,[c]:d}));
+  startRunoff(g);
+  const draft=snapshot(g);
+  draft.voteDraft={[a]:b};
+  saveSession(draft);
+  const back=readSession();
+  assert.deepEqual(back,draft);
+  assert.equal(back.game.dayState.voteRound,2);
+  assert.equal(publicBoard(back.game).rows.at(-1),'第 1 轮 · 最高 1 票 · 无人离队');
+});
+
+test('主持提示随天气、提名、选票和夜间窗口更新', () => {
+  const game = createGame({ playerCount: 13, seed: 1 });
+  const tip = (draft = {}) => hostGuide(game, draft, ballotCandidates(game));
+  assert.match(tip(), /互认/);
+  endFirstNight(game);
+  assert.match(tip(), /翻开/);
+  flipWeather(game);
+  assert.match(tip(), /提名/);
+  const [a,b] = game.players;
+  nominate(game,a.id,b.id);
+  assert.match(tip({[a.id]: b.id}), /还差 12 票，从 2 号/);
+  assert.match(tip(Object.fromEntries(game.players.map(p => [p.id,b.id]))), /全部录入/);
+  game.dayState.noNominate=true;
+  assert.match(tip(), /寒潮/);
+  finishDay(game);
+  assert.ok(tip().includes(NIGHT_ORDER[0].label));
 });
