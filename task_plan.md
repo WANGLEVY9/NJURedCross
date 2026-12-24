@@ -3068,3 +3068,12 @@ server.js AUDIT_BOARDS 补齐缺失前缀。历史存为 other 的行也按具�
 落地 main a45d4902（#149 走 API 合并，其余整合直推），PR 均已关闭并留言。
 麻将 4 张大 PNG 转 WebP（5.5MB→0.5MB）同步 CSS 引用。生产 manifest=a45d4902，
 wood/seat-art webp 200，/games/mahjong、/games/uno、/community 200。
+
+## 8r. 游戏可见性与原生壳裸奔修复（2026-12-24）
+
+Owner 疑问：#149/#152/#153 合并后为何看不到/跳转奇怪。
+解释：三者为 packages/ 独立试玩包，PR 设计即不接主站路由，需维护者另行集成；站内可见游戏为
+/games/uno、/games/climate（Next）与 /games/mahjong（原生）。
+真故障：早前 nginx 直 serv /styles/ 提速，但 app*.css/app-route-*.css 是运行时虚拟 bundle，
+磁盘缺失 ⇒ 原生壳（/games/mahjong）启动 404 裸奔。修复：scripts/emit-style-bundles.mjs 发布期落盘
+10 个 bundle 并纳入 package-release 清单；部署 1621c45f 后 /styles/app*.css 200，麻将页正常渲染。
