@@ -3077,3 +3077,14 @@ Owner 疑问：#149/#152/#153 合并后为何看不到/跳转奇怪。
 真故障：早前 nginx 直 serv /styles/ 提速，但 app*.css/app-route-*.css 是运行时虚拟 bundle，
 磁盘缺失 ⇒ 原生壳（/games/mahjong）启动 404 裸奔。修复：scripts/emit-style-bundles.mjs 发布期落盘
 10 个 bundle 并纳入 package-release 清单；部署 1621c45f 后 /styles/app*.css 200，麻将页正常渲染。
+
+## 8s. 三游戏接入完成（2026-12-24）
+
+挂载：发布期 build-game-mounts 重写绝对前缀落入 public/games/{boai,uno-campus,avalon}；
+boai 房间/引擎 vendoring 进 lib/games 与 public/app/games/boai；uno-campus shared/src 物理落入挂载。
+静态别名：/games/uno-campus/public/→主站 public；/public/→主站 public；/shared/→挂载 shared；
+platform/telemetry.js→主站 core/telemetry.js；挂载缺失基建回退主站同后缀（保留包自带导出）。
+外壳：game-frame.js 站点导航+同源 iframe（CSP frame-ancestors 'self' 仅游戏挂载）；
+路由 /games/uno-campus、/games/boai、/games/avalon；广场卡（原生+Next）UNO→校园版、气候位→博爱之城、新增艾瓦隆；
+旧 /games/uno、/games/climate 保留契约。boai 联机 /api/games/boai/ 同源+限流；uno 复用 /api/games/uno/。
+生产实测三游戏 iframe 均启动渲染（UNO 牌桌/博爱开局屏/艾瓦隆 DOM），建房 200。
