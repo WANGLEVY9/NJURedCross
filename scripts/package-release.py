@@ -103,6 +103,12 @@ def package(destination, baseline=None):
     for bundle in emit_style_bundles('public'):
         name = bundle.as_posix()
         files[name] = hashlib.sha256(bundle.read_bytes()).hexdigest()
+    # 独立游戏挂载（boai/uno-campus/avalon）为发布期生成，纳入发布清单。
+    subprocess.run(['node', 'scripts/build-game-mounts.mjs'], check=True)
+    for game_file in sorted(Path('public/games').rglob('*')):
+        if game_file.is_file():
+            name = game_file.as_posix()
+            files[name] = hashlib.sha256(game_file.read_bytes()).hexdigest()
     web_runtime = build_web_runtime()
     if web_runtime is not None:
         files[WEB_RUNTIME_MEMBER] = hashlib.sha256(web_runtime.read_bytes()).hexdigest()

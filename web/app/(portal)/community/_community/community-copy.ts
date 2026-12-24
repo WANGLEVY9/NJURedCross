@@ -105,32 +105,47 @@ export const COLLECTS_PREFIX = '会用到的信息：';
 /** uno-card.js — static, no data dependency, identical in all three renders. */
 export const UNO_CARD = {
   id: 'uno-entry',
-  top: '一副手绘 · 一场小聚',
-  name: '南小红UNO',
-  copy: '休息时来一局。\n支持人机练习与联机房间，+2/+4 可叠加、+4 还能质疑。',
-  description: '原创牌面，非官方、非商业的内部娱乐功能；联机房间数据仅在内存，服务器重启即清空。',
+  top: '3D 掷骰 · 双语报牌',
+  name: '南小红UNO · 校园牌桌',
+  copy: '休息时来一局。\n3D 掷骰定先手，中英双语报牌，支持人机练习与好友房联机。',
+  description: '原创牌面与校园桌布，非官方、非商业的内部娱乐功能；联机房间数据仅在内存，服务器重启即清空。',
   status: '无需登录即可游玩',
   action: '去玩一局',
-  href: '/games/uno',
+  href: '/games/uno-campus',
   detailsSummary: '玩法说明',
   detailsBody: '标准 108 张牌；变色与加四随时可出，+2/+4 被罚时可继续叠加，+4 仅当手里没有当前色牌才能出且可被下家质疑。',
   detailsItems: ['非官方、非商业的内部娱乐', '联机由服务端判定，看不到他人手牌', '房间数据仅在内存，重启清空'],
 } as const;
 
-/** climate-card.js — Q18: bare logo path, no fingerprint, no assetSuffix. */
-export const CLIMATE_LOGO = '/assets/climate/logo.webp';
+/** 博爱之城 · 三献行动（替换原气候哨兵位）。 */
+export const CLIMATE_LOGO = '/games/boai/assets/map.webp';
 export const CLIMATE_CARD = {
-  id: 'climate-entry',
-  top: '24 角色 · 共创桌游',
-  name: '气候哨兵 · 韧性社区',
-  copy: '气候变化与人道行动主题的身份推理桌游。核实线索、守住韧性、找出灾谣首领。',
-  description: '协调员魔典工具，支持 5–13 人；24 名玩家共创角色与 8 张天气卡。非官方、非商业的内部娱乐功能。',
-  status: '无需登录即可使用',
-  action: '查看魔典',
-  href: '/games/climate',
+  id: 'boai-entry',
+  top: '微缩金陵 · 合作行动',
+  name: '博爱之城 · 三献行动',
+  copy: '在微缩金陵城里协作完成三献行动。\n3–7 人同屏轮流操作，或开联机房间一起行动。',
+  description: '原创城市地图与事件牌，非官方、非商业的内部娱乐功能；联机房间数据仅在内存，服务器重启即清空。',
+  status: '无需登录即可试玩',
+  action: '进入城市',
+  href: '/games/boai',
   detailsSummary: '玩法说明',
-  detailsBody: '社区与灾谣两阵营，白天提名表决、夜晚秘密行动。韧性初始 3、上限 4，归零则灾谣获胜；首领离队且无人接任则社区获胜。',
-  detailsItems: ['由协调员掌握真实身份并执行流程', '角色与科普内容须经相关工作者审核后正式宣传', '规则以完整规则书与策划案为准'],
+  detailsBody: '玩家轮流在金陵地图上行动，协作完成献血、献髓、献器官三献任务；事件牌带来突发状况，需共同决策。',
+  detailsItems: ['非官方、非商业的内部娱乐', '同屏模式无需网络，适合现场活动', '联机由服务端判定，答案不下发'],
+} as const;
+
+/** 艾瓦隆行动 · 身份推理（新增位）。 */
+export const AVALON_CARD = {
+  id: 'avalon-entry',
+  top: '5–10 人 · 身份推理',
+  name: '艾瓦隆行动',
+  copy: '隐藏身份、组队表决、最终指认。\n支持单人练习、围桌轮流看牌与投屏公共局面。',
+  description: '离线可玩的身份推理桌游，非官方、非商业的内部娱乐功能；私密面板失焦或超时自动盖住。',
+  status: '无需登录即可使用',
+  action: '开始行动',
+  href: '/games/avalon',
+  detailsSummary: '玩法说明',
+  detailsBody: '善良与邪恶两阵营，组队执行任务并表决；刺客可在最后指认梅林翻盘。主持人再次发牌前需重新输入口令。',
+  detailsItems: ['非官方、非商业的内部娱乐', '投屏窗口只呈现公共局面', '私密面板失焦或超时自动遮盖'],
 } as const;
 
 /** warmth-birthday.js:319-328 — the private mail desk. */

@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import { ButtonLink } from '@/components/ui/button';
 import { shellIcon } from '@/components/shell/icons';
-import { CLIMATE_CARD, CLIMATE_LOGO, UNO_CARD } from './community-copy';
+import { CLIMATE_CARD, CLIMATE_LOGO, UNO_CARD, AVALON_CARD } from './community-copy';
 
 const SparkleIcon = shellIcon('sparkle');
 const ArrowRightIcon = shellIcon('arrowRight');
@@ -74,7 +74,7 @@ export function ClimateCard() {
               hydration agree byte for byte. next/image would rewrite the URL. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={CLIMATE_LOGO} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
-          {failed ? <span className="community-art__missing">气候哨兵</span> : null}
+          {failed ? <span className="community-art__missing">博爱之城</span> : null}
         </div>
       </div>
       <div className="community-program__top">
@@ -99,6 +99,47 @@ export function ClimateCard() {
         <p>{CLIMATE_CARD.detailsBody}</p>
         <ul>
           {CLIMATE_CARD.detailsItems.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </details>
+    </article>
+  );
+}
+
+export function AvalonCard() {
+  return (
+    <article className="community-program community-program--avalon" id={AVALON_CARD.id}>
+      <div className="program__cover" aria-hidden="true">
+        <div className="community-art community-art--avalon">
+          <span className="community-art__mat" />
+          <span className="community-art__paper" />
+          <span className="community-art__pip" />
+          <span className="community-art__seal" />
+        </div>
+      </div>
+      <div className="community-program__top">
+        <span>{AVALON_CARD.top}</span>
+        <SparkleIcon className="ico" />
+      </div>
+      <div className="community-program__copy">
+        <h2>{AVALON_CARD.name}</h2>
+        <p>{AVALON_CARD.copy}</p>
+        <p className="community-program__description">{AVALON_CARD.description}</p>
+      </div>
+      <div className="community-program__participation">
+        <span className="community-program__status">{AVALON_CARD.status}</span>
+        <div className="community-program__actions">
+          <ButtonLink href={AVALON_CARD.href} variant="primary" iconAfter={ArrowRightIcon}>
+            {AVALON_CARD.action}
+          </ButtonLink>
+        </div>
+      </div>
+      <details className="community-program__privacy">
+        <summary>{AVALON_CARD.detailsSummary}</summary>
+        <p>{AVALON_CARD.detailsBody}</p>
+        <ul>
+          {AVALON_CARD.detailsItems.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>

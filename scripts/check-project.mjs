@@ -14,6 +14,8 @@ async function files(directory) {
   const result = [];
   for (const entry of entries) {
     const path = `${directory}/${entry.name}`;
+    // 发布期生成的游戏挂载自带独立模块图，由各自包测试与浏览器契约验证。
+    if (path.startsWith('public/games/')) continue;
     if (entry.isDirectory()) {
       if (EXCLUDED_DIRS.has(entry.name)) continue;
       result.push(...await files(path));
