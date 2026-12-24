@@ -1,4 +1,3 @@
-/* global cancelAnimationFrame, document, performance, requestAnimationFrame, window */
 /* One set of physical faces for the small DOM dice and the large rolling pair.
    The large pair is projected onto a transparent canvas over the felt. */
 export const facePoints=[[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]]

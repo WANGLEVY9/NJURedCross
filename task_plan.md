@@ -3103,3 +3103,10 @@ playwright webServer 超时 180s。
 tests/browser/avalon-loading.spec.mjs 桌面+移动 <1s 见「单人练习」且零 CSP 报错；
 定向回归 uno/plaza/route-styles/boot 30/30。教训：deepEqual 大 buffer 失败差分会自旋爆内存，
 断言应比明文+content-length。全量 verify 后台运行中。
+
+CI fa3955c4 大面积红根因（本地绿/CI 红分歧）：lib/games/boai-room.js 与 public/app/games/boai/
+是 gitignore 生成物，CI 检出缺失 ⇒ check-project 报未解析导入，依赖它的 node 测试/覆盖率/
+浏览器 shard 连锁红；package_release_test.py 的命令 pin 停留在 8s 之前。
+对策（不改 CI 管道）：vendored room+引擎六件入库 tracked（UNO 引擎同例），gitignore/eslint
+解除忽略；packages 源三件删冗余 /* global */ 注释（与 globals.browser 重复致 no-redeclare）；
+python pin 更新为 emit-style-bundles + build-game-mounts 两条命令。50/50 OK。

@@ -82,8 +82,6 @@ web/release/
 web/.turbo/
 web/next-env.d.ts
 
-# 发布期生成的游戏挂载与样式 bundle
+# 发布期生成的游戏挂载与样式 bundle（boai 引擎/房间与 UNO 引擎同例，入库为 tracked 源码）
 public/games/
 public/styles/app*.css
-lib/games/boai-room.js
-public/app/games/boai/
