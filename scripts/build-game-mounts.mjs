@@ -54,9 +54,16 @@ await mkdir(outRoot, { recursive: true });
 
 // 博爱之城：静态资源 + 同屏试玩；联机走 /api/games/boai/。
 await mountPackage('boai-jinling', 'boai');
+// 服务端房间与引擎 vendoring 进 lib/ 与 public/（发布运行时只含这两棵树）。
+await mkdir(join(root, 'lib', 'games'), { recursive: true });
+await cp(join(root, 'packages', 'boai-jinling', 'lib', 'games', 'boai-room.mjs'), join(root, 'lib', 'games', 'boai-room.js'));
+await mkdir(join(root, 'public', 'app', 'games', 'boai'), { recursive: true });
+await cp(join(root, 'packages', 'boai-jinling', 'public', 'app', 'games', 'boai'), join(root, 'public', 'app', 'games', 'boai'), { recursive: true });
 
-// UNO 校园版：shared 与主站 public 由原生静态层做路径别名（见 static.js），不做物理复制。
+// UNO 校园版：shared/src 物理落入挂载（public/ 由静态层别名到主站 public）。
 await mountPackage('uno-campus', 'uno-campus');
+await mkdir(join(outRoot, 'uno-campus', 'shared'), { recursive: true });
+await cp(join(root, 'packages', 'shared', 'src'), join(outRoot, 'uno-campus', 'shared', 'src'), { recursive: true });
 
 // 艾瓦隆：esbuild 产出单文件离线 HTML（资源内联），直接落盘。
 const avalonDir = join(root, 'packages', 'avalon-action');

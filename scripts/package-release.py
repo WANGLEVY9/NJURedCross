@@ -109,6 +109,11 @@ def package(destination, baseline=None):
         if game_file.is_file():
             name = game_file.as_posix()
             files[name] = hashlib.sha256(game_file.read_bytes()).hexdigest()
+    # vendoring 的服务端房间与引擎（lib/ 与 public/app/games/boai） likewise 生成。
+    for extra in [Path('lib/games/boai-room.js'), *sorted(Path('public/app/games/boai').rglob('*'))]:
+        if extra.is_file():
+            name = extra.as_posix()
+            files[name] = hashlib.sha256(extra.read_bytes()).hexdigest()
     web_runtime = build_web_runtime()
     if web_runtime is not None:
         files[WEB_RUNTIME_MEMBER] = hashlib.sha256(web_runtime.read_bytes()).hexdigest()

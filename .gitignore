@@ -85,3 +85,5 @@ web/next-env.d.ts
 # 发布期生成的游戏挂载与样式 bundle
 public/games/
 public/styles/app*.css
+lib/games/boai-room.js
+public/app/games/boai/
