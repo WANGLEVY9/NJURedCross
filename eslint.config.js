@@ -30,7 +30,7 @@ export default [
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
-    files: ['public/**/*.js', 'packages/uno-campus/public/**/*.js'],
+    files: ['public/**/*.js', 'packages/uno-campus/public/**/*.js', 'packages/boai-jinling/public/app/games/boai/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
   // tseslint's recommended preset ships unscoped entries; re-scope every entry

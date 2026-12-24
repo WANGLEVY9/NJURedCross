@@ -3110,3 +3110,6 @@ CI fa3955c4 大面积红根因（本地绿/CI 红分歧）：lib/games/boai-room
 对策（不改 CI 管道）：vendored room+引擎六件入库 tracked（UNO 引擎同例），gitignore/eslint
 解除忽略；packages 源三件删冗余 /* global */ 注释（与 globals.browser 重复致 no-redeclare）；
 python pin 更新为 emit-style-bundles + build-game-mounts 两条命令。50/50 OK。
+lint 作用域教训：packages/boai public 树原本不在 browser-globals 覆盖内，/* global */
+注释是必需的；删注释须同时把对应子树（仅 app/games/boai，入库部分）加入 globals 配置，
+宽覆盖会把其余带注释文件翻成 no-redeclare。定向 lint 绿≠全量绿，提交前以全量门 marker 判定。
