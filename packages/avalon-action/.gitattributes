@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.mp3 binary
+*.wav binary
+*.woff2 binary
+*.webp binary
+*.png binary
+art/cabinet.js linguist-generated=true
+art/deck.js linguist-generated=true
+art/knight-data.js linguist-generated=true

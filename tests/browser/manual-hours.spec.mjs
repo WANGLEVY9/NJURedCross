@@ -93,7 +93,8 @@ test('a multi-position project asks for the position instead of defaulting to th
  const shared={活动名称:'合成分岗位活动',状态:'进行中',地点:'南京大学仙林校区',报名日期:'2026-11-22',
   报名时段:'14:00:00-16:00:00',工作内容:'合成服务',服务时长:2,培训时长:1,交通时长:0,报名页配置:JSON.stringify({})};
  const first={...shared,_id:'pos-1',活动ID:'multi-code-1',岗位:'第一打卡点'};
- const second={...shared,_id:'pos-2',活动ID:'multi-code-2',岗位:'第二打卡点'};
+ const second={...shared,_id:'pos-2',活动ID:'multi-code-2',岗位:'第二打卡点',服务时长:3,
+  报名时段:'2026-11-22 14:00:00 — 2026-11-22 17:00:00'};
  const submitted=[];
  await page.route('**/workflow/events/multi-event/final-hours-participants',async route=>{
   submitted.push(route.request().postDataJSON());await route.fulfill({json:{ok:true,result:{id:'multi-reg'}}});
@@ -104,9 +105,9 @@ test('a multi-position project asks for the position instead of defaulting to th
   const main=document.getElementById('main');
   const {activityFinalHoursWorkspace}=await import('/app/console/pages/activity-final-hours-workspace.js');
   const {request}=await import('/app/core/api.js');
+  const {positionOptionLabel}=await import('/app/shared/activity-running.js');
   const state={name:'合成分岗位活动',token:'multi-token',status:'review',canEdit:true,rows:[],
-   positions:[{id:first._id,name:'第一打卡点 · 2026-11-22 14:00:00-16:00:00 · 南京大学仙林校区',event:first},
-    {id:second._id,name:'第二打卡点 · 2026-11-22 14:00:00-16:00:00 · 南京大学仙林校区',event:second}]};
+   positions:[first,second].map(event=>({id:event._id,name:positionOptionLabel(event),event}))};
   const editor=activityFinalHoursWorkspace({initial:state,downloadUrl:'/synthetic-multi-final.xlsx',
    load:async()=>({...state}),addParticipant:body=>request('/api/volunteer/workflow/events/multi-event/final-hours-participants',{method:'POST',body})});
   main.replaceChildren(editor.node);
@@ -123,13 +124,30 @@ test('a multi-position project asks for the position instead of defaulting to th
  await dialog.getByRole('button',{name:'添加人员',exact:true}).click();
  await expect(dialog).toContainText('请选择实际服务岗位后再提交');
  expect(submitted).toHaveLength(0);
+ // 点选岗位前也可能先填写成员和依据。再次打开仍需显式选岗并重新核验。
+ await page.keyboard.press('Escape');
+ const prompt=page.getByRole('dialog').filter({hasText:'关闭人员补录窗口？'});
+ await expect(prompt).toContainText('本次填写保留在当前浏览器会话中');
+ await prompt.getByRole('button',{name:'关闭窗口',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await page.getByRole('button',{name:'手动添加人员',exact:true}).click();
+ await expect(dialog.getByLabel(/^姓名/)).toHaveValue('合成补录');
+ await expect(dialog.getByLabel(/^学号/)).toHaveValue('00123456');
+ await expect(dialog.getByLabel(/^院系/)).toHaveValue('合成学院');
+ await expect(dialog.getByLabel(/^补录依据/)).toHaveValue('合成现场核验名单');
+ await expect(trigger).toContainText('请选择实际岗位');
+ await expect(dialog.getByLabel(/^志愿者具体工作内容/)).toHaveCount(0);
+ await expect(dialog.getByLabel('已核对实际服务及补录依据',{exact:true})).not.toBeChecked();
  // 选第二岗位后提交，payload 必须带所选岗位而不是第一岗位。
  await trigger.click();
  await page.getByRole('option',{name:/第二打卡点/}).click();
+ await expect(trigger).toContainText('第二打卡点 · 2026-11-22 14:00—17:00');
  await expect(dialog.getByLabel(/^志愿者具体工作内容/)).toHaveValue('合成服务');
+ await dialog.getByLabel('已核对实际服务及补录依据',{exact:true}).check();
  await dialog.getByRole('button',{name:'添加人员',exact:true}).click();
  await expect(dialog).toHaveCount(0);
  expect(submitted).toHaveLength(1);
  expect(submitted[0].eventId).toBe('pos-2');
- expect(submitted[0].details.serviceHours).toBe('2');
+ expect(submitted[0].details.serviceHours).toBe('3');
+ expect(submitted[0].details.dates).toBe('2026-11-22 14:00—17:00');
 });

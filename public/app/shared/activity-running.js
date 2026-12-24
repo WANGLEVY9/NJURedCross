@@ -4,16 +4,45 @@ const config=event=>{try{return JSON.parse(event['报名页配置']||'{}');}catc
 export function runningPositions(data){
  return data.events.filter(event=>config(event).bookingMode!=='grouped');
 }
+
+/** 空岗位表示尚未选择。过期岗位或没有岗位的已提交请求不能改投其他岗位。 */
+export function canResumeManualHoursDraft(positions,draft,hasPending=false){
+ if(!draft||hasPending&&!draft.submitted)return false;
+ if(draft.eventId==='')return positions.length>1&&!draft.submitted;
+ return Boolean(draft.eventId)&&positions.some(row=>row.id===draft.eventId);
+}
+
+export function manualHoursClosePrompt(saved){
+ return {
+  title:'关闭人员补录窗口？',
+  description:saved?'本次填写保留在当前浏览器会话中，再次打开可继续核对。':'未能确认本次填写已保存在浏览器中，关闭后可能无法恢复。',
+  confirmLabel:'关闭窗口',
+ };
+}
+
+const clockLabel=value=>value.replace(/^(\d{1,2}:\d{2}):00$/,'$1');
+
+/** 岗位行的时段可能已包含完整起止日期。只合并同一天，跨天保留两个日期。 */
+export function registrationTimeLabel(date,slot){
+ const day=String(date??'').trim(),range=String(slot??'').trim();
+ const match=range.match(/^(\d{4}-\d{2}-\d{2}) (\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—~至]\s*(\d{4}-\d{2}-\d{2}) (\d{1,2}:\d{2}(?::\d{2})?)$/);
+ if(match&&(!day||day===match[1])){
+  const [,startDate,start,endDate,end]=match;
+  const separator=startDate===endDate?'—':` — ${endDate} `;
+  return `${startDate} ${clockLabel(start)}${separator}${clockLabel(end)}`;
+ }
+ return day&&range.includes(day)?range:[day,range].filter(Boolean).join(' ');
+}
 /**
  * 岗位选项文案：岗位名在前，日期时段与地点只作补充。
  *
  * 分岗位活动的各岗位行往往共用同一个「地点」（同一校区），以地点打头会让多个选项
  * 文字完全一致——操作人分不出差别，只能接受下拉默认值，补录就全部落在第一岗位。
- * 服务端 `lib/events/position-label.js` 用同一规则生成终审页的岗位列表。
+ * 服务端 `lib/events/final-hours.js` 也用此函数生成终审页的岗位列表。
  */
 export function positionOptionLabel(event){
  const row=event||{},name=String(row['岗位']||row['活动名称']||'').trim();
- const slot=[row['报名日期'],row['报名时段']].map(value=>String(value??'').trim()).filter(Boolean).join(' ');
+ const slot=registrationTimeLabel(row['报名日期'],row['报名时段']);
  const place=String(row['地点']||'').trim(),extra=[slot,place&&!slot.includes(place)?place:''].filter(Boolean).join(' · ');
  return [name,extra].filter(Boolean).join(' · ')||'未命名岗位';
 }
@@ -23,7 +52,8 @@ export function positionOptionLabel(event){
  * 「正式工作日期」会把同一场列出两遍。统一成报名页的写法后再比较与展示。
  */
 export function normalizeTimeRange(text){
- return String(text??'').replace(/(\d{1,2}:\d{2}):\d{2}\s*[-–—~至]\s*(\d{1,2}:\d{2}):\d{2}/g,'$1—$2');
+ return String(text??'').replace(/(\d{1,2}:\d{2}:\d{2})\s*[-–—~至]\s*(\d{1,2}:\d{2}:\d{2})/g,
+  (_,start,end)=>`${clockLabel(start)}—${clockLabel(end)}`);
 }
 export function runningParticipants(data,positionId,entries=[]){
  const jobs=runningPositions(data);

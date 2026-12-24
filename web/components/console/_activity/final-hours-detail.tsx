@@ -47,7 +47,7 @@ import {
   exportFinalHours,
   postHours,
   readFinalHours,
-  readSupplementDirectory,
+  eventBase,
   retryFinalHoursMail,
   saveFinalHours,
   useRosterDownload,
@@ -55,9 +55,8 @@ import {
   type FinalHoursPayload,
   type FinalHoursRow,
   type HoursProgressRow,
-  type ManualHoursInput,
-  type SupplementDirectoryItem,
 } from './roster-api';
+import { useManualHoursDialog } from './manual-hours-dialog';
 import { useInformationPreview } from './information-detail';
 
 export interface FinalHoursDetailProps extends ActivityDetailProps {
@@ -149,26 +148,7 @@ export function FinalHoursDetail({
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchController, setBatchController] = useState<OverlayController | null>(null);
 
-  const [addOpen, setAddOpen] = useState(false);
-  const [addBusy, setAddBusy] = useState(false);
-  const [addController, setAddController] = useState<OverlayController | null>(null);
-  const [addForm, setAddForm] = useState({
-    accountId: '',
-    name: '',
-    studentId: '',
-    department: '',
-    positionId: '',
-    serviceHours: '',
-    trainingHours: '',
-    travelHours: '',
-    work: '',
-    location: '',
-    dates: '',
-    reason: '',
-  });
-  const [directoryQuery, setDirectoryQuery] = useState('');
-  const [directoryItems, setDirectoryItems] = useState<SupplementDirectoryItem[]>([]);
-  const [directoryError, setDirectoryError] = useState<ErrorLike | null>(null);
+  const { open: openManualHours } = useManualHoursDialog();
 
   const [postingSelection, setPostingSelection] = useState<string[]>([]);
   const [postingReason, setPostingReason] = useState('');
@@ -223,7 +203,6 @@ export function FinalHoursDetail({
 
   const editGuard = useDrawerDraft(editController, { isBusy: () => editBusy });
   const batchGuard = useDrawerDraft(batchController, { isBusy: () => batchBusy });
-  const addGuard = useDrawerDraft(addController, { isBusy: () => addBusy });
 
   const afterWrite = useCallback(() => {
     onDirectorySync();
@@ -392,102 +371,37 @@ export function FinalHoursDetail({
 
   const openAdd = useCallback(async () => {
     if (busy || !canEdit || ended || !positions.length) return;
+    const loadLatest = async () => (await readFinalHours(eventId, { fresh: true })).result;
     setBusy(true);
     try {
-      const latest = await readFinalHours(eventId, { fresh: true });
+      const latest = await loadLatest();
       if (disposed.current) return;
-      if (!latest.result?.canEdit || latest.result.status === 'exported') return;
-      setAddForm({
-        accountId: '',
-        name: '',
-        studentId: '',
-        department: '',
-        positionId: latest.result.positions?.[0]?.id ?? '',
-        serviceHours: '',
-        trainingHours: '',
-        travelHours: '',
-        work: '',
-        location: '',
-        dates: '',
-        reason: '',
+      if (!latest?.canEdit || latest.status === 'exported') {
+        notify({ tone: 'warning', title: '当前时长表已不可补录，请刷新后核对' });
+        return;
+      }
+      if (!latest.token || !latest.positions?.length) {
+        notify({ tone: 'warning', title: '最新时长表缺少版本或岗位，请刷新后核对' });
+        return;
+      }
+      openManualHours({
+        key: `${eventBase(eventId)}/final-hours-download`,
+        positions: latest.positions,
+        resume: latest.pendingRequests?.[0],
+        activity: { eventId, stage: 'final', token: latest.token, loadLatest },
+        submit: (body) => addFinalHoursParticipant(eventId, body),
+        onSaving: setBusy,
+        onSaved: async () => {
+          await reload();
+          afterWrite();
+        },
       });
-      setDirectoryQuery('');
-      setDirectoryItems([]);
-      setDirectoryError(null);
-      setAddOpen(true);
     } catch (caught) {
       notify({ tone: 'error', title: '最新时长表读取失败，请重试；补录草稿仍保留', message: (caught as Error)?.message });
     } finally {
       setBusy(false);
     }
-  }, [busy, canEdit, ended, eventId, notify, positions]);
-
-  useEffect(() => {
-    const query = directoryQuery.trim();
-    if (!addOpen || query.length < 2) {
-      setDirectoryItems([]);
-      setDirectoryError(null);
-      return;
-    }
-    let alive = true;
-    const timer = window.setTimeout(() => {
-      readSupplementDirectory(eventId, query).then(
-        (payload) => {
-          if (alive) {
-            setDirectoryItems(payload.items ?? []);
-            setDirectoryError(null);
-          }
-        },
-        (caught: ErrorLike) => {
-          if (alive) setDirectoryError(caught);
-        },
-      );
-    }, 150);
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [addOpen, directoryQuery, eventId]);
-
-  const submitAdd = useCallback(async () => {
-    if (addBusy) return;
-    if (!addForm.name.trim() || !addForm.studentId.trim() || !addForm.reason.trim()) {
-      notify({ tone: 'warning', title: '请填写姓名、学号与补录原因' });
-      return;
-    }
-    setAddBusy(true);
-    try {
-      const body: ManualHoursInput = {
-        requestId: crypto.randomUUID(),
-        eventId: addForm.positionId || eventId,
-        token: rosterToken,
-        accountId: addForm.accountId || undefined,
-        name: addForm.name.trim(),
-        studentId: addForm.studentId.trim(),
-        department: addForm.department.trim(),
-        reason: addForm.reason.trim(),
-        evidenceChecked: true,
-        details: {
-          serviceHours: addForm.serviceHours || '0',
-          trainingHours: String(finalTrainingHours(addForm.trainingHours)),
-          travelHours: addForm.travelHours || '0',
-          work: addForm.work,
-          location: addForm.location,
-          dates: addForm.dates,
-        },
-      };
-      await addFinalHoursParticipant(eventId, body);
-      addGuard?.markSaved();
-      setAddBusy(false);
-      setAddOpen(false);
-      await reload();
-      afterWrite();
-      notify({ tone: 'success', title: '人员已补录，待确认后计入导出' });
-    } catch (caught) {
-      setAddBusy(false);
-      notify({ tone: 'error', title: '补录未保存', message: (caught as Error)?.message });
-    }
-  }, [addBusy, addForm, addGuard, afterWrite, eventId, notify, reload, rosterToken]);
+  }, [afterWrite, busy, canEdit, ended, eventId, notify, openManualHours, positions.length, reload]);
 
   const submitPosting = useCallback(
     async (keys: readonly string[], action: 'admit' | 'skip') => {
@@ -1026,106 +940,6 @@ export function FinalHoursDetail({
             disabled={batchBusy}
             value={batchReason}
             onInput={(change) => setBatchReason(change.target.value)}
-          />
-        </div>
-      </Surface>
-
-      <Surface
-        open={addOpen}
-        title="手动添加人员"
-        width={720}
-        onOpenChange={(open) => {
-          if (!open) setAddOpen(false);
-        }}
-        onController={setAddController}
-        footer={
-          <>
-            <Button variant="ghost" disabled={addBusy} onClick={() => setAddOpen(false)}>
-              取消
-            </Button>
-            <span className="flex-1" />
-            <Button variant="primary" loading={addBusy} onClick={() => void submitAdd()}>
-              提交补录
-            </Button>
-          </>
-        }
-      >
-        <div className="stack-3">
-          <Notice tone="neutral">补录人员需逐条确认后才计入最终时长表；培训时长按整数记录。</Notice>
-          <Field
-            label="搜索人员（姓名或学号，至少 2 个字）"
-            name="finalSearch"
-            type="search"
-            value={directoryQuery}
-            onInput={(change) => setDirectoryQuery(change.target.value)}
-          />
-          {directoryError ? (
-            <ErrorState title="人员目录加载失败" error={directoryError} onRetry={() => setDirectoryQuery((previous) => `${previous} `)} />
-          ) : null}
-          {directoryItems.length ? (
-            <div className="stack-1">
-              {directoryItems.map((person) => (
-                <Button
-                  key={person.accountId}
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    setAddForm((previous) => ({
-                      ...previous,
-                      accountId: person.accountId,
-                      name: person.name ?? previous.name,
-                      studentId: person.studentId ?? previous.studentId,
-                      department: person.department ?? previous.department,
-                    }))
-                  }
-                >
-                  {`${person.name ?? ''} · ${person.studentId ?? ''} · ${person.department ?? ''}`}
-                </Button>
-              ))}
-            </div>
-          ) : null}
-          <Field
-            label="岗位"
-            name="finalPosition"
-            options={positions.map((position) => ({ value: position.id, label: position.name }))}
-            value={addForm.positionId}
-            onInput={(change) => setAddForm((previous) => ({ ...previous, positionId: change.target.value }))}
-          />
-          {(
-            [
-              ['name', '姓名'],
-              ['studentId', '学号'],
-              ['department', '部门'],
-              ['serviceHours', '服务时长'],
-              ['trainingHours', '培训时长（整数）'],
-              ['travelHours', '交通时长'],
-              ['dates', '正式工作日期'],
-              ['location', '具体工作地点'],
-              ['work', '工作内容'],
-            ] as const
-          ).map(([key, label]) => (
-            <Field
-              key={key}
-              label={label}
-              name={`final-add-${key}`}
-              type={key.endsWith('Hours') ? 'number' : 'text'}
-              min={key.endsWith('Hours') ? 0 : null}
-              step={key === 'trainingHours' ? 1 : key.endsWith('Hours') ? 0.1 : null}
-              disabled={addBusy}
-              value={addForm[key]}
-              onInput={(change) => setAddForm((previous) => ({ ...previous, [key]: change.target.value }))}
-            />
-          ))}
-          <Field
-            label="补录原因"
-            name="finalAddReason"
-            multiline
-            rows={3}
-            required
-            maxLength={500}
-            disabled={addBusy}
-            value={addForm.reason}
-            onInput={(change) => setAddForm((previous) => ({ ...previous, reason: change.target.value }))}
           />
         </div>
       </Surface>

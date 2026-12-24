@@ -81,3 +81,16 @@ test('未知颜色 / 未知牌型不抛错，归到万能牌之后', () => {
   const cards = [c('x', 'x', 'mystery'), c('r1', 'r', 'number', 1), c('w', null, 'wild')];
   assert.deepEqual(sortHand(cards, 'color').map((item) => item.id), ['r1', 'w', 'x']);
 });
+
+test('20 张手牌连续切换排序，所有牌的 ID 和对象保持一致', () => {
+  const hand = Array.from({ length: 20 }, (_, i) =>
+    c(String(i), ['b', 'r', 'g', 'y'][i % 4], 'number', i % 10));
+  const ids = hand.map(card => card.id);
+  for (const { key } of HAND_SORTS) {
+    const sorted = sortHand(hand, key);
+    assert.equal(new Set(sorted).size, 20);
+    assert.equal(sorted.length, 20);
+    for (const card of hand) assert.equal(sorted.find(item => item.id === card.id), card);
+    assert.deepEqual(hand.map(card => card.id), ids);
+  }
+});

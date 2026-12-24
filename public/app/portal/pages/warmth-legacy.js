@@ -16,6 +16,7 @@ import { notify, reportError } from '../../core/toast.js';
 import { isSignedIn, loginHref, redirectIfAuthError } from '../auth-gate.js';
 import { buildUnoCard } from '../uno-card.js';
 import { buildClimateCard } from '../climate-card.js';
+import { buildMahjongCard } from '../mahjong-card.js';
 
 const PROGRAMS = [
   {
@@ -212,6 +213,7 @@ export default async function warmthPage() {
     ),
     buildUnoCard(),
     buildClimateCard(),
+    buildMahjongCard(),
   );
   stagger(cards);
 

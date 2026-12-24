@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#192945">
+<meta name="color-scheme" content="dark">
+<title>南小红 UNO · 校园牌桌</title>
+<link rel="icon" href="/assets/uno/avatar-xiaohong.webp">
+<link rel="preload" href="/assets/campus/gege-09.webp" as="image">
+<link rel="preload" href="/assets/uno/back.webp" as="image">
+<link rel="modulepreload" href="/app/games/uno/ui.js">
+<script defer src="/app/games/uno/launch.js"></script>
+<link rel="stylesheet" href="/styles/studio.css">
+<link rel="stylesheet" href="/styles/surface.css">
+<link rel="stylesheet" href="/styles/controls.css">
+<link rel="stylesheet" href="/styles/roll.css">
+<link rel="stylesheet" href="/styles/campus.css">
+<link rel="stylesheet" href="/styles/startup.css">
+</head>
+<body>
+<section id="startup" aria-label="南小红 UNO">
+  <div class="welcome">
+    <img src="/assets/campus/gege-09.webp" alt="" draggable="false" width="400" height="336" fetchpriority="high">
+    <strong>南小红 <b>UNO</b></strong>
+    <p role="status" id="startupStatus">正在理牌</p>
+    <a href="" id="startupRetry">重新加载</a>
+    <noscript>请使用启用了 JavaScript 的浏览器打开游戏。</noscript>
+  </div>
+</section>
+<main id="app" hidden inert aria-busy="true" aria-label="南小红 UNO">
+  <header class="tools">
+    <div class="identity">
+      <button class="round" data-action="menu" aria-label="开局菜单" title="开始新局或切换模式"><i data-icon="menu"></i></button>
+      <div id="brand">
+        <h1>南小红 <b>UNO</b></h1>
+        <button id="mode" data-action="menu" title="选择牌局">体验局</button>
+      </div>
+    </div>
+    <nav aria-label="牌桌工具">
+      <button id="social" class="pill" data-action="friends"><i data-icon="people"></i><span>好友房</span></button>
+      <button id="push" class="pill" type="button" aria-label="按住说话，松开静音" title="按住说话 · 快捷键 V" aria-pressed="false" hidden><i data-icon="volume"></i><span>按住说话</span></button>
+      <button id="mic" class="pill" data-action="voice" hidden><i data-icon="mic"></i><span>连麦</span></button>
+      <button id="sound" type="button" class="round" data-action="music" data-state="off" aria-pressed="false" aria-label="播放背景音乐" title="播放背景音乐">
+        <svg class="music-note" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M9 17.4V5.9l11-2.2v11.5M9 9.5l11-2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <ellipse cx="6.25" cy="17.9" rx="3.75" ry="3" transform="rotate(-20 6.25 17.9)"/>
+          <ellipse cx="17.25" cy="15.7" rx="3.75" ry="3" transform="rotate(-20 17.25 15.7)"/>
+        </svg>
+        <span class="music-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
+      <button class="round" data-action="settings" aria-label="桌布、画面和声音设置" title="设置 · 更换桌布"><i data-icon="sliders"></i></button>
+    </nav>
+  </header>
+  <section id="field" aria-label="牌桌">
+    <div class="felt" aria-hidden="true"></div>
+    <div class="campus" aria-hidden="true">
+      <div class="university"></div>
+      <div class="society">
+        <svg viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+          <defs>
+            <clipPath id="seal-edge"><circle cx="63.4" cy="63.5" r="62.2"/></clipPath>
+            <filter id="seal-ink" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+              <!-- Only coloured strokes print on the cloth. White paper has zero alpha. -->
+              <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -.085 -1.11 -.08 0 1.065"/>
+            </filter>
+          </defs>
+          <image id="clubEmblem" width="128" height="128" clip-path="url(#seal-edge)" filter="url(#seal-ink)"/>
+        </svg>
+      </div>
+      <div class="northHall"></div>
+      <div class="city"></div>
+    </div>
+    <div id="foes"></div>
+    <div id="court">
+      <div id="piles">
+        <button id="deck" class="pile" data-action="deck" aria-label="摸一张牌">
+          <span class="dummy"><img alt="" id="deckBack" draggable="false"></span>
+          <span id="deckCount" class="under"></span>
+        </button>
+        <button id="discard" class="pile" data-action="inspect" aria-label="查看桌面牌">
+          <span class="dummy"><img alt="" id="priorCard" draggable="false"><img alt="" id="topCard" draggable="false"></span>
+          <span id="amount" class="under"></span>
+        </button>
+      </div>
+      <div id="callout"><small id="origin"></small><b id="verb"></b><span id="effect"></span></div>
+    </div>
+    <div id="colorChip"></div>
+    <button id="record" class="utility" data-action="record"><i data-icon="note"></i><span>牌局记录</span><em hidden></em></button>
+    <div id="dir" class="utility"><span>顺时针</span></div>
+    <div id="link" role="status" hidden></div>
+  </section>
+  <div id="ambience" aria-hidden="true"></div>
+  <section id="rack" aria-label="自己的手牌和操作">
+    <div id="prompt" role="status" aria-live="polite"><b id="turn"></b><span id="hint"></span></div>
+    <div id="me" class="player">
+      <div class="avatar"><span class="enamel"></span><img id="portrait" alt=""><span class="talk"></span></div>
+      <div class="details"><strong>你</strong><span id="count"></span></div>
+    </div>
+    <button id="sort" class="utility" data-action="sort"><i data-icon="sort"></i><span>排序</span></button>
+    <div id="shelf">
+      <div id="hand" class="uno-hand__cards" aria-label="我的手牌"></div>
+      <div id="scrollbar" hidden><div></div></div>
+    </div>
+    <div id="actions">
+      <div id="footnote"></div>
+      <button class="secondary" id="challenge" data-action="challenge" hidden><i data-icon="question"></i><span>质疑 +4</span></button>
+      <button id="uno" class="shout" data-action="uno" hidden><i data-icon="volume"></i><span>喊 UNO</span></button>
+      <button id="mainMove" class="primary" data-action="draw"><i data-icon="deck"></i><span>摸一张</span></button>
+    </div>
+  </section>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div id="fx" aria-hidden="true"></div>
+  <div id="peek" hidden><img alt="预览"><span>松开收起</span></div>
+  <div class="sr-only" aria-live="polite" id="announced"></div>
+</main>
+<dialog id="sheet" aria-labelledby="heading">
+  <header><h2 id="heading"></h2><button class="round" data-action="close" aria-label="关闭"><i data-icon="close"></i></button></header>
+  <div id="panel"></div>
+</dialog>
+<dialog id="ritual" aria-labelledby="rollTitle">
+  <header><i data-icon="dice"></i><h2 id="rollTitle">掷骰定先手</h2><span id="rollRound"></span><img id="referee" alt="挥旗的红格格"></header>
+  <div id="tray">
+    <div id="lanes"></div>
+    <canvas id="cubes" aria-hidden="true"></canvas>
+  </div>
+  <div class="rollFoot"><b id="rollStatus" role="status" aria-live="polite"></b>
+    <button class="soft" id="skipRoll">跳过动画</button></div>
+</dialog>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="/app/games/uno/bootstrap.js"></script>
+</body>
+</html>

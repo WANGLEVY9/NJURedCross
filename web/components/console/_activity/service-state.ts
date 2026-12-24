@@ -13,7 +13,7 @@
  */
 import { generatedBlood as nativeGeneratedBlood } from '@njuredcross/shared/blood-lifecycle';
 import { supportsHoursSubmission } from '@njuredcross/shared/hours-submission';
-import { normalizeTimeRange } from '@njuredcross/shared/activity-running';
+import { normalizeTimeRange, registrationTimeLabel } from '@njuredcross/shared/activity-running';
 import { scheduledSession } from '@njuredcross/shared/schedule-board-layout';
 import { registryHours as nativeRegistryHours } from '@njuredcross/shared/special-activity';
 import type { CatalogEvent } from './workspace-model';
@@ -301,13 +301,7 @@ export function entryValues(
     travelHours: text(entry?.['交通时长'] ?? defaults?.travelHours ?? event?.['交通时长']),
     work: text(entry?.['工作内容'] ?? event?.['工作内容']),
     location: text(entry?.['具体工作地点'] ?? registration?.['地点'] ?? event?.['地点']),
-    dates: text(
-      entry?.['正式工作日期'] ??
-        [registration?.['报名日期'], registration?.['报名时段']]
-          .filter(Boolean)
-          .map((part) => normalizeTimeRange(part))
-          .join(' '),
-    ),
+    dates: text(entry?.['正式工作日期'] ?? normalizeTimeRange(registrationTimeLabel(registration?.['报名日期'], registration?.['报名时段']))),
     remark: text(entry?.['备注'] ?? ''),
   };
 }

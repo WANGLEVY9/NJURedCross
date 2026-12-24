@@ -1,0 +1,28 @@
+/* The user-supplied 1344 × 756 artwork places the tower at (854, 140).
+   Keep the painting intact; only move the frame under the existing controls. */
+.av-page:is([data-scene='home'], [data-scene='setup']) .av-landscape {
+  background-position: 64% 30%;
+}
+@media (max-aspect-ratio: 104/100) and (min-height: 530px), (max-aspect-ratio: 17/20) {
+  .av-page:is([data-scene='home'], [data-scene='setup']) .av-landscape {
+    --room-height: max(min(72dvh, 163vw), 120vw);
+    --room-width: calc(var(--room-height) * 16 / 9);
+    top: calc(var(--upper-ui) - var(--room-height) * 0.11);
+    left: calc(24vw - var(--room-width) * 0.63542);
+    mask-image: linear-gradient(180deg, transparent, #0003 6%, #000 17%, #000 83%, transparent);
+  }
+}
+
+@media (max-aspect-ratio: 42/100) {
+  .av-page:is([data-scene='home'], [data-scene='setup']) .av-landscape {
+    --room-height: 150vw;
+  }
+}
+/* Keep the three top-right icons legible over the new pale sky. */
+.av-page:is([data-scene='home'], [data-scene='setup']) .av-shade:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse max(202px, 18vw) max(94px, 14dvh) at 94% 3%, #17261d5c, transparent);
+}

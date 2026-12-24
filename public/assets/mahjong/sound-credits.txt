@@ -1,0 +1,15 @@
+南小红麻将 · 声音来源
+
+table.wav 按每格 250 毫秒编排，游戏运行时由 Web Audio 解码。
+前九格使用 Kenney 的 Casino Audio 短采样，许可为 CC0 1.0。
+https://kenney.nl/assets/casino-audio
+https://creativecommons.org/publicdomain/zero/1.0/
+音频文件下载页 https://cc0-sounds.exi.software/download/kenney_casinoaudio/
+原始 OGG 依次为 chipLay3、chipLay2、chipsCollide1、chipsCollide3、
+chipsStack2、chipsStack3、chipsHandle1、chipsHandle4，末段占两格。
+其后四次单牌落桌各占一格，理牌声占四格。结算拨弦声占最后十五格。
+这两组麻将拟音和结算乐句使用内置 Sound 生成。
+上述 CC0 许可只适用于 Kenney 素材。
+
+处理包含分段、带通滤波、包络调整、重采样和归一化。运行时另合成瓷体、桌毡、
+木托、鼓、钟和拨弦声。游戏全程离线加载声音，未录制真人牌局，不访问麦克风。

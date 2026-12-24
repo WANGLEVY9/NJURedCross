@@ -1,0 +1,57 @@
+Local Forecast - Slower by Kevin MacLeod (incompetech.com)
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300011
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Unmodified MP3. Playback is looped by the game.
+
+Chinese card calls are synthetic, produced offline with MeloTTS-Chinese via sherpa-onnx.
+https://huggingface.co/myshell-ai/MeloTTS-Chinese
+https://github.com/myshell-ai/MeloTTS
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
+Trimmed, normalized and concatenated into calls.wav. No model is distributed.
+
+Copyright (c) 2024 MyShell.ai
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+南小红 UNO · 局内声音补充
+
+中文与 English 为本地合成、逐句选配的预制游戏短语。游戏中不需要模型。
+Qwen3-TTS-12Hz-1.7B-CustomVoice · Serena、Sohee 预设音色
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
+https://github.com/QwenLM/Qwen3-TTS
+voice-zh.wav / voice-en.wav · 选段、剪辑、齿音控制、响度和速度调整
+calls.wav 用于可选的经典中文。
+
+纸牌、桌面触碰与短提示音基于 Kenney Vleugels 的三套 CC0 音效。
+https://kenney.nl/assets/casino-audio
+https://kenney.nl/assets/impact-sounds
+https://kenney.nl/assets/interface-sounds
+https://creativecommons.org/publicdomain/zero/1.0/
+tabletop.wav · 剪辑、分层、变调、混合及电平调整
+梧桐小夜曲 · 本地合成双层配乐
+
+舒缓、欢快、律动 · 沿用社团项目的旋律，本地重新编配并制作节奏与音色。
+立式钢琴、竖琴、马林巴、低音提琴、铃鼓单音取自 VSCO 2 Community Edition（CC0）。
+Versilian Studios / Sam Gossner · Ivy Audio / Simon Dalzell
+Sample cutting by Elan Hickler / Soundemote
+https://versilian-studios.com/vsco-community/
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+https://creativecommons.org/publicdomain/zero/1.0/
+trio.wav · 录音经剪辑、滤波、重采样和电平调整，与程序合成的电钢琴、鼓刷及打击乐分段存放。

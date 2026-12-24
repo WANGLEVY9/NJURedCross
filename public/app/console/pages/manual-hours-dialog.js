@@ -3,6 +3,7 @@ import {button,field,notice} from '../../ui/primitives.js';
 import {openModal,confirmAction} from '../../ui/overlay.js';
 import {notify,reportError} from '../../core/toast.js';
 import {hoursFields,entryValues} from './hours-fields.js';
+import {canResumeManualHoursDraft,manualHoursClosePrompt} from '../../shared/activity-running.js';
 import {finalTrainingHours} from '../../shared/activity-final-hours.js';
 import {getSessionState} from '../../core/api.js';
 
@@ -16,7 +17,8 @@ import {getSessionState} from '../../core/api.js';
 export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved,resume,integerTraining=false,searchPeople=null,onSaving=()=>{},onClosed=()=>{}}){
  const user=getSessionState().user,storageKey=`manual-hours:${user?.username||user?.accountId||''}:${key}`;let draft;
  try{draft=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch{/* Storage is optional. */}
- if(!positions.some(row=>row.id===draft?.eventId))draft=null;
+ if(!canResumeManualHoursDraft(positions,draft,Boolean(resume)))draft=null;
+ let saved=Boolean(draft);
  if(!draft&&resume)draft={...resume,submitted:{...resume,...(token?{token}: {})}};
  // 只有「写入可能已经发生」的失败才锁表单：网络中断、读超时、5xx，以及必须原样重放的
  // 版本冲突。4xx 是业务拒绝——服务端在写入前就抛出了，操作人改了内容就能再提交；
@@ -82,6 +84,9 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
   const selected=positions.find(row=>row.id===position.control.value);
   if(!selected){
    // 未选岗位就没有可用的预设时长与工作内容：给一句提示，不留一份空字段让人以为要手填。
+   // 恢复未选岗的草稿后，首次选择岗位时应使用该岗位的预设明细。
+   draft=null;
+   checked.checked=false;
    details=null;
    detailsHost.replaceChildren(notice('先选择实际岗位，系统会带出该岗位的预设时长与工作内容。',{tone:'neutral'}));
    return;
@@ -94,7 +99,12 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
    name:identity.name||'',studentId:identity.studentId||'',department:identity.department||'',email:identity.email||'',
    details:details?details.values():{},reason:reason.control.value.trim(),evidenceChecked:checked.checked,...(token?{token}: {})};
  };
- const remember=()=>{try{sessionStorage.setItem(storageKey,JSON.stringify({...payload(),...(submitted?{submitted}: {})}));}catch{/* Preserve the open form even when browser storage is unavailable. */}};
+ const remember=()=>{
+  try{
+   sessionStorage.setItem(storageKey,JSON.stringify({...payload(),...(submitted?{submitted}: {})}));
+   saved=true;
+  }catch{saved=false;}
+ };
  function lock(){for(const node of body.querySelectorAll('input,select,textarea,button'))node.disabled=saving||uncertain;save.disabled=saving;save.querySelector('span').textContent=uncertain?'核对并重试':'添加人员';cancel.disabled=saving;}
  const save=button({label:'添加人员',variant:'primary',onClick:async()=>{
   if(saving)return;
@@ -132,7 +142,7 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
    if(!uncertain){submitted=null;requestId=crypto.randomUUID();}
    // 这个窗口已经走不下去了：留着草稿只会让每次重开都锁在同一份内容上，
    // 连带别人也补录不了。清掉后重开就是一份干净的表单。
-   if(closed){try{sessionStorage.removeItem(storageKey);}catch{/* Storage is optional. */}}else remember();
+   if(closed){saved=false;try{sessionStorage.removeItem(storageKey);}catch{/* Storage is optional. */}}else remember();
    reportError(error,'人员补录未完成');
    feedback.replaceChildren(notice(uncertain?'填写内容已保留，请在此窗口核对并重试，避免重复添加。':closed?error.message:`${error.message}；填写内容仍可修改后重新提交。`,{tone:'warning'}));
   }
@@ -148,5 +158,10 @@ export function manualHoursDialog({key,positions,token,submit,loadLatest,onSaved
   h('label',{},checked,' 已核对实际服务及补录依据'));
  resetDetails();paintPicked();body.addEventListener('input',()=>{dirty=true;remember();});body.addEventListener('change',()=>{dirty=true;remember();});
  dialog=openModal({title:'手动添加时长人员',width:850,body,footer:[cancel,save],onClose:onClosed});
- dialog.setCloseGuard(async()=>!saving&&(!dirty||await confirmAction({title:'关闭人员补录窗口？',description:'本次填写保留在当前浏览器会话中，再次打开可继续核对。',confirmLabel:'关闭窗口'})));lock();return dialog;
+ dialog.setCloseGuard(async()=>{
+  if(saving)return false;
+  if(!dirty)return true;
+  return await confirmAction(manualHoursClosePrompt(saved))&&!saving;
+ });
+ lock();return dialog;
 }

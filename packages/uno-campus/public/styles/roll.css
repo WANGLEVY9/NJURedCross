@@ -1,0 +1,73 @@
+/* Each player has a separate, padded dice well. */
+#ritual{width:min(730px,92vw);padding:21px 24px 19px;isolation:isolate;
+ background:linear-gradient(166deg,#ffffff09,transparent 52%),var(--sheet);overflow:hidden;
+ border:1px solid #f2f9ff45;animation:trayIn .18s ease-out}
+#ritual[open]{display:flex;flex-direction:column}
+#ritual::backdrop{background:#020e21ae}
+@keyframes trayIn{from{opacity:.12}to{opacity:1}}
+#ritual header,.rollFoot,.dieName{display:flex;align-items:center;gap:.58em}
+#ritual header{padding-bottom:17px}
+#ritual header>.icon{width:1.52em;height:1.52em;color:var(--turn);transform:rotate(-13deg)}
+#rollTitle{font-size:clamp(18px,2vw,24px);letter-spacing:.01em}
+#rollRound{margin-left:auto;color:var(--muted);font-size:.94em}
+#tray{position:relative}
+#lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#lanes[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#lanes[data-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#ritual:has([data-count="2"]){width:min(465px,92vw)}
+#ritual:has([data-count="3"]){width:min(604px,92vw)}
+.well{display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+ border:1px solid #e2f1ff24;border-radius:16px;min-width:0;position:relative;padding-bottom:1em;
+ background:radial-gradient(ellipse at 55% 33%,#acdbfd12,transparent 80%),var(--inset);
+ box-shadow:inset 0 2px 6px #00132a65,0 1px #f0f8ff14;transition:border-color .14s,box-shadow .19s,opacity .13s}
+.well:before{content:"";position:absolute;inset:1px;border-radius:inherit;
+ background:var(--grain) center/224px;mix-blend-mode:soft-light;opacity:.5}
+.well:after{content:"";position:absolute;bottom:-1px;width:28%;height:3px;background:var(--band);border-radius:3px}
+.well.waiting{opacity:.62}
+.well.leader{border-color:var(--frost);box-shadow:inset 0 0 18px color-mix(in srgb,var(--band) 22%,transparent),
+ 0 0 0 1.5px var(--band),0 0 14px color-mix(in srgb,var(--band) 28%,transparent)}
+.slot{width:100%;height:clamp(120px,min(23vw,25dvh),197px);display:grid;place-items:center}
+#cubes{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.dieName{max-width:100%;justify-content:center;gap:.44em;padding-inline:7px}
+.dieName img{width:1.86em;aspect-ratio:1;background:#f4f9ff;object-fit:contain;
+ box-shadow:0 0 0 2px var(--band),0 2px 3px #0418209c;border-radius:50%}
+.dieName strong{font-size:1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.points{display:block;font-size:1.1em;line-height:1.48;font-weight:660;min-height:1.5em;color:var(--muted);margin-top:.55em}
+.leader .points{color:var(--frost);animation:scorePop .28s ease-out}
+@keyframes scorePop{0%{transform:scale(.94)}45%{transform:scale(1.16)}100%{transform:none}}
+.rollFoot{margin-top:19px;justify-content:space-between;min-height:44px;height:2.76em;flex-shrink:0}
+#rollStatus{min-width:0;line-height:1.27;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:1.06em;margin:auto;text-align:center;overflow-wrap:anywhere;color:var(--accent)}
+#skipRoll{min-height:40px;font-size:14px;border-radius:12px;flex:none}
+.dotDie{width:min(42%,8dvh,74px);aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+ gap:9%;padding:9%;box-sizing:content-box;place-items:center;border-radius:21%;background:linear-gradient(160deg,#fff4,#fff0 60%),var(--band);
+ box-shadow:0 3px var(--side-ink),0 6px 10px #03172eae,inset 0 1px 3px #fffc}
+.dotDie i{width:90%;height:90%;background:white;border-radius:50%;box-shadow:inset 0 1px 2px #00131aab}
+.dotDie[data-code="5"] i{width:140%;height:140%}
+@media(max-width:619px) and (orientation:portrait){
+ #ritual{padding:16px}
+ #lanes[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .slot{height:clamp(91px,17.7dvh,160px)}
+ #lanes[data-count="3"]{gap:6px}
+ #lanes[data-count="3"] .slot{height:clamp(90px,28vw,142px)}
+ #lanes[data-count="3"] .dieName img{display:none}
+ .well{padding-bottom:.64em}
+ .points{margin-top:.32em}
+ .dieName img{width:1.43em}
+ .rollFoot{margin-top:13px}
+}
+@media(max-height:490px){
+ #ritual{padding:12px 16px;width:min(640px,95vw)}
+ #ritual header{padding-bottom:7px}
+ #ritual header>.icon{font-size:14px}
+ .well{padding-bottom:.43em}
+ .dieName{font-size:14px}
+ .dieName img{width:1.3em}
+ .points{font-size:15px;margin-top:.17em}
+ .slot{height:clamp(62px,calc(100dvh - 213px),160px)}
+ .rollFoot{margin-top:8px;min-height:37px;height:2.68em}
+ #skipRoll{min-height:35px}
+}
+@media(max-height:330px){
+ .slot{height:clamp(60px,calc(100dvh - 194px),126px)}
+ #ritual{padding:8px 15px;max-height:calc(100dvh - 14px)}
+}

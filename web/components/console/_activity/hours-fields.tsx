@@ -194,6 +194,7 @@ export interface HoursFieldsProps {
   draft: HoursDraft;
   onChange: (draft: HoursDraft) => void;
   disabled?: boolean;
+  integerTraining?: boolean;
   /** 阻断性校验错误，显示在表单顶部（原生靠 reportValidity 的气泡）。 */
   error?: string | null;
   namePrefix?: string;
@@ -201,7 +202,7 @@ export interface HoursFieldsProps {
 }
 
 /** hours-fields.js:23-26 的三段式：服务安排 / 时长记录 / 工作内容与备注。 */
-export function HoursFields({ draft, onChange, disabled = false, error = null, namePrefix = 'hours', className }: HoursFieldsProps): ReactElement {
+export function HoursFields({ draft, onChange, disabled = false, error = null, namePrefix = 'hours', integerTraining = false, className }: HoursFieldsProps): ReactElement {
   const setValue = (key: HoursValueKey, value: string) => {
     onChange({ ...draft, values: { ...draft.values, [key]: value } });
   };
@@ -235,7 +236,7 @@ export function HoursFields({ draft, onChange, disabled = false, error = null, n
         rows={rows}
         maxLength={numeric ? undefined : HOURS_FIELD_LIMITS[key]}
         min={numeric ? 0 : null}
-        step={numeric ? 'any' : null}
+        step={key === 'trainingHours' && integerTraining ? 1 : numeric ? 'any' : null}
         hint={hint}
         disabled={disabled}
         className={numeric ? 'hours-fields__hour' : undefined}

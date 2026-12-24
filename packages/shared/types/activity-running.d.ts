@@ -65,8 +65,19 @@ export interface RunningHourDefaults {
 export declare function runningPositions<T extends RunningEvent>(data: {
   events: readonly T[];
 }): T[];
+export declare function canResumeManualHoursDraft(
+  positions: readonly { id: string }[],
+  draft: { eventId?: string; submitted?: unknown } | null | undefined,
+  hasPending?: boolean,
+): boolean;
+export declare function manualHoursClosePrompt(saved: boolean): {
+  title: string;
+  description: string;
+  confirmLabel: string;
+};
 /** Position name first: several positions often share one 地点. */
 export declare function positionOptionLabel(event: RunningEvent | null | undefined): string;
+export declare function registrationTimeLabel(date: unknown, slot: unknown): string;
 /** '14:00:00-16:00:00' and '14:00—16:00' become the same string. */
 export declare function normalizeTimeRange(text: unknown): string;
 export declare function runningParticipants(

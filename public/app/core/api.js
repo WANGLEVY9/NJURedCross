@@ -10,6 +10,55 @@ import { combineSignals } from './abort-signals.js';
 
 
 
+// Only a usable state finishes the handshake. EventSource keeps its own
+// reconnect policy. A slow stream can still deliver data after timing out.
+export function openEventStream(path, {
+  signal, timeoutMs = 8500, EventSourceImpl = globalThis.EventSource, onState,
+} = {}) {
+  signal?.throwIfAborted();
+  let source, timer, started;
+  const finish = (outcome, id) => {
+    if (started == null) return;
+    clearTimeout(timer);
+    const durationMs = performance.now() - started;
+    started = null;
+    // Only forward a server UUID. Never send arbitrary SSE IDs or frame data.
+    const requestId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : undefined;
+    reportTiming({ route: path, method: 'GET', status: outcome === 'success' || outcome === 'incomplete' ? 200 : 0,
+      requestId, durationMs, outcome });
+  };
+  const begin = () => {
+    started = performance.now();
+    timer = setTimeout(() => finish('timeout'), timeoutMs);
+  };
+  begin();
+  try {
+    source = new EventSourceImpl(path);
+    source.addEventListener('state', event => {
+      if (signal?.aborted) return;
+      let view;
+      try { view = JSON.parse(event.data); }
+      catch { finish('incomplete', event.lastEventId); return; }
+      const valid = view && typeof view === 'object' && !Array.isArray(view) && onState?.(view) !== false;
+      finish(valid ? 'success' : 'incomplete', event.lastEventId);
+    });
+    source.addEventListener('error', () => {
+      if (signal?.aborted) return;
+      finish('network');
+      if (source.readyState === 0) begin(); // CONNECTING: browser will retry.
+    });
+    signal?.addEventListener('abort', () => {
+      finish('aborted');
+      source.close();
+    }, { once: true });
+    return source;
+  } catch (error) {
+    finish('network');
+    source?.close();
+    throw error;
+  }
+}
+
 export class ApiError extends Error {
   constructor(message, { status = 0, detail = null, path = '', code = '' } = {}) {
     super(message || '请求失败');

@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { request, requestBlob, type BlobPayload } from '@/lib/api';
 import type { CatalogEvent } from './workspace-model';
+import type { ManualHoursDraft } from './registry-api';
 
 export const WORKFLOW_ROOT = '/api/volunteer/workflow';
 export const EVENT_ROOT = `${WORKFLOW_ROOT}/events`;
@@ -183,6 +184,7 @@ export interface SupplementRow {
   studentId?: string;
   department?: string;
   position?: string;
+  positionLabel?: string;
   serviceHours?: string | number;
   trainingHours?: string | number;
   travelHours?: string | number;
@@ -260,7 +262,7 @@ export interface FinalHoursPayload {
     mailStatus?: string;
     sourceDrift?: boolean;
     pendingManual?: unknown;
-    pendingRequests?: unknown[];
+    pendingRequests?: ManualHoursDraft[];
   };
 }
 
