@@ -1,3 +1,4 @@
+/* global loadSiteAudio */ // Injected by esbuild only for the website bundle.
 // The local, interactive page owns a single audio graph. The public window
 // displays a projection only. Nothing here reads a hand, seat, vote or role.
 const quietActions = new Set([
@@ -74,6 +75,7 @@ export function soundscape(settings, library = globalThis.AVALON_SOUND) {
   const pending = new Map(),
     voices = new Set(),
     failed = new Set();
+  const downloads = library?.urls ? new AbortController() : null;
   const offsets = { hall: 0, table: 0 };
   const recent = new Map();
   const canPlay = () => !disposed && !blocked && !document.hidden && !settings.mute && settings.volume > 0;
@@ -148,13 +150,10 @@ export function soundscape(settings, library = globalThis.AVALON_SOUND) {
     // Decoding may finish after changing scenes, muting or leaving the page.
     // No queued private actions are replayed when returning from the background.
     const job = Promise.resolve()
-      .then(async () => {
-        if (!library.urls) return bytes(library.files[key]);
-        const response = await fetch(library.urls[key]);
-        if (!response.ok) throw new Error('音频加载失败');
-        return response.arrayBuffer();
+      .then(() => downloads ? loadSiteAudio(library.urls[key], downloads.signal) : bytes(library.files[key]))
+      .then((data) => {
+        if (!disposed) return ctx.decodeAudioData(data);
       })
-      .then((data) => ctx.decodeAudioData(data))
       .then((buffer) => {
         if (disposed) return;
         if (key === 'tabletop') {
@@ -327,6 +326,7 @@ export function soundscape(settings, library = globalThis.AVALON_SOUND) {
   }
   function dispose() {
     disposed = true;
+    downloads?.abort();
     clearTimeout(sleepTimer);
     if (ctx) {
       silence();

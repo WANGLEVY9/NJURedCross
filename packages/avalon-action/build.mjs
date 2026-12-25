@@ -74,6 +74,7 @@ for (const key of ['hall', 'table', 'tabletop']) {
 const app = await build({
   absWorkingDir: fileURLToPath(root),
   entryPoints: { app: 'src/start.js' },
+  inject: site ? ['src/site-audio.js'] : [],
   bundle: true,
   platform: 'browser',
   charset: 'utf8',

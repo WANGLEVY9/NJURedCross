@@ -83,3 +83,69 @@ test('slow startup can finish after the retry prompt without reloading', async (
   await expect(page.frameLocator('.game-frame__stage').locator('[data-do="start:solo"]')).toBeVisible();
   await expect(page.locator('.game-frame__loading')).toHaveCount(0);
 });
+
+function audioTimings(page) {
+  const records = [];
+  page.on('request', request => {
+    if (!request.url().endsWith('/api/telemetry/client')) return;
+    const record = request.postDataJSON();
+    if (record.phase === 'binary') records.push(record);
+  });
+  return records;
+}
+
+test('Avalon reports audio downloads and HTTP failures without leaking media details', async ({ page }) => {
+  const records = audioTimings(page);
+  const requestId = '11111111-2222-4333-8444-555555555555';
+  await page.route('**/media/hall.mp3*', route => route.fulfill({
+    status: 503, headers: { 'x-request-id': requestId }, json: { message: 'synthetic-error-detail' },
+  }));
+  await page.goto('/games/avalon');
+  const frame = page.frameLocator('.game-frame__stage');
+  await frame.locator('[data-do="start:solo"]').evaluate(() => {
+    // Include fast successes in the telemetry sample for this frame only.
+    Math.random = () => 0;
+    globalThis.AVALON_SOUND.urls.hall += '?sample=synthetic-private-value';
+  });
+  const hall = page.waitForRequest('**/media/hall.mp3*');
+  await frame.locator('[data-do="start:solo"]').click();
+  await expect(frame.locator('[data-do="begin"]')).toBeVisible();
+  await expect.poll(() => records.map(t => t.outcome).sort()).toEqual(['http', 'success']);
+  const trace = (await hall).headers()['x-client-trace-id'];
+  expect(trace).toBeTruthy();
+  expect(records.find(t => t.outcome === 'http')).toMatchObject({ status: 503, requestId, clientTrace: trace });
+  expect(records.find(t => t.outcome === 'success')).toMatchObject({ status: 200 });
+  for (const record of records) {
+    expect(record).toMatchObject({ route: '/games/avalon/media/:id', method: 'GET' });
+    expect(JSON.stringify(record)).not.toMatch(/hall\.mp3|tabletop\.wav|sample=|synthetic-/);
+  }
+});
+
+test('stalled Avalon audio times out once without blocking the game', async ({ page }) => {
+  const records = audioTimings(page);
+  await page.clock.install();
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**/media/tabletop.wav', async route => {
+    await pending;
+    await route.abort();
+  });
+  try {
+    await page.goto('/games/avalon');
+    const frame = page.frameLocator('.game-frame__stage');
+    const effects = page.waitForRequest('**/media/tabletop.wav');
+    const hall = page.waitForResponse('**/media/hall.mp3');
+    await frame.locator('[data-do="start:solo"]').click();
+    await effects;
+    await (await hall).finished();
+    await page.clock.fastForward(31_000);
+    await expect.poll(() => records.filter(t => t.outcome === 'timeout')).toHaveLength(1);
+    expect(records.find(t => t.outcome === 'timeout')).toMatchObject({
+      route: '/games/avalon/media/:id', method: 'GET', status: 0,
+    });
+    await frame.locator('[data-do="begin"]').click();
+    await expect(frame.locator('[data-do="reveal"]')).toBeVisible();
+  } finally {
+    release();
+  }
+});
