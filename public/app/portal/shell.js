@@ -29,6 +29,9 @@ const PORTAL_PREFETCH = {
   '/events': ['/api/public/events'],
   '/outreach': ['/api/public/showcase'],
   '/community': ['/api/public/warmth/capabilities'],
+  // The native member header can join this authenticated request while it
+  // is in flight. Never warm account details or private letters on hover.
+  '/me': ['/api/portal/workflow/me'],
 };
 const PORTAL_MODULES = {
   '/events': () => import('./pages/events.js'),
