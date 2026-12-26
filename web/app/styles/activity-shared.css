@@ -1,0 +1,77 @@
+/* Baselines used by both the public activity views and the console. Keep the
+   registration rules in source order so special registries inherit the same
+   header, cell and overflow behaviour on either surface. */
+
+/* Definition list — label / value pairs. */
+.dl { display: grid; gap: var(--s3); }
+.dl__row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.dl__row dd { margin: 0; min-width: 0; word-break: break-word; }
+
+.activity-registration-table {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  min-height: 120px;
+}
+.activity-registration-table table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 760px;
+}
+.activity-registration-table th, .activity-registration-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.activity-registration-table th {
+  background: var(--surface-muted);
+}
+
+.activity-registration-table:not(.activity-final-hours-table) td:last-child {
+  min-width: 260px;
+}
+
+.activity-registration-table td:last-child>.row-2 {
+  flex-wrap: wrap;
+}
+.activity-registration-table td:last-child small {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+
+.activity-registration-table input[type=checkbox] {
+  margin: 0;
+  vertical-align: middle;
+}
+
+/* Registry overrides follow the registration table baseline. */
+.registry-table {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+.registry-table td {
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+.registry-table table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.registry-table .registry-empty {
+  text-align: center;
+  padding: 28px;
+  color: var(--text-secondary);
+}
+
+.feedback-item__content {
+  margin: 0;
+  max-width: 78ch;
+  font-size: var(--fs-body);
+  line-height: 1.8;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

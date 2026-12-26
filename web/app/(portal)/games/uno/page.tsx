@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { UnoView } from './_uno/uno-view';
+import '../../../styles/games-uno.css';
 
 export const dynamic = 'force-dynamic';
 

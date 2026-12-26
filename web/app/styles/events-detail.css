@@ -16,9 +16,7 @@
    reading edge. Block padding is ported verbatim.
 
    Already owned elsewhere, deliberately not redeclared: `.dl` / `.dl__row`
-   (console-activity.css:291-293, native-identical), `.activity-registration-table`
-   and `.registry-table` baselines (console-activity.css:1368, 4983),
-   `.feedback-item__content` (console-feedback.css), `.field__label` / `.spacer`
+   and the registration, registry and feedback baselines (activity-shared.css), `.field__label` / `.spacer`
    / `.ico` (shell.css), `.event-row*` (events.css:581-845). Only the
    `.special-registry-page` overrides native puts on top of those are restated.
 
@@ -457,7 +455,7 @@
 .registry-form-submit { display: flex; justify-content: flex-end; }
 
 /* activity-workspace.css:821 + portal.css:945-947, on top of the
-   console-activity.css baselines this page deliberately inherits. */
+   activity-shared.css baselines this page deliberately inherits. */
 .special-registry-page .registry-table { max-width: 100%; overflow-x: auto; }
 .special-registry-page .registry-table table { width: 100%; min-width: 560px; }
 .special-registry-page .registry-table td { padding: var(--s3); vertical-align: middle; white-space: nowrap; }

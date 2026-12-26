@@ -1,6 +1,5 @@
 /* Console surface: rail, workspace canvas and the module pages that live inside
-   it. Owned by the console implementers; the import in globals.css is pre-wired
-   so no page agent ever edits that shared file.
+   it. Imported before module styles in the console layout.
 
    The portal's framed hero geometry and paper paint do NOT apply here — the
    console is a dense work surface on the porcelain/blueprint/botanic/atelier/

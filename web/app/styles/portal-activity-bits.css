@@ -15,7 +15,7 @@
    `.booking-wishes`, `.participation-action` (+ `__icon`/`__label`/`__body`),
    `.vacancy-callout`, `.activity-facts*`, `.stack-3` (portal-workflow-events.css);
    `.booking-feedback`, `.bar-track`, `.copyable-code`, `.guidance*`, `.receipt*`,
-   `.steps*` (events-detail.css); `.dl`/`.dl__row` (console-activity.css +
+   `.steps*` (events-detail.css); `.dl`/`.dl__row` (activity-shared.css +
    portal-workflow-events.css); `.row-2` (base.css/events.css); `.t-*`
    (tokens.css); `.ico`/`.ico--sm` (shell.css). Only the missing child tokens and
    the four whole families below are added here.

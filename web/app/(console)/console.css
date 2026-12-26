@@ -1,0 +1,16 @@
+/* Load the workspace and its modules only when entering the console. */
+@import '../styles/console.css';
+@import '../styles/console-activity.css';
+@import '../styles/console-ops.css';
+@import '../styles/console-agent.css';
+@import '../styles/console-agent-editors.css';
+@import '../styles/console-community.css';
+@import '../styles/console-morning.css';
+@import '../styles/console-outreach.css';
+@import '../styles/console-materials.css';
+@import '../styles/console-feedback.css';
+@import '../styles/console-reimbursements-queue.css';
+@import '../styles/console-reimbursements-finance.css';
+@import '../styles/console-reimbursements-summary.css';
+@import '../styles/console-reimbursements-ledger.css';
+@import '../styles/console-data.css';
