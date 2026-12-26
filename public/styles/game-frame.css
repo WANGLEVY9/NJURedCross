@@ -48,6 +48,8 @@
   background: var(--bg, #fcf9f5);
   pointer-events: none;
 }
+/* A game may replace the passive spinner with a retry action. */
+.game-frame__loading button { pointer-events: auto; }
 .game-frame__spinner {
   width: 18px;
   height: 18px;
