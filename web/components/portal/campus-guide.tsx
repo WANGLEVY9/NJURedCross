@@ -9,7 +9,7 @@ import flag from '../../../packages/uno-campus/public/assets/campus/gege-03.webp
 import check from '../../../packages/uno-campus/public/assets/campus/gege-04.webp';
 import heart from '../../../packages/uno-campus/public/assets/campus/gege-05.webp';
 import book from '../../../packages/uno-campus/public/assets/campus/gege-07.webp';
-import wave from '../../../packages/uno-campus/public/assets/campus/gege-09.webp';
+import wave from '../../../packages/uno-campus/public/assets/campus/gege-14.webp';
 import './campus-guide.css';
 
 const stops = {
@@ -36,6 +36,7 @@ const stops = {
 } as const;
 
 type Stop = (typeof stops)[keyof typeof stops];
+export type GuideTopic = keyof typeof stops;
 
 // A cached failure can settle before React attaches the error listener.
 function checkPortrait(image: HTMLImageElement | null) {
@@ -54,7 +55,7 @@ function Portrait({ pose }: { pose: typeof wave }) {
   );
 }
 
-export function CampusGuide({ community = false, children }: { community?: boolean; children: ReactNode }) {
+export function CampusGuide({ community = false, children, topic }: { community?: boolean; children?: ReactNode; topic?: GuideTopic }) {
   const [stop, setStop] = useState<Stop | null>(null);
 
   return (
@@ -62,7 +63,7 @@ export function CampusGuide({ community = false, children }: { community?: boole
       {children}
       <button type="button" className="campus-guide" aria-haspopup="dialog" aria-label="红格格带路，打开校园指南"
         onClick={() => setStop(community ? stops.games : stops.events)}>
-        <Portrait pose={community ? heart : wave} />
+        <Portrait pose={topic ? stops[topic].pose : community ? heart : wave} />
         <span className="campus-guide__name">红格格带路<ChevronRight aria-hidden /></span>
       </button>
       {stop && (

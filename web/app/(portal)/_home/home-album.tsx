@@ -2,16 +2,15 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Camera, Expand, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { Postmark } from './home-art';
 import { articleLink } from './showcase';
 import { HomePhoto, type PhotoItem } from '@/components/media/home-photo';
 
 // Published campus photographs. Order is editorial, independent of article covers.
 // A single active image keeps the others off the critical rendering path.
 const MOMENTS = [
+  { file: '06', label: '携手同行', title: '青年交流活动', alt: '青年志愿者们在红十字活动展板前一起比心' },
   { file: '01', label: '博爱同行', title: '校园红十字项目展', alt: '穿红白志愿马甲的同学们在南京大学红十字会项目展台前合影' },
   { file: '04', label: '生命的信任', title: '志愿者宣讲会', alt: '志愿者与嘉宾在“生命的信任”宣讲会舞台上展开南大红会会旗' },
-  { file: '06', label: '携手同行', title: '青年交流活动', alt: '青年志愿者们在红十字活动展板前一起比心' },
   { file: '02', label: '青春同行', title: '项目团队合影', alt: '同学们在教室展示活动奖牌和南大红会会旗' },
   { file: '03', label: '志愿伙伴', title: '我们的红会', alt: '红会志愿者身着红白马甲在教室手持会旗合影' },
 ] as const;
@@ -120,7 +119,7 @@ export function HomeAlbum({ photos }: { photos?: PhotoItem[] }) {
     <div className="home-album__bar">
       <p aria-live="polite" aria-atomic="true">
         <span className="sr-only">第 {index + 1} 张，共 {count} 张</span>
-        <Camera aria-hidden /><strong>{moment.label}</strong>{moment.title && <><span aria-hidden="true">/</span>{moment.title}</>}
+        <Camera aria-hidden /><strong>{moment.label}</strong>{moment.title && <><span aria-hidden="true">/</span><span className="station-photo-title">{moment.title}</span></>}
       </p>
       <div className="home-album__controls" hidden={count < 2}>
         <button type="button" aria-label="上一张现场照片" onClick={() => move(-1)}><ArrowLeft aria-hidden /></button>
@@ -211,9 +210,8 @@ export function HomeAlbum({ photos }: { photos?: PhotoItem[] }) {
 
   return (
     <section className="home-album" data-changed={turned || undefined} aria-label="志愿现场" aria-roledescription="照片集" onKeyDown={keyDown}>
-      <Postmark />
       <div ref={stage} className="home-album__stage" {...swipe}>
-        <HomePhoto key={moment.file} item={item} priority sizes="(max-width: 740px) 95vw, (max-width: 1680px) 56vw, 930px" />
+        <HomePhoto key={moment.file} item={item} priority sizes="(max-width: 790px) 92vw, (max-width: 1680px) 47vw, 790px" />
         <button type="button" className="home-album__open" aria-haspopup="dialog"
           aria-label={`放大照片 · ${moment.label}，${moment.title}`}
           onClick={(event) => {

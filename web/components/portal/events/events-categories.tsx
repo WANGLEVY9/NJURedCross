@@ -22,7 +22,7 @@ const DESCRIPTIONS: Record<string, string> = {
 
 export function EventsCategories({ value, onSelect }: { value: string; onSelect: (category: string) => void }) {
   return (
-    <nav className="events-categories" aria-label="活动类别快捷筛选">
+    <nav id="activity-finder" className="events-categories" aria-label="活动类别快捷筛选">
       <button type="button" className="events-category" data-category="" aria-pressed={!value} onClick={() => onSelect('')}>
         <LayoutGrid className="activity-emblem" aria-hidden />
         <strong>全部类别</strong>

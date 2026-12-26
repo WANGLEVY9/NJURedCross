@@ -965,3 +965,9 @@ html[data-surface="portal"] .palette .palette__search input::placeholder { opaci
   .portal[data-edition=postcard] .phead .phead__auth [data-hide-sm] {padding-inline:8px}
   .portal[data-edition=postcard] .phead .phead__auth [data-account] {padding-inline:12px}
 }
+
+/* Direct jumps to the shelf must clear the sticky header. */
+@media (max-width:480px) {
+  .portal .community-view .game-shelf { scroll-margin-top:70px; }
+}
+.portal .folio-controls button { scroll-margin-block:96px; }
