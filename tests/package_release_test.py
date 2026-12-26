@@ -100,7 +100,8 @@ class PackageTests(unittest.TestCase):
 
         self.emit_mock.side_effect = write_bundles
         names, manifest = self.run_package(['server.js', 'public/index.html'])
-        self.assertEqual(commands, [(['node', 'scripts/emit-style-bundles.mjs', 'public'], True)])
+        self.assertEqual(commands, [(['node', 'scripts/emit-style-bundles.mjs', 'public'], True),
+                                    (['node', 'scripts/build-game-mounts.mjs'], True)])
         self.assertIn('public/styles/app.css', names)
         self.assertEqual(manifest['files']['public/styles/app.css'], hashlib.sha256(b'bundle').hexdigest())
 

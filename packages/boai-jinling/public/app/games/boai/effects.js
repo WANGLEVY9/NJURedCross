@@ -1,4 +1,3 @@
-/* global AudioContext, cancelAnimationFrame, clearTimeout, performance, requestAnimationFrame, setTimeout, window */
 import { h } from '../../core/dom.js'
 import { BOARD } from './engine.js'
 import { I,D,B,avatar,icon,heart,paintOccupants,updateTile,num,label } from './table.js'

@@ -14,6 +14,8 @@ const TS_FILES = ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts'];
 export default [
   {
     ignores: ['node_modules/**', 'reports/**', 'playwright-report/**', 'playwright-cross-report/**', 'test-results/**',
+      // 发布期生成的游戏挂载与样式 bundle，不参与根 lint。
+      'public/games/**', 'public/styles/app*.css',
       // web/ has its own required lint gate (see scripts/check-web.mjs); root
       // eslint must not double-lint it with native rules.
       'web/**'],
@@ -28,7 +30,7 @@ export default [
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
-    files: ['public/**/*.js', 'packages/uno-campus/public/**/*.js'],
+    files: ['public/**/*.js', 'packages/uno-campus/public/**/*.js', 'packages/boai-jinling/public/app/games/boai/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
   // tseslint's recommended preset ships unscoped entries; re-scope every entry

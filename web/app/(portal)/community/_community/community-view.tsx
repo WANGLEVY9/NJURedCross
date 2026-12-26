@@ -49,7 +49,7 @@ import {
   LOADING_STATUS_TEXT,
 } from './community-copy';
 import { EMPTY_WARMTH_STATE, loadBirthdayCapability, loadWarmthState, type WarmthState } from './community-data';
-import { ClimateCard, UnoCard } from './game-cards';
+import { ClimateCard, UnoCard, AvalonCard } from './game-cards';
 import { MahjongCard } from './mahjong-card';
 import { LegacyCards } from './legacy-view';
 import { useCommunityNavigate } from './navigate';
@@ -173,6 +173,7 @@ export function CommunityView() {
           <UnoCard />
           <ClimateCard />
           <MahjongCard />
+          <AvalonCard />
         </div>
         {loading ? (
           <span className="sr-only" role="status">

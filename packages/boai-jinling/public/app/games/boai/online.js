@@ -1,4 +1,3 @@
-/* global EventSource, document, location, window, AbortController, DOMException, performance */
 /* ==========================================================================
    博爱之城 · 联机客户端
    同源 SSE 推状态 + 普通 POST 提交动作；低频轮询兜底防代理缓冲。
