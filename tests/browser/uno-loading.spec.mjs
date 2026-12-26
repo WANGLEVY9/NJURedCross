@@ -40,7 +40,7 @@ test('UNO entry paints with the first frame and is not rebuilt later', async ({ 
   // Same DOM node after the real page replaces the skeleton and after the
   // signed-in refresh: no flash, no replayed entrance animation.
   await expect(page.locator('#uno-entry')).toHaveAttribute('data-probe', 'stable');
-  await expect(page.locator('.stagger > #uno-entry')).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.game-shelf__grid > #uno-entry')).toHaveCSS('animation-name', 'none');
 });
 
 test('plaza warms the full UNO module graph before an early click', async ({ page }) => {

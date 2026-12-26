@@ -85,6 +85,10 @@
       "types": "./types/activity-row-labels.d.ts",
       "default": "./src/activity-row-labels.js"
     },
+    "./plaza-games": {
+      "types": "./types/plaza-games.d.ts",
+      "default": "./src/plaza-games.js"
+    },
     "./plaza-slides": {
       "types": "./types/plaza-slides.d.ts",
       "default": "./src/plaza-slides.js"

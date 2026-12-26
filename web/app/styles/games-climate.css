@@ -1,8 +1,7 @@
 /* 气候哨兵 · 韧性社区 (`/games/climate`), ported from public/styles/climate.css
    and the class contract of public/app/portal/pages/climate.js.
 
-   Owned by the climate implementer. The import in globals.css is landed by the
-   main agent. The page root is `.shell-container`, so the header and the body
+   Loaded by its game route. The page root is `.shell-container`, so the header and the body
    share one cap and one gutter; framed surfaces, buttons, badges, fields and
    tabs come from components/ui and keep their own focus/overlay behaviour.
 

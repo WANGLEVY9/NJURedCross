@@ -207,7 +207,7 @@
 
 .theme-trigger__label { display: none; }
 
-@media (min-width: 1181px) {
+@media (min-width: 961px) {
   .pnav__glider { display: block; }
   .pnav__link[aria-current='page']::after { display: none; }
   .pnav__link { padding-inline: clamp(10px, 0.9vw, 16px); font-size: 14px; white-space: nowrap; }
@@ -220,8 +220,12 @@
   .phead .theme-trigger { width: 40px; height: 40px; padding: 0; border-color: transparent; background: transparent; }
 }
 
-/* Collapse before the complete desktop navigation becomes crowded. */
-@media (max-width: 1180px) {
+/* Keep compact branding on other surfaces at their original breakpoint. */
+@media (min-width: 961px) and (max-width: 1180px) {
+  .console .brand-lockup__en { display: none; }
+}
+/* Below this point, the mobile dock takes over. */
+@media (max-width: 960px) {
   .phead, .phead[data-stuck='true'] {
     background: var(--bg-base);
     border-bottom-color: var(--border);

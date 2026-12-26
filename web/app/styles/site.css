@@ -6,7 +6,7 @@
    token, so all five portal palettes (dawn/sail/garden/iris/amber) work.
 
    Class names are page-scoped and unique: `.dl`/`.dl__row` belong to
-   console-activity.css and `.timeline*` to community.css (other domains).
+   activity-shared.css and `.timeline*` to community.css (other domains).
    Structure utilities (.stack-N) are consumed from base.css, never redeclared
    here (shell.css is emitted after globals.css and would outrank a copy).
    Own flex rows replace native `.row-N` because Tailwind v4 also ships

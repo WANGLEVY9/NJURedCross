@@ -6,6 +6,7 @@
  * the hydrated card can never drift (warmth.js:18-29 keeps the real copy in the
  * skeleton on purpose — the frame is already the page).
  */
+import { FriendshipArt } from './friendship-art';
 import type { ReactNode } from 'react';
 import { shellIcon } from '@/components/shell/icons';
 import {
@@ -46,10 +47,7 @@ export function ProgramArtCard({ program, id, status, actions }: ProgramArtCardP
         <span>{program.top}</span>
         {PROGRAM_ICONS.get(program.id)}
       </div>
-      <div className={`community-art community-art--${program.id}`} aria-hidden="true">
-        <span className="community-art__paper" />
-        <span className="community-art__seal" />
-      </div>
+      <FriendshipArt morning={program.id === 'morning'} />
       <div className="community-program__copy">
         <h2>{program.name}</h2>
         <p>{program.copy}</p>
@@ -86,10 +84,7 @@ export function ProgramSkeleton({ program }: { program: ProgramCopy }) {
         <span>{program.top}</span>
         {PROGRAM_ICONS.get(program.id)}
       </div>
-      <div className={`community-art community-art--${program.id}`}>
-        <span className="community-art__paper" />
-        <span className="community-art__seal" />
-      </div>
+      <FriendshipArt morning={program.id === 'morning'} />
       <div className="community-program__copy">
         <h2>{program.name}</h2>
         <p>{program.copy}</p>

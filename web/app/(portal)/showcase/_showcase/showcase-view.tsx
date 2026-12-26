@@ -11,6 +11,7 @@
  * `/outreach` deliberately embeds no showcase stream, so this is the only home of
  * the feed. Link-only entries and the coverless design are rendered, not dropped.
  */
+import { Letterhead, ServiceBackLink } from '@/components/portal/service-letterhead';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAsyncRegion } from '@/components/ui/async-region';
@@ -100,7 +101,9 @@ export function ShowcaseView() {
 
   return (
     <div className="view showcase-page shell-container">
-      <header className="showcase-head">
+      <header className="showcase-head letter-title">
+        <Letterhead service="/showcase" />
+        <ServiceBackLink />
         <p className="t-label showcase-head__label">宣传展示</p>
         <h1 className="t-h1 showcase-head__title">来自南京大学红十字会的精选内容</h1>
         <p className="showcase-prose">{INTRO}</p>

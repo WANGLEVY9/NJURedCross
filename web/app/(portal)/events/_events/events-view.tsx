@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { EVENTS_SLIDES } from '@njuredcross/shared/plaza-slides';
+import { ShellLink } from '@/components/shell/shell-link';
 import { PlazaHero } from '@/components/portal/plaza-hero';
 import { ActivityRow } from '@/components/portal/events/activity-row';
 import { EventsCategories } from '@/components/portal/events/events-categories';
@@ -47,6 +48,8 @@ const HeartIcon = shellIcon('heart');
 
 const ROUTE = '/events';
 const HERO_DESCRIPTION = '从校园出发，\n让每一份热情都有回应。';
+
+const ALBUM = [...EVENTS_SLIDES.slice(2), ...EVENTS_SLIDES.slice(0, 2)];
 
 export function EventsView() {
   const searchParams = useSearchParams();
@@ -144,10 +147,10 @@ export function EventsView() {
   // Campus choices come from the loaded activities; an invalidated value is
   // dropped from the state without rewriting the URL (events.js:225).
   useEffect(() => {
-    if (filters.campus && !model.campuses.includes(filters.campus)) {
+    if ((region.loaded || boot) && filters.campus && !model.campuses.includes(filters.campus)) {
       setFilters((previous) => ({ ...previous, campus: '' }));
     }
-  }, [model.campuses, filters.campus]);
+  }, [model.campuses, filters.campus, region.loaded, boot]);
 
   const filtered = useMemo(() => filterEvents(model.all, filters), [model.all, filters]);
   const rows = useMemo(() => buildRows(filtered, model.bloodWeek), [filtered, model.bloodWeek]);
@@ -190,7 +193,8 @@ export function EventsView() {
       }}
     >
       <PlazaHero
-        slides={EVENTS_SLIDES}
+        edition="events"
+        slides={ALBUM}
         eyebrow="NJU RED CROSS · 活动广场"
         title="把善意，化作行动"
         motto="人道 · 博爱 · 奉献"
@@ -201,10 +205,10 @@ export function EventsView() {
             <ButtonLink href="#activity-results" variant="primary" iconAfter={ChevronRightIcon}>
               浏览可报名活动
             </ButtonLink>
-            <a className="events-hero__me" href="/me">
+            <ShellLink className="folio-secondary" href="/me?view=records">
               <UserIcon className="ico" />
               <span>我的报名</span>
-            </a>
+            </ShellLink>
           </>
         }
       />

@@ -1,17 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu, Palette, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { Drawer } from '@/components/ui/overlay';
+import { getOverlaySnapshot, requestClose } from '@/components/ui/overlay/store';
 import { ThemePicker } from '@/components/ui/theme-picker';
 import { getSessionState, onSessionChange, refreshSession, type SessionState } from '@/lib/api';
 import { DUR, EASE, prefersReducedMotion } from '@/lib/motion';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
 import { BrandLockup } from './brand-lockup';
-import { CommandPalette } from './command-palette';
 import { FeedbackDrawer, type FeedbackResult } from './feedback-drawer';
 import { MobileDock } from './mobile-dock';
 import { PortalAuth, PortalNav } from './portal-nav';
@@ -23,6 +23,7 @@ const STUCK_OFFSET = 12;
 
 export function PortalShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const previousPath = useRef(pathname);
   const [session, setSession] = useState<SessionState>(() => getSessionState());
   const [menuOpen, setMenuOpen] = useState(false);
   const [stuck, setStuck] = useState(false);
@@ -35,11 +36,21 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   // Route swaps otherwise pop instantly; a short opacity settle reads as a
   // transition. Opacity only — a transform here would re-anchor sticky descendants.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (previousPath.current !== pathname) {
+      previousPath.current = pathname;
+      // A confirmation belongs to the route that started it. On Back, cancel
+      // unguarded prompts so their action cannot be applied from the next page.
+      for (const item of getOverlaySnapshot()) {
+        if (item.dismissible && !item.closed && !item.closing && !item.closeGuard && !item.beforeClose) {
+          void requestClose(item.id);
+        }
+      }
+    }
     const outlet = outletRef.current;
     if (!outlet || prefersReducedMotion()) return;
     for (const animation of outlet.getAnimations()) animation.cancel();
-    outlet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.base, easing: EASE.out });
+    outlet.animate([{ opacity: 0.78 }, { opacity: 1 }], { duration: DUR.base, easing: EASE.out });
   }, [pathname]);
 
   useEffect(() => {
@@ -87,6 +98,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   return (
     <div
       className="portal"
+      data-edition="postcard"
       onPointerDown={(event) => {
         if (menuOpen && !headerRef.current?.contains(event.target as Node)) setMenuOpen(false);
       }}
@@ -161,7 +173,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
       </Drawer>
 
       <FeedbackDrawer open={feedbackOpen} onOpenChange={setFeedbackOpen} onSaved={setFlash} />
-      <CommandPalette session={session} />
 
       <div className="portal-flash" role="status" aria-live="polite">
         {flash ? (

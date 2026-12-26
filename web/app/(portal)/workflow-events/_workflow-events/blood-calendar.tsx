@@ -204,10 +204,10 @@ export function BloodCalendar({
             <button
               type="button"
               className="blood-calendar__period-trigger"
-              aria-label="切换到其他周次"
               aria-haspopup="dialog"
               onClick={() => setPickerOpen(true)}
             >
+              <span className="sr-only">切换到其他周次，当前为</span>
               <span className="blood-calendar__period-text">
                 {`${week.replaceAll('-', '/')} — ${shiftDay(week, 6).slice(5).replace('-', '/')}`}
               </span>
@@ -289,12 +289,12 @@ export function BloodCalendar({
                 data-today={String(date === today)}
                 data-weekend={String(index >= 5)}
                 aria-pressed={date === day}
-                aria-label={`${name} ${date.slice(5).replace('-', '/')}，${items.length ? `${items.length} 个班次` : '暂无班次'}`}
                 onClick={() => onStateChange({ ...state, week, day: date })}
               >
                 <span>{name}</span>
                 <b>{date.slice(8)}</b>
-                <small aria-hidden>{items.length ? `${items.length} 班` : '—'}</small>
+                <small aria-hidden={!items.length}>{items.length ? `${items.length} 班` : '—'}</small>
+                <span className="sr-only">{`${date}${items.length ? '' : '，暂无班次'}`}</span>
               </button>
               <div className="blood-calendar__slots">
                 {items.map((event) => {
@@ -312,12 +312,12 @@ export function BloodCalendar({
                       data-active={String(selectedId === event.id)}
                       data-full={String(seatsLeft <= 0)}
                       aria-pressed={selectedId === event.id}
-                      aria-label={`${date} ${event.location} ${timeSlot(event.slot)}，${status.label}，剩余${seatsLeft}个名额`}
                       onClick={() => {
                         onStateChange({ ...state, week, day: date });
                         onSelect(event);
                       }}
                     >
+                      <span className="sr-only">{date}{status.own ? '，我的班次' : ''}</span>
                       <span className="blood-slot-top">
                         <span className="blood-slot-status">
                           <StatusIcon className="ico ico--sm" aria-hidden />
@@ -333,6 +333,7 @@ export function BloodCalendar({
                         </span>
                         <ArrowRightIcon className="ico ico--sm" aria-hidden />
                       </span>
+                      <span className="sr-only">{`剩余${seatsLeft}个名额`}</span>
                     </button>
                   );
                 })}

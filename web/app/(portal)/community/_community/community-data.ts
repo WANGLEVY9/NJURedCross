@@ -16,6 +16,7 @@
  * probe is deliberately NOT wrapped.
  */
 import { ApiError, getSessionState, request } from '@/lib/api';
+import { PUBLIC_CAPABILITIES } from '@/lib/public-reads';
 import type { DeliveredBlessing, WrittenBlessing } from '@/components/portal/blessing-letter';
 import { WARMTH_SUBMISSION_LIMIT } from './community-copy';
 
@@ -70,9 +71,9 @@ interface CapabilitiesPayload {
 }
 
 /** warmth-rollout.js — strict `=== true` on both flags; any failure → legacy. */
-export async function loadBirthdayCapability(): Promise<boolean> {
+export async function loadBirthdayCapability({ fresh = false } = {}): Promise<boolean> {
   try {
-    const result = await request<CapabilitiesPayload>('/api/public/warmth/capabilities');
+    const result = await request<CapabilitiesPayload>(PUBLIC_CAPABILITIES, { fresh });
     return result.birthday?.enabled === true && result.birthday?.ready === true;
   } catch {
     return false;
@@ -83,29 +84,44 @@ function isAuthFailure(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 401 || error.status === 403);
 }
 
-/** warmth-birthday.js:229-252, with the Q14 auth-clearing rule added. */
+/** Membership gates letters. Morning cards are independent, so a slow card
+ * must not delay the two authorised letter reads. Never publish a result
+ * after this view has changed accounts, including on a successful response. */
 export async function loadWarmthState(): Promise<WarmthState> {
   const next: WarmthState = { ...EMPTY_WARMTH_STATE, myBlessings: [], deliveredBlessings: [] };
-  if (!getSessionState().authenticated) return next;
-
-  const [member, morning] = await Promise.allSettled([
-    request<{ enrollments?: WarmthEnrollment[] }>('/api/portal/me?view=warmth'),
-    request<MorningCardState>('/api/morning/card'),
-  ]);
-
-  if (member.status === 'fulfilled') {
-    next.myBirthday = (member.value.enrollments || []).find((item) => item.program === 'birthday' && item.status !== '已退出') || null;
-  } else if (isAuthFailure(member.reason)) {
-    throw member.reason;
-  } else {
-    next.stateError = true;
+  const owner = getSessionState();
+  if (!owner.authenticated) return next;
+  let blocked = false;
+  function assertOwner() {
+    const current = getSessionState();
+    if (blocked || !current.authenticated || owner.user?.username !== current.user?.username) {
+      throw new ApiError('登录状态已更改，请重新查看。', { status: 401 });
+    }
   }
 
-  if (morning.status === 'fulfilled') next.morningState = morning.value;
-  else if (isAuthFailure(morning.reason)) throw morning.reason;
-  else next.morningError = true;
+  async function readMorning() {
+    try {
+      next.morningState = await request<MorningCardState>('/api/morning/card');
+    } catch (error) {
+      if (isAuthFailure(error)) {
+        blocked = true;
+        throw error;
+      }
+      next.morningError = true;
+    }
+  }
 
-  if (next.myBirthday?.status === '已确认') {
+  async function readBirthday() {
+    try {
+      const member = await request<{ enrollments?: WarmthEnrollment[] }>('/api/portal/me?view=warmth');
+      next.myBirthday = (member.enrollments || []).find(item => item.program === 'birthday' && item.status !== '已退出') || null;
+    } catch (error) {
+      if (isAuthFailure(error)) throw error;
+      next.stateError = true;
+      return;
+    }
+    if (next.myBirthday?.status !== '已确认') return;
+    assertOwner();
     const [written, received] = await Promise.allSettled([
       request<{ blessings?: WrittenBlessing[]; stats?: { limit?: number } }>('/api/public/warmth/blessings/mine'),
       request<{ blessings?: DeliveredBlessing[] }>('/api/public/warmth/blessings/delivered'),
@@ -121,6 +137,8 @@ export async function loadWarmthState(): Promise<WarmthState> {
     if (authFailure && authFailure.status === 'rejected') throw authFailure.reason;
   }
 
+  await Promise.all([readBirthday(), readMorning()]);
+  assertOwner();
   return next;
 }
 

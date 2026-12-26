@@ -4,11 +4,11 @@
  * 内建广场 · warmth side — port of portal/pages/warmth.js and its two branches.
  *
  * Three renders, one tree (§12 Q7):
- *   loading   capability probe in flight → real hero + 4 skeleton/static cards
+ *   loading   capability probe in flight → hero, games and two placeholders
  *   birthday  capabilities.birthday.enabled && .ready === true
  *   legacy    anything else, including a failed probe (Q14: silent fallback)
  *
- * The hero and the two game entries live ABOVE the branch switch so they are
+ * The hero and the game shelf live ABOVE the branch switch so they are
  * never remounted when the capability resolves (Q25 allows lifting the hero:
  * there is no `.page-art` layer on this page). The page root is the single
  * `.shell-container`; `.community-page` keeps only vertical rhythm.
@@ -21,6 +21,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { COMMUNITY_SLIDES } from '@njuredcross/shared/plaza-slides';
 import { PlazaHero } from '@/components/portal/plaza-hero';
+import { CampusGuide } from '@/components/portal/campus-guide';
 import { PlazaFlow } from '@/components/portal/plaza-flow';
 import type { BlessingFeedback } from '@/components/portal/blessing-letter';
 import { useAsyncRegion } from '@/components/ui/async-region';
@@ -49,8 +50,8 @@ import {
   LOADING_STATUS_TEXT,
 } from './community-copy';
 import { EMPTY_WARMTH_STATE, loadBirthdayCapability, loadWarmthState, type WarmthState } from './community-data';
-import { ClimateCard, UnoCard, AvalonCard } from './game-cards';
-import { MahjongCard } from './mahjong-card';
+import { GameShelf } from './game-cards';
+import { Dices } from 'lucide-react';
 import { LegacyCards } from './legacy-view';
 import { useCommunityNavigate } from './navigate';
 import { ProgramSkeleton } from './program-cards';
@@ -76,40 +77,18 @@ function CommunityFeedback({ feedback, onDismiss }: { feedback: BlessingFeedback
   );
 }
 
+const ALBUM = [...COMMUNITY_SLIDES.slice(1), ...COMMUNITY_SLIDES.slice(0, 1)];
+
 export function CommunityView() {
   const pathname = usePathname();
   // Q22 / A3: the real pathname, never a hard-coded '/community'.
   const route = pathname || '/community';
-  const navigate = useCommunityNavigate(route);
-
   const [session, setSession] = useState(() => getSessionState());
-  const [feedback, setFeedback] = useState<BlessingFeedback | null>(null);
-  const push = useCallback((next: BlessingFeedback) => setFeedback(next), []);
-  const dismiss = useCallback(() => setFeedback(null), []);
-
   const capability = useAsyncRegion<boolean>({ load: loadBirthdayCapability });
-  const state = useAsyncRegion<WarmthState>({ load: loadWarmthState, lazy: true });
-  const reloadState = state.reload;
-
-  const authenticated = session.authenticated;
   const loading = !capability.loaded;
   const birthday = capability.data === true;
-  const model = state.data ?? EMPTY_WARMTH_STATE;
 
-  // Q16: a real-time subscription, not native's one-shot snapshot.
   useEffect(() => onSessionChange(setSession), []);
-
-  const [stateLoading, setStateLoading] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    setStateLoading(authenticated);
-    void reloadState().finally(() => {
-      if (!cancelled) setStateLoading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [authenticated, reloadState]);
 
   useEffect(() => {
     void timeBrowserPhase(
@@ -123,10 +102,6 @@ export function CommunityView() {
     return observePageResources();
   }, [route]);
 
-  const refresh = useCallback(() => {
-    void reloadState();
-  }, [reloadState]);
-
   const heroTitle = !loading && !birthday ? LEGACY_HERO_TITLE : BIRTHDAY_HERO_TITLE;
   const heroDescription = !loading && !birthday ? LEGACY_HERO_DESCRIPTION : BIRTHDAY_HERO_DESCRIPTION;
 
@@ -134,22 +109,63 @@ export function CommunityView() {
     <div
       className="view plaza-page community-view plaza-surface shell-container"
       data-slot="region"
-      aria-busy={loading || state.loading || undefined}
     >
       <PlazaHero
-        slides={COMMUNITY_SLIDES}
+        edition="community"
+        slides={ALBUM}
         eyebrow={HERO_LABEL}
         title={heroTitle}
         motto={HERO_MOTTO}
-        description={heroDescription}
+        description={
+          <CampusGuide community>
+            <p className="folio-description">{heroDescription}</p>
+          </CampusGuide>
+        }
         ariaLabel={HERO_ARIA_LABEL}
         actions={
-          <ButtonLink href={HERO_ACTION_HREF} variant="primary" icon={InboxIcon}>
-            {HERO_ACTION_LABEL}
-          </ButtonLink>
+          <>
+            <ButtonLink href="#games" variant="primary" icon={Dices}>一起玩桌游</ButtonLink>
+            <ButtonLink href={HERO_ACTION_HREF} variant="secondary" icon={InboxIcon}>
+              {HERO_ACTION_LABEL}
+            </ButtonLink>
+          </>
         }
       />
-      <div className="community-page">
+      <GameShelf />
+      <CompanionPlans
+        key={session.authenticated ? 'member:' + session.user?.username : 'guest'}
+        route={route}
+        loading={loading}
+        birthday={birthday}
+        authenticated={session.authenticated}
+      />
+    </div>
+  );
+}
+
+/** Account changes discard private UI immediately, without remounting the
+ * hero, game selection or an open rules dialog. */
+function CompanionPlans({ route, loading, birthday, authenticated }: {
+  route: string;
+  loading: boolean;
+  birthday: boolean;
+  authenticated: boolean;
+}) {
+  const navigate = useCommunityNavigate(route);
+  const [feedback, setFeedback] = useState<BlessingFeedback | null>(null);
+  const push = useCallback((next: BlessingFeedback) => setFeedback(next), []);
+  const dismiss = useCallback(() => setFeedback(null), []);
+
+  const state = useAsyncRegion<WarmthState>({ load: loadWarmthState, lazy: !authenticated });
+  const model = state.data ?? EMPTY_WARMTH_STATE;
+  const stateLoading = authenticated && !state.loaded && (!state.started || state.loading);
+  const reload = state.reload;
+  const refresh = useCallback(() => { void reload(); }, [reload]);
+
+  return (
+    <>
+      <div className="community-page" id="campus-plans" aria-busy={loading || state.loading || undefined}>
+        <div className="folio-heading"><h2>同伴计划</h2><p>写一封生日祝福，或从一句早安认识新朋友。</p></div>
         <div className={cn('community-programs', loading ? 'community-programs--loading' : 'stagger')}>
           {loading ? (
             <>
@@ -170,10 +186,6 @@ export function CommunityView() {
           ) : (
             <LegacyCards route={route} refresh={refresh} feedback={push} navigate={navigate} />
           )}
-          <UnoCard />
-          <ClimateCard />
-          <MahjongCard />
-          <AvalonCard />
         </div>
         {loading ? (
           <span className="sr-only" role="status">
@@ -201,6 +213,6 @@ export function CommunityView() {
         ) : null}
       </div>
       <CommunityFeedback feedback={feedback} onDismiss={dismiss} />
-    </div>
+    </>
   );
 }

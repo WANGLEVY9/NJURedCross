@@ -158,14 +158,20 @@ export type PlazaRow = {
 
 /** blood-entry.js:14-28 — the list branch only; weeks and shifts live in its calendar. */
 export function bloodProgrammeRow(blood: PlazaEvent[], week: DateRange): PlazaRow {
-  const shifts = blood.filter((event) => !event.programmePlaceholder);
+  // Align the total and the deep link with the advertised Beijing week, even
+  // when the public feed contains more than one open week.
+  const shifts = blood.filter((event) => {
+    if (event.programmePlaceholder) return false;
+    const day = (event.startAt || '').slice(0, 10);
+    return day >= week.start && day <= week.end;
+  });
   const { summary } = activityPresentation(shifts);
   const points = [...new Set(shifts.map((event) => event.location).filter((value): value is string => Boolean(value)))];
   const period = `${week.start.slice(5).replace('-', '/')} – ${week.end.slice(5).replace('-', '/')}`;
   return {
     key: 'blood-programme',
     programme: 'blood',
-    href: '/workflow-events?type=blood',
+    href: `/workflow-events?type=blood&week=${encodeURIComponent(week.start)}`,
     actionLabel: !shifts.length || summary.remaining ? '查看并报名' : '查看班次',
     sessionLabel: shifts.length ? `${summary.points} 个点位 · ${summary.shifts} 个班次` : '班次安排待更新',
     event: {

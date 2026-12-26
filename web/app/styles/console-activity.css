@@ -1,8 +1,7 @@
 /* Console activity domain: the activity list, the unified registration workspace,
    the calendar, hours review and the special-activity registries.
 
-   Owned by the activity implementer. The import in globals.css is pre-wired, so
-   this file never requires an edit to that shared stylesheet. Shell geometry
+   Loaded by the console layout. Shell geometry
    (rail, topbar, canvas) lives in console.css; shared primitives in components/ui
    already carry focus, overlay and table behaviour — do not redeclare them.
 
@@ -286,11 +285,6 @@
   background: var(--bg-base);
   padding: 2px 0;
 }
-
-/* Definition list — label / value pairs. */
-.dl { display: grid; gap: var(--s3); }
-.dl__row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--s4); align-items: start; }
-.dl__row dd { margin: 0; min-width: 0; word-break: break-word; }
 
 /* Ranked bars. --w / --c are written through CSSOM (useCssVars), never inline. */
 .rank { display: grid; gap: var(--s1); }
@@ -1375,31 +1369,8 @@
   margin-left: auto;
   padding-bottom: 10px;
 }
-.activity-registration-table {
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  min-height: 120px;
-}
-.activity-registration-table table {
-  border-collapse: collapse;
-  width: 100%;
-  min-width: 760px;
-}
-.activity-registration-table th, .activity-registration-table td {
-  padding: 10px 12px;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
-}
-.activity-registration-table th {
-  background: var(--surface-muted);
-}
 .activity-registration-workspace .activity-v2-more {
   margin-left: auto;
-}
-.activity-registration-table:not(.activity-final-hours-table) td:last-child {
-  min-width: 260px;
 }
 .activity-registration-positions {
   display: flex;
@@ -1481,13 +1452,6 @@
 }
 .activity-approval-content .activity-draft-table {
   max-width: 100%;
-}
-.activity-registration-table td:last-child>.row-2 {
-  flex-wrap: wrap;
-}
-.activity-registration-table td:last-child small {
-  max-width: 320px;
-  overflow-wrap: anywhere;
 }
 .activity-running-review-table table {
   min-width: 1250px;
@@ -1902,10 +1866,6 @@
 }
 .activity-registration-batch>[hidden] {
   display: none;
-}
-.activity-registration-table input[type=checkbox] {
-  margin: 0;
-  vertical-align: middle;
 }
 .activity-running-evidence-actions {
   display: flex;
@@ -5539,28 +5499,6 @@
 }
 .panel__body {
   padding: var(--s5);
-}
-
-/* 原生 activity-workspace.css:819-828 的无作用域基线。必须排在
-   .activity-registration-table（:1368）之后才能还原原生层叠。 */
-.registry-table {
-  max-height: none;
-  overflow-x: auto;
-  overflow-y: visible;
-}
-.registry-table td {
-  padding: 10px 12px;
-  vertical-align: middle;
-}
-.registry-table table {
-  width: 100%;
-  border-collapse: collapse;
-  white-space: nowrap;
-}
-.registry-table .registry-empty {
-  text-align: center;
-  padding: 28px;
-  color: var(--text-secondary);
 }
 
 /* 模板表皮肤（原生 components.css:775-813）。原生 .table 是全局规则，

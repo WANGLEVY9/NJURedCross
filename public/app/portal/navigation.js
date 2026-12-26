@@ -1,7 +1,7 @@
 export const PORTAL_NAV = [
   { path: '/events', label: '活动广场', shortLabel: '活动', iconName: 'calendar', description: '发现活动、报名参与与现场签到' },
   { path: '/outreach', label: '宣传广场', shortLabel: '投稿', iconName: 'megaphone', description: '投稿专栏、影像作品、任务申领与宣传展示四大板块' },
-  { path: '/community', label: '内建广场', shortLabel: '同伴', iconName: 'heart', description: '生日祝福与早安晚安，让同伴更亲近' },
+  { path: '/community', label: '内建广场', shortLabel: '同伴', iconName: 'heart', description: '校园桌游、生日祝福与早安晚安' },
   { path: '/materials', label: '物资广场', shortLabel: '物资', iconName: 'box', description: '办理财务报销、物资借还与场地借用' },
   { path: '/me', label: '会员中心', shortLabel: '我的', iconName: 'user', description: '个人资料、参与记录与账号设置' },
 ];

@@ -1,8 +1,7 @@
 /* 南小红UNO (`/games/uno`), ported from public/styles/uno.css (1131 lines) and
    the class contract of public/app/portal/pages/uno.js (1578 lines).
 
-   Owned by the UNO implementer. The `@import` in globals.css is landed by the
-   main agent. The page root is `.shell-container`, so the cap and the inline
+   Loaded by its game route. The page root is `.shell-container`, so the cap and the inline
    gutter belong to the shell: nothing here redeclares width / max-width /
    margin-inline / padding-inline.
 

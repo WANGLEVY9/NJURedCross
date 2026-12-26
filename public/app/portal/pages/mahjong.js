@@ -63,6 +63,8 @@ export function loadMahjongPage() {
   });
   const variant = h('span',{ class:'mj-top__mode' });
   const top = h('header',{class:'mj-top'},
+    h('a', { class: 'mj-plaza-link', href: '/community#games', data: { native: 'true' },
+      'aria-label': '返回内建广场', text: '‹ 返回内建广场' }),
     h('div',{class:'mj-brand'},icon('mahjong'),
       h('span',{class:'mj-top__title',text:'南大红会 · 胡言乱语'}),
       h('span',{class:'mj-brand__game',text:'南小红麻将'})),

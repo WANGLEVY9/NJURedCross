@@ -306,7 +306,10 @@ async function renderer({ context, handler, token }) {
   document.title = result?.title ? `${result.title} · 南京大学红十字会` : '南京大学红十字会';
   if (!context.popped) {
     const scroller = shell.scroller?.() || window;
-    if (scroller === window) window.scrollTo({ top: 0, behavior: 'instant' });
+    const shelf = location.hash === '#games' && ['/community', '/warmth'].includes(context.path)
+      ? main?.querySelector('#games.game-shelf') : null;
+    if (shelf) shelf.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else if (scroller === window) window.scrollTo({ top: 0, behavior: 'instant' });
     else scroller.scrollTo({ top: 0, behavior: 'instant' });
   }
 }

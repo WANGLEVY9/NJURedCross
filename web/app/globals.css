@@ -49,24 +49,6 @@
 @import './styles/portal-photos.css';
 @import './styles/reimbursements.css';
 @import './styles/reimbursements-form.css';
-@import './styles/games-climate.css';
-@import './styles/games-uno.css';
-/* Operations console surface. Pre-wired for the console implementers. */
-@import './styles/console.css';
-/* Console module pages, one stylesheet per domain so parallel implementers keep
-   disjoint ownership. Imported after the shell so a module can override it. */
-@import './styles/console-activity.css';
-@import './styles/console-ops.css';
-@import './styles/console-agent.css';
-@import './styles/console-agent-editors.css';
-@import './styles/console-community.css';
-@import './styles/console-morning.css';
-@import './styles/console-outreach.css';
-@import './styles/console-materials.css';
-@import './styles/console-feedback.css';
+@import './styles/activity-shared.css';
+/* Photos and showcase share the gallery lightbox, including its mobile rules. */
 @import './styles/console-support.css';
-@import './styles/console-reimbursements-queue.css';
-@import './styles/console-reimbursements-finance.css';
-@import './styles/console-reimbursements-summary.css';
-@import './styles/console-reimbursements-ledger.css';
-@import './styles/console-data.css';
