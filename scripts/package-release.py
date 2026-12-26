@@ -88,9 +88,32 @@ def build_web_runtime():
     return blob
 
 
+def emit_style_bundles(public_dir='public'):
+    """生成运行时虚拟的 app*.css bundle，返回落盘路径（按名排序）。
+
+    原生壳的 app*.css 是运行时虚拟 bundle；nginx 直 serv /styles/ 需要真实文件。
+    """
+    subprocess.run(['node', 'scripts/emit-style-bundles.mjs', public_dir], check=True)
+    return sorted(Path(public_dir, 'styles').glob('app*.css'))
+
+
 def package(destination, baseline=None):
     names = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
     files = {name: hashlib.sha256(Path(name).read_bytes()).hexdigest() for name in names if name and runtime_path(name)}
+    for bundle in emit_style_bundles('public'):
+        name = bundle.as_posix()
+        files[name] = hashlib.sha256(bundle.read_bytes()).hexdigest()
+    # 独立游戏挂载（boai/uno-campus/avalon）为发布期生成，纳入发布清单。
+    subprocess.run(['node', 'scripts/build-game-mounts.mjs'], check=True)
+    for game_file in sorted(Path('public/games').rglob('*')):
+        if game_file.is_file():
+            name = game_file.as_posix()
+            files[name] = hashlib.sha256(game_file.read_bytes()).hexdigest()
+    # vendoring 的服务端房间与引擎（lib/ 与 public/app/games/boai） likewise 生成。
+    for extra in [Path('lib/games/boai-room.js'), *sorted(Path('public/app/games/boai').rglob('*'))]:
+        if extra.is_file():
+            name = extra.as_posix()
+            files[name] = hashlib.sha256(extra.read_bytes()).hexdigest()
     web_runtime = build_web_runtime()
     if web_runtime is not None:
         files[WEB_RUNTIME_MEMBER] = hashlib.sha256(web_runtime.read_bytes()).hexdigest()

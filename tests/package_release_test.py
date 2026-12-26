@@ -47,6 +47,10 @@ class PackageTests(unittest.TestCase):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(f'synthetic {name}')
+        # 样式 bundle 生成属于发布期步骤，单测默认桩掉（另有专门用例覆盖）。
+        self.emit_run = patch.object(packager.subprocess, 'run')
+        self.emit_mock = self.emit_run.start()
+        self.addCleanup(self.emit_run.stop)
 
     def run_package(self, tracked):
         # git ls-files is decoded by the caller; git rev-parse is requested with text=True.
@@ -83,6 +87,23 @@ class PackageTests(unittest.TestCase):
         with tarfile.open(destination, 'r:gz') as package:
             self.assertEqual(set(package.getnames()), {'public/index.html', 'manifest.json'})
             self.assertEqual(set(json.loads(package.extractfile('manifest.json').read())['files']), {'server.js', 'public/index.html'})
+
+    def test_style_bundles_are_emitted_and_hashed(self):
+        import hashlib
+        commands = []
+
+        def write_bundles(cmd, check=False, **kwargs):
+            commands.append((cmd, check))
+            target = self.root / 'public' / 'styles' / 'app.css'
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text('bundle')
+
+        self.emit_mock.side_effect = write_bundles
+        names, manifest = self.run_package(['server.js', 'public/index.html'])
+        self.assertEqual(commands, [(['node', 'scripts/emit-style-bundles.mjs', 'public'], True),
+                                    (['node', 'scripts/build-game-mounts.mjs'], True)])
+        self.assertIn('public/styles/app.css', names)
+        self.assertEqual(manifest['files']['public/styles/app.css'], hashlib.sha256(b'bundle').hexdigest())
 
     def test_manifest_json_is_not_mode_readable_by_others(self):
         with patch.object(packager.subprocess, 'check_output', side_effect=[b'server.js\0', 'abc123\n']):

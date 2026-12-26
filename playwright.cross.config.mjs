@@ -11,5 +11,5 @@ export default defineConfig({
     {name:'firefox',use:{...devices['Desktop Firefox']}},
     {name:'webkit',use:{...devices['Desktop Safari']}},
   ],
-  webServer:{command:'node scripts/preview-workflow.mjs',url:'http://127.0.0.1:3123/api/auth/session',reuseExistingServer:false,env:{PORT:'3123',PREVIEW_START_SIGNED_OUT:'1'}},
+  webServer:{command:'node scripts/preview-workflow.mjs',url:'http://127.0.0.1:3123/api/auth/session',reuseExistingServer:false,timeout:180_000,env:{PORT:'3123',PREVIEW_START_SIGNED_OUT:'1'}},
 });

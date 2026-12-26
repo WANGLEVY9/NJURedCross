@@ -36,6 +36,8 @@ function walk(dir) {
   if (!existsSync(abs)) return;
   for (const name of readdirSync(abs)) {
     const full = join(dir, name).replace(/\\/g, '/');
+    // 发布期生成的游戏挂载自带独立模块图，由各自包测试与浏览器契约验证。
+    if (full.startsWith('public/games/')) continue;
     if (statSync(join(ROOT, full)).isDirectory()) {
       if (name === 'node_modules' || name.startsWith('.') || EXCLUDED_DIRS.has(name)) continue;
       walk(full);

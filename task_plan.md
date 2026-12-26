@@ -3056,3 +3056,89 @@ catalog/drafts/capabilities 仍受账号与名单快照 5s 窗口反复冷读影
 BOARD_LABELS 又只配中文名，英文 board key 查不到 → 显示「other操作/other记录」。
 修复：audit-labels.ts 全覆盖（约 130 个具体动作、族前缀、英文+中文板块键、未知归平台）；
 server.js AUDIT_BOARDS 补齐缺失前缀。历史存为 other 的行也按具体动作码显示动词，不再出现 other 文案。
+
+## 8q. MR 审查与合并（2026-12-24，#148–#153）
+
+恢复 Project verification / CI result distribution；批准 fork 首次贡献者运行。
+评估：#148 补录按岗位撤回逻辑正确（歧义拒绝/身份交叉校验/撤回不可再确认），无新增负载；
+#149/#152/#153 仅 packages 独立游戏，零平台承压；#150 纯文档；#151 唯一接入运行时，
+房间限额完备（48 房/2h TTL/席位心跳/IP 与动作限流/SSE 背压/清扫），2C2G 可承受。
+单独 CI 的 npm audit 失败均因 axios 旧版高危，#149 升级 1.23 后整合 audit 0 漏洞。
+本地整合 verify 4006+107 全绿、check:web 绿、定向浏览器 137/138（1 例时序 flaky 复跑过）。
+落地 main a45d4902（#149 走 API 合并，其余整合直推），PR 均已关闭并留言。
+麻将 4 张大 PNG 转 WebP（5.5MB→0.5MB）同步 CSS 引用。生产 manifest=a45d4902，
+wood/seat-art webp 200，/games/mahjong、/games/uno、/community 200。
+
+## 8r. 游戏可见性与原生壳裸奔修复（2026-12-24）
+
+Owner 疑问：#149/#152/#153 合并后为何看不到/跳转奇怪。
+解释：三者为 packages/ 独立试玩包，PR 设计即不接主站路由，需维护者另行集成；站内可见游戏为
+/games/uno、/games/climate（Next）与 /games/mahjong（原生）。
+真故障：早前 nginx 直 serv /styles/ 提速，但 app*.css/app-route-*.css 是运行时虚拟 bundle，
+磁盘缺失 ⇒ 原生壳（/games/mahjong）启动 404 裸奔。修复：scripts/emit-style-bundles.mjs 发布期落盘
+10 个 bundle 并纳入 package-release 清单；部署 1621c45f 后 /styles/app*.css 200，麻将页正常渲染。
+
+## 8s. 三游戏接入完成（2026-12-24）
+
+挂载：发布期 build-game-mounts 重写绝对前缀落入 public/games/{boai,uno-campus,avalon}；
+boai 房间/引擎 vendoring 进 lib/games 与 public/app/games/boai；uno-campus shared/src 物理落入挂载。
+静态别名：/games/uno-campus/public/→主站 public；/public/→主站 public；/shared/→挂载 shared；
+platform/telemetry.js→主站 core/telemetry.js；挂载缺失基建回退主站同后缀（保留包自带导出）。
+外壳：game-frame.js 站点导航+同源 iframe（CSP frame-ancestors 'self' 仅游戏挂载）；
+路由 /games/uno-campus、/games/boai、/games/avalon；广场卡（原生+Next）UNO→校园版、气候位→博爱之城、新增艾瓦隆；
+旧 /games/uno、/games/climate 保留契约。boai 联机 /api/games/boai/ 同源+限流；uno 复用 /api/games/uno/。
+生产实测三游戏 iframe 均启动渲染（UNO 牌桌/博爱开局屏/艾瓦隆 DOM），建房 200。
+
+## 8t. 艾瓦隆卡加载/白屏修复（2026-12-24）
+
+Owner 报障：/games/avalon 长时间「正在加载牌桌…」随后整页空白。
+根因两层：① 包内联 script/style 被站点响应头 CSP（script-src/style-src 'self'）与包 meta CSP
+交集拦截，游戏 DOM 不渲染（8s 轮「DOM 存在」验收是假绿，未断言渲染）；② 单文件 14.5MB，
+HTML 不进缓存、每请求现压 Brotli，首字节与下载都慢。
+修复：build-game-mounts 发布期外置 app.js/app.css、meta CSP 同步 'self'；static.js 对
+/games/avalon/ 补 font-src data:（内嵌字体），大游戏包直读发布期预压缩 .br/.gz 侧车，
+>512KB 游戏 js 跳过逐请求重写；preview-workflow 启动重建挂载（CI 无生成物），
+playwright webServer 超时 180s。
+测试：tests/game-mount-delivery.test.mjs 3 绿（侧车/回退/304/CSP 作用域）；
+tests/browser/avalon-loading.spec.mjs 桌面+移动 <1s 见「单人练习」且零 CSP 报错；
+定向回归 uno/plaza/route-styles/boot 30/30。教训：deepEqual 大 buffer 失败差分会自旋爆内存，
+断言应比明文+content-length。全量 verify 后台运行中。
+
+CI fa3955c4 大面积红根因（本地绿/CI 红分歧）：lib/games/boai-room.js 与 public/app/games/boai/
+是 gitignore 生成物，CI 检出缺失 ⇒ check-project 报未解析导入，依赖它的 node 测试/覆盖率/
+浏览器 shard 连锁红；package_release_test.py 的命令 pin 停留在 8s 之前。
+对策（不改 CI 管道）：vendored room+引擎六件入库 tracked（UNO 引擎同例），gitignore/eslint
+解除忽略；packages 源三件删冗余 /* global */ 注释（与 globals.browser 重复致 no-redeclare）；
+python pin 更新为 emit-style-bundles + build-game-mounts 两条命令。50/50 OK。
+lint 作用域教训：packages/boai public 树原本不在 browser-globals 覆盖内，/* global */
+注释是必需的；删注释须同时把对应子树（仅 app/games/boai，入库部分）加入 globals 配置，
+宽覆盖会把其余带注释文件翻成 no-redeclare。定向 lint 绿≠全量绿，提交前以全量门 marker 判定。
+CI-only 门再分歧：check-telemetry-boundaries 只在 ci.yml 跑，本地 check 不含 ⇒
+tracked boai online.js 的 EventSource（1 处，uno client 同类游戏传输）触顶。
+按 uno 同例加 ceiling 1；本地 check 链对齐 CI（+links/security/telemetry），消除此类分歧。
+
+## 8u. 内建广场其余游戏可靠性/交互验收（2026-12-24）
+
+Owner 要求除艾瓦隆外其余卡片与游戏做响应/可靠性/交互测试。
+新增 4 spec（双项目 16 例）：plaza-game-cards（四卡首帧可见/href 正确/无横溢/
+进-背-再进往返稳定/零 404 零 CSP 零 pageerror）、game-boai-practice（同屏开局+
+掷骰推进+重载续局或干净大厅）、game-uno-campus-practice（体验局发牌+摸牌手牌+1+
+重载重新发牌）、game-mahjong-practice（单机发牌+出牌手牌减+重载回选择页）。
+预览补 /api/public/warmth/capabilities 合成应答（外壳每页读，原 404 属 fixture 缺口）。
+boai 重载断言允许续局（同屏记录恢复是特性）；UNO 改确定性摸牌（出牌可能开 wild 选色面板）。
+生产真实网络实测：博爱掷骰落账（玩家4 掷5 到东大医学院）、校园UNO 摸牌 7→8、
+麻将出牌 14→0→14 轮转；艾瓦隆此前已验。16/16 绿后提交部署。
+
+## 8v. 活动管理草稿分支表单塌陷修复（2026-12-25）
+
+Owner 报障：活动管理某些活动（草稿阶段）详情区整块空白（截图红框）。
+根因（Next 面）：DraftDetail 自带 .activity-detail.stack-4 包裹（grid auto 行高），
+既有伸缩链 .activity-v2-detail>.activity-detail>.activity-draft-workspace 只到直接子层，
+孙层 workspace 的 flex:1/height:100% 对 auto 高度失效 ⇒ 表单被压成 padding 高（40px），
+fieldset 2147px 被 overflow 裁掉。原生无此包裹层故原生正常；浏览器 spec 只跑原生面故未捕获。
+修复：console-activity.css 补嵌套 stack-4 伸缩（flex:1/min-height:0/display:flex column/
+padding:0/overflow:visible）+ 其直接子 workspace flex:1 height:auto；移动 <=960 既有释放规则已覆盖。
+另对齐徽章语义：徽章改与预览/提交门禁同用 saved 基线（原生 :21/:44），避免「已保存」却弹
+「请先保存草稿」（自动通知/名单回填推进 pristine 但不推进 saved）。
+验证：Next dev 桌面表单 698px 内滚 2157、移动 2781px 全内容页滚，截图正常；
+本地跨端口写请求受 origin 守卫（origin.host==req.host）限制属开发拓扑，生产同源不受影响。

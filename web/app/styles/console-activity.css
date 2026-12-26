@@ -2111,6 +2111,22 @@
   height: auto;
   min-height: 0;
 }
+/* DraftDetail wraps the workspace in its own .activity-detail.stack-4 (grid with
+   auto rows). Without stretching that layer the workspace flex:1 resolves
+   against an auto height and the form collapses to its padding box. */
+.activity-v2-detail > .activity-detail > .activity-detail.stack-4 {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: visible;
+}
+.activity-v2-detail > .activity-detail > .activity-detail.stack-4 > .activity-draft-workspace {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
 /* With the fixed-height chain restored, the native legacy clamp
    (activity-workspace.css:192-193) applies again: the toolbar stays put and
    .activity-legacy-content is the scroll container, so sticky batch actions
