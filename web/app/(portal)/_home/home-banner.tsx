@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The Owner-approved home banner: a quiet single-cover carousel with static
- * brand copy and a caption bar carrying `01 / 03`, prev / pause / next.
+ * Article covers keep their original links, captions and controls. Brand copy
+ * now lives next to the independently controlled campus photographs.
  * There are no dot indicators.
  *
  * Ported from public/app/portal/home-carousel.js. This is NOT the plaza hero
@@ -10,7 +10,7 @@
  * links its caption, while the plaza hero keeps one frame and gates the swap on
  * the bytes arriving. The two are not interchangeable.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { heroSizes, mediaFor } from '@njuredcross/shared/image-source';
 import { HomePhoto } from '@/components/media/home-photo';
 import { imageReady, mayPrefetch } from '@/components/media/managed-image';
@@ -26,21 +26,16 @@ const pad2 = (value: number) => String(value).padStart(2, '0');
 
 export interface HomeBannerProps {
   slides: readonly HomeBannerSlide[];
-  eyebrow: string;
-  /** The page's single h1 content. */
-  title: ReactNode;
-  motto: string;
-  description: string;
-  actions: ReactNode;
   ariaLabel?: string;
   roleDescription?: string;
   captionLabel?: string;
   className?: string;
 }
 
-function FrameContent({ item, priority }: { item: HomeBannerSlide; priority: boolean }) {
+function FrameContent({ item }: { item: HomeBannerSlide }) {
   const link = articleLink(item.link);
-  const image = <HomePhoto item={item} priority={priority} sizes={heroSizes} />;
+  // The photo album owns the single high-priority image on this page.
+  const image = <HomePhoto item={item} sizes={heroSizes} />;
   if (!link) return image;
   return (
     <a href={link} target="_blank" rel="noopener noreferrer" aria-label={`${item.title}（在新窗口打开）`}>
@@ -51,11 +46,6 @@ function FrameContent({ item, priority }: { item: HomeBannerSlide; priority: boo
 
 export function HomeBanner({
   slides: nextSlides,
-  eyebrow,
-  title,
-  motto,
-  description,
-  actions,
   ariaLabel = '红会活动影像轮播',
   roleDescription = '轮播图',
   captionLabel = '红会影像',
@@ -68,7 +58,8 @@ export function HomeBanner({
   const warmed = useRef(new Map<number, HTMLImageElement>());
 
   const [current, setCurrent] = useState(0);
-  const [stopped, setStopped] = useState(false);
+  const [playback, setPlayback] = useState<'play' | 'pause' | null>(null);
+  const stopped = playback ? playback === 'pause' : reduced;
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -91,7 +82,7 @@ export function HomeBanner({
 
   useEffect(() => () => warmed.current.clear(), []);
 
-  const mayPlay = multiple && !stopped && !hovered && !focused && !hidden && !reduced;
+  const mayPlay = multiple && !stopped && !hidden && (playback === 'play' || (!hovered && !focused));
   useEffect(() => {
     if (!mayPlay) return;
     const timer = window.setTimeout(() => setCurrent((value) => (value + 1) % slides.length), AUTOPLAY_MS);
@@ -168,18 +159,6 @@ export function HomeBanner({
         move(event.key === 'ArrowLeft' ? -1 : 1);
       }}
     >
-      <div className="home-banner__copy">
-        <div className="home-banner__copy-main">
-          <p className="home-banner__eyebrow">{eyebrow}</p>
-          <h1>{title}</h1>
-          <p className="home-banner__motto">{motto}</p>
-        </div>
-        <div className="home-banner__copy-footer">
-          <p className="home-banner__description">{description}</p>
-          <div className="home-banner__actions">{actions}</div>
-        </div>
-      </div>
-
       <div className="home-banner__stage">
         {frames.map((frame, index) => {
           const active = index === current;
@@ -191,7 +170,7 @@ export function HomeBanner({
               aria-hidden={!active}
               inert={!active}
             >
-              {frame ? <FrameContent item={frame} priority={index === 0} /> : <HomePhoto item={null} />}
+              {frame ? <FrameContent item={frame} /> : <HomePhoto item={null} />}
             </div>
           );
         })}
@@ -222,6 +201,7 @@ export function HomeBanner({
           </button>
           <span
             className="home-banner__counter"
+            role="group"
             aria-label={slides.length ? `第 ${current + 1} 张，共 ${slides.length} 张` : ''}
           >
             {slides.length ? `${pad2(current + 1)} / ${pad2(slides.length)}` : ''}
@@ -241,7 +221,7 @@ export function HomeBanner({
             className="home-banner__pause"
             hidden={!multiple}
             aria-pressed={stopped}
-            onClick={() => setStopped((value) => !value)}
+            onClick={() => setPlayback(stopped ? 'play' : 'pause')}
           >
             {stopped ? '播放轮播' : '暂停轮播'}
           </button>

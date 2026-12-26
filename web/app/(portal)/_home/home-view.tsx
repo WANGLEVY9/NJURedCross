@@ -3,6 +3,10 @@
 import { useEffect, useState } from 'react';
 import { ButtonLink } from '@/components/ui/button';
 import { useAsyncRegion } from '@/components/ui/async-region';
+import { ArrowUpRight } from 'lucide-react';
+import { ShellLink } from '@/components/shell/shell-link';
+import { CampusSketch, InkStroke, KitIcon, LetterIcon, PaperFlight, PhotosIcon, RegistrationIcon } from './home-art';
+import { HomeAlbum } from './home-album';
 import { HomeBanner } from './home-banner';
 import { shellIcon } from '@/components/shell/icons';
 import { request } from '@/lib/api';
@@ -10,10 +14,16 @@ import { timeBrowserPhase } from '@/lib/telemetry';
 import { HomeCranes } from './home-cranes';
 import { HomeImpact } from './home-impact';
 import { HomeStories } from './home-stories';
-import { LightField } from './light-field';
 import { deriveHomeModel, flattenShowcase, type ShowcaseItem, type ShowcasePayload } from './showcase';
 
 const ArrowRightIcon = shellIcon('arrowRight');
+
+const services = [
+  { title: '查询报名', note: '凭报名编号查询进度', href: '/status', Icon: RegistrationIcon },
+  { title: '借用物资', note: '查库存，提交借用申请', href: '/materials/borrow', Icon: KitIcon },
+  { title: '我要投稿', note: '提交活动稿件', href: '/submit', Icon: LetterIcon },
+  { title: '照片归档', note: '上传活动照片', href: '/photos', Icon: PhotosIcon },
+] as const;
 
 export function HomeView() {
   // The showcase service is independent of the participation statistics and
@@ -42,32 +52,56 @@ export function HomeView() {
 
   return (
     <div className="view home-page home-redesign shell-container">
-      <LightField className="home-light-field" />
-      <HomeBanner
-        slides={model.slides}
-        eyebrow="NJU RED CROSS · 校园人道行动"
-        title={
-          <>
-            让善意，
-            <br />
-            在南大发生
-          </>
-        }
-        motto="人道 · 博爱 · 奉献"
-        description="从一次报名、一次陪伴开始，让每一份青年热情都有回应。"
-        actions={
-          <>
-            <ButtonLink href="/events" variant="primary" iconAfter={ArrowRightIcon}>
-              参与活动
-            </ButtonLink>
-            <ButtonLink href="/community" variant="secondary" iconAfter={ArrowRightIcon} className="home-banner__action--quiet">
-              了解红会
-            </ButtonLink>
-          </>
-        }
-      />
+      <div className="home-lead">
+        <div className="home-spread">
+          <CampusSketch />
+          <div className="home-banner__copy">
+            <div className="home-banner__copy-main">
+              <p className="home-banner__eyebrow">人道<span>·</span>博爱<span>·</span>奉献</p>
+              <h1>让<em>善意<InkStroke /></em>，<br />在南大发生</h1>
+              <PaperFlight />
+            </div>
+            <div className="home-banner__copy-footer">
+              <p className="home-banner__description">
+                从应急救护到无偿献血，<br />和南大红会一起，把关心变成行动。
+              </p>
+              <div className="home-banner__actions">
+                <ButtonLink href="/events" variant="primary" iconAfter={ArrowRightIcon}>
+                  参与活动
+                </ButtonLink>
+                <ButtonLink href="/community" variant="secondary" iconAfter={ArrowRightIcon} className="home-banner__action--quiet">
+                  了解红会
+                </ButtonLink>
+              </div>
+            </div>
+          </div>
+          <HomeAlbum />
+        </div>
+        <div className="home-desk">
+          <nav className="home-services" aria-label="常用服务入口">
+            <div className="home-services__grid">
+              {services.map(({ title, href, note, Icon }) => (
+                <ShellLink key={href} href={href}>
+                  <Icon />
+                  <strong>{title}</strong>
+                  <span>{note}</span>
+                  <ArrowRightIcon aria-hidden />
+                </ShellLink>
+              ))}
+            </div>
+          </nav>
+        </div>
+      </div>
+      <HomeStories photos={model.photos} stories={model.stories}>
+        <section className="home-news" aria-labelledby="home-news-title">
+          <div className="home-desk__heading">
+            <h2 id="home-news-title">红会动态</h2>
+            <ShellLink href="/showcase">更多推送 <ArrowUpRight aria-hidden /></ShellLink>
+          </div>
+          <HomeBanner slides={model.slides} captionLabel="公众号精选" />
+        </section>
+      </HomeStories>
       <HomeImpact />
-      <HomeStories photos={model.photos} stories={model.stories} />
       <HomeCranes />
     </div>
   );

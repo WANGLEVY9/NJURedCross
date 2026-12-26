@@ -1,15 +1,18 @@
 'use client';
 
-import { PORTAL_NAV, isNavActive } from '@/lib/navigation';
+import { House } from 'lucide-react';
+import { PORTAL_NAV, PORTAL_HOME, isNavActive } from '@/lib/navigation';
 import { shellIcon } from './icons';
 import { ShellLink } from './shell-link';
 import { warmRoute } from './warm';
 
+const sections = [{ ...PORTAL_HOME, shortLabel: '主页' }, ...PORTAL_NAV];
+
 export function MobileDock({ pathname }: { pathname: string }) {
   return (
     <nav className="mobile-dock" aria-label="广场导航">
-      {PORTAL_NAV.map((item) => {
-        const Icon = shellIcon(item.iconName);
+      {sections.map((item) => {
+        const Icon = item.path === '/' ? House : shellIcon(item.iconName);
         const active = isNavActive(item.path, pathname);
         return (
           <ShellLink
@@ -22,7 +25,7 @@ export function MobileDock({ pathname }: { pathname: string }) {
             onFocus={() => warmRoute(item.path)}
           >
             <Icon aria-hidden className="ico" />
-            <span>{item.shortLabel}</span>
+            <span>{item.path === '/outreach' ? '宣传' : item.path === '/community' ? '内建' : item.shortLabel}</span>
           </ShellLink>
         );
       })}

@@ -11,6 +11,7 @@
  * main.js:151 wraps the loader in `materialsRoute` (the identity function,
  * main.js:82), so there is no guard and no feature flag.
  */
+import { Letterhead } from '@/components/portal/service-letterhead';
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -46,7 +47,8 @@ export function RoomsView() {
     <div className="view msub-page shell-container" data-reduced={reduced ? 'true' : undefined}>
       <div className="msub-formpage">
         <MaterialServiceNav active="venue" />
-        <header className="msub-head stack-3">
+        <header className="msub-head stack-3 letter-title">
+          <Letterhead service="/materials/rooms" />
           <BackToPlaza />
           <p className="t-label msub-head__label">物资广场 · 场地</p>
           <h1 className="t-h1 msub-head__title">场地借用</h1>

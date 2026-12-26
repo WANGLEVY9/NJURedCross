@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { PortalShell } from '@/components/shell/portal-shell';
+import './postcards.css';
 
 /** A per-request CSP nonce requires a per-request render. */
 export const dynamic = 'force-dynamic';

@@ -14,6 +14,7 @@
  * in a local variable, and inventing a deep link into step 3 would let someone
  * land past the validation gates.
  */
+import { Letterhead } from '@/components/portal/service-letterhead';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -285,7 +286,10 @@ export function SubmitView() {
 
   useEffect(() => {
     if (draftMuted.current) return;
-    const timer = window.setTimeout(() => saveDraft(draftFromFields(kind, fields)), DRAFT_DEBOUNCE_MS);
+    const timer = window.setTimeout(() => {
+      // A fast response can clear the draft before the last debounce fires.
+      if (!draftMuted.current) saveDraft(draftFromFields(kind, fields));
+    }, DRAFT_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [kind, fields]);
 
@@ -472,7 +476,8 @@ export function SubmitView() {
   return (
     <div className="view shell-container" data-slot="region" aria-busy={busy || undefined}>
       <div className="submit-page">
-        <header className="stack-3">
+        <header className="stack-3 letter-title">
+          <Letterhead service="/submit" />
           <ShellLink href={BACK_HREF} className="t-caption t-muted row-2">
             <ChevronLeftIcon className="ico ico--sm" />
             <span>{BACK_LABEL}</span>

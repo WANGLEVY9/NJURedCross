@@ -8,10 +8,12 @@
  * first paint is `—` (not 0, not a skeleton number) and the numbers never
  * count up: operational figures must be correct immediately.
  */
+import { CalendarDays, Armchair, UsersRound, Boxes } from 'lucide-react';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { request } from '@/lib/api';
 import { activityPresentation, type PublicEvent } from '@njuredcross/shared/activity-presentation';
 
+const icons = [CalendarDays, Armchair, UsersRound, Boxes];
 const LABELS = ['正在开放报名的活动', '剩余名额', '累计报名人次', '可借用物资品类'];
 
 interface EventsPayload {
@@ -64,12 +66,16 @@ export function HomeImpact() {
 
   return (
     <section className="home-impact" aria-label="参与概览" aria-busy={!catalogDone || !overviewDone}>
-      {figures.map((figure) => (
-        <div className="home-impact__item" key={figure.label}>
-          <b>{figureText(figure.value)}</b>
-          <span>{figure.failed ? `${figure.label} · 暂未更新` : figure.label}</span>
-        </div>
-      ))}
+      {figures.map((figure, index) => {
+        const Icon = icons[index];
+        return (
+          <div className="home-impact__item" key={figure.label}>
+            <Icon aria-hidden />
+            <b>{figureText(figure.value)}</b>
+            <span>{figure.failed ? `${figure.label} · 暂未更新` : figure.label}</span>
+          </div>
+        );
+      })}
     </section>
   );
 }

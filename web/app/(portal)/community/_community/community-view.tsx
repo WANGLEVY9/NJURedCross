@@ -76,6 +76,8 @@ function CommunityFeedback({ feedback, onDismiss }: { feedback: BlessingFeedback
   );
 }
 
+const ALBUM = [...COMMUNITY_SLIDES.slice(1), ...COMMUNITY_SLIDES.slice(0, 1)];
+
 export function CommunityView() {
   const pathname = usePathname();
   // Q22 / A3: the real pathname, never a hard-coded '/community'.
@@ -137,19 +139,24 @@ export function CommunityView() {
       aria-busy={loading || state.loading || undefined}
     >
       <PlazaHero
-        slides={COMMUNITY_SLIDES}
+        edition="community"
+        slides={ALBUM}
         eyebrow={HERO_LABEL}
         title={heroTitle}
         motto={HERO_MOTTO}
         description={heroDescription}
         ariaLabel={HERO_ARIA_LABEL}
         actions={
+          <>
           <ButtonLink href={HERO_ACTION_HREF} variant="primary" icon={InboxIcon}>
             {HERO_ACTION_LABEL}
           </ButtonLink>
+          <ButtonLink href="#campus-plans" variant="secondary">查看计划</ButtonLink>
+          </>
         }
       />
-      <div className="community-page">
+      <div className="community-page" id="campus-plans">
+        <div className="folio-heading"><h2>同伴计划</h2><p>写一封信、认识一位同学，或相约一场桌游。</p></div>
         <div className={cn('community-programs', loading ? 'community-programs--loading' : 'stagger')}>
           {loading ? (
             <>

@@ -24,6 +24,43 @@ interface Command {
   path: string;
 }
 
+// Keep the quick links on the very same routes as the service cards.
+// No member data, record contents or access tokens are indexed here.
+const services: Command[] = [
+  { id: 'registration', title: '查报名', subtitle: '按报名编号查询报名状态', group: '参加活动', iconName: 'search',
+    path: '/status', keywords: ['查询报名', '报名查询', '签到码'] },
+  { id: 'blood', title: '献血车排班', subtitle: '选周次、点位与志愿班次', group: '参加活动', iconName: 'calendar',
+    path: '/workflow-events?type=blood', keywords: ['献血车专项', '报名排班', '值班', '班表'] },
+  { id: 'submit', title: '我要投稿', subtitle: '文字、图片和文创设计', group: '宣传与影像', iconName: 'edit',
+    path: '/submit', keywords: ['投稿专栏', '文章', '内容投稿'] },
+  { id: 'photos', title: '图片归档', subtitle: '个人影像库与活动文件夹', group: '宣传与影像', iconName: 'camera',
+    path: '/photos', keywords: ['影像作品', '上传照片', '图片上传', '相册', '照片归档'] },
+  { id: 'tasks', title: '任务申领', subtitle: '查看宣传任务与活动影像', group: '宣传与影像', iconName: 'inbox',
+    path: '/tasks', keywords: ['任务专栏', '认领任务'] },
+  { id: 'showcase', title: '宣传展示', subtitle: '公众号推送、影像与文创作品', group: '宣传与影像', iconName: 'image',
+    path: '/showcase', keywords: ['作品展', '推文'] },
+  { id: 'morning-enroll', title: '早安晚安报名', subtitle: '填写自己的同伴名片', group: '内建与同伴', iconName: 'heart',
+    path: '/morning', keywords: ['同伴计划', '名片发布'] },
+  { id: 'morning-plaza', title: '早安晚安广场', subtitle: '浏览同伴名片与发出邀约', group: '内建与同伴', iconName: 'users',
+    path: '/morning/plaza', keywords: ['名片广场', '找同伴', '邀约'] },
+  { id: 'borrow', title: '物资借用', subtitle: '查看物资清单并提交借用申请', group: '物资服务', iconName: 'box',
+    path: '/materials/borrow', keywords: ['借物资', '申请借用', '借马甲', '借急救箱', '出库'] },
+  { id: 'return', title: '物资归还', subtitle: '按借用单登记归还', group: '物资服务', iconName: 'archive',
+    path: '/materials/return', keywords: ['还物资', '归还物资', '还马甲', '入库', '物资归还登记'] },
+  { id: 'reimburse', title: '财务报销', subtitle: '填写明细和提交材料', group: '物资服务', iconName: 'file',
+    path: '/materials/reimburse', keywords: ['我要报销', '办理报销', '发票', '物资报销'] },
+  { id: 'room', title: '场地借用', subtitle: '暂未开放，可查看相关说明', group: '物资服务', iconName: 'pin',
+    path: '/materials/rooms', keywords: ['借教室', '借场地', '场地预约'] },
+  { id: 'records', title: '参与记录', subtitle: '我的报名、投稿与申请', group: '会员服务', iconName: 'list',
+    path: '/me?view=records', keywords: ['我的报名', '我的投稿', '我的申请', '我的借用', '报销记录'] },
+  { id: 'skills', title: '我的技能', subtitle: '查看或登记志愿技能', group: '会员服务', iconName: 'star',
+    path: '/me?view=skills', keywords: ['技能认证', '技能申请'] },
+  { id: 'warmth', title: '温暖连接', subtitle: '同伴、邀约与收藏', group: '会员服务', iconName: 'heart',
+    path: '/me?view=warmth', keywords: ['我的温暖连接', '同伴记录'] },
+  { id: 'password', title: '修改密码', group: '账号', iconName: 'lock', path: '/change-password' },
+  { id: 'about', title: '关于平台', subtitle: '平台介绍与使用说明', group: '平台', iconName: 'info', path: '/about' },
+];
+
 function commands(session: SessionState): Command[] {
   const consoleAccess = Boolean(session.user?.consoleAccess);
   return [
@@ -33,17 +70,22 @@ function commands(session: SessionState): Command[] {
       subtitle: item.description,
       group: '前往',
       iconName: item.iconName,
-      keywords: [item.path.slice(1)],
+      keywords: [
+        item.path.slice(1), item.shortLabel,
+        ...(item.path === '/me' ? ['志愿时长', '我的时长', '工时', '时长排名', '个人信息'] : []),
+        ...(item.path === '/community' ? ['了解红会', '生日祝福', '生日计划', '写祝福', '桌游'] : []),
+      ],
       path: item.path,
     })),
-    { id: 'portal:/', title: '返回首页', group: '前往', iconName: 'door', path: '/' },
+    { id: 'portal:/', title: '返回首页', group: '前往', iconName: 'door', path: '/', keywords: ['主页', '纸鹤', '寄语'] },
+    ...services,
     {
       id: 'portal:me',
-      title: session.authenticated ? '会员中心' : '登录活动平台',
+      title: session.authenticated ? '个人资料' : '登录活动平台',
       subtitle: '我的报名、投稿与温暖连接记录',
       group: '账号',
       iconName: 'user',
-      path: session.authenticated ? '/me' : '/login',
+      path: session.authenticated ? '/me?view=profile' : '/login',
     },
     {
       id: 'portal:console',
@@ -56,12 +98,16 @@ function commands(session: SessionState): Command[] {
   ];
 }
 
-/** Substring first, then in-order fuzzy; identical to the native palette. */
+/** Direct actions and aliases win over incidental mentions in the descriptions. */
 function score(item: Command, query: string): number {
   if (!query) return 1;
   const haystack = `${item.title} ${item.subtitle ?? ''} ${(item.keywords ?? []).join(' ')} ${item.group}`.toLowerCase();
   const needle = query.toLowerCase();
-  if (haystack.includes(needle)) return 100 - haystack.indexOf(needle);
+  if (item.title === needle) return 150;
+  if (item.title.startsWith(needle)) return 140;
+  if (item.title.includes(needle)) return 130;
+  if (item.keywords?.includes(needle)) return 120;
+  if (haystack.includes(needle)) return Math.max(20, 100 - haystack.indexOf(needle));
   let cursor = 0;
   for (const char of needle) {
     cursor = haystack.indexOf(char, cursor);
@@ -76,7 +122,7 @@ function isEditable(target: EventTarget | null): boolean {
   return Boolean(node && (node.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName)));
 }
 
-export function CommandPalette({ session }: { session: SessionState }) {
+export function CommandPalette({ session, onLaunch }: { session: SessionState; onLaunch: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -85,24 +131,52 @@ export function CommandPalette({ session }: { session: SessionState }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputId = useId();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  // Scrolling a list underneath a stationary pointer can produce a pointermove
+  // event in WebKit. Do not let it override the current keyboard selection.
+  const pointer = useRef({ x: -1, y: -1, changed: false });
+  useEffect(() => {
+    const observe = (event: PointerEvent) => {
+      const last = pointer.current;
+      last.changed = last.x !== event.clientX || last.y !== event.clientY;
+      last.x = event.clientX;
+      last.y = event.clientY;
+    };
+    window.addEventListener('pointermove', observe, { capture: true, passive: true });
+    return () => window.removeEventListener('pointermove', observe, true);
+  }, []);
   const statusId = `${inputId}-status`;
+
+  const changeOpen = useCallback((next: boolean) => {
+    if (next) {
+      const saved = readPref<unknown>(RECENT_KEY, []);
+      setRecent(Array.isArray(saved) ? saved.filter((value): value is string => typeof value === 'string') : []);
+      onLaunch();
+    } else {
+      setQuery('');
+    }
+    setOpen(next);
+  }, [onLaunch]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
-      if (key === 'k' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        setOpen(true);
-        return;
-      }
-      if (event.key === '/' && !isEditable(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        event.preventDefault();
-        setOpen(true);
-      }
+      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+      const shortcut = event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey);
+      const slash = event.key === '/' && !isEditable(event.target) && !event.metaKey && !event.ctrlKey;
+      if (!shortcut && !slash) return;
+      if (!open && document.querySelector('dialog[open], [role="dialog"][data-state="open"], [aria-modal="true"]')) return;
+      event.preventDefault();
+      if (open) inputRef.current?.focus();
+      else changeOpen(true);
     };
+    const onHistory = () => { if (open) changeOpen(false); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    window.addEventListener('popstate', onHistory);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('popstate', onHistory);
+    };
+  }, [open, changeOpen]);
 
   const collected = useMemo(() => commands(session), [session]);
 
@@ -123,11 +197,14 @@ export function CommandPalette({ session }: { session: SessionState }) {
       .slice(0, 40);
   }, [collected, query, recent]);
 
-  useEffect(() => setActive(0), [items]);
+  useEffect(() => {
+    setActive(0);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [items]);
 
   const run = useCallback(
     (item: Command) => {
-      const next = [item.id, ...readPref<string[]>(RECENT_KEY, []).filter((id) => id !== item.id)].slice(0, 6);
+      const next = [item.id, ...recent.filter((id) => id !== item.id)].slice(0, 6);
       writePref(RECENT_KEY, next);
       setRecent(next);
       setOpen(false);
@@ -138,7 +215,7 @@ export function CommandPalette({ session }: { session: SessionState }) {
         else leaveTo(item.path);
       });
     },
-    [router],
+    [router, recent],
   );
 
   const move = useCallback(
@@ -157,20 +234,25 @@ export function CommandPalette({ session }: { session: SessionState }) {
   let lastGroup = '';
 
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setRecent(readPref<string[]>(RECENT_KEY, []));
-        else setQuery('');
-      }}
-    >
+    <Dialog.Root open={open} onOpenChange={changeOpen}>
+      <Dialog.Trigger asChild>
+        <button type="button" className="pnav__find" aria-label="搜索服务" aria-keyshortcuts="Control+k Meta+k /"
+          title="搜索服务 · Ctrl / ⌘ K" ref={triggerRef}>
+          <Search aria-hidden className="ico ico--sm" />
+          <span>搜索页面与服务</span>
+        </button>
+      </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="palette-scrim" />
         <Dialog.Content
           className="palette"
           aria-label="命令面板"
           aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            if (triggerRef.current?.getClientRects().length) return;
+            event.preventDefault();
+            document.querySelector<HTMLButtonElement>('.pmenu-btn')?.focus({ preventScroll: true });
+          }}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             inputRef.current?.focus();
@@ -190,7 +272,7 @@ export function CommandPalette({ session }: { session: SessionState }) {
               ref={inputRef}
               type="text"
               value={query}
-              placeholder="搜索页面、操作或业务记录"
+              placeholder="找服务，如查报名、物资归还"
               autoComplete="off"
               spellCheck={false}
               role="combobox"
@@ -216,12 +298,12 @@ export function CommandPalette({ session }: { session: SessionState }) {
                 }
               }}
             />
-            <IconButton label="关闭命令面板" icon={X} variant="ghost" onClick={() => setOpen(false)} />
+            <IconButton label="关闭命令面板" icon={X} variant="ghost" onClick={() => changeOpen(false)} />
           </div>
-          <p id={statusId} className="palette__group t-caption" role="status" aria-live="polite" hidden>
-            输入至少两个字，可搜索业务记录。
+          <p id={statusId} className="sr-only" role="status" aria-live="polite">
+            {items.length ? (trimmed ? "找到 " + items.length + " 项服务" : "可使用上下方向键选择，按回车打开") : "没有匹配结果"}
           </p>
-          <div id="command-results" className="palette__list" role="listbox" ref={listRef}>
+          <div id="command-results" className="palette__list" role="listbox" aria-label="页面与服务" ref={listRef}>
             {items.length ? (
               items.map((item, index) => {
                 const group = trimmed ? '页面与操作' : recent.includes(item.id) ? '最近使用' : item.group;
@@ -239,7 +321,7 @@ export function CommandPalette({ session }: { session: SessionState }) {
                       aria-selected={index === active}
                       data-active={index === active ? 'true' : undefined}
                       onClick={() => run(item)}
-                      onPointerEnter={() => setActive(index)}
+                      onPointerMove={(event) => { if (event.pointerType === 'mouse' && pointer.current.changed && active !== index) setActive(index); }}
                     >
                       <Icon aria-hidden className="ico ico--sm" />
                       <span className="palette__text">
@@ -254,7 +336,7 @@ export function CommandPalette({ session }: { session: SessionState }) {
                 );
               })
             ) : (
-              <div className="stack-2" role="presentation">
+              <div className="stack-2" role="option" aria-selected="false" aria-disabled="true">
                 <p className="palette__group t-label">没有匹配结果</p>
                 <p className={cn('palette__item', 't-caption')}>没有与「{trimmed}」匹配的页面或操作，可尝试更短的关键词。</p>
               </div>

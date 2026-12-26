@@ -37,6 +37,7 @@
  *  - this page neither announces nor watches material changes: native
  *    materials-return.js does not import shared/materials-sync.js.
  */
+import { Letterhead } from '@/components/portal/service-letterhead';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -219,7 +220,8 @@ export function ReturnView() {
     <div className="view msub-page shell-container" data-reduced={reduced ? 'true' : undefined}>
       <div className="msub-formpage">
         <MaterialServiceNav active="return" />
-        <header className="msub-head stack-3">
+        <header className="msub-head stack-3 letter-title">
+          <Letterhead service="/materials/return" />
           <BackToPlaza />
           <h1 className="t-h1 msub-head__title">物资归还</h1>
           <p className="msub-prose">{INTRO}</p>
