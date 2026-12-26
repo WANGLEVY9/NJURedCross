@@ -1,17 +1,20 @@
 'use client';
 
-import { CalendarDays, Armchair, UsersRound, Boxes, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { request } from '@/lib/api';
 import { PUBLIC_EVENTS, PUBLIC_STATS } from '@/lib/public-reads';
 import { activityPresentation, type PublicEvent } from '@njuredcross/shared/activity-presentation';
+import { ImpactStamp } from './impact-stamps';
 
 const figures = [
-  { key: 'openPrograms', label: '正在开放报名的活动', Icon: CalendarDays },
-  { key: 'openSeats', label: '剩余名额', Icon: Armchair },
-  { key: 'totalRegistrations', label: '累计报名人次', Icon: UsersRound },
-  { key: 'inventoryCategories', label: '可借用物资品类', Icon: Boxes },
+  { key: 'openPrograms', label: '正在开放报名的活动', motif: 'calendar' },
+  { key: 'openSeats', label: '剩余名额', motif: 'ticket' },
+  { key: 'totalRegistrations', label: '累计报名人次', motif: 'volunteers' },
+  { key: 'inventoryCategories', label: '可借用物资品类', motif: 'parcel' },
 ] as const;
+
+const numberFormat = new Intl.NumberFormat('zh-CN', { useGrouping: true });
 
 type Stats = Partial<Record<(typeof figures)[number]['key'], number>>;
 
@@ -37,14 +40,15 @@ export function HomeImpact() {
   const incomplete = figures.some(({ key }) => !Number.isFinite(overview.data?.[key]));
   return (
     <section className="home-impact" aria-label="参与概览" aria-busy={!settled}>
-      {figures.map(({ key, label, Icon }) => {
+      {figures.map(({ key, label, motif }) => {
         const value = overview.data?.[key];
-        const missing = !Number.isFinite(value);
+        const missing = value === undefined || !Number.isFinite(value);
+        const count = missing ? '—' : numberFormat.format(value);
         return (
           <div className="home-impact__item" key={key}>
-            <Icon aria-hidden />
-            <b>{missing ? '—' : value}</b>
-            <span>{settled && (missing || failed) ? `${label} · 暂未更新` : label}</span>
+            <ImpactStamp motif={motif} />
+            <b data-long={count.length > 6 || undefined}>{count}</b>
+            <span>{label}{settled && (missing || failed) && <small> · 暂未更新</small>}</span>
           </div>
         );
       })}
