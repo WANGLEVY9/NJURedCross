@@ -5,7 +5,7 @@ import { ButtonLink } from '@/components/ui/button';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { ArrowUpRight } from 'lucide-react';
 import { ShellLink } from '@/components/shell/shell-link';
-import { CampusSketch, InkStroke, KitIcon, LetterIcon, PaperFlight, PhotosIcon, RegistrationIcon } from './home-art';
+import { CampusSketch, GameIcon, InkStroke, KitIcon, LetterIcon, PaperFlight, PhotosIcon, RegistrationIcon } from './home-art';
 import { HomeAlbum } from './home-album';
 import { HomeBanner } from './home-banner';
 import { shellIcon } from '@/components/shell/icons';
@@ -19,10 +19,11 @@ import { deriveHomeModel, flattenShowcase, type ShowcaseItem, type ShowcasePaylo
 const ArrowRightIcon = shellIcon('arrowRight');
 
 const services = [
-  { title: '查询报名', note: '凭报名编号查询进度', href: '/status', Icon: RegistrationIcon },
-  { title: '借用物资', note: '查库存，提交借用申请', href: '/materials/borrow', Icon: KitIcon },
+  { title: '查询报名', note: '查看报名进度', href: '/status', Icon: RegistrationIcon },
+  { title: '借用物资', note: '查库存与借用', href: '/materials/borrow', Icon: KitIcon },
   { title: '我要投稿', note: '提交活动稿件', href: '/submit', Icon: LetterIcon },
   { title: '照片归档', note: '上传活动照片', href: '/photos', Icon: PhotosIcon },
+  { title: '校园桌游', note: '练习或约好友', href: '/community#games', Icon: GameIcon },
 ] as const;
 
 export function HomeView() {
@@ -69,7 +70,7 @@ export function HomeView() {
                 <ButtonLink href="/events" variant="primary" iconAfter={ArrowRightIcon}>
                   参与活动
                 </ButtonLink>
-                <ButtonLink href="/community" variant="secondary" iconAfter={ArrowRightIcon} className="home-banner__action--quiet">
+                <ButtonLink href="/about" variant="secondary" iconAfter={ArrowRightIcon} className="home-banner__action--quiet">
                   了解红会
                 </ButtonLink>
               </div>

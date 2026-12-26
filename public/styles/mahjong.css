@@ -13,6 +13,20 @@
   font-weight: 700;
   font-display: swap;
 }
+.portal:has(.mj-page) > :is(.mobile-dock, .pfoot) { display: none; }
+.portal:has(.mj-page) { padding-bottom: 0; grid-template-rows: auto auto minmax(0, 1fr); }
+.portal:has(.mj-page) > .portal__outlet { padding-bottom: 0; }
+.mj-page .mj-plaza-link {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--mj-light);
+  font: 600 14px/1.35 var(--mj-font);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.mj-page .mj-plaza-link:hover { text-decoration: underline; }
+.mj-page.is-playing .mj-plaza-link, .mj-page:not(.is-playing) .mj-brand { display: none; }
 .mj-page {
   --mj-paper: #fff7df;
   --mj-light: #fff1c8;

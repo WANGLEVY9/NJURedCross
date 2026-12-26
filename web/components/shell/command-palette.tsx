@@ -8,6 +8,7 @@ import { IconButton } from '@/components/ui/button';
 import type { SessionState } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { PORTAL_NAV, isMigrated, leaveTo } from '@/lib/navigation';
+import { PLAZA_GAMES } from '@njuredcross/shared/plaza-games';
 import { readPref, writePref } from '@/lib/preferences';
 import { timeBrowserPhase } from '@/lib/telemetry';
 import { shellIcon } from './icons';
@@ -27,6 +28,12 @@ interface Command {
 // Keep the quick links on the very same routes as the service cards.
 // No member data, record contents or access tokens are indexed here.
 const services: Command[] = [
+  { id: 'game-shelf', title: '校园桌游', subtitle: '在内建广场选一款游戏', group: '内建与同伴',
+    iconName: 'sparkle', path: '/community#games', keywords: ['游戏', '桌游', '单人练习', '同屏聚会', '好友联机'] },
+  ...PLAZA_GAMES.map(game => ({
+    id: 'game:' + game.id, title: game.title, subtitle: `${game.kind} · ${game.seats}`, group: '校园桌游',
+    iconName: 'sparkle', path: game.href, keywords: ['游戏', '桌游', ...game.keywords],
+  })),
   { id: 'registration', title: '查报名', subtitle: '按报名编号查询报名状态', group: '参加活动', iconName: 'search',
     path: '/status', keywords: ['查询报名', '报名查询', '签到码'] },
   { id: 'blood', title: '献血车排班', subtitle: '选周次、点位与志愿班次', group: '参加活动', iconName: 'calendar',
@@ -39,8 +46,10 @@ const services: Command[] = [
     path: '/tasks', keywords: ['任务专栏', '认领任务'] },
   { id: 'showcase', title: '宣传展示', subtitle: '公众号推送、影像与文创作品', group: '宣传与影像', iconName: 'image',
     path: '/showcase', keywords: ['作品展', '推文'] },
+  { id: 'campus-plans', title: '同伴计划', subtitle: '参加生日祝福或早安晚安', group: '内建与同伴', iconName: 'heart',
+    path: '/community#campus-plans', keywords: ['生日祝福', '生日计划', '写祝福', '生日信'] },
   { id: 'morning-enroll', title: '早安晚安报名', subtitle: '填写自己的同伴名片', group: '内建与同伴', iconName: 'heart',
-    path: '/morning', keywords: ['同伴计划', '名片发布'] },
+    path: '/morning', keywords: ['名片发布'] },
   { id: 'morning-plaza', title: '早安晚安广场', subtitle: '浏览同伴名片与发出邀约', group: '内建与同伴', iconName: 'users',
     path: '/morning/plaza', keywords: ['名片广场', '找同伴', '邀约'] },
   { id: 'borrow', title: '物资借用', subtitle: '查看物资清单并提交借用申请', group: '物资服务', iconName: 'box',
@@ -58,7 +67,7 @@ const services: Command[] = [
   { id: 'warmth', title: '温暖连接', subtitle: '同伴、邀约与收藏', group: '会员服务', iconName: 'heart',
     path: '/me?view=warmth', keywords: ['我的温暖连接', '同伴记录'] },
   { id: 'password', title: '修改密码', group: '账号', iconName: 'lock', path: '/change-password' },
-  { id: 'about', title: '关于平台', subtitle: '平台介绍与使用说明', group: '平台', iconName: 'info', path: '/about' },
+  { id: 'about', title: '关于平台', subtitle: '平台介绍与使用说明', group: '平台', iconName: 'info', path: '/about', keywords: ['了解红会'] },
 ];
 
 function commands(session: SessionState): Command[] {
@@ -73,7 +82,6 @@ function commands(session: SessionState): Command[] {
       keywords: [
         item.path.slice(1), item.shortLabel,
         ...(item.path === '/me' ? ['志愿时长', '我的时长', '工时', '时长排名', '个人信息'] : []),
-        ...(item.path === '/community' ? ['了解红会', '生日祝福', '生日计划', '写祝福', '桌游'] : []),
       ],
       path: item.path,
     })),
@@ -239,7 +247,7 @@ export function CommandPalette({ session, onLaunch }: { session: SessionState; o
         <button type="button" className="pnav__find" aria-label="搜索服务" aria-keyshortcuts="Control+k Meta+k /"
           title="搜索服务 · Ctrl / ⌘ K" ref={triggerRef}>
           <Search aria-hidden className="ico ico--sm" />
-          <span>搜索页面与服务</span>
+          <span>搜索服务</span>
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

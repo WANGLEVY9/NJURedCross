@@ -287,23 +287,23 @@ html:has(.home-album__dialog[open]) { overflow: hidden; }
   border-radius: clamp(14px,1.3vw,25px);
   box-shadow: 0 12px 32px -18px var(--shadow-ink), 0 2px 8px -4px var(--shadow-ink);
 }
-.home-services__grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+.home-services__grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); }
 .home-services__grid a {
   min-width: 0;
   position: relative;
   display: grid;
   align-items: center;
-  padding: 2px clamp(18px,2.1vw,38px);
+  padding: 2px clamp(14px,1.4vw,25px);
   grid-template-columns: auto 1fr auto;
   grid-template-rows: auto auto;
-  gap: 5px clamp(10px,1.12vw,21px);
+  gap: 5px clamp(8px,.85vw,16px);
   color: var(--journal-ink);
   text-decoration: none;
 }
 .home-services__grid a + a { border-left: 1px solid var(--journal-rule); }
 .home-services__grid strong { font-size: clamp(17px,1.38vw,23px); align-self: end; font-weight: 700; line-height: 1.4; letter-spacing: .035em; }
 .home-services__grid span { color: var(--text-secondary); align-self: start; font-size: clamp(12px,.89vw,15px); line-height: 1.55; }
-.home-action-art { grid-row: 1 / 3; width: clamp(50px,4.65vw,80px); }
+.home-action-art { grid-row: 1 / 3; width: clamp(43px,4.25vw,70px); }
 .home-action-art__object { transform-origin: center; transition: transform .3s var(--ease-out-expo); }
 .home-services__grid a > svg:last-child { grid-column: 3; grid-row: 1 / 3; width: 18px; height: 18px; color: var(--text-muted); transition: transform .25s, color .25s; }
 .home-services__grid a:hover strong, .home-services__grid a:hover > svg:last-child { color: var(--accent); }
@@ -485,6 +485,22 @@ a.home-footprints__story:hover :is(h3,svg) { color: var(--accent); }
   row-gap: 22px;
   padding-block: clamp(22px, 2vw, 32px);
   border-block: 1px solid var(--journal-rule);
+}
+.home-impact__retry {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  padding-inline: 16px;
+  border: 1px solid var(--journal-rule);
+  border-radius: 24px;
+  background: var(--journal-paper);
+  cursor: pointer;
 }
 .home-redesign .home-impact__item {
   display: grid;
@@ -909,4 +925,18 @@ a.home-footprints__story:hover :is(h3,svg) { color: var(--accent); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   html:not([data-motion='reduced']) .home-flight__bird { transition: translate .42s ease-out; }
   html:not([data-motion='reduced']) .home-banner__copy:has(.home-banner__actions a:is(:hover,:focus-visible)) .home-flight__bird { translate: 8px -6px; }
+}
+
+/* Five short service names stay on one line even at the tablet breakpoint. */
+@media (min-width: 741px) and (max-width: 1100px) {
+  .home-services__grid a {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 5px; padding-inline: 6px; text-align: center;
+  }
+  .home-services__grid strong { align-self: center; font-size: 16px; }
+  .home-services__grid span { align-self: center; font-size: 12px; }
+  .home-services__grid .home-action-art { width: 44px; }
+}
+@media (max-width: 355px) {
+  .home-services__grid strong { font-size: 12px; letter-spacing: 0; }
 }

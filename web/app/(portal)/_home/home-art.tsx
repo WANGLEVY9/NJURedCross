@@ -134,6 +134,28 @@ function PaperIcon({ children }: { children: ReactNode }) {
   );
 }
 
+export function GameIcon() {
+  return (
+    <PaperIcon>
+      <g transform="rotate(14 46 28)">
+        <rect x="31" y="8" width="30" height="42" rx="4" fill="var(--art-red)" />
+        <rect x="34" y="11" width="24" height="36" rx="2" stroke="var(--art-light)" strokeWidth="1.3" />
+        <path d="M46 17L54 27L46 37L38 27Z" fill="var(--art-light)" />
+      </g>
+      <g stroke="var(--art-light)" strokeWidth="1.4">
+        <path d="M8 32L26 22L46 30L27 41Z" fill="var(--art-lining)" />
+        <path d="M8 32L27 41V63L8 54Z" fill="var(--art-red)" />
+        <path d="M27 41L46 30V52L27 63Z" fill="var(--art-shadow)" />
+      </g>
+      <g fill="var(--art-light)">
+        <ellipse cx="27" cy="31" rx="4.8" ry="2.8" />
+        <ellipse cx="14" cy="41" rx="2" ry="2.6" /><ellipse cx="21" cy="54" rx="2" ry="2.6" />
+        <ellipse cx="32" cy="54" rx="2" ry="2.6" /><ellipse cx="37" cy="46" rx="2" ry="2.6" /><ellipse cx="42" cy="38" rx="2" ry="2.6" />
+      </g>
+    </PaperIcon>
+  );
+}
+
 export function RegistrationIcon() {
   return (
     <PaperIcon>

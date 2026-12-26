@@ -46,8 +46,10 @@ async function enter(page, from = game) {
   if (from !== game) {
     const link = page.locator('#mahjong-entry a[href="/games/mahjong"]');
     await link.scrollIntoViewIfNeeded();
-    await page.locator('#mahjong-entry img').evaluate(image => image.decode());
-    await page.locator('#mahjong-entry .has-porcelain').waitFor();
+    const cover = page.locator('#mahjong-entry .game-print__piece');
+    await cover.evaluate(image => image.decode());
+    await cover.waitFor({ state: 'visible' });
+    await page.locator('#mahjong-entry .game-print__landscape').evaluate(image => image.decode());
     await link.click();
     await page.waitForURL(url => url.origin === base.origin && url.pathname === game);
   }

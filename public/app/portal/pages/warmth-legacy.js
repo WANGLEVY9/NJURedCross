@@ -14,10 +14,6 @@ import { COMMUNITY_SLIDES } from '../plaza-slides.js';
 import { button, field, checkbox, notice, receipt, badge, segmented, timeline, runWithLoading, copyableCode } from '../../ui/primitives.js';
 import { notify, reportError } from '../../core/toast.js';
 import { isSignedIn, loginHref, redirectIfAuthError } from '../auth-gate.js';
-import { buildUnoCard } from '../uno-card.js';
-import { buildClimateCard } from '../climate-card.js';
-import { buildMahjongCard } from '../mahjong-card.js';
-import { buildAvalonCard } from '../avalon-card.js';
 
 const PROGRAMS = [
   {
@@ -212,25 +208,26 @@ export default async function warmthPage() {
         }),
       ),
     ),
-    buildUnoCard(),
-    buildClimateCard(),
-    buildMahjongCard(), buildAvalonCard(),
   );
   stagger(cards);
 
+  const hero = plazaHero({
+    label: 'NJU RED CROSS · 内建广场',
+    ariaLabel: '内建广场精选',
+    slides: COMMUNITY_SLIDES,
+    copy: { title: '把温暖留给身边的同伴', motto: '桌游 · 生日 · 问候', description: '生日时收到一句祝福，忙碌的一周里互道早安。\n按自己的节奏，参与同伴的日常。' },
+    actions: [
+      button({ label: '一起玩桌游', href: '#games', variant: 'primary', iconName: 'sparkle' }),
+      button({ label: '我的温暖连接', href: '/me?view=warmth', variant: 'secondary', iconName: 'inbox' }),
+    ],
+  });
   const node = h(
     'div',
     { class: 'view plaza-page community-view' },
     h(
       'div',
       { class: 'plaza-frame community-page' },
-      plazaHero({
-        label: 'NJU RED CROSS · 内建广场',
-        ariaLabel: '内建广场精选',
-        slides: COMMUNITY_SLIDES,
-        copy: { title: '把温暖留给身边的同伴', motto: '生日 · 问候 · 同伴', description: '生日时收到一句祝福，忙碌的一周里互道早安。\n按自己的节奏，参与同伴的日常。' },
-        actions: [button({ label: '我的温暖连接', href: '/me?view=warmth', variant: 'primary', iconName: 'inbox' })],
-      }).node,
+      hero.node,
       cards,
       h(
         'section',
@@ -246,5 +243,5 @@ export default async function warmthPage() {
     ),
   );
 
-  return { title: '内建广场', node };
+  return { title: '内建广场', node, dispose: hero.dispose };
 }

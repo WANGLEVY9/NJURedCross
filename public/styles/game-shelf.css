@@ -1,0 +1,302 @@
+/* The plaza keeps its paper surface. Each game's colour and illustration
+   come from the game itself, with no iframe, engine or audio on this route. */
+.game-shelf {
+  display: grid;
+  gap: var(--folio-gap);
+  scroll-margin-top: 104px;
+  min-width: 0;
+}
+#campus-plans { scroll-margin-top: 104px; }
+.game-shelf--native {
+  --journal-ink: var(--text-primary);
+  --journal-paper: var(--surface-raised);
+  --journal-rule: var(--border);
+  --shadow-ink: #3920181f;
+  --font-brand-serif: var(--font-serif);
+  --font-brand-sans: var(--font-sans);
+  --folio-gap: 20px;
+  margin-bottom: clamp(26px,3vw,48px);
+}
+.game-shelf--native .game-shelf__heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.game-shelf--native h2 {
+  margin: 0; font: 700 clamp(21px,2vw,32px)/1.4 var(--font-brand-serif);
+  border-left: 4px solid var(--accent); padding-left: 12px;
+}
+.game-shelf--native .game-print__play { text-decoration: none; }
+.game-shelf--native .game-ticket__meta .ico { width: 15px; height: 15px; }
+.game-shelf--native .game-ticket__rules .ico { width: 16px; height: 16px; }
+.game-shelf--native button { border: 0; }
+.game-shelf--native .game-ticket__rules { padding: 0; }
+.game-shelf__title, .game-shelf__filters, .game-ticket__meta, .game-ticket__actions,
+.game-ticket__rules, .game-ticket__meta > span {
+  display: flex;
+  align-items: center;
+}
+.game-shelf__title { gap: 18px; }
+.game-shelf__title > span { color: var(--text-secondary); font-size: 14px; }
+.game-shelf__filters {
+  gap: 4px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--journal-paper) 82%, var(--journal-rule));
+  border: 1px solid var(--journal-rule);
+  border-radius: 32px;
+}
+.game-shelf__filters button {
+  background: transparent;
+  color: var(--text-secondary);
+  font: 550 14px/1.4 var(--font-brand-sans);
+  padding-inline: 17px;
+  min-height: 38px;
+  border-radius: 28px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.game-shelf__filters button:hover { color: var(--accent); }
+.game-shelf__filters button[aria-pressed="true"] {
+  background: var(--action-primary);
+  color: var(--text-on-accent);
+  box-shadow: 0 2px 5px var(--shadow-ink);
+}
+.game-shelf__grid {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: clamp(14px,1.32vw,25px);
+  align-items: stretch;
+}
+.game-ticket {
+  --edge: clamp(16px,1.42vw,26px);
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--journal-paper);
+  border: 1px solid var(--journal-rule);
+  border-radius: 18px;
+  box-shadow: 0 2px 4px color-mix(in srgb,var(--shadow-ink) 42%,transparent),
+    0 12px 28px -14px var(--shadow-ink);
+  scroll-margin-top: 112px;
+}
+.game-ticket[data-game="uno"] { --ink: #a41f35; }
+.game-ticket[data-game="boai"] { --ink: #136855; }
+.game-ticket[data-game="mahjong"] { --ink: #185674; }
+.game-ticket[data-game="avalon"] { --ink: #664428; }
+
+/* Artwork fits the card before downloads complete. Avoid alt text over the
+   scene: the title, player count and explanation are real text below it. */
+.game-print {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  aspect-ratio: 1.77;
+  isolation: isolate;
+  background: #75b6b2;
+  border-radius: 17px 17px 0 0;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.game-print [hidden] { display: none; }
+.game-print img { max-width: none; }
+.game-print__landscape, .game-print__scene, .game-print::before, .game-print::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.game-print__landscape { object-fit: cover; }
+.game-print::before {
+  content: '';
+  z-index: 1;
+  background: linear-gradient(to top, rgb(31 22 14 / 46%), transparent 55%);
+}
+.game-print::after {
+  content: '';
+  z-index: 3;
+  border: 1px solid rgb(255 249 219 / 52%);
+  inset: 7px;
+  width: auto;
+  height: auto;
+  border-radius: 12px 12px 3px 3px;
+}
+.game-print__scene { z-index: 2; }
+.game-print__focus, .game-print__back, .game-print__fan { position: absolute; }
+.game-print__piece { display: block; width: 100%; height: auto; }
+.game-print[data-game="uno"] { background: #d3edfa; }
+.game-print[data-game="uno"] .game-print__landscape { object-position: 35% center; transform: scale(1.07); }
+.game-print[data-game="uno"] .game-print__focus {
+  width: 63%;
+  bottom: 2%;
+  right: -1%;
+  filter: drop-shadow(0 5px 5px rgb(45 20 0 / 22%));
+}
+.game-print__fan { inset: auto auto 13% 22%; width: 19%; aspect-ratio: .694; transform: rotate(-9deg); }
+.game-print__fan i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #2779b0;
+  color: white;
+  border: .83cqw solid #fff6d9;
+  border-radius: 2cqw;
+  box-shadow: 0 1.3cqw 2cqw #39190063;
+  font: italic 900 9cqw/1 Georgia, serif;
+  transform: rotate(-19deg) translate(-41%,-1%);
+}
+.game-print__fan i::before {
+  content: '';
+  position: absolute;
+  inset: 12% 11%;
+  border: .5cqw solid #fffadbb8;
+  border-radius: 100%;
+  transform: rotate(21deg);
+}
+.game-print__fan i:nth-child(2) { background: #eeb132; transform: translate(0,-14%); }
+.game-print__fan i:last-child { background: #cd2938; transform: rotate(22deg) translateX(48%); font-size: 7.3cqw; }
+.game-print[data-game="boai"] .game-print__landscape { object-position: center 46%; }
+.game-print[data-game="boai"]::before { background: linear-gradient(to top, #0a382c55, transparent 39%); }
+.game-print[data-game="boai"] .game-print__focus { width: 37%; aspect-ratio: 1; bottom: 0; right: 6%; overflow: hidden; }
+.game-print[data-game="boai"] .game-print__piece { width: 400%; filter: drop-shadow(0 2px 3px #0a382c55); }
+.game-print[data-game="mahjong"] { background: #173248; }
+.game-print[data-game="mahjong"] .game-print__focus { width: 86%; bottom: 3%; left: 7%; }
+.game-print[data-game="mahjong"] .game-print__landscape { transform: scale(1.08); transform-origin: center 10%; }
+.game-print[data-game="avalon"] { background: #28372d; }
+.game-print[data-game="avalon"]::before { background: radial-gradient(ellipse at 58% 47%, transparent 35%, #17271bbb 100%); }
+.game-print[data-game="avalon"] .game-print__focus { width: 52%; right: 11%; bottom: -1.5%; filter: drop-shadow(0 5px 3px #1c211d66); }
+.game-print__back { width: 24%; left: 22%; bottom: 11%; transform: rotate(-15deg); filter: drop-shadow(0 3px 5px #1c211d70); }
+
+.game-ticket__body {
+  flex: auto;
+  display: flex;
+  flex-direction: column;
+  padding: var(--edge);
+  color: var(--journal-ink);
+}
+.game-ticket__meta { justify-content: space-between; font-size: 13px; font-weight: 550; color: var(--text-secondary); }
+.game-ticket__meta span { gap: 6px; }
+.game-ticket__meta span:first-child { color: color-mix(in srgb,var(--ink) 62%,var(--journal-ink)); letter-spacing: .06em; }
+.game-ticket__meta span:first-child::before { content: ''; width: 6px; height: 6px; transform: rotate(45deg); background: currentColor; }
+.game-ticket h3 {
+  margin: 10px 0 8px;
+  font: 700 clamp(23px,1.78vw,31px)/1.35 var(--font-brand-serif);
+  color: var(--journal-ink);
+  letter-spacing: .025em;
+}
+.game-ticket p {
+  margin: 0 0 18px;
+  font: 400 clamp(14px,1.03vw,17px)/1.72 var(--font-brand-sans);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.game-ticket__actions {
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px dashed var(--journal-rule);
+}
+.game-ticket__rules {
+  cursor: pointer;
+  gap: 6px;
+  min-height: 44px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 500 14px/1.4 var(--font-brand-sans);
+}
+.game-ticket__rules:hover { color: var(--accent); }
+.game-ticket .game-print__play[data-slot="button"] {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid transparent;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 24px;
+  padding-inline: clamp(14px,1.27vw,22px);
+  min-height: 44px;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+  position: static;
+  transform: none;
+  white-space: nowrap;
+  text-decoration: none;
+}
+/* The illustration and heading are part of the same native link, with no
+   duplicate tab stop. The rules control sits above this hit area. */
+.game-ticket .game-print__play::after { content: ''; position: absolute; inset: 0; border-radius: 18px; pointer-events: auto; }
+.game-ticket .game-ticket__rules { position: relative; z-index: 1; }
+.game-ticket .game-print__play:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 3px; }
+.game-ticket .game-print__play svg { width: 17px; height: 17px; }
+.game-guide .game-print { border-radius: 12px; aspect-ratio: 2.36; }
+.game-guide footer .game-print__play { width: 100%; min-height: 44px; border-radius: 24px; }
+.game-guide .game-print__scene { transform: scale(.8); transform-origin: center 85%; }
+.game-guide__steps { margin: 18px 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
+.game-guide__steps li { counter-increment: step; display: flex; gap: 12px; font-size: 15px; line-height: 1.75; }
+.game-guide__steps li::before {
+  content: counter(step, decimal-leading-zero);
+  flex: none;
+  font: 600 15px/1.75 Georgia, serif;
+  color: var(--accent);
+}
+.game-guide__note { font-size: 13px; line-height: 1.7; color: var(--text-secondary); border-top: 1px dashed var(--border); padding-top: 12px; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .game-print__scene, .game-ticket { transition: transform .28s ease; }
+  .game-ticket:has(.game-print__play:hover) { transform: translateY(-4px); }
+  .game-ticket:has(.game-print__play:hover) .game-print__scene { transform: scale(1.04); }
+}
+@media (max-width: 1080px) {
+  .game-shelf__grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .game-ticket { --edge: 20px; }
+  .game-shelf__title > span { display: none; }
+}
+@media (max-width: 740px) {
+  #campus-plans { scroll-margin-top: 84px; }
+  .game-shelf { scroll-margin-top: 84px; gap: 15px; }
+  .game-shelf .game-shelf__heading { align-items: flex-start; flex-direction: column; gap: 13px; }
+  .game-shelf__title { width: 100%; justify-content: space-between; gap: 6px; }
+  .game-shelf__title > span { display: inline; font-size: 12px; }
+  .game-shelf__filters { display: grid; grid-template-columns: .72fr 1fr 1fr 1fr; width: 100%; gap: 1px; padding: 3px; }
+  .game-shelf__filters button { padding-inline: 3px; font-size: 13px; min-height: 40px; }
+  .game-ticket { --edge: 14px; }
+  .game-ticket h3 { font-size: 22px; }
+  .game-ticket__actions { padding-top: 10px; }
+  .game-ticket__rules { font-size: 13px; }
+}
+@media (max-width: 570px) {
+  .game-shelf__grid { gap: 13px 10px; }
+  .game-ticket { --edge: clamp(9px,3vw,15px); border-radius: 14px; }
+  .game-ticket .game-print { border-radius: 13px 13px 0 0; aspect-ratio: 1.5; }
+  .game-ticket .game-print::after { inset: 4px; border-radius: 10px 10px 2px 2px; }
+  .game-ticket .game-print__scene { transform: scale(1.08); transform-origin: bottom; }
+  .game-ticket .game-ticket__body { padding-bottom: 6px; }
+  .game-ticket .game-ticket__meta { font-size: 12px; order: 1; }
+  .game-ticket .game-ticket__meta span { letter-spacing: 0; gap: 3px; white-space: nowrap; }
+  .game-ticket .game-ticket__meta span::before { display: none; }
+  .game-ticket .game-ticket__meta svg { width: 13px; }
+  .game-ticket h3 { font-size: clamp(17px,4.75vw,22px); margin: 0 0 4px; letter-spacing: 0; }
+  .game-ticket .game-ticket__actions { order: 2; padding-top: 4px; gap: 3px; margin-top: 10px; }
+  .game-ticket p, .game-ticket .game-ticket__long { display: none; }
+  .game-ticket .game-ticket__rules { font-size: 13px; min-width: 44px; gap: 4px; }
+  .game-ticket .game-print__play[data-slot="button"] { min-height: 37px; padding: 5px 13px; gap: 5px; font-size: 13px; }
+  .game-ticket .game-print__play svg { width: 14px; }
+}
+@media (max-width: 360px) {
+  .game-shelf__filters button { font-size: 12px; }
+  .game-ticket .game-print__play[data-slot="button"] { padding-inline: 9px; }
+  .game-ticket .game-ticket__meta svg { display: none; }
+  .game-ticket .game-ticket__meta { font-size: 11.5px; }
+}
+@media (max-width: 303px) {
+  .game-shelf__grid { grid-template-columns: minmax(0,1fr); }
+  .game-shelf__filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .game-shelf__title > span { display: none; }
+}
+@media (forced-colors: active) {
+  .game-shelf__filters button, .game-ticket { border: 1px solid ButtonText; }
+  .game-shelf__filters button[aria-pressed="true"] { outline: 2px solid Highlight; }
+}

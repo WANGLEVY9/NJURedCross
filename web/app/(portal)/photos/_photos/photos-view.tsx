@@ -718,10 +718,9 @@ export function PhotosView() {
                 key={folder.key}
                 type="button"
                 className="mediafolder"
-                // 文件夹里既有照片也可能有压缩包，所以计数统一叫「项」，不再写「张」。
-                aria-label={`打开文件夹 ${folder.folderName}，共 ${folder.count} 项`}
                 onClick={() => enterFolder(folder)}
               >
+                <span className="sr-only">打开文件夹 </span>
                 <span className="mediafolder__icon">
                   <BoxIcon className="ico ico--lg" />
                 </span>

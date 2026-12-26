@@ -299,7 +299,8 @@ export function PlazaHero({
       <button type="button" aria-label="上一张" onClick={() => { setZoomed(false); show((pending?.index ?? active) - 1, true); }}>
         <ArrowLeft aria-hidden="true" />
       </button>
-      <span className="folio-counter" aria-label={'第 '+(active+1)+' 张，共 '+items.length+' 张'}>
+      <span className="sr-only">第 {active + 1} 张，共 {items.length} 张</span>
+      <span className="folio-counter" aria-hidden="true">
         <b>{pad2(active + 1)}</b> / {pad2(items.length)}
       </span>
       <button type="button" aria-label="下一张" onClick={() => { setZoomed(false); show((pending?.index ?? active) + 1, true); }}>

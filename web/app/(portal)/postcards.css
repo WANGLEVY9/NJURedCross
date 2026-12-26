@@ -522,7 +522,6 @@
 .portal .community-view .community-program__privacy{margin-top:7px}
 .portal .community-view .community-program__privacy summary {padding-block:9px;font-size:13px;min-height:40px}
 .portal .community-view .community-program__privacy summary::marker{font-size:.75em}
-.portal .community-view :is(#uno-entry,#climate-entry) .program__cover{margin:calc(var(--letter-space) * -.86) calc(-1 * var(--letter-space)) 20px;height:134px}
 .portal .community-view .community-care{margin:10px 0;padding:clamp(20px,1.75vw,32px);border-radius:15px;background:var(--journal-paper)}
 .portal .community-view .community-page .plaza-flow{margin-top:clamp(8px,1vw,20px)}
 @media(max-width:1100px){

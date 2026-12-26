@@ -1,149 +1,96 @@
 'use client';
 
-/**
- * The two static game entries. They depend on no data at all, so they are
- * rendered identically in the skeleton and in both hydrated branches, at fixed
- * positions 3 and 4 of `.community-programs`. React reconciles them instead of
- * remounting (§10.2: no remove+add between skeleton and hydrated).
- *
- * Native injects `uno-entry.css` / `climate-entry.css` through a runtime <link>;
- * under `style-src 'self'` that is forbidden, so community.css @imports both
- * (§12 Q19). Native's modulepreload / requestIdleCallback prefetch is dropped
- * (§12 Q9): the primary action is a full document load to the native game.
- */
 import { useState } from 'react';
+import { ArrowRight, BookOpen, UsersRound } from 'lucide-react';
+import { Modal } from '@/components/ui/overlay';
 import { ButtonLink } from '@/components/ui/button';
-import { shellIcon } from '@/components/shell/icons';
-import { CLIMATE_CARD, CLIMATE_LOGO, UNO_CARD, AVALON_CARD } from './community-copy';
+import { GAME_SCENES, GAME_MODES, gamesForMode, type PlazaGame, type GameMode } from '@njuredcross/shared/plaza-games';
+import '../../../../../public/styles/game-shelf.css';
 
-const SparkleIcon = shellIcon('sparkle');
-const ArrowRightIcon = shellIcon('arrowRight');
-
-export function UnoCard() {
+function Picture({ name, layer }: { name: string; layer: string }) {
+  // These are pre-sized WebP derivatives of the game's own artwork. A missing
+  // decorative file leaves a coloured scene and never hides the link.
   return (
-    <article className="community-program community-program--uno" id={UNO_CARD.id}>
-      <div className="program__cover" aria-hidden="true">
-        <div className="community-art community-art--uno">
-          <span className="community-art__mat" />
-          <span className="community-art__paper" />
-          <span className="community-art__pip" />
-          <span className="community-art__seal" />
-        </div>
-      </div>
-      <div className="community-program__top">
-        <span>{UNO_CARD.top}</span>
-        <SparkleIcon className="ico" />
-      </div>
-      <div className="community-program__copy">
-        <h2>{UNO_CARD.name}</h2>
-        <p>{UNO_CARD.copy}</p>
-        <p className="community-program__description">{UNO_CARD.description}</p>
-      </div>
-      <div className="community-program__participation">
-        <span className="community-program__status">{UNO_CARD.status}</span>
-        <div className="community-program__actions">
-          <ButtonLink href={UNO_CARD.href} variant="primary" iconAfter={ArrowRightIcon}>
-            {UNO_CARD.action}
-          </ButtonLink>
-        </div>
-      </div>
-      <details className="community-program__privacy">
-        <summary>{UNO_CARD.detailsSummary}</summary>
-        <p>{UNO_CARD.detailsBody}</p>
-        <ul>
-          {UNO_CARD.detailsItems.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </details>
-    </article>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img alt="" className={layer} src={`/assets/plaza-games/${name}.webp`} loading="lazy"
+      decoding="async" draggable={false} onError={event => { event.currentTarget.hidden = true; }} />
   );
 }
 
-export function ClimateCard() {
-  // Owner red line: a 404 on the logo must not remove the card. The decoration
-  // swaps to a visible placeholder block and the card keeps its copy + action.
-  const [failed, setFailed] = useState(false);
+function GameCover({ game }: { game: PlazaGame }) {
+  const [background, foreground] = GAME_SCENES[game.id];
   return (
-    <article className="community-program community-program--climate" id={CLIMATE_CARD.id}>
-      <div className="program__cover" aria-hidden="true">
-        <div className="community-art community-art--climate" data-failed={failed ? 'true' : undefined}>
-          <span className="community-art__sky" />
-          <span className="community-art__horizon" />
-          {/* Q18: the bare path, no fingerprint and no assetSuffix, so SSR and
-              hydration agree byte for byte. next/image would rewrite the URL. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={CLIMATE_LOGO} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
-          {failed ? <span className="community-art__missing">博爱之城</span> : null}
-        </div>
+    <div className="game-print" data-game={game.id} aria-hidden="true">
+      <Picture layer="game-print__landscape" name={background} />
+      <div className="game-print__scene">
+        {game.id === 'uno' && (
+          <div className="game-print__fan"><i>5</i><i>8</i><i>+2</i></div>
+        )}
+        {game.id === 'avalon' && <Picture layer="game-print__back" name="shield" />}
+        <div className="game-print__focus"><Picture layer="game-print__piece" name={foreground} /></div>
       </div>
-      <div className="community-program__top">
-        <span>{CLIMATE_CARD.top}</span>
-        <SparkleIcon className="ico" />
-      </div>
-      <div className="community-program__copy">
-        <h2>{CLIMATE_CARD.name}</h2>
-        <p>{CLIMATE_CARD.copy}</p>
-        <p className="community-program__description">{CLIMATE_CARD.description}</p>
-      </div>
-      <div className="community-program__participation">
-        <span className="community-program__status">{CLIMATE_CARD.status}</span>
-        <div className="community-program__actions">
-          <ButtonLink href={CLIMATE_CARD.href} variant="primary" iconAfter={ArrowRightIcon}>
-            {CLIMATE_CARD.action}
-          </ButtonLink>
-        </div>
-      </div>
-      <details className="community-program__privacy">
-        <summary>{CLIMATE_CARD.detailsSummary}</summary>
-        <p>{CLIMATE_CARD.detailsBody}</p>
-        <ul>
-          {CLIMATE_CARD.detailsItems.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </details>
-    </article>
+    </div>
   );
 }
 
-export function AvalonCard() {
+function PlayLink({ game }: { game: PlazaGame }) {
   return (
-    <article className="community-program community-program--avalon" id={AVALON_CARD.id}>
-      <div className="program__cover" aria-hidden="true">
-        <div className="community-art community-art--avalon">
-          <span className="community-art__mat" />
-          <span className="community-art__paper" />
-          <span className="community-art__pip" />
-          <span className="community-art__seal" />
+    <ButtonLink className="game-print__play" variant="primary" href={game.href} iconAfter={ArrowRight}
+      aria-label={`进入游戏，${game.title}`}>进入<span className="game-ticket__long">游戏</span></ButtonLink>
+  );
+}
+
+export function GameShelf() {
+  const [mode, setMode] = useState<GameMode>('all');
+  const [guide, setGuide] = useState<PlazaGame | null>(null);
+  const visible = gamesForMode(mode);
+
+  return (
+    <section className="game-shelf" id="games" aria-labelledby="game-heading">
+      <div className="folio-heading game-shelf__heading">
+        <div className="game-shelf__title">
+          <h2 id="game-heading">校园桌游</h2>
+          <span>{mode === 'solo' ? '一个人也能和电脑玩' : '无需登录，选一款就能玩'}</span>
         </div>
-      </div>
-      <div className="community-program__top">
-        <span>{AVALON_CARD.top}</span>
-        <SparkleIcon className="ico" />
-      </div>
-      <div className="community-program__copy">
-        <h2>{AVALON_CARD.name}</h2>
-        <p>{AVALON_CARD.copy}</p>
-        <p className="community-program__description">{AVALON_CARD.description}</p>
-      </div>
-      <div className="community-program__participation">
-        <span className="community-program__status">{AVALON_CARD.status}</span>
-        <div className="community-program__actions">
-          <ButtonLink href={AVALON_CARD.href} variant="primary" iconAfter={ArrowRightIcon}>
-            {AVALON_CARD.action}
-          </ButtonLink>
-        </div>
-      </div>
-      <details className="community-program__privacy">
-        <summary>{AVALON_CARD.detailsSummary}</summary>
-        <p>{AVALON_CARD.detailsBody}</p>
-        <ul>
-          {AVALON_CARD.detailsItems.map((item) => (
-            <li key={item}>{item}</li>
+        <div className="game-shelf__filters" role="group" aria-label="按游玩方式筛选">
+          {GAME_MODES.map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={mode === key}
+              onClick={() => setMode(key)} aria-controls="campus-games">{label}</button>
           ))}
-        </ul>
-      </details>
-    </article>
+        </div>
+      </div>
+      <span className="sr-only" role="status">共 {visible.length} 款游戏</span>
+      <div className="game-shelf__grid" id="campus-games">
+        {visible.map(game => (
+          <article className="game-ticket" key={game.id} id={`${game.id}-entry`} data-game={game.id}
+            aria-labelledby={`${game.id}-name`}>
+            <GameCover game={game} />
+            <div className="game-ticket__body">
+              <div className="game-ticket__meta">
+                <span>{game.kind}</span><span><UsersRound size={15} aria-hidden />{mode === 'solo' ? '1 人' : game.seats}</span>
+              </div>
+              <h3 id={`${game.id}-name`}>{game.title}</h3>
+              <p>{game.summary}</p>
+              <div className="game-ticket__actions">
+                <button className="game-ticket__rules" type="button" aria-haspopup="dialog"
+                  aria-label={`${game.title}玩法说明`} onClick={() => setGuide(game)}>
+                  <BookOpen size={16} aria-hidden /><span>玩法<span className="game-ticket__long">说明</span></span>
+                </button>
+                <PlayLink game={game} />
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      {guide && (
+        <Modal open title={guide.title} eyebrow={`${guide.subtitle} · ${mode === 'solo' ? '单人练习' : guide.seats}`}
+          className="game-guide" width={500} onOpenChange={open => { if (!open) setGuide(null); }}
+          footer={<PlayLink game={guide} />}>
+          <GameCover game={guide} />
+          <ol className="game-guide__steps">{guide.tips.map(tip => <li key={tip}>{tip}</li>)}</ol>
+          <p className="game-guide__note">{guide.note}</p>
+        </Modal>
+      )}
+    </section>
   );
 }

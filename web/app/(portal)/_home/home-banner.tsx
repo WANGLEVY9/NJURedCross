@@ -182,11 +182,11 @@ export function HomeBanner({
           target="_blank"
           rel="noopener noreferrer"
           href={captionLink ?? undefined}
-          aria-label={captionLink ? `${captionText}（在新窗口打开）` : undefined}
           title={captionText}
         >
           <span className="home-banner__caption-label">{captionLabel}</span>
           <span className="home-banner__caption-text">{captionText}</span>
+          {captionLink && <span className="sr-only">（在新窗口打开）</span>}
           <ExternalIcon aria-hidden className="ico" />
         </a>
         <div className="home-banner__controls">

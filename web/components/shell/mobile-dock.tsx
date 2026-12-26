@@ -19,7 +19,7 @@ export function MobileDock({ pathname }: { pathname: string }) {
             key={item.path}
             href={item.path}
             className="mobile-dock__item"
-            aria-label={item.label}
+            aria-label={item.path === '/me' ? '我的会员中心' : item.label}
             aria-current={active ? 'page' : undefined}
             onPointerEnter={() => warmRoute(item.path)}
             onFocus={() => warmRoute(item.path)}
