@@ -172,7 +172,7 @@ import { openPublicMaterialRequestStore } from './lib/materials/public-request-s
 import { createPublicMaterialsPortal, assertMaterialRequestAsset, materialLinkedIds } from './lib/materials/public-portal.js';
 import { publicMaterialRoutes } from './lib/materials/public-api.js';
 import { createMaterialsService, applicationProgress as materialApplicationProgress } from './lib/materials/service.js';
-import { openMaterialWorkflowStore } from './lib/materials/workflow-store.js';
+import { MATERIAL_WORKFLOW_TABLE, openMaterialWorkflowStore } from './lib/materials/workflow-store.js';
 import { createProductionMaterialWorkflow } from './lib/materials/production-workflow.js';
 import { materialManagementRoutes } from './lib/materials/management-api.js';
 import { reimbursementAdditionalFinalReviewerBindings, reimbursementConfiguration, reimbursementConnection, reimbursementReviewerBindings } from './lib/reimbursements/config.js';
@@ -462,6 +462,7 @@ const materialWorkflow = createProductionMaterialWorkflow({ store: materialWorkf
 const publicMaterialsPortal = createPublicMaterialsPortal({
   getProfileBase,
   canBorrow: actor => actor?.canBorrow === true,
+  getCatalogInventory: loadCatalogInventory,
   getInventory: async client => { const bundle = await materialBundle(client);
     return { ...bundle, summaries: await materialWorkflow.filterAvailable(bundle.summaries) }; },
   store: publicMaterialRequests,
@@ -4015,13 +4016,30 @@ function operationDelta(operation, quantity) {
   if (['出库', '盘点减少', '报损'].includes(operation)) return -quantity;
   return 0;
 }
-async function materialBundle(client) {
-  const [inventory, configs, flows] = await Promise.all([
+// Every paged read yields a new array. Reuse a computation only for the
+// exact same two snapshots, without retaining either or extending its TTL.
+const catalogSummaries = new WeakMap();
+async function loadCatalogInventory(client) {
+  const [inventory, flows, disabled] = await Promise.all([
     listAllRows(client, inventoryTable),
-    listAllRows(client, '物资配置表'),
     listAllRows(client, '物资流水表'),
+    // Validate registration documents without caching the private rows.
+    displayRead(client, 'materials:disabled-inventory-ids',
+      () => withoutReadContext(materialWorkflow.disabledInventoryIds),
+      Math.min(rowsReadMs(), 30_000), [MATERIAL_WORKFLOW_TABLE], { staleMs: 0 }),
   ]);
-  assertCompleteRows(inventory, configs, flows);
+  assertCompleteRows(inventory, flows);
+  let byLedger = catalogSummaries.get(inventory);
+  if (!byLedger) {
+    byLedger = new WeakMap();
+    catalogSummaries.set(inventory, byLedger);
+  }
+  // Threshold configuration is management-only. Check current availability
+  // every time, even when the two quantity snapshots have not changed.
+  if (!byLedger.has(flows)) byLedger.set(flows, inventorySummaries(inventory, [], flows));
+  return { summaries: byLedger.get(flows).filter(item => !disabled.has(item.id)) };
+}
+function inventorySummaries(inventory, configs, flows) {
   const configMap = new Map(configs.map((row) => [String(row['资产编码'] || ''), row]));
   const deltaMap = new Map();
   for (const flow of flows) {
@@ -4030,7 +4048,16 @@ async function materialBundle(client) {
     const delta = operationDelta(String(flow['操作类型'] || ''), qty);
     if (code) deltaMap.set(code, (deltaMap.get(code) || 0) + delta);
   }
-  const summaries = inventory.map((row) => inventorySummary(row, { ...(configMap.get(materialCode(row)) || {}), __ledgerDelta: deltaMap.get(materialCode(row)) || 0 }));
+  return inventory.map((row) => inventorySummary(row, { ...(configMap.get(materialCode(row)) || {}), __ledgerDelta: deltaMap.get(materialCode(row)) || 0 }));
+}
+async function materialBundle(client) {
+  const [inventory, configs, flows] = await Promise.all([
+    listAllRows(client, inventoryTable),
+    listAllRows(client, '物资配置表'),
+    listAllRows(client, '物资流水表'),
+  ]);
+  assertCompleteRows(inventory, configs, flows);
+  const summaries = inventorySummaries(inventory, configs, flows);
   return { inventory, configs, flows, summaries, summaryByCode: new Map(summaries.map((item) => [item.code, item])) };
 }
 
@@ -4446,7 +4473,7 @@ async function publicRoutes(req, res, url) {
     const session = req.method === 'POST' ? requirePortalWrite(req, res) : null;
     if (req.method === 'POST' && !session) return;
     if (req.method === 'POST') enforcePublicLimit(req, 'crane-message', 5, session.username);
-    return await craneRoutes(req, res, url, { base: client, session, json, readJson, audit: recordAudit });
+    return await craneRoutes(req, res, url, { base: client, session, json, readJson, audit: recordAudit, readTtlMs: rowsReadMs() });
   }
 
   if(req.method==='GET'&&url.pathname==='/api/public/participation-guide')return json(res,200,{ok:true,guide:publicParticipationGuide()});
