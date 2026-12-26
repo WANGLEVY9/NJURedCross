@@ -1,4 +1,5 @@
-import {countPublicOpenSeats} from './lib/events/public-overview.js';
+import { countPublicOpenSeats, PUBLIC_INVENTORY_TABLE, readParticipationStats } from './lib/events/public-overview.js';
+import { readPublicProjects } from './lib/events/public-projects.js';
 import {upgradeTrainingQualification} from './lib/identity/training-qualification.js';
 import {projectEventSessionAccess} from './lib/events/event-session-access.js';
 import {createHoursPostingStore} from './lib/events/hours-posting-store.js';
@@ -100,7 +101,7 @@ import * as njubox from './lib/events/njubox.js';
 import { summarizeVolunteerWorkflow, registrationReadiness, previewHoursEntry } from './lib/events/volunteer-workflow.js';
 import { projectWorkflowEvents, finishedSubmissionActivities } from './lib/events/public-workflow.js';
 import { reimbursementActivityCatalogue } from './lib/reimbursements/activity-catalogue.js';
-import { activityKind, activityRegion, categoryFacets, activityFeedbackTemplate } from './public/app/shared/activity-taxonomy.js';
+import { activityKind, activityRegion, categoryFacets } from './public/app/shared/activity-taxonomy.js';
 import { createWorkflow, WF } from './lib/events/workflow.js';
 import {createHoursSubmissionStore} from './lib/events/hours-submission-store.js';
 import { ORDINARY_GROUP_TABLE } from './lib/events/ordinary-groups.js';
@@ -1659,13 +1660,15 @@ function statusFromReviewDecision(decision) {
  * changing the array contract used throughout the current API layer.
  */
 async function listAllRows(client, tableName, options = {}) {
+  return displayRead(client, JSON.stringify(['rows', tableName, options]), () => loadAllRows(client, tableName, options), rowsReadMs(), [tableName]);
+}
+function rowsReadMs() {
   // 跨校区每次 NJUTable 往返约 0.3–0.8 秒，概览类接口要读十几张表，5 秒窗口
   // 几乎命中不了。与活动工作流的展示窗口对齐：默认 30 秒，可用
   // PLATFORM_ROWS_READ_MS 调整；写请求结束按表失效，鉴权与写入仍在展示读
   // 上下文之外直读权威源。
   const raw = typeof process === 'undefined' ? NaN : Number(process.env.PLATFORM_ROWS_READ_MS);
-  const ttlMs = Number.isSafeInteger(raw) && raw >= 0 ? raw : 30_000;
-  return displayRead(client, JSON.stringify(['rows', tableName, options]), () => loadAllRows(client, tableName, options), ttlMs, [tableName]);
+  return Number.isSafeInteger(raw) && raw >= 0 ? raw : 30_000;
 }
 async function loadAllRows(client, tableName, options = {}) {
   return readPagedRows(client, tableName, {
@@ -2899,7 +2902,7 @@ function tableFrom(url, body = {}) {
 }
 
 const materialsTable = '物资管理';
-const inventoryTable = '工位物资表';
+const inventoryTable = PUBLIC_INVENTORY_TABLE;
 const eventProjectTable = '活动项目表';
 const eventSessionTable = '活动场次表';
 const eventRegistrationTable = '活动报名表';
@@ -3692,63 +3695,7 @@ async function registerForEvent(client, { eventKey, body, participantRef, restri
 /* --------------------------------------------------------------------------
    Public projections — never include personal data
    -------------------------------------------------------------------------- */
-function isPubliclyListed(project) {
-  const status = String(project['状态'] || '');
-  const visibility = String(project['公开范围'] || '');
-  if (!['报名中', '进行中', '已结束'].includes(status)) return false;
-  return !/不公开|仅管理员|内部限定/.test(visibility);
-}
-
-function publicEventProjection(project, sessions, registrations) {
-  const eventId = String(project['活动ID'] || '');
-  const feedbackTemplate = activityFeedbackTemplate(project['活动标签'],project['活动反馈模板']);
-  const related = registrations.filter((row) => String(row['活动ID'] || '') === eventId && row['报名状态'] !== '已取消');
-  const capacity = Math.max(0, Math.floor(toFiniteNumber(project['容量'])));
-  const confirmed = related.filter((row) => row['报名状态'] === '已确认').length;
-  const waitlisted = related.filter((row) => row['报名状态'] === '候补').length;
-  return {
-    eventId,
-    ...(feedbackTemplate ? { feedbackTemplate } : {}),
-    name: String(project['活动名称'] || '未命名活动'),
-    type: String(project['活动类型'] || '公益活动'),
-    description: String(project['活动简介'] || ''),
-    activityCategory: String(project['组织类别'] || project['活动类别'] || ''),
-    campus: String(project['校区'] || ''),
-    location: String(project['地点'] || ''),
-    registrationStart: project['报名开始'] || null,
-    registrationEnd: project['报名截止'] || null,
-    startAt: project['活动开始'] || null,
-    endAt: project['活动结束'] || null,
-    status: String(project['状态'] || ''),
-    capacity,
-    confirmed,
-    waitlisted,
-    remaining: Math.max(0, capacity - confirmed),
-    full: capacity > 0 && confirmed >= capacity,
-    sessions: sessions
-      .filter((row) => String(row['活动ID'] || '') === eventId)
-      .map((row) => {
-        const sessionKey = String(row['场次ID'] || row._id);
-        const scoped = related.filter((item) => String(item['场次ID'] || '') === sessionKey);
-        const sessionCapacity = Math.max(0, Math.floor(toFiniteNumber(row['容量'] || project['容量'])));
-        const sessionConfirmed = scoped.filter((item) => item['报名状态'] === '已确认').length;
-        return {
-          sessionId: sessionKey,
-          startAt: row['开始时间'] || null,
-          endAt: row['结束时间'] || null,
-          location: String(row['地点'] || project['地点'] || ''),
-          capacity: sessionCapacity,
-          confirmed: sessionConfirmed,
-          remaining: Math.max(0, sessionCapacity - sessionConfirmed),
-          full: sessionCapacity > 0 && sessionConfirmed >= sessionCapacity,
-          checkinMethod: String(row['签到方式'] || ''),
-        };
-      })
-      .sort((a, b) => String(a.startAt || '').localeCompare(String(b.startAt || ''))),
-  };
-}
-
-// 活动目录冷读要整表读 3 张业务表 + 工作流投影（实测 3-4s）。任何写都会
+// 活动目录同时读取公开项目与工作流投影。相关写入会通过
 // invalidatePublicSnapshots 立即失效，因此拉长陈旧窗口只影响「没有写入」的
 // 情况：先返回旧值并在后台刷新，用户不再等冷读，数据也不会因写而过期。
 const publicReadCache = createReadCache({ ttlMs: 10_000, staleMs: 120_000 });
@@ -3759,7 +3706,7 @@ const latencyLedger = createLatencyLedger();
 /**
  * 公共快照的表级依赖。写操作只失效真正依赖被写表的快照：
  * 宣传投稿、物资申请等无关表写入不再清空活动目录。
- * 未列出的表不会触发失效，投影最多陈旧到自身 TTL（10s 新鲜 + 20s 陈旧窗口）。
+ * 未列出的表不会触发失效，投影最多陈旧到自身 TTL（10s 新鲜 + 120s 陈旧窗口）。
  */
 function publicSnapshotTables() {
   // 数据源未配置时 workflowMode 会抛错；失效逻辑不能因此让成功的写入变成失败。
@@ -3801,7 +3748,7 @@ function invalidateWrittenSnapshots(table) {
 
 // Shared by the activity catalogue and calendar; never used to approve a write.
 function getPublicWorkflowData() {
-  return publicReadCache.get('workflow', () => withDisplayReads(async () => (await getWorkflow()).publicRead()));
+  return publicReadCache.get('workflow', () => withDisplayReads(async () => (await getWorkflow()).publicRead({ catalogueOnly: true })));
 }
 
 function getPublicEvents(client) {
@@ -3940,14 +3887,16 @@ async function resolveFeedbackReplyEmail(row) {
 }
 
 async function loadPublicEvents(client) {
-  const [projects, sessions, registrations, workflow] = await Promise.all([
-    listAllRows(client, eventProjectTable),
-    listAllRows(client, eventSessionTable),
-    listAllRows(client, eventRegistrationTable),
+  const [projects, workflow] = await Promise.all([
+    readPublicProjects(
+      () => listAllRows(client, eventProjectTable),
+      () => listAllRows(client, eventSessionTable),
+      () => listAllRows(client, eventRegistrationTable),
+    ),
     ['production','test'].includes(process.env.PLATFORM_WORKFLOW_MODE) || process.env.PLATFORM_TEST_WORKFLOW === 'true'
       ? getPublicWorkflowData() : { events: [], registrations: [] },
   ]);
-  return [...projects.filter(isPubliclyListed).map((project) => publicEventProjection(project, sessions, registrations)),
+  return [...projects,
     ...projectWorkflowEvents(workflow.events, workflow.registrations)]
     .sort((a, b) => {
       const rank = (event) => (event.status === '报名中' ? 0 : event.status === '进行中' ? 1 : 2);
@@ -4509,6 +4458,9 @@ async function publicRoutes(req, res, url) {
 
 
   if (req.method === 'GET' && url.pathname === '/api/public/overview') {
+    if (url.searchParams.get('view') === 'stats') {
+      return json(res, 200, await readParticipationStats(client, () => getPublicEvents(client), rowsReadMs()));
+    }
     return json(res, 200, await getPublicOverview(client));
   }
 
