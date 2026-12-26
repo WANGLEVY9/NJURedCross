@@ -3128,3 +3128,17 @@ Owner 要求除艾瓦隆外其余卡片与游戏做响应/可靠性/交互测试
 boai 重载断言允许续局（同屏记录恢复是特性）；UNO 改确定性摸牌（出牌可能开 wild 选色面板）。
 生产真实网络实测：博爱掷骰落账（玩家4 掷5 到东大医学院）、校园UNO 摸牌 7→8、
 麻将出牌 14→0→14 轮转；艾瓦隆此前已验。16/16 绿后提交部署。
+
+## 8v. 活动管理草稿分支表单塌陷修复（2026-12-25）
+
+Owner 报障：活动管理某些活动（草稿阶段）详情区整块空白（截图红框）。
+根因（Next 面）：DraftDetail 自带 .activity-detail.stack-4 包裹（grid auto 行高），
+既有伸缩链 .activity-v2-detail>.activity-detail>.activity-draft-workspace 只到直接子层，
+孙层 workspace 的 flex:1/height:100% 对 auto 高度失效 ⇒ 表单被压成 padding 高（40px），
+fieldset 2147px 被 overflow 裁掉。原生无此包裹层故原生正常；浏览器 spec 只跑原生面故未捕获。
+修复：console-activity.css 补嵌套 stack-4 伸缩（flex:1/min-height:0/display:flex column/
+padding:0/overflow:visible）+ 其直接子 workspace flex:1 height:auto；移动 <=960 既有释放规则已覆盖。
+另对齐徽章语义：徽章改与预览/提交门禁同用 saved 基线（原生 :21/:44），避免「已保存」却弹
+「请先保存草稿」（自动通知/名单回填推进 pristine 但不推进 saved）。
+验证：Next dev 桌面表单 698px 内滚 2157、移动 2781px 全内容页滚，截图正常；
+本地跨端口写请求受 origin 守卫（origin.host==req.host）限制属开发拓扑，生产同源不受影响。

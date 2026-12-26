@@ -284,6 +284,9 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
   const canEdit = editable && !locked;
   const special = isScheduleSpecial(content.special as { type?: string } | undefined);
   const dirty = JSON.stringify(content) !== pristine;
+  // 徽章与预览/提交门禁同用 saved 基线（原生 :21/:44）：自动通知/名单回填虽不算
+  // 手改（pristine 前进），但服务端尚未持有该内容，须先保存才能预览提交。
+  const unsaved = JSON.stringify(content) !== saved;
 
   useEffect(() => {
     versionRef.current = version;
@@ -854,7 +857,7 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
           </>
         )}
         <span className="t-caption" role="status">
-          {dirty ? '有未保存的修改' : '已保存'}
+          {unsaved ? '有未保存的修改' : '已保存'}
         </span>
         {actionsNode}
       </div>
