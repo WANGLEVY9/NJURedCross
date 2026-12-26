@@ -6,9 +6,8 @@
  * owns the 12s GET budget, the transient retry and the single `api` telemetry
  * phase — nothing here wraps a read in another timer.
  *
- * Native passes `{fresh: true}` to bypass its in-tab read cache. The web API layer
- * has no cache yet (lib/api.ts:17-21), so every web read is already fresh and the
- * flag has no counterpart; `RequestOptions` does not declare it.
+ * Calendar reads and personal booking data bypass the portal's short-lived
+ * cache. The calendar always asks the service for current information.
  */
 import { isClosedActivity } from '@njuredcross/shared/activity-status';
 import { request } from '@/lib/api';

@@ -14,13 +14,11 @@
  *   - GET reads carry native's 12s budget, 6s inactivity timer and one retry on a
  *     transient failure, so a hung read becomes a 408 instead of a forever skeleton.
  *
- * Not yet ported from native's outer `request()`: the in-tab read caches and the
- * in-flight GET dedupe. Every web read therefore goes to the network, which is
- * always fresh but makes hover warming a wasted round trip. Adding the caches
- * changes freshness semantics for every route at once, so it is a separate,
- * deliberate decision rather than a side effect of this layer.
+ * Only an exact list of anonymous, read-only projections is coalesced.
+ * Custom requests, private reads, uploads and writes always use the transport.
  */
 import { combineSignals } from '@njuredcross/shared/abort-signals';
+import { publicReads } from './public-reads';
 import { reportTiming, type ClientOutcome } from './telemetry';
 
 export interface ApiErrorDetail {
@@ -96,6 +94,8 @@ export function getSessionState(): SessionState {
 }
 
 export function setSession(payload: { user?: SessionUser | null; csrfToken?: string | null; expiresAt?: string | null } | null): void {
+  if (state.user?.username !== payload?.user?.username || state.csrfToken !== (payload?.csrfToken || null)
+      || state.authenticated !== Boolean(payload?.user)) publicReads.clear();
   state.csrfToken = payload?.csrfToken || null;
   state.user = payload?.user || null;
   state.expiresAt = payload?.expiresAt || null;
@@ -109,6 +109,8 @@ export function onSessionChange(listener: (session: SessionState) => void): () =
 }
 
 export interface RequestOptions {
+  /** Skip both the previous public snapshot and any older in-flight request. */
+  fresh?: boolean;
   method?: string;
   body?: unknown;
   form?: FormData;
@@ -312,8 +314,20 @@ async function timedRead<T>(path: string, options: RequestOptions): Promise<T> {
  * abort a submission the server already accepted, and a retry would repeat it.
  */
 export async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
-  if ((options.method || 'GET') !== 'GET') return performRequest<T>(path, options);
-  return timedRead<T>(path, options);
+  const method = options.method || 'GET';
+  if (method === 'HEAD') return performRequest<T>(path, options);
+  if (method !== 'GET') {
+    publicReads.clear();
+    try {
+      return await performRequest<T>(path, options);
+    } finally {
+      publicReads.clear();
+    }
+  }
+  if (options.headers || options.signal || options.onProgress || options.form || options.body !== undefined) {
+    return timedRead<T>(path, options);
+  }
+  return publicReads.get(path, () => timedRead<T>(path, options), options.fresh);
 }
 
 export interface BlobPayload {

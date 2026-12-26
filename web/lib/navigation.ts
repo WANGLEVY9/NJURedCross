@@ -6,6 +6,8 @@
  * client-side routing to an unmigrated route would 404.
  */
 
+import { PUBLIC_CAPABILITIES, PUBLIC_EVENTS, PUBLIC_STATS } from './public-reads';
+
 export interface PortalNavItem {
   path: string;
   label: string;
@@ -17,7 +19,7 @@ export interface PortalNavItem {
 export const PORTAL_NAV: readonly PortalNavItem[] = [
   { path: '/events', label: '活动广场', shortLabel: '活动', iconName: 'calendar', description: '发现活动、报名参与与现场签到' },
   { path: '/outreach', label: '宣传广场', shortLabel: '投稿', iconName: 'megaphone', description: '投稿专栏、影像作品、任务申领与宣传展示四大板块' },
-  { path: '/community', label: '内建广场', shortLabel: '同伴', iconName: 'heart', description: '生日祝福与早安晚安，让同伴更亲近' },
+  { path: '/community', label: '内建广场', shortLabel: '同伴', iconName: 'heart', description: '校园桌游、生日祝福与早安晚安' },
   { path: '/materials', label: '物资广场', shortLabel: '物资', iconName: 'box', description: '办理财务报销、物资借还与场地借用' },
   { path: '/me', label: '会员中心', shortLabel: '我的', iconName: 'user', description: '个人资料、参与记录与账号设置' },
 ];
@@ -141,20 +143,17 @@ export const PORTAL_BRAND = {
  * <Link> prefetch for migrated routes; unmigrated routes are skipped because the
  * native shell warms its modules after the full document load.
  *
- * The native table (public/app/portal/shell.js:27-34) warms three endpoints the
- * pages never read: /community asked for the console-only community overview,
- * and the outreach and materials hubs are compile-time constants with no request
- * at all. Warming them costs a round trip and, for /community, a 403 for signed
- * out visitors. Each entry here is the request that route actually makes first.
+ * Only warm anonymous projections consumed by the landing page. The outreach
+ * and materials hubs are static. Personal records always wait for navigation.
  */
 export const PORTAL_PREFETCH: Readonly<Record<string, readonly string[]>> = {
-  '/': ['/api/public/overview'],
-  '/events': ['/api/public/events'],
+  '/': [PUBLIC_STATS],
+  '/events': [PUBLIC_EVENTS],
   '/outreach': [],
-  '/community': ['/api/public/warmth/capabilities'],
-  '/warmth': ['/api/public/warmth/capabilities'],
+  '/community': [PUBLIC_CAPABILITIES],
+  '/warmth': [PUBLIC_CAPABILITIES],
   '/materials': [],
-  '/me': ['/api/portal/workflow/me', '/api/auth/account'],
+  '/me': [],
 };
 
 /** Active marking: nav/dock match the section, footer matches the exact path. */
