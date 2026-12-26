@@ -537,7 +537,15 @@ a.home-footprints__story:hover :is(h3,svg) { color: var(--accent); }
   overflow-wrap: anywhere;
 }
 .home-impact__item b[data-long] { font-size: clamp(16px, 9.5cqi, 36px); }
-.home-impact__item small { font-size: 12px; white-space: nowrap; }
+/* Keep the label and value baselines aligned when only one source is stale. */
+.home-impact:has(small) .home-impact__item span { min-block-size: calc(1.45em + 20px); }
+.home-impact__item small {
+  display: block;
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
 .home-impact__retry {
   grid-column: 1 / -1;
   justify-self: center;
@@ -578,6 +586,7 @@ a.home-footprints__story:hover :is(h3,svg) { color: var(--accent); }
   .home-impact__item b { align-self: center; max-width: 56cqi; }
   .home-impact__item b:not([data-long]) { font-size: 16cqi; }
   .home-impact__item span { width: 90%; text-align: center; font-size: clamp(12px, 7.3cqi, 14px); }
+  .home-impact__item small::after { content: ' ·'; }
 }
 
 /* Crane letters. The note occupies a reserved column, independent of the
