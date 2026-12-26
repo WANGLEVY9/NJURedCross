@@ -66,32 +66,16 @@ await mountPackage('uno-campus', 'uno-campus');
 await mkdir(join(outRoot, 'uno-campus', 'shared'), { recursive: true });
 await cp(join(root, 'packages', 'shared', 'src'), join(outRoot, 'uno-campus', 'shared', 'src'), { recursive: true });
 
-// 艾瓦隆：esbuild 产出单文件离线 HTML（资源内联），直接落盘。
+// 艾瓦隆：网站单独构建，首屏无需等待牌桌、其他屏幕尺寸的图片与音频。
 const avalonDir = join(root, 'packages', 'avalon-action');
 const avalonOut = join(outRoot, 'avalon');
 await mkdir(avalonOut, { recursive: true });
 if (!existsSync(join(avalonDir, 'node_modules', 'esbuild'))) {
   execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: avalonDir, stdio: 'inherit' });
 }
-execFileSync(process.execPath, ['build.mjs'], { cwd: avalonDir, stdio: 'inherit' });
-const source = join(avalonDir, 'play.html');
-if (!existsSync(source)) throw new Error('avalon build output not found');
-// 站点响应头 CSP 是 script-src/style-src 'self'，与包内 meta CSP 取交集后内联
-// 脚本/样式会被拦截（整页空白）。发布期外置为同源文件，meta 同步改 'self'。
-let html = (await readFile(source)).toString('utf8');
-const style = html.match(/<style data-avalon-style>[\s\S]*?<\/style>/);
-const script = html.match(/<script>[\s\S]*?<\/script>/);
-if (!style || !script) throw new Error('avalon play.html layout changed');
-await writeFile(join(avalonOut, 'app.css'), style[0].slice('<style data-avalon-style>'.length, -'</style>'.length));
-await writeFile(join(avalonOut, 'app.js'), script[0].slice('<script>'.length, -'</script>'.length));
-html = html
-  .replace(style[0], '<link rel="stylesheet" href="app.css">')
-  .replace(script[0], '<script src="app.js"></script>')
-  .replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/,
-    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'; script-src \'self\'; style-src \'self\'; img-src data: blob:; font-src data:; connect-src \'none\'">');
-await writeFile(join(avalonOut, 'index.html'), html);
-// 十几 MB 的包发布期预压缩，交付直读侧车，避免每请求重压。
-for (const name of ['app.js', 'app.css']) {
+execFileSync(process.execPath, ['build.mjs', '--site'], { cwd: avalonDir, stdio: 'inherit' });
+for (const name of await readdir(avalonOut)) {
+  if (!/\.(js|css)$/.test(name)) continue;
   const plain = await readFile(join(avalonOut, name));
   await writeFile(join(avalonOut, `${name}.br`), brotliCompressSync(plain, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } }));
   await writeFile(join(avalonOut, `${name}.gz`), gzipSync(plain, { level: 6 }));

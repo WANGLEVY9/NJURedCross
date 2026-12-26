@@ -3,6 +3,7 @@ const words = new Set(('api auth login logout session register verify-email port
 for (const word of ['photos', 'thumb', 'preview', 'link', 'picks']) words.add(word);
 words.add('attendance-reminder');
 words.add('mahjong');
+words.add('avalon');
 // Reimbursement domain: without these every endpoint collapses to /api/:id/:id/…
 // and the route dimension cannot separate a slow export from a slow review.
 for (const word of ['reimbursements', 'config', 'finance', 'move', 'summaries', 'funding', 'payments', 'mine', 'bundles', 'analyze', 'requests', 'resubmit', 'edit', 'payment', 'ledger', 'material-packets', 'activities', 'original', 'export']) words.add(word);
