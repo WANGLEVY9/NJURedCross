@@ -937,15 +937,11 @@ a.home-footprints__story:hover :is(h3,svg) { color: var(--accent); }
 @media (min-width: 1350px) {
  .home-banner__eyebrow { font-size: clamp(16px,1.16vw,19px); }
 }
-/* In compact phones the four shortcuts take priority over the slogan.
- * The short introductory text remains directly below them. */
+/* Keep the greeting and main actions together on short phones. */
 @media (max-width: 480px) and (max-height: 737px) {
-  .home-redesign .home-lead { display: grid; grid-template-columns: minmax(0,1fr); padding-top: 15px; reading-flow: grid-rows; }
-  .home-redesign .home-spread, .home-redesign .home-banner__copy-footer { display: contents; }
+  .home-redesign .home-spread { padding-block: 15px 16px; }
   .home-redesign .home-spread::before { inset: 0 -5% 0; }
-  .home-redesign .home-banner__actions { grid-row: 3; }
-  .home-desk { grid-row: 4; margin-top: 16px; }
-  .home-redesign .home-banner__description { grid-row: 5; margin: 20px 0 0; font-size: 13px; line-height: 1.75; }
+  .home-redesign .home-banner__description { font-size: 13px; line-height: 1.75; }
   .home-campus { bottom: -6px; opacity: .24; width: 69%; left: 47%; }
   .home-album { margin-block: 17px 14px; }
   .home-desk { padding-block: 10px; }
@@ -953,7 +949,7 @@ a.home-footprints__story:hover :is(h3,svg) { color: var(--accent); }
   .home-redesign .home-banner__eyebrow { margin-bottom: 5px; }
 }
 @media (max-width: 370px) and (max-height: 612px) {
-  .home-redesign .home-lead { padding-top: 9px; }
+  .home-redesign .home-spread { padding-block: 9px 13px; }
   .home-banner__copy-main { padding-top: 4px; }
   .home-redesign .home-banner__eyebrow { font-size: 11px; margin-bottom: 3px; }
   .home-redesign .home-banner__copy h1 { line-height: 1.2; }
@@ -964,7 +960,6 @@ a.home-footprints__story:hover :is(h3,svg) { color: var(--accent); }
   .home-desk { padding-block: 7px; }
   .home-action-art { width: 33px; }
   .home-services__grid a { gap: 3px; }
-  .home-desk { margin-top: 13px; }
 }
 
 /* Motion is brief and never advances the album by itself. */

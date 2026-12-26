@@ -67,7 +67,7 @@ export interface PlazaHeroProps {
   eyebrow?: string;
   title: ReactNode;
   motto?: string;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
   ariaLabel?: string;
   placeholderTitle?: string;
@@ -388,7 +388,7 @@ export function PlazaHero({
           <h1>{typeof title === 'string' ? <LetterTitle edition={edition} text={title} /> : title}</h1>
           <FoldedNote edition={edition} />
         </div>
-        {description ? <p className="folio-description">{description}</p> : null}
+        {typeof description === 'string' ? <p className="folio-description">{description}</p> : description}
         {actions ? <div className="folio-actions">{actions}</div> : null}
       </div>
       <div className="folio-album">

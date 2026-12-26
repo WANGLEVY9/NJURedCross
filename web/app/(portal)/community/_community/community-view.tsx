@@ -21,6 +21,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { COMMUNITY_SLIDES } from '@njuredcross/shared/plaza-slides';
 import { PlazaHero } from '@/components/portal/plaza-hero';
+import { CampusGuide } from '@/components/portal/campus-guide';
 import { PlazaFlow } from '@/components/portal/plaza-flow';
 import type { BlessingFeedback } from '@/components/portal/blessing-letter';
 import { useAsyncRegion } from '@/components/ui/async-region';
@@ -115,7 +116,11 @@ export function CommunityView() {
         eyebrow={HERO_LABEL}
         title={heroTitle}
         motto={HERO_MOTTO}
-        description={heroDescription}
+        description={
+          <CampusGuide community>
+            <p className="folio-description">{heroDescription}</p>
+          </CampusGuide>
+        }
         ariaLabel={HERO_ARIA_LABEL}
         actions={
           <>

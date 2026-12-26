@@ -1,0 +1,268 @@
+/* Keep the guide in the introduction's flow. Its image has transparent margins
+   and a fixed ratio, so even slow or failed requests leave the actions in place. */
+.campus-greeting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  order: 3;
+  gap: 8px;
+}
+.campus-guide {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  flex: none;
+  width: clamp(84px, 21vw, 110px);
+  margin-block: 4px 12px;
+  border-radius: 24px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--accent);
+  isolation: isolate;
+}
+.campus-portrait {
+  display: grid;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 400/344;
+  place-items: center;
+  pointer-events: none;
+  isolation: isolate;
+}
+.campus-portrait::before {
+  content: '';
+  position: absolute;
+  width: 79%;
+  height: 16%;
+  bottom: -1%;
+  background: radial-gradient(closest-side, rgb(107 54 16 / .24), transparent);
+  z-index: -1;
+}
+.campus-portrait img {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 3px rgb(111 53 22 / .10));
+}
+.campus-portrait img[hidden], .campus-portrait svg { display: none; }
+.campus-portrait img[hidden] + svg {
+  display: block;
+  width: 48%;
+  height: auto;
+  color: var(--accent);
+  stroke-width: 1.25;
+}
+.campus-guide .campus-portrait { width: 109%; margin-top: -6%; }
+.home-redesign .campus-guide .campus-portrait img { translate: 4% 0; }
+.campus-guide__name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  margin-top: -3%;
+  font: 600 clamp(12px, .94vw, 15px)/1.35 var(--font-brand-sans);
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 999px;
+  background: var(--journal-paper);
+  padding: 3px 2px 3px 5px;
+  box-shadow: 0 3px 7px var(--shadow-ink);
+}
+.campus-guide__name svg { width: 1em; height: 1em; stroke-width: 2.4; }
+.campus-guide:is(:hover, :focus-visible) .campus-guide__name {
+  color: var(--text-on-accent);
+  background: var(--action-primary);
+  border-color: transparent;
+}
+.campus-guide:focus-visible,
+.campus-handbook :is(a,button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+@media (min-width: 1051px) {
+  .home-redesign .home-banner__copy-footer,
+  .folio[data-edition="community"] .folio-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(110px, 29%, 179px);
+    column-gap: 10px;
+  }
+  .campus-greeting { display: contents; }
+  .campus-guide {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: end;
+    width: 100%;
+    margin-block: 6px -4px;
+  }
+  .campus-guide .campus-portrait { width: 122%; }
+  .campus-guide__name { padding: 5px 10px 5px 14px; letter-spacing: .05em; }
+  .home-redesign .home-banner__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 21em;
+  }
+  .home-redesign .home-banner__actions [data-slot='button'] {
+    padding-inline: 6px;
+    gap: clamp(10px, 1.2vw, 20px);
+  }
+  .folio[data-edition="community"] .folio-intro { grid-column: 1/-1; }
+  .folio .campus-guide { grid-row: 2 / 4; }
+  .folio[data-edition="community"] .folio-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    max-width: 23em;
+  }
+  .folio[data-edition="community"] .folio-actions > a { padding-inline: 6px; }
+}
+@media (min-width: 741px) and (max-width: 1050px) {
+  .home-redesign .campus-guide { width: clamp(86px, 10.3vw, 103px); }
+  .home-redesign .home-banner__description { text-wrap: pretty; }
+}
+@media (min-width: 801px) and (max-width: 1050px) {
+  .folio .campus-guide { width: clamp(90px, 10vw, 101px); }
+  .folio .campus-greeting .folio-description { white-space: normal; text-wrap: pretty; }
+}
+@media (max-width: 800px) {
+  .folio .campus-greeting .folio-description { order: 0; margin-block: 10px 16px; white-space: pre-line; text-wrap: balance; }
+  .folio .campus-guide { margin-block: 13px 15px; }
+}
+@media (max-width: 740px) {
+  .home-redesign .home-banner__description { text-wrap: pretty; }
+  .home-redesign .home-album { margin-bottom: 11px; }
+}
+/* In a single wide column the guide fits beside both the introduction and
+   links, keeping the actions clear of the bottom navigation. */
+@media (min-width: 440px) and (max-width: 740px) {
+  .home-redesign .home-banner__copy-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(92px, 19vw, 116px);
+    align-items: center;
+    column-gap: 16px;
+    padding-top: 6px;
+  }
+  .home-redesign .home-album__stage { aspect-ratio: 1.94; }
+  .home-redesign .campus-greeting { display: contents; }
+  .home-redesign .campus-guide { grid-area: 1 / 2 / 3; margin-block: 0; width: 100%; }
+  .home-redesign .home-banner__description br { display: revert; }
+  .home-redesign .home-banner__actions { max-width: 370px; }
+  .home-redesign .home-banner__actions [data-slot='button'] { gap: 10px; }
+}
+@media (min-width: 460px) and (max-width: 800px) {
+  .folio[data-edition="community"] {
+    grid-template-columns: minmax(0, 1fr) clamp(95px, 19vw, 122px);
+    column-gap: 16px;
+    padding-top: 23px;
+  }
+  .folio[data-edition="community"] :is(.folio-intro, .folio-album) { grid-column: 1/-1; }
+  .folio[data-edition="community"] .folio-stage { aspect-ratio: 1.9; }
+  .folio .campus-greeting { display: contents; }
+  .folio .campus-guide { grid-area: 3 / 2 / 5; margin-block: 16px 0; width: 100%; }
+  .folio .campus-greeting .folio-description { order: 3; margin-block: 18px 12px; }
+  .folio[data-edition="community"] .folio-actions { max-width: 390px; grid-template-columns: 1fr 1.1fr; }
+}
+@media (max-width: 480px) and (max-height: 737px) {
+  .home-redesign .home-album { margin-bottom: 8px; }
+  .home-redesign .campus-guide { margin-block: 3px 10px; }
+}
+@media (max-width: 370px) and (max-height: 612px) {
+  .home-redesign .campus-guide { margin-block: 0 6px; }
+  .home-redesign .home-banner__description { margin-block: 0 5px; }
+  .campus-guide .campus-portrait { width: 98%; }
+  .folio[data-edition="community"] { padding-top: 10px; }
+  .folio[data-edition="community"] .folio-intro { margin-bottom: 13px; }
+  .folio .campus-guide { margin-block: 8px 9px; }
+  .folio .campus-greeting .folio-description { margin-block: 5px 8px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .campus-guide .campus-portrait { transition: translate .2s ease-out; }
+  html:not([data-motion='reduced']) .campus-guide:hover .campus-portrait { translate: 0 -4px; }
+}
+
+/* The shared overlay is portalled outside the page. Use theme tokens here. */
+.campus-handbook {
+  font-family: var(--font-brand-sans);
+  color: var(--text-primary);
+}
+.campus-handbook > header h2 { font: 700 21px/1.5 var(--font-brand-serif); }
+.campus-handbook__choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-soft);
+}
+.campus-handbook__choices button {
+  min-height: 44px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.campus-handbook__choices button:hover { color: var(--accent); }
+.campus-handbook__choices button[aria-pressed='true'] {
+  background: var(--action-primary);
+  color: var(--text-on-accent);
+}
+.campus-handbook__page {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 20px 20px 20px 3px;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 15% 80%, var(--accent-soft), transparent 80%), var(--canvas-base);
+  border: 1px dashed color-mix(in srgb, var(--accent) 31%, transparent);
+}
+.campus-handbook__page .campus-portrait { justify-self: center; width: 110%; }
+.campus-handbook__copy h3 {
+  font: 700 clamp(18px, 4vw, 21px)/1.45 var(--font-brand-serif);
+  margin: 0 0 9px;
+}
+.campus-handbook__copy p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.campus-handbook__copy a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 44px;
+  padding: 8px 20px;
+  margin-top: 18px;
+  border-radius: 99px;
+  color: var(--text-on-accent);
+  background: var(--action-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+.campus-handbook__copy a:hover { background: var(--action-primary-hover); }
+.campus-handbook__copy a svg { width: 18px; height: 18px; }
+@media (max-width: 520px) {
+  .campus-handbook > header { align-items: center; padding: 12px 12px 12px 17px; }
+  .campus-handbook > div { padding: 12px; }
+  .campus-handbook__choices { gap: 1px; }
+  .campus-handbook__choices button { font-size: 13px; }
+  .campus-handbook__page {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px 18px 18px;
+    margin-top: 12px;
+    gap: 6px;
+    background: radial-gradient(ellipse at 45% 10%, var(--accent-soft), transparent 70%), var(--canvas-base);
+  }
+  .campus-handbook__page .campus-portrait { width: clamp(105px, 22dvh, 184px); }
+  .campus-handbook__copy h3 { text-align: center; }
+  .campus-handbook__copy p { font-size: 14px; line-height: 1.7; }
+  .campus-handbook__copy a { width: 100%; margin-top: 13px; }
+}
+@media (forced-colors: active) {
+  .campus-handbook__choices button[aria-pressed='true'] { outline: 2px solid Highlight; }
+}

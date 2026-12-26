@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ButtonLink } from '@/components/ui/button';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { ArrowUpRight } from 'lucide-react';
+import { CampusGuide } from '@/components/portal/campus-guide';
 import { ShellLink } from '@/components/shell/shell-link';
 import { CampusSketch, GameIcon, InkStroke, KitIcon, LetterIcon, PaperFlight, PhotosIcon, RegistrationIcon } from './home-art';
 import { HomeAlbum } from './home-album';
@@ -63,9 +64,11 @@ export function HomeView() {
               <PaperFlight />
             </div>
             <div className="home-banner__copy-footer">
-              <p className="home-banner__description">
-                从应急救护到无偿献血，<br />和南大红会一起，把关心变成行动。
-              </p>
+              <CampusGuide>
+                <p className="home-banner__description">
+                  从应急救护到无偿献血，<br />和南大红会一起，<span className="whitespace-nowrap">把关心变成行动。</span>
+                </p>
+              </CampusGuide>
               <div className="home-banner__actions">
                 <ButtonLink href="/events" variant="primary" iconAfter={ArrowRightIcon}>
                   参与活动
