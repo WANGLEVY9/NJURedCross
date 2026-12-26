@@ -15,6 +15,13 @@
 
 只有一个来源可用时返回 `ok: true`、`partial: true`，缺少的字段在页面显示为“—”，可以重试。两个来源都失败时返回 503。用户取消、请求超时和上游错误不能当作有效零值。物资统计和活动数据分别失效。
 
+## 首页查找活动与校园指南
+
+- 搜索框提交到 `/events#activity-finder`。关键字用 `q` 传递，校区用 `campus` 传递，默认只显示报名中的项目。“查看全部活动”显式传 `status=all`。献血车排班沿用 `category=blood`，即使暂时没有开放的班次，活动广场仍保留一个专项入口。
+- 打开校区菜单时才请求公开目录。只从报名中的活动提取不重复的校区名，连续展开时复用原有的 10 秒公开缓存。读取失败仍可以搜索全部校区，也可以点重试。旧版统计不含开放项目数时，前述兼容读取仍会发生。
+- 首页与内建广场的红格格指南直接引用仓库中的透明 WebP。只请求当前姿势，图片加载失败仍显示指南文字和图标。使用 Tab 逐项切换，按 Esc 关闭并检查焦点返回入口。
+- 后台样式由运营端路由加载，UNO 与博爱之城的专用样式随游戏加载。活动报名表和反馈组件的共用样式保留在两端。改动后需要分别复核门户、运营端、登录页和游戏页。
+
 ## 数据与缓存边界
 
 - 工作流的公开浏览只查询已确认、已签到和待筛选三类报名。行号用于检查分页重叠，报名编号用于献血车底表去重。完成投影后，公开快照内部的报名项仅保留活动编号和状态。最终 HTTP 响应只含允许公开的活动和统计。
@@ -53,5 +60,7 @@ npm --prefix packages/shared test
 npm run check:web
 npm run test:browser -- plaza-shelf plaza-game-cards plaza-loading uno-loading avalon-loading game-boai-practice game-uno-campus-practice home-loading-resilience
 ```
+
+在本机启动 Next 生产构建后，从仓库根目录运行 `node tests/campus-guide-next-e2e.mjs`。默认使用本机端口 3100，可通过 `SAMPLE_PORT` 指定其他端口、`PORTAL_CHROME` 指定 Chromium 可执行文件。脚本拦截公共接口并提供合成活动，检查校区复用、关键词编码、筛选范围、错误恢复、原图字节和键盘焦点。
 
 `tests/mahjong-next-e2e.mjs` 需把 Next、原生资源与临时房间服务放在同一个本机地址，并将 `MJ_NEXT_BASE` 指向该地址。按需用 `MJ_CHROME` 指定 Chromium 路径。禁止向生产业务表写入测试记录。
