@@ -1,0 +1,67 @@
+.cl-host-guide {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 14px;
+  border-inline-start: 4px solid var(--cl-brand, var(--accent));
+  background: var(--cl-card, var(--surface));
+  border-radius: 8px;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.cl-host-guide strong {
+  flex: none;
+  color: var(--cl-brand, var(--accent));
+}
+.cl-host-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--cl-line, var(--border));
+  border-radius: 14px;
+  background: var(--cl-card, var(--surface));
+}
+.cl-host-nav button { min-width: 0; min-height: 44px; padding-inline: 4px; }
+#cl-seats, #cl-phase, #cl-history { scroll-margin-top: 132px; min-width: 0; }
+@media (max-width: 640px) {
+  .cl-host-nav { position: sticky; top: var(--header-height, 0px); z-index: 5; }
+  .cl-wrap, .cl-grimoire-main, .cl-grimoire-side, .cl-flow, .cl-night-grid {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .cl-app .cl-section { padding: 12px; min-width: 0; overflow-wrap: anywhere; }
+  .cl-app .cl-count-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .cl-app .cl-status { flex-wrap: wrap; padding: 10px; gap: 8px; }
+  .cl-app .cl-header__brand { min-width: 0; }
+  .cl-app .cl-header__brand h1 { font-size: 17px; }
+  .cl-wrap .cl-seat-ring { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cl-seat-ring .cl-seat {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 4px;
+    padding: 8px 5px;
+    align-content: start;
+    min-width: 0;
+  }
+  .cl-seat .cl-seat__icon { width: 30px; height: 38px; margin-top: 10px; }
+  .cl-seat .cl-seat__flags {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+  .cl-seat__flags:empty { display: none; }
+  .cl-wrap .cl-vote-grid { grid-template-columns: minmax(0, 1fr); }
+  .cl-wrap .cl-vote-row { min-width: 0; justify-content: space-between; }
+  .cl-vote-row > span:first-child { min-width: 4em; }
+  .cl-vote-result, .cl-target, .cl-fn-act { flex-wrap: wrap; }
+  :is(.cl-app, .cl-page) :is(select, .cl-btn, .cl-day-actions button, .cl-night-actions button, .cl-vote-actions button) {
+    min-height: 44px;
+    max-width: 100%;
+  }
+  :is(.cl-app, .cl-page) select { font-size: 16px; min-width: 0; }
+}
