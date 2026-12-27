@@ -178,3 +178,21 @@ test('取消切换或新房加入失败时仍能取回原座位', async t => {
   await assert.rejects(client.join('BBBB', name), /已满/);
   assert.equal(client.session, session);
 });
+
+test('入座响应中断时查回原凭证，只提交一次，日志不含临时编号', async t => {
+  const calls = [];
+  const records = browser(t, (path, options) => {
+    calls.push([path, options]);
+    if (options.method === 'POST') return new Response('{"ok":', { headers: { 'Content-Type': 'application/json' } });
+    return Response.json({ ok: true, roomId: room, seat: 2, token });
+  });
+  const client = new MahjongClient();
+  assert.equal((await client.join(room, name)).seat, 2);
+  assert.deepEqual(calls.map(([, o]) => o.method), ['POST', 'GET']);
+  const { deliveryId } = JSON.parse(calls[0][1].body);
+  assert.match(deliveryId, /^[a-f0-9]{32}$/);
+  assert.equal(calls[1][0], '/api/games/mahjong/rooms');
+  assert.equal(calls[1][1].headers['X-Room-Admission'], deliveryId);
+  assert.ok(!JSON.stringify(records).includes(deliveryId));
+  check(records, ['incomplete', 'success']);
+});

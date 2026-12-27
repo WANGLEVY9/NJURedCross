@@ -1,4 +1,5 @@
 /* 同源房间。SSE 主通道，轮询兜底。房间版本和出牌序号分开，避免聊天打断选牌。 */
+import { roomRequest } from '../room-request.js';
 import { openEventStream, request } from '../../core/api.js';
 
 const STORE_KEY = 'nhrc-mahjong-room';
@@ -47,10 +48,9 @@ export class MahjongClient {
   async request(path, body) {
     const controller = new AbortController();
     this.requests.add(controller);
-    const method = body === undefined ? 'GET' : 'POST';
     const timer = window.setTimeout(() => controller.abort(new DOMException('Room deadline exceeded', 'TimeoutError')), 8500);
     try {
-      const data = await request(PREFIX + path, { method, body, signal: controller.signal, retryCsrf: false });
+      const data = await roomRequest(request, PREFIX + 'rooms', PREFIX + path, body, controller);
       if (!data?.ok) throw new Error('房间响应异常，请重试。');
       return data;
     } catch (error) {
