@@ -10,7 +10,8 @@ module.exports = async function notify({ github, context, core, collaborators, i
   }
   // main 的验证运行自带 deploy / production-smoke job，故以 main 完成为「main/部署」
   // 广播的单一来源；分支 / PR 验证只通知触发该运行的作者，避免贡献者每次推送邮件打扰全员。
-  const isMain = run.head_branch === 'main';
+  // Fork 的 PR 来源分支也可能叫 main，不能只靠分支名判断是否广播。
+  const isMain = run.head_branch === 'main' && ['push', 'schedule', 'workflow_dispatch'].includes(run.event);
   const actor = run.actor && run.actor.login;
   const handles = isMain ? configured : [actor].filter(h => h && HANDLE.test(h));
   if (!handles.length) {
