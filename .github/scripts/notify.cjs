@@ -28,8 +28,12 @@ module.exports = async function notify({ github, context, core, collaborators, i
     // 同名分支、已经前移的提交或多个可能目标都不能作为通知的猜测依据。
     const linked = new Set((run.pull_requests || []).map(pr => pr.number));
     const sourceId = run.head_repository?.id;
-    const matches = pulls.filter(pr => pr.head && pr.head.ref === run.head_branch && pr.head.sha === run.head_sha &&
-      (linked.size ? linked.has(pr.number) : sourceId && pr.head.repo?.id === sourceId));
+    const matches = pulls.filter(pr => {
+      if (!pr.head || pr.head.ref !== run.head_branch || pr.head.sha !== run.head_sha) return false;
+      if (linked.size) return linked.has(pr.number);
+      // 不把旧运行重放到同一提交后来新开的 PR。
+      return sourceId && pr.head.repo?.id === sourceId && Date.parse(pr.created_at) <= Date.parse(run.created_at);
+    });
     if (matches.length !== 1) {
       core.info('No unique open PR for this run; skipping distribution');
       return;
@@ -41,7 +45,9 @@ module.exports = async function notify({ github, context, core, collaborators, i
     core.info('This run attempt was already distributed');
     return;
   }
-  const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, { ...repo, run_id: run.id, filter: 'latest', per_page: 100 });
+  const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
+    ...repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100,
+  });
   // Escape metadata supplied by branch authors to prevent fake mentions or Markdown links.
   const escape = s => String(s || '').replace(/[^\p{L}\p{N} _.,()/:-]/gu, '');
   const body = [marker,

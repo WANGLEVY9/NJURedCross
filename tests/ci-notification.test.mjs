@@ -5,11 +5,13 @@ const notify = createRequire(import.meta.url)('../.github/scripts/notify.cjs');
 
 const BRANCH = 'branch @someone [fake](url)';
 const SHA = 'a'.repeat(40);
-const pull = (number, ref = BRANCH, repoId = 7, sha = SHA) => ({ number, head: { ref, sha, repo: { id: repoId } } });
+const pull = (number, ref = BRANCH, repoId = 7, sha = SHA) => ({
+  number, created_at:'2026-01-01T08:00:00Z', head: { ref, sha, repo: { id: repoId } },
+});
 function fixture(comments = [], runOverrides = {}, pulls = [pull(99)]) {
   const calls = [];
   const listComments = () => {};
-  const listJobsForWorkflowRun = () => {};
+  const listJobsForWorkflowRunAttempt = () => {};
   const listPulls = () => {};
   return {
     calls,
@@ -17,12 +19,12 @@ function fixture(comments = [], runOverrides = {}, pulls = [pull(99)]) {
       paginate: async method => method === listComments ? comments : method === listPulls ? pulls : [{name:'Quality gate',conclusion:'success'}, {name:'Deploy main to production',conclusion:'failure'}],
       rest: {
         issues: { listComments, createComment: async value => calls.push(value) },
-        actions: { listJobsForWorkflowRun },
+        actions: { listJobsForWorkflowRunAttempt },
         pulls: { list: listPulls },
       },
     },
     context: { repo: { owner:'synthetic',repo:'fixture' }, payload: { workflow_run: {
-      id:42,run_attempt:1,head_sha:SHA,head_branch:BRANCH,head_repository:{id:7},event:'pull_request',
+      id:42,run_attempt:1,created_at:'2026-01-01T08:01:00Z',head_sha:SHA,head_branch:BRANCH,head_repository:{id:7},event:'pull_request',
       conclusion:'failure',html_url:'https://github.com/synthetic/fixture/actions/runs/42',actor:{login:'developer-one'}, ...runOverrides,
     } } },
     core: { info() {}, warning() {} }, collaborators:'developer-one,developer-two,developer-one',issueNumber:'1',
@@ -78,6 +80,29 @@ test('branch result comments on the PR, notifies only the author and escapes bra
 test('branch result without an open PR is skipped rather than posted to the status issue', async () => {
   const f = fixture([], {}, []); await notify(f);
   assert.equal(f.calls.length, 0);
+});
+test('a delayed fork result cannot land on a later PR for the same branch and commit', async () => {
+  const newer = { ...pull(100), created_at:'2026-01-01T08:01:01Z' };
+  const f = fixture([], { pull_requests:[] }, [newer]);
+  await notify(f);
+  assert.equal(f.calls.length, 0);
+});
+test('a delayed notification lists jobs from its own attempt, even when a rerun succeeded', async () => {
+  const f = fixture([], { run_attempt:2 });
+  const paginate = f.github.paginate;
+  const attempts = [];
+  f.github.paginate = async (method, params) => {
+    if (method === f.github.rest.actions.listJobsForWorkflowRunAttempt) {
+      attempts.push([params.run_id, params.attempt_number]);
+      return [{name:'Browser',conclusion:'failure'}];
+    }
+    if (params.run_id) return [{name:'Browser',conclusion:'success'}];
+    return paginate(method, params);
+  };
+  await notify(f);
+  assert.deepEqual(attempts, [[42, 2]]);
+  assert.match(f.calls[0].body, /Browser \| failure/);
+  assert.match(f.calls[0].body, /ci-run:42:2/);
 });
 test('branch result without a valid actor is skipped rather than broadcast', async () => {
   const f = fixture([], { actor:null }); await notify(f);
