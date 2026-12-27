@@ -109,7 +109,20 @@ async function exercise(width) {
     await picker.getByText('鼓楼', { exact: true }).click();
     assert.equal(reads, 1, 'reuse the short-lived public result');
     await search.fill('  ' + term + '  ');
-    await search.press('Enter');
+    if (phone) {
+      // Older engines support URLSearchParams but lack its size getter.
+      // Restore it before the next route renders.
+      await search.evaluate(input => {
+        const proto = URLSearchParams.prototype;
+        const size = Object.getOwnPropertyDescriptor(proto, 'size');
+        try {
+          Reflect.deleteProperty(proto, 'size');
+          input.form.requestSubmit();
+        } finally {
+          if (size) Object.defineProperty(proto, 'size', size);
+        }
+      });
+    } else await search.press('Enter');
     await rows.first().waitFor();
     const result = new URL(page.url());
     assert.equal(result.pathname, '/events');

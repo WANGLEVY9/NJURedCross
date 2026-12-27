@@ -90,7 +90,8 @@ function FindActivity() {
     const query = new URLSearchParams();
     if (keyword.trim()) query.set('q', keyword.trim());
     if (campus) query.set('campus', campus);
-    const url = '/events' + (query.size ? '?' + query.toString() : '') + '#activity-finder';
+    const encodedQuery = query.toString();
+    const url = '/events' + (encodedQuery ? '?' + encodedQuery : '') + '#activity-finder';
     router.push(url);
   }
 
