@@ -113,7 +113,9 @@ ssh root@47.82.5.176 'install -m 0755 /tmp/receive-release.py /usr/local/sbin/nj
 
 ## main 自动部署
 
-Owner 可直接推送 main；其他开发者继续使用主题分支和 PR。main 的删除与强推规则适用于所有人。GitHub Actions 的 `Deploy main to production` 任务在六类质量检查全部通过后运行（Node 22/24/26 × Linux/Windows 共六组）；较旧提交若已被更新的 main 替代，由最新提交部署其全部累计变更。
+Owner 可直接推送 main，其他开发者继续使用主题分支和 PR。main 的删除与强推规则适用于所有人。GitHub Actions 中只有 `ci.yml` 在 main 推送后自动发布。`Deploy main to production` 依赖 `Quality gate` 成功，并在打包前核对 main 最新提交。若已有更新提交，旧任务跳过发布。
+
+独立的 `deploy.yml` 仅保留 `workflow_dispatch` 人工入口。它与自动发布共用 `njuredcross-production` 并发组，但不会自动等待 `ci.yml`。维护者手动发布前应核对所选版本及其质量检查结果。排查重复发布时，请同时核对工作流名称、触发事件和提交编号。
 
 服务器另有一个十分钟兜底同步 timer：它只部署 `Quality gate` 已成功的最新
 main，并在 Actions 部署失败或延迟时调用同一个发布接收器。安装、状态与回滚
@@ -384,11 +386,12 @@ ssh -S /private/tmp/njuredcross-config.sock root@47.82.5.176 \
 开发分支先开 PR（可为 draft）以获得检查；避免同一提交同时由 push 和 PR 重复检查。
 Owner 可直接推送 main，但生产部署仍必须通过 `Quality gate`。
 
-- Node 22/24/26 × Linux/Windows：模块与文档链接、具名 ESM 导入、ESLint、权限/账号/业务回归及依赖审计。Node 26 已纳入正式门禁。
+- Linux 在 Node 22、24、26 上验证，Windows 验证 Node 24。四组均检查模块与文档链接、具名 ESM 导入、ESLint、权限、账号和业务回归，依赖审计在 Linux 的 Node 24 上运行。
 - `Release safety`：发布/回滚测试，以及实际包的隔离依赖安装、图片/二维码/XLSX 编码、启动资源、CSP、缓存、路径和哈希验证。
 - Chromium 桌面与手机全量回归，以及 Firefox/WebKit 的关键路径测试，均使用内存合成服务器。
 - 三个时区运行完整业务回归；HTTP 基础层按行 90%、分支 80%、函数 90% 阈值把关并上传报告。
-- 六类全部成功才通过 `Quality gate`。main push 随后部署，每日与 PR 不部署。
+- `Quality gate` 汇总原生验证、发布安全、Chromium、跨浏览器、时区、覆盖率和 Next 应用共七项检查。全部成功后，只有 main 推送会自动部署，定时检查和 PR 均不部署。
+- 必需任务缺失、跳过、取消或返回异常结果时，汇总检查会阻止自动发布并标明原因。只有 Chromium 分片失败或取消时才下载对应证据以汇总用例，其余情况仍可在原任务的产物中查看报告。
 - 发布接收器核对服务及所有文件哈希后，CI 再运行只读公网冒烟（页面、资源、公开 API、匿名权限边界），单请求限 30 秒。
 - 2026-10-30 起：发布成功即记成功并保留回执，公网冒烟拆为独立的非阻塞 job。冒烟依赖真实链路，网络抖动不再把已经上线的发布标成失败；冒烟失败仍需排查或按前文回滚，不自动撤销数据库操作。
 - 浏览器失败截图、trace、JUnit 和 HTML 报告保留 7 天；覆盖率报告保留 14 天；部署回执保留 30 天。

@@ -60,20 +60,35 @@ export function failureSummary(failures) {
   );
 }
 
+// Keep in sync with quality.needs in ci.yml. Optional jobs do not gate deployment.
+const requiredJobs = ['verify', 'release-tests', 'browser', 'cross-browser', 'timezones', 'coverage', 'web'];
+
 export function summarizeNeeds(results) {
-  const failed = Object.entries(results || {}).filter(([, job]) => job?.result === 'failure').map(([name]) => name);
-  const cancelled = Object.entries(results || {}).filter(([, job]) => job?.result === 'cancelled').map(([name]) => name);
+  const failed = [], cancelled = [];
+  for (const name of requiredJobs) {
+    const result = results?.[name]?.result;
+    if (result === 'failure') failed.push(name);
+    // The existing "cancelled" bucket covers all incomplete verification.
+    else if (result !== 'success') cancelled.push(name);
+  }
   return { failed, cancelled };
+}
+
+function incompleteReason(job) {
+  if (!job) return '任务缺失';
+  if (job.result === 'skipped') return '已跳过';
+  if (job.result === 'cancelled') return '已取消';
+  return '结果无效';
 }
 
 export function renderQualitySummary(results, reportPaths = []) {
   const { failed, cancelled } = summarizeNeeds(results);
-  const failures = reportPaths.flatMap(path => collectFailures(readJsonReport(path)));
   const lines = ['### Quality gate'];
   if (failed.length) lines.push('', '未通过：', ...failed.map(name => `- **${name}**`));
-  if (cancelled.length) lines.push('', '未完成（同样不会部署）：', ...cancelled.map(name => `- ${name}`));
+  if (cancelled.length) lines.push('', '未完成（同样不会部署）：', ...cancelled.map(name => `- ${name}（${incompleteReason(results?.[name])}）`));
   if (!failed.length && !cancelled.length) lines.push('', '全部质量阶段通过。');
-  else {
+  else if (failed.includes('browser') || results?.browser?.result === 'cancelled') {
+    const failures = reportPaths.flatMap(path => collectFailures(readJsonReport(path)));
     const cases = failureSummary(failures);
     if (cases.length) lines.push('', '失败用例：', ...cases);
     else lines.push('', '失败用例摘要不可用；请查看对应 browser shard 的 evidence artifact。');
