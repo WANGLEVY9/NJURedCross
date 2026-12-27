@@ -1,3 +1,4 @@
+import { gameStyles } from '../game-styles.js';
 /* ==========================================================================
    麻将 · 双模式 —— 内建广场游戏页
    手机优先：四方环形牌桌 + 13/14 张手牌横排 + 弹窗式响应与定缺。
@@ -674,6 +675,7 @@ export function loadMahjongPage() {
   };
 }
 
-export default function page() {
+export default async function page(context) {
+  if (!await gameStyles(context, 'mahjong')) return;
   return loadMahjongPage();
 }
