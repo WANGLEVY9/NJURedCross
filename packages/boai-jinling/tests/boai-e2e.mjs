@@ -254,6 +254,9 @@ async function checkRoom() {
   await phone.keyboard.press('Escape');
   assert.ok(await originalBoard.evaluate(el => el.isConnected && !el.closest('[inert]')));
   await fast.getByRole('button', { name: '离开房间', exact: true }).click();
+  assert.equal(await fast.locator('.confirmation p').first().innerText(),
+    '本局会保留原座位。请在当前标签页点击「返回牌局」继续。');
+  await screenshot(fast, 'leave-confirmation');
   await fast.getByText('确认离开', { exact: true }).click();
   await fast.getByText('返回牌局', { exact: true }).click();
   await fast.locator('button.roll:enabled').waitFor();

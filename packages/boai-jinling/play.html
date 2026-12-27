@@ -5555,7 +5555,7 @@ function loadBoaiPage(transport){
     P(quiet?'棋子直接落位，保留高亮和座位号。关闭后按所选速度走格。':'开启后直接显示骰点和落点，保留棋格高亮和座位号。','hint'),
     document.fullscreenEnabled?B('plain',[icon('zoom'),document.fullscreenElement?'退出全屏':'进入全屏'],async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen();render()}catch{msg('当前设备不支持全屏')}}):null))
    case 'forget':return modal('confirmation','放弃原座位？',D('sheet-content',P('放弃后不能回到原来的牌局，其他玩家可能需要重新开房。'),B('plain','保留座位',close),B('text-btn danger','确认放弃',()=>{client.forget();overlay='';render()})))
-   case 'exit':return modal('confirmation',local()?'退出本局？':'离开房间？',D('sheet-content',P(local()?'退出会结束这局同屏练习。':s?.phase==='playing'?'本局会保留原座位。请在当前标签页点击「返回牌局」继续。':'离开后将释放本次座位。'),B('plain','留下',close),B('text-btn danger',local()?'确认退出':'确认离开',exit)))
+   case 'exit':return modal('confirmation',local()?'退出本局？':'离开房间？',D('sheet-content',P(local()?'退出会结束这局同屏练习。':view?.phase==='playing'?'本局会保留原座位。请在当前标签页点击「返回牌局」继续。':'离开后将释放本次座位。'),B('plain','留下',close),B('text-btn danger',local()?'确认退出':'确认离开',exit)))
    case 'safety':return modal('confirmation','申请大保底',D('sheet-content',P('获得 2 点爱心值。领取后当前回合立即结束，本局不能再次申请。'),principal('领取并结束回合',()=>act({type:'safetyNet'})),B('plain','暂不领取',close)))
    default:return null
   }
