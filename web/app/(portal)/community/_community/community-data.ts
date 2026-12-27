@@ -15,7 +15,7 @@
  * would record a fake success because the catch below swallows the error, so the
  * probe is deliberately NOT wrapped.
  */
-import { ApiError, getSessionState, request } from '@/lib/api';
+import { ApiError, getSessionRevision, getSessionState, request } from '@/lib/api';
 import { PUBLIC_CAPABILITIES } from '@/lib/public-reads';
 import type { DeliveredBlessing, WrittenBlessing } from '@/components/portal/blessing-letter';
 import { WARMTH_SUBMISSION_LIMIT } from './community-copy';
@@ -91,17 +91,18 @@ export async function loadWarmthState(): Promise<WarmthState> {
   const next: WarmthState = { ...EMPTY_WARMTH_STATE, myBlessings: [], deliveredBlessings: [] };
   const owner = getSessionState();
   if (!owner.authenticated) return next;
+  const options = { readSession: getSessionRevision() };
   let blocked = false;
   function assertOwner() {
     const current = getSessionState();
-    if (blocked || !current.authenticated || owner.user?.username !== current.user?.username) {
+    if (blocked || !current.authenticated || getSessionRevision() !== options.readSession || owner.user?.username !== current.user?.username) {
       throw new ApiError('登录状态已更改，请重新查看。', { status: 401 });
     }
   }
 
   async function readMorning() {
     try {
-      next.morningState = await request<MorningCardState>('/api/morning/card');
+      next.morningState = await request<MorningCardState>('/api/morning/card', options);
     } catch (error) {
       if (isAuthFailure(error)) {
         blocked = true;
@@ -113,7 +114,7 @@ export async function loadWarmthState(): Promise<WarmthState> {
 
   async function readBirthday() {
     try {
-      const member = await request<{ enrollments?: WarmthEnrollment[] }>('/api/portal/me?view=warmth');
+      const member = await request<{ enrollments?: WarmthEnrollment[] }>('/api/portal/me?view=warmth', options);
       next.myBirthday = (member.enrollments || []).find(item => item.program === 'birthday' && item.status !== '已退出') || null;
     } catch (error) {
       if (isAuthFailure(error)) throw error;
@@ -123,8 +124,8 @@ export async function loadWarmthState(): Promise<WarmthState> {
     if (next.myBirthday?.status !== '已确认') return;
     assertOwner();
     const [written, received] = await Promise.allSettled([
-      request<{ blessings?: WrittenBlessing[]; stats?: { limit?: number } }>('/api/public/warmth/blessings/mine'),
-      request<{ blessings?: DeliveredBlessing[] }>('/api/public/warmth/blessings/delivered'),
+      request<{ blessings?: WrittenBlessing[]; stats?: { limit?: number } }>('/api/public/warmth/blessings/mine', options),
+      request<{ blessings?: DeliveredBlessing[] }>('/api/public/warmth/blessings/delivered', options),
     ]);
     if (written.status === 'fulfilled') {
       next.myBlessings = written.value.blessings || [];
