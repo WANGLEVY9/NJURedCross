@@ -1,6 +1,7 @@
 // 同源房间。只在本标签页保留凭证；房间码可分享，凭证不写入邀请链接。
 import { request } from '../../../../../../public/app/core/api.js';
 import { reportTiming } from '../../../../../../public/app/core/telemetry.js';
+import { roomRequest } from '../../../../../../public/app/games/room-request.js';
 import { campusSite } from './common.js';
 
 const base = campusSite ? '/api/games/uno-campus/rooms' : '/api/games/uno/rooms';
@@ -12,10 +13,7 @@ async function api(path, body) {
     controller.abort(new DOMException('Room request timed out', 'TimeoutError'));
   }, ROOM_TIMEOUT_MS);
   try {
-    const result = await request(path, {
-      method: body === undefined ? 'GET' : 'POST',
-      body, signal: controller.signal, retryCsrf: false,
-    });
+    const result = await roomRequest(request, base, path, body, controller);
     if (!result?.ok) throw new Error('房间回复格式不正确');
     return result;
   } catch (error) {

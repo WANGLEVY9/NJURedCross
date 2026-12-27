@@ -762,3 +762,47 @@ test('旧座位的慢请求在离席后才读完，不会替补位玩家发送�
   assert.equal(res.statusCode, 401);
   assert.deepEqual((await stateOf(host.roomId, host.seat, host.token)).data.messages, []);
 });
+
+test('回包丢失时房间和座位只分配一次，聊天重发不重复，离席使入座回执失效', async () => {
+  const endpoint = base + '/api/games/uno/rooms';
+  async function send(path, body, expected = 200) {
+    const res = await fetch(endpoint + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(res.status, expected);
+    return res.json();
+  }
+  const recover = async (id, expected = 200) => {
+    const res = await fetch(endpoint, { headers: { 'X-Room-Admission': id } });
+    assert.equal(res.status, expected);
+    assert.match(res.headers.get('cache-control'), /no-store/);
+    return res.json();
+  };
+  const create = { deliveryId: '7f'.repeat(16), name: '同学', playerCount: 4 };
+  assert.deepEqual(await recover(create.deliveryId), { ok: true, found: false });
+  const [host, retry] = await Promise.all([send('', create), send('', create)]);
+  assert.deepEqual(host, retry);
+  assert.deepEqual(await recover(create.deliveryId), host);
+  await send('', { ...create, name: '改名' }, 409);
+  const joinPath = '/' + host.roomId + '/join';
+  const guest = { deliveryId: '8a'.repeat(16), name: '同学' };
+  const [person, copy] = await Promise.all([send(joinPath, guest), send(joinPath, guest)]);
+  assert.equal(person.seat, 1);
+  assert.deepEqual(person, copy);
+  assert.deepEqual(await recover(guest.deliveryId), person);
+  const other = await send(joinPath, { ...guest, deliveryId: '91'.repeat(16) });
+  assert.equal(other.seat, 2);
+  assert.notEqual(person.token, other.token);
+  const auth = { seat: person.seat, token: person.token };
+  const action = '/' + host.roomId + '/action';
+  const message = { ...auth, type: 'chat', text: '会合', deliveryId: 'ab'.repeat(16) };
+  await send(action, message);
+  await send(action, message);
+  await send(action, { ...message, text: '更改内容' }, 409);
+  await send(action, { ...message, deliveryId: 'invalid' }, 400);
+  const view = await (await fetch(endpoint + '/' + host.roomId + '/state?seat=0&token=' + host.token)).json();
+  assert.deepEqual(view.messages.map(m => m.text), ['会合']);
+  for (const id of [create.deliveryId, guest.deliveryId, message.deliveryId]) assert.ok(!JSON.stringify(view).includes(id));
+  await send(action, { ...auth, type: 'leave' });
+  assert.deepEqual(await recover(guest.deliveryId), { ok: true, found: false });
+});

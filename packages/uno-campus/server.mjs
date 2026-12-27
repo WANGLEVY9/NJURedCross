@@ -36,7 +36,7 @@ const enforceLimit = createRateLimiter();
 const modules = new Map([
   ['/shared/src/uno.js', '../shared/src/uno.js'],
   ...['games/uno/campus-dice', 'games/uno/campus-poses', 'games/uno/campus-gameplay',
-      'games/uno/engine', 'games/uno/ai', 'games/uno/hand-sort', 'core/api',
+      'games/uno/engine', 'games/uno/ai', 'games/uno/hand-sort', 'games/room-request', 'core/api',
     'core/telemetry', 'shared/telemetry-route', 'core/abort-signals', 'core/public-read-cache', 'core/upload-retry']
     .map(name => ['/public/app/' + name + '.js', '../../public/app/' + name + '.js']),
 ]);

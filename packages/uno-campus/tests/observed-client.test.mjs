@@ -221,3 +221,18 @@ test('实时流首帧后卡住时用心跳里的版本补齐状态，版本一�
   assert.equal(calls.length, 3);
   assert.deepEqual(calls.map(c => c.init.method), ['POST', 'GET', 'POST']);
 });
+
+test('入座回包中断后只读取一次回执，不把临时编号写入日志', async t => {
+  const { calls, reports } = capture(t, (_path, init) => init.method === 'POST'
+    ? new Response('{"ok":', { headers: { 'Content-Type': 'application/json' } })
+    : response({ ok: true, ...auth }));
+  assert.deepEqual(await joinRoom(actor, auth.roomId), auth);
+  assert.deepEqual(calls.map(c => c.init.method), ['POST', 'GET']);
+  const { deliveryId } = JSON.parse(calls[0].init.body);
+  assert.match(deliveryId, /^[a-f0-9]{32}$/);
+  assert.equal(calls[1].url, '/api/games/uno/rooms');
+  assert.equal(calls[1].init.headers['X-Room-Admission'], deliveryId);
+  assert.deepEqual(reports.map(r => r.outcome), ['incomplete', 'success']);
+  assert.ok(!JSON.stringify(reports).includes(deliveryId));
+  privateFieldsAbsent(reports);
+});
