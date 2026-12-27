@@ -13,6 +13,7 @@
 | `display-reads.js` | 展示读缓存的作用域与按表失效；鉴权与写入始终直连权威源 |
 | `read-cache.js` | 兼容层，转发到 `cache/service.js` |
 | `paged-rows.js` | 分页读取与完整读取断言 |
+| `batched-rows.js` | 合并同库同表同用途的待发查询，按请求的标识分发。空闲时本轮发出，会员页高峰合并有独立的等待上限 |
 | `request-body.js` | 请求体收集与体积上限 |
 | `request-budget.js` | 单请求的有界读取预算 |
 | `compression.js` | 响应压缩：优先 brotli，gzip 兜底 |
@@ -85,6 +86,7 @@
 
 | 模块 | 内容 |
 | --- | --- |
+| `portal-member-rows.js` | 会员页的报名与投稿摘要。按当前会话的账号或历史登录名查询，批内分离，返回前再次核对归属 |
 | `permissions.js` | 控制台角色范围、账号状态与路径映射 |
 | `seatable-auth.js` | 访问 Token 生命周期与并发认证 |
 | `production-schema.js` | 表与列的声明式定义 |
@@ -104,6 +106,7 @@
 | `activities.js` | 活动字典与按中心的活动白名单校验 |
 | `media.js` | 影像素材归档、批量更名与文件夹聚合 |
 | `showcase.js` / `showcase-source.js` / `showcase-import.js` | 宣传展示墙双数据源与半自动导入 |
+| `design-cover-rows.js` | 按投稿和附件编号实时核对文创封面。审核、上传状态和下载地址均不缓存 |
 | `tasks.js` | 任务发布与申领审核 |
 | `box.js` | NJU Box（Seafile）资料库令牌客户端：目录与文件读写 |
 | `oss.js` | 阿里云 OSS V4 签名客户端：中转上传、删除、探测与预签名链接 |

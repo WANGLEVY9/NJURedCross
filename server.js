@@ -1,4 +1,6 @@
-import { countPublicOpenSeats, PUBLIC_INVENTORY_TABLE, readParticipationStats } from './lib/events/public-overview.js';
+import { countPublicOpenSeats, PUBLIC_INVENTORY_TABLE, readInventoryCount, readParticipationStats } from './lib/events/public-overview.js';
+import { readProjectRegistrationRows } from './lib/events/public-registration-rows.js';
+import { readPortalMemberRows } from './lib/portal-member-rows.js';
 import { readPublicProjects } from './lib/events/public-projects.js';
 import {upgradeTrainingQualification} from './lib/identity/training-qualification.js';
 import {projectEventSessionAccess} from './lib/events/event-session-access.js';
@@ -1985,8 +1987,11 @@ function outreachReviewsFromRows(rows) {
   return reviews;
 }
 
-async function readPublicSubmissions(client) {
-  const rows = await readOutreachSubmissionRows(client);
+async function readPublicSubmissions(client, memberRefs = null) {
+  const load = () => readOutreachSubmissionRows(client);
+  const rows = memberRefs
+    ? await readPortalMemberRows(client, outreachSubmissionTable, memberRefs, load, rowsReadMs())
+    : await load();
   return rows
     .filter((row) => String(row['来源'] || '') === publicSubmissionSource)
     .map((row) => ({
@@ -3005,24 +3010,25 @@ async function schemaPreview(client, definitions) {
   });
 }
 function toFiniteNumber(value) { const number = Number(value); return Number.isFinite(number) ? number : 0; }
-function shanghaiDay(value) {
+function shanghaiDay(value, formatter) {
   if (!value) return null;
   const date = new Date(String(value).replace(' ', 'T'));
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(date);
+  return formatter.format(date);
 }
 /** Ordered list of the last `days` calendar days in Asia/Shanghai. */
-function recentDays(days = 14) {
-  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' });
+function recentDays(days, formatter) {
+  const now = Date.now();
   const out = [];
   for (let offset = days - 1; offset >= 0; offset -= 1) {
-    out.push(formatter.format(new Date(Date.now() - offset * 86400000)));
+    out.push(formatter.format(new Date(now - offset * 86400000)));
   }
   return out;
 }
 /** Counts rows per day for a set of named date accessors. */
 function dailySeries(rows, accessors, days = 14) {
-  const labels = recentDays(days);
+  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' });
+  const labels = recentDays(days, formatter);
   const index = new Map(labels.map((label, position) => [label, position]));
   const series = {};
   for (const [name, accessor] of Object.entries(accessors)) {
@@ -3031,7 +3037,7 @@ function dailySeries(rows, accessors, days = 14) {
       const result = accessor(row);
       if (!result) continue;
       const [dateValue, amount = 1] = Array.isArray(result) ? result : [result, 1];
-      const position = index.get(shanghaiDay(dateValue));
+      const position = index.get(shanghaiDay(dateValue, formatter));
       if (position === undefined) continue;
       values[position] += amount;
     }
@@ -3154,10 +3160,9 @@ function eventPayload(body, session) {
     活动开始: String(body.startAt || '').trim(), 活动结束: String(body.endAt || '').trim(), 容量: String(capacity), 负责人: session.username, 状态: '草稿', 公开范围: String(body.visibility || '内部成员').trim(),
   };
 }
-function eventSummary(row, sessions = [], registrations = []) {
+function eventSummary(row, relatedSessions = [], registrations = []) {
   const eventId = String(row['活动ID'] || '');
-  const relatedSessions = sessions.filter((item) => String(item['活动ID'] || '') === eventId);
-  const relatedRegistrations = registrations.filter((item) => String(item['活动ID'] || '') === eventId && !String(item['报名状态'] || '').includes('已取消'));
+  const relatedRegistrations = registrations.filter(item => !String(item['报名状态'] || '').includes('已取消'));
   return {
     id: row._id, eventId, name: String(row['活动名称'] || '未命名活动'), type: String(row['活动类型'] || ''), description: String(row['活动简介'] || ''), campus: String(row['校区'] || ''), location: String(row['地点'] || ''),
     registrationStart: row['报名开始'] || null, registrationEnd: row['报名截止'] || null, startAt: row['活动开始'] || null, endAt: row['活动结束'] || null, capacity: toFiniteNumber(row['容量']), owner: maskedApplicant(row['负责人']), status: String(row['状态'] || '草稿'), visibility: String(row['公开范围'] || ''),
@@ -3631,6 +3636,11 @@ async function getEventsOverview(client, { notificationsOnly = false } = {}) {
   ]);
   assertCompleteRows(projects, sessions, registrations);
   if (notificationsOnly) return { events: projects.map(row => eventSummary(row)) };
+  // Index a single snapshot. Totals and the calendar still include cancellations
+  // and unlinked rows, while each project's figures exclude cancelled signups.
+  const eventId = row => String(row['活动ID'] || '');
+  const sessionsByEvent = Map.groupBy(sessions, eventId);
+  const registrationsByEvent = Map.groupBy(registrations, eventId);
   return {
     ok: true, source: { table: eventProjectTable, mode: 'managed-events', reads: { projects: readMeta(projects), sessions: readMeta(sessions), registrations: readMeta(registrations) } },
     stats: { projects: projects.length, sessions: sessions.length, registrations: registrations.length, confirmed: registrations.filter((row) => row['报名状态'] === '已确认').length, waitlisted: registrations.filter((row) => row['报名状态'] === '候补').length, checkedIn: registrations.filter((row) => String(row['签到时间'] || '').trim()).length },
@@ -3639,7 +3649,7 @@ async function getEventsOverview(client, { notificationsOnly = false } = {}) {
       checkins: (row) => row['签到时间'] || null,
       cancellations: (row) => row['取消时间'] || null,
     }),
-    events: projects.map((row) => eventSummary(row, sessions, registrations)),
+    events: projects.map(row => eventSummary(row, sessionsByEvent.get(eventId(row)), registrationsByEvent.get(eventId(row)))),
   };
 }
 
@@ -3892,7 +3902,9 @@ async function loadPublicEvents(client) {
     readPublicProjects(
       () => listAllRows(client, eventProjectTable),
       () => listAllRows(client, eventSessionTable),
-      () => listAllRows(client, eventRegistrationTable),
+      () => typeof client.query === 'function' && process.env.PLATFORM_PUBLIC_REGISTRATION_READ !== 'rows'
+        ? readProjectRegistrationRows(client, eventRegistrationTable, rowsReadMs())
+        : listAllRows(client, eventRegistrationTable),
     ),
     ['production','test'].includes(process.env.PLATFORM_WORKFLOW_MODE) || process.env.PLATFORM_TEST_WORKFLOW === 'true'
       ? getPublicWorkflowData() : { events: [], registrations: [] },
@@ -3933,7 +3945,7 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
     const delta = ['入库', '归还', '盘点增加'].includes(operation) ? quantity : ['出库', '报损', '盘点减少'].includes(operation) ? -quantity : 0;
     if (code) flowDelta.set(code, (flowDelta.get(code) || 0) + delta);
     if (code) {
-      const stats = flowStats.get(code) || { inbound: 0, outbound: 0, returned: 0, loss: 0, adjustment: 0, destinations: [] };
+      const stats = flowStats.get(code) || { inbound: 0, outbound: 0, returned: 0, loss: 0, adjustment: 0, destinations: [], destinationIds: new Set() };
       if (operation === '入库') stats.inbound += quantity;
       if (operation === '出库') stats.outbound += quantity;
       if (operation === '归还') stats.returned += quantity;
@@ -3943,9 +3955,13 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
       if (operation === '盘点减少') stats.adjustment -= quantity;
       const application = applicationMap.get(String(flow['申请单ID'] || ''));
       const flowDestination = String(flow['流转去向'] || '').trim();
-      if (application || flowDestination) {
+      // The same application always supplies the same purpose in this snapshot.
+      // As before, free-form destinations share the empty application ID.
+      const destinationId = application?._id || '';
+      if ((application || flowDestination) && !stats.destinationIds.has(destinationId)) {
+        stats.destinationIds.add(destinationId);
         const destination = { applicationId: application?._id || '', applicant: application ? String(application['姓名'] || '').trim() || '未填写' : '', purpose: application ? String(application['借用用途'] || '未填写') : '', label: flowDestination || `${String(application['姓名'] || '').trim() || '未填写'} · ${String(application['借用用途'] || '未填写')}`, quantity, date: flow['操作时间'] || null };
-        if (!stats.destinations.some((item) => item.applicationId === destination.applicationId && item.purpose === destination.purpose)) stats.destinations.push(destination);
+        stats.destinations.push(destination);
       }
       flowStats.set(code, stats);
     }
@@ -4434,11 +4450,13 @@ function getPublicOverview(client) {
 }
 
 async function loadPublicOverview(client) {
-  const [events, inventory] = await Promise.all([
+  const [events, inventoryCategories] = await Promise.all([
     getPublicEvents(client),
-    listAllRows(client, inventoryTable),
+    typeof client.query === 'function' && process.env.PLATFORM_PORTAL_READ_MODE !== 'rows'
+      ? readInventoryCount(client, rowsReadMs())
+      : listAllRows(client, inventoryTable).then(rows => { assertCompleteRows(rows); return rows.length; }),
   ]);
-  assertCompleteRows(events, inventory);
+  assertCompleteRows(events);
   const open = events.filter((event) => event.status === '报名中');
   return {
     ok: true,
@@ -4447,7 +4465,7 @@ async function loadPublicOverview(client) {
       openEvents: open.length,
       openSeats: countPublicOpenSeats(open),
       totalRegistrations: events.reduce((sum, event) => sum + event.confirmed + event.waitlisted, 0),
-      inventoryCategories: inventory.length,
+      inventoryCategories,
       volunteerRecords: null,
     },
     featured: open.slice(0, 6),
@@ -5301,12 +5319,14 @@ async function portalRoutes(req, res, url) {
 
   if (req.method === 'GET' && url.pathname === '/api/portal/me') {
     const warmthOnly = url.searchParams.get('view') === 'warmth';
+    const memberRefs = [session.username, businessAccountRef(session)];
     const [registrations, projects, sessions, submissions, enrollments] = await Promise.all([
-      warmthOnly ? [] : safeRows(client, eventRegistrationTable),
+      warmthOnly ? [] : readPortalMemberRows(client, eventRegistrationTable, memberRefs,
+        () => safeRows(client, eventRegistrationTable), rowsReadMs()),
       warmthOnly ? [] : safeRows(client, eventProjectTable),
       warmthOnly ? [] : safeRows(client, eventSessionTable),
-      warmthOnly ? [] : readPublicSubmissions(client),
-      readWarmthInterests(client, { 参与者标识: [session.username, businessAccountRef(session)] }),
+      warmthOnly ? [] : readPublicSubmissions(client, memberRefs),
+      readWarmthInterests(client, { 参与者标识: memberRefs }),
     ]);
 
     const myRegistrations = registrations
@@ -5663,6 +5683,7 @@ const taskCtx = {
  *  v3 第 14 项：展示墙拆「公众号推文 / 文创展示」双板，文创板读已通过的设计投稿。
  *  v3 S7（N2）：同一 ctx 复用给控制台维护接口（extract / 列表管理）。 */
 const showcaseCtx = {
+  readTtlMs: rowsReadMs(),
   json,
   readJson,
   getBase,
@@ -5707,6 +5728,10 @@ async function api(req, res, url) {
   // Identity owns per-mailbox/per-student mutation locks. Never wait behind
   // business writes or hold the business lock during SMTP/password work.
   if (url.pathname.startsWith('/api/auth/')) return withIdentityAccess(dispatch);
+  // Several activities on the same feedback page need the same fresh account
+  // and project tables. Never share these snapshots across requests. The role
+  // file and the per-activity access checks are still evaluated individually.
+  if (req.method === 'GET' && url.pathname === '/api/console/feedback') return withRequestReads(dispatch);
   // 财务域独立锁：独立 Base、独立表、内部还有 mutation queue 与 write fence。
   const writeLock = url.pathname.startsWith('/api/reimbursements/')
     ? withReimbursementWriteLock
@@ -5755,6 +5780,7 @@ async function dispatchApi(req, res, url) {
       || url.pathname === '/api/console/feedback'
       || url.pathname.startsWith('/api/console/feedback/')
     ) {
+      let contacts;
       return await feedbackRoutes(req, res, url, {
         withMutation:withSharedWriteLock,
         json,
@@ -5780,12 +5806,18 @@ async function dispatchApi(req, res, url) {
           canViewFeedbackActivity(await getBase(), activityId, session, account)
         ),
         contactNameFor: async (row) => {
-          const all = [...accountsByUsername.values()];
+          if (!contacts) {
+            contacts = { byId: new Map(), byMail: new Map() };
+            for (const candidate of accountsByUsername.values()) {
+              // Match the original first-in-directory lookup, including duplicate mailboxes.
+              const key = String(candidate.email || '').trim().toLowerCase();
+              if (candidate.accountId && !contacts.byId.has(candidate.accountId)) contacts.byId.set(candidate.accountId, candidate);
+              if (key && !contacts.byMail.has(key)) contacts.byMail.set(key, candidate);
+            }
+          }
           const id = String(row['提交人标识'] || '');
-          const byId = id ? all.find((candidate) => candidate.accountId === id) : null;
           const email = String(row['反馈人邮箱'] || '').trim().toLowerCase();
-          const byMail = !byId && email ? all.find((candidate) => String(candidate.email || '').trim().toLowerCase() === email) : null;
-          const account = byId || byMail;
+          const account = contacts.byId.get(id) || contacts.byMail.get(email);
           return account ? (account.realName || account.displayName || account.username || '') : '';
         },
         managementUrl: `${publicBaseUrl}/console/feedback`,

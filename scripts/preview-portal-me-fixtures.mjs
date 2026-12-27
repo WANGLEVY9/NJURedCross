@@ -22,6 +22,7 @@ import { readCommunityRows } from '../lib/community/scoped-rows.js';
 import { shanghaiDate as friendDeliveryDate } from '../lib/community/friend-blessings.js';
 import { readPagedRows } from '../lib/http/paged-rows.js';
 import { displayRead } from '../lib/http/display-reads.js';
+import { readPortalMemberRows } from '../lib/portal-member-rows.js';
 import { assertCompleteRows } from '../lib/events/safety.js';
 import { parseAttachmentRefs } from '../lib/attachment/store.js';
 import { normalizePermissions } from '../lib/permissions.js';
@@ -289,7 +290,7 @@ export async function createPortalMePreview(deps) {
   const client = { ...base };
   const box = {
     // 真实 lib helper 直接复用，不在沙箱里重写翻页 / 内建查询 / 展示读 / 附件解析 / 权限。
-    readCommunityRows, readPagedRows, displayRead, assertCompleteRows, parseAttachmentRefs,
+    readCommunityRows, readPagedRows, displayRead, readPortalMemberRows, assertCompleteRows, parseAttachmentRefs,
     normalizePermissions, productionFinancePermissions, reimbursementFeatureEnabled, friendDeliveryDate,
     accountsByUsername: ACCOUNTS,
     client,
@@ -326,16 +327,16 @@ export async function createPortalMePreview(deps) {
     ['async function readWarmthDeliveries(', '/** 服务端所在时区无关的', ['readWarmthDeliveries']],
     ['function shanghaiOriginLabel(', '/** Asia/Shanghai 的年份', ['shanghaiOriginLabel']],
     ['function reviewDecisionFromStatus(', 'function statusFromReviewDecision(', ['reviewDecisionFromStatus']],
-    ['async function listAllRows(', 'async function loadAllRows(', ['listAllRows']],
+    ['async function listAllRows(', 'async function loadAllRows(', ['listAllRows', 'rowsReadMs']],
     ['async function loadAllRows(', 'function readMeta(rows) {', ['loadAllRows']],
     ['function reviewFromRow(row) {', 'function stateRows(client, tableName, maxRows = 5000) {', ['reviewFromRow']],
     ['function stateRows(client, tableName, maxRows = 5000) {', '/** Newest first.', ['stateRows', 'warmthRows', 'scopedWarmthRows']],
     ['function byDateDesc(field) {', 'function auditIdentityRef(', ['byDateDesc']],
     ['async function readOutreachSubmissionRows(client) {', '/**\n * 投稿附件全表', ['readOutreachSubmissionRows']],
-    ['async function readPublicSubmissions(client) {', 'function publicSubmissionRow(submission) {', ['readPublicSubmissions']],
+    ['async function readPublicSubmissions(', 'function publicSubmissionRow(submission) {', ['readPublicSubmissions']],
     ['async function readEnrollmentRows(client, filter = null) {', '/** Console opt-ins', ['readEnrollmentRows']],
     ['async function readWarmthInterests(client, filter = null) {', '/** Confirmed participants', ['readWarmthInterests']],
-    ['function toFiniteNumber(value) {', 'function shanghaiDay(value) {', ['toFiniteNumber']],
+    ['function toFiniteNumber(value) {', 'function shanghaiDay(', ['toFiniteNumber']],
     ['async function safeRows(client, tableName, maxRows = 5000) {', '/**\n * Collects the legacy content sources', ['safeRows']],
     ['function sanitizeAvatarKey(value) {', 'async function persistedAvatarUrl(account) {', ['sanitizeAvatarKey', 'avatarUrl']],
     ['function businessAccountRef(session) {', 'async function eventSessionPayload(session){', ['businessAccountRef', 'ownsBusinessRef', 'sessionPayload']],
