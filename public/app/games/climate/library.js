@@ -44,6 +44,7 @@ export function splash(app){
       box('cs-enter',
         button([txt('span',app.game?'继续主持':'开始游戏'),symbol('begin')],()=>go(app.game?'grimoire':'setup'),'cs-gold cs-start','',{allowRepeat:!app.game}),
         app.game?button('开局设置',()=>go('setup'),'cs-glass'):app.saved?button('恢复上局',app.restore,'cs-glass','restore'):
+          app.online?button(app.online.client.saved?'重连房间':'好友联机',()=>go('online'),'cs-glass','link'):
           app.openTable?button([compass(),txt('span','3D 牌桌')],app.openTable,'cs-glass ct-open','',
             {title:'查看公开示例和三维模型'}):null),
       h('nav',{class:'cs-quick',aria:{label:'图鉴与规则'}},

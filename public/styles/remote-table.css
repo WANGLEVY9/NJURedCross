@@ -1,0 +1,59 @@
+/* Same waiting room and public chat, scoped to the two remote tables. */
+.rt-page{width:100%;height:100%;min-height:0;display:grid;justify-items:center;align-items:safe center;overflow:auto;padding:clamp(10px,3.4vh,42px) clamp(8px,3vw,42px);box-sizing:border-box;overscroll-behavior:contain}
+.rt-panel,.rt-panel *{box-sizing:border-box}
+.rt-panel{--rt-gold:#f5d797;--rt-line:#e3c47a44;--rt-muted:#c1d4cf;--rt-green:#173930;width:min(100%,940px);padding:clamp(14px,2.3vw,28px);margin:auto;display:grid;gap:14px;color:#fff5df;background:linear-gradient(135deg,#183b31f7,#10241ffb);border:1px solid var(--rt-line);border-radius:18px;box-shadow:0 16px 44px #0004;font:15px/1.55 "Microsoft YaHei",system-ui,sans-serif;text-align:left;letter-spacing:normal}
+.cs-app .rt-panel{--rt-muted:#bdd0db;--rt-green:#123747;background:linear-gradient(139deg,#163a49,#0a1c29)}
+.rt-panel [hidden],.rt-panel p:empty{display:none!important}
+.rt-panel :is(h2,h3,p,ol){margin:0;padding:0;color:inherit;letter-spacing:normal;max-width:none;line-height:1.5}
+.rt-panel .rt-name{font:600 clamp(20px,2vw,26px)/1.4 "Noto Serif SC","Songti SC",serif;color:var(--rt-gold)}
+.rt-panel :is(.rt-detail,.rt-hint,.rt-empty){font-size:13px;color:var(--rt-muted);text-wrap:pretty}
+.rt-top,.rt-invitation,.rt-buttons,.rt-compose{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.rt-top{justify-content:space-between;border-bottom:1px solid var(--rt-line);padding-bottom:12px}
+.rt-invitation .rt-code{color:var(--rt-gold);font:700 22px/1.35 ui-monospace,monospace;letter-spacing:.11em;user-select:all}
+.rt-panel .rt-button{display:inline-flex;justify-content:center;align-items:center;cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;line-height:1.35;min-height:44px;max-width:100%;color:inherit;border:1px solid var(--rt-line);background:#ffffff0c;padding:9px 16px;border-radius:9px;white-space:nowrap;touch-action:manipulation}
+.rt-panel .rt-button:enabled:hover{border-color:var(--rt-gold)}
+.rt-panel .rt-button:disabled{opacity:.55;cursor:default}
+.rt-panel .rt-primary,.rt-panel .rt-send{background:#f4d597;color:#1d3029}
+.rt-panel .rt-danger{color:#ffb8a6;border-color:#ffb8a666}
+.rt-panel .rt-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:18px;min-width:0}
+.rt-panel .rt-grid>section{display:flex;flex-direction:column;min-width:0;gap:9px}
+.rt-panel .rt-grid h3{font-size:16px;font-weight:600}
+.rt-panel .rt-counter{margin-left:12px;font-size:13px;color:var(--rt-muted);font-weight:400}
+.rt-panel .rt-members{display:grid;list-style:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:6px;align-content:start}
+.rt-panel .rt-members li{display:flex;align-items:center;gap:8px;border:1px solid #ffffff19;background:#ffffff08;border-radius:8px;min-width:0;padding:8px}
+.rt-panel li.rt-mine{border-color:#ecd188a6;background:#f0dfab0e}
+.rt-panel .rt-number{font:600 14px ui-monospace,monospace;color:var(--rt-gold)}
+.rt-panel .rt-nickname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.rt-panel :is(.rt-vacant,.rt-away){color:var(--rt-muted)}
+.rt-panel .rt-tag{margin-left:auto;font-size:12px;color:#8fe5b9;white-space:nowrap}
+.rt-panel .rt-away .rt-tag,.rt-panel :is(.rt-feedback,.rt-connection){color:#ffcf97}
+.rt-panel .rt-lines{flex:1 0 150px;min-height:125px;max-height:310px;overflow:auto;overscroll-behavior:contain;border-radius:9px;background:#0002;padding:10px;user-select:text}
+.rt-panel .rt-lines p{margin:0 0 10px;font-size:14px;overflow-wrap:anywhere}
+.rt-panel .rt-lines b{display:block;color:var(--rt-gold);font-weight:500;font-size:12px}
+.rt-panel .rt-compose{flex-wrap:nowrap;gap:6px}
+.rt-panel input{width:100%;min-width:0;height:44px;padding:0 11px;background:#06171266;color:#fff8e6;font:16px/1.5 system-ui,sans-serif;border:1px solid var(--rt-line);border-radius:8px;user-select:text}
+.rt-panel input::placeholder{font-size:12px;color:var(--rt-muted)}
+.rt-panel .rt-buttons{justify-content:flex-end;padding-top:12px;border-top:1px solid var(--rt-line)}
+.rt-panel .rt-buttons .rt-back{margin-right:auto}
+.rt-panel :is(input,button):focus-visible{outline:2px solid var(--rt-gold);outline-offset:2px}
+.rt-panel.rt-compact{gap:10px;padding:4px;border:0;box-shadow:none;background:none}
+@media(max-width:750px){
+  .rt-panel .rt-grid{grid-template-columns:1fr;gap:12px}
+  .rt-panel .rt-members{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rt-page{padding:10px 8px}
+  .rt-panel .rt-button{font-size:13px;padding:8px 10px}
+  .rt-panel .rt-members li{padding:7px 6px;gap:4px}
+  .rt-panel .rt-nickname{font-size:13px}
+  .rt-panel .rt-tag{font-size:11px}
+  .rt-panel .rt-lines{flex-basis:100px;min-height:95px;max-height:164px}
+  .rt-panel{padding:13px;gap:10px}
+  .rt-panel .rt-buttons{gap:6px}
+}
+@media(max-height:450px) and (min-width:540px){
+  .rt-panel .rt-grid{grid-template-columns:1fr 1fr}
+  .rt-panel .rt-members{max-height:185px;overflow:auto}
+  .rt-panel .rt-top{gap:6px;padding-bottom:6px}
+  .rt-page{padding:8px}
+  .rt-panel{gap:7px;padding:12px}
+  .rt-panel .rt-lines{min-height:90px;flex-basis:100px}
+}

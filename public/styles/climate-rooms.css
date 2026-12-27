@@ -1,0 +1,85 @@
+.cs-app :is(.cs-netPage,.rt-page){
+  flex:1 1 100%;min-height:0;overflow:auto;overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 22% 12%,#1c4149,transparent 64%),linear-gradient(#102937,#08121d);
+}
+.cs-app .cs-netPage{
+  display:flex;flex-direction:column;padding:clamp(14px,4vw,46px);
+  padding-block:max(18px,env(safe-area-inset-top)) max(26px,env(safe-area-inset-bottom));
+}
+.cs-app :is(.cs-netGate,.cs-netSurface){
+  display:grid;gap:18px;width:min(870px,100%);margin:auto;overflow-wrap:anywhere;
+}
+.cs-app .cs-netSurface{width:min(760px,100%)}
+.cs-app :is(.cs-netGate,.cs-netSurface) h2{font:600 clamp(23px,4vw,32px)/1.35 var(--book);color:var(--gold)}
+.cs-app .cs-netOptions{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cs-app :is(.cs-netOption,.cs-netResume,.cs-netBoard,.cs-netDay){
+  border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,32px);background:#102836d9;
+  display:flex;flex-direction:column;gap:14px;min-width:0;
+}
+.cs-app .cs-netOption h3,.cs-app .cs-netDay h3{font-size:19px;color:var(--paper)}
+.cs-app .cs-netOption form{display:grid;gap:14px;margin-top:auto;grid-template-columns:minmax(0,1fr)}
+.cs-app .cs-netOption label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.cs-app .cs-netOption [type=checkbox]{width:20px;min-height:20px;height:20px;accent-color:var(--gold)}
+.cs-app .cs-netOption button{min-height:48px;margin-top:auto}
+.cs-app :is(.cs-netPage,.cs-netNotes,.rt-panel) :is(select,input:not([type=checkbox])){font-size:16px;width:100%;min-width:0;min-height:46px}
+.cs-app :is(.cs-netPage,.cs-netNotes) .cs-warn:empty,.cs-app .cs-netFeedback:empty{display:none}
+.cs-app .cs-netFeedback{
+  position:absolute;top:clamp(60px,17vh,120px);left:50%;transform:translateX(-50%);z-index:10;
+  padding:12px 18px;background:#42282af7;color:var(--paper);border:1px solid var(--alert);border-radius:10px;
+  pointer-events:none;max-width:90%;width:max-content;text-wrap:pretty;overflow-wrap:anywhere;
+}
+.cs-app :is(.cs-netHeading,.cs-netInfo){display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;min-width:0}
+.cs-app .cs-netHeading{border-bottom:1px solid var(--line);padding-bottom:16px}
+.cs-app :is(.cs-onlineCode,.cs-onlineNotes){white-space:nowrap;padding:9px 13px;min-height:44px}
+.cs-app .cs-onlineCode.has-new{border-color:var(--jade);box-shadow:inset 0 -3px 0 #92e7ce}
+.cs-app .cs-onlineNotes.has-new{background:#2e544f;border-color:var(--jade);color:#d6ffec}
+.cs-app .cs-onlineNotes.has-new:before{content:"";background:var(--jade);border-radius:50%;width:7px;height:7px;flex:none}
+.cs-app .cs-netBoard{flex-direction:row;align-items:center;gap:clamp(14px,3vw,28px)}
+.cs-app .cs-netBoard .cs-print{flex:none;width:clamp(68px,18vw,112px)}
+.cs-app .cs-netBoard h2{margin-bottom:10px}
+.cs-app .cs-netBoard p{margin-top:4px}
+.cs-app :is(.cs-netSeats,.cs-netBallot,.cs-netVote){display:flex;flex-wrap:wrap;gap:9px;min-width:0}
+.cs-app :is(.cs-netBallot,.cs-netVote){flex-direction:column;gap:12px}
+.cs-app .cs-netSeats span{font-size:14px;color:var(--dim);border:1px solid #b3d3d32b;border-radius:6px;padding:6px 10px;max-width:100%}
+.cs-app .cs-netSeats .is-left{opacity:.7}
+.cs-app :is(.cs-onlineHands,.cs-onlineTotal){color:var(--jade);font-weight:600}
+.cs-app .cs-dialog:has(>.cs-netControls){width:min(100%,960px);padding:14px}
+.cs-app .cs-netControls .rt-panel{width:100%;padding:14px;border:0;box-shadow:none;background:transparent}
+.cs-app .cs-netControls .rt-top{padding-right:32px}
+.cs-app :is(.cs-netCard,.cs-netNotes,.cs-netControls){display:grid;gap:13px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.cs-app .cs-netCard{justify-items:center;text-align:center;gap:12px}
+.cs-app :is(.cs-netCard,.cs-netNotes)>h2{font:600 22px/1.45 var(--book);color:var(--paper);padding-right:40px}
+.cs-app .cs-netCard .cs-print{width:min(62vw,34dvh,260px)}
+.cs-app .cs-netAbility{max-width:31em;display:grid;gap:6px}
+.cs-app .cs-netCard>.cs-gold{position:sticky;bottom:0;z-index:1}
+.cs-app .cs-noteList{display:grid;gap:12px;padding:14px;min-height:86px;max-height:min(34dvh,360px);overflow:auto;overscroll-behavior:contain;background:#06172594;border-radius:10px;overflow-wrap:anywhere}
+.cs-app .cs-note b{color:var(--jade);font-weight:500;font-size:14px}
+.cs-app .cs-note p{user-select:text}
+@media(max-width:720px){
+  .cs-app .cs-netOptions{grid-template-columns:minmax(0,1fr)}
+  .cs-app :is(.cs-netSurface,.cs-netGate,.cs-netOptions){gap:14px}
+  .cs-app .cs-netDay .cs-row .cs-btn{padding-inline:13px}
+  .cs-app .cs-netBoard{align-items:start}
+  .cs-app .cs-netBoard p{font-size:14px}
+  .cs-app.cs-network .cs-bar{gap:4px;padding-inline:8px}
+  .cs-app.cs-network .cs-bar .cs-btn{padding-inline:7px;gap:4px;font-size:13px;min-height:42px}
+  .cs-app.cs-network .cs-barTools{gap:5px}
+  .cs-app .cs-netControls .rt-panel{padding:4px}
+  .cs-app .cs-netControls .rt-top{padding-right:0}
+  .cs-app .cs-netControls .rt-title{padding-right:38px}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .cs-app .cs-netCard{grid-template-columns:auto 1fr;align-items:center}
+  .cs-app .cs-netCard .cs-print{grid-area:1/1/span 4/2;width:min(25vw,40dvh)}
+  .cs-app.cs-network .cs-bar .cs-tabs{flex:1;gap:2px;justify-content:center}
+  .cs-app.cs-network .cs-bar .cs-tabs button{font-size:12px;padding-inline:3px;white-space:nowrap}
+  .cs-app.cs-network .cs-bar .cs-btn{font-size:12px;padding-inline:6px}
+}
+@media(max-width:560px){
+  .cs-app.cs-network .cs-passStart{align-items:stretch;flex-direction:column;gap:4px}
+  .cs-app.cs-network .cs-onlineHands{white-space:nowrap}
+}
+@media(max-width:560px) and (orientation:landscape){
+  .cs-app.cs-network .cs-bar .cs-tabs{overflow-x:auto;justify-content:flex-start}
+  .cs-app.cs-network .cs-bar .cs-tabs button{flex:none;padding-inline:6px}
+}

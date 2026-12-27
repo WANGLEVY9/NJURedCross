@@ -44,6 +44,9 @@ function callResult(entry){
 }
 function passStart(app){
   const n=app.game.playerCount,seen=app.dealtSeats;
+  if(app.remote)return box('cs-passStart',
+    txt('b','已看牌 '+seen+' / '+n+' 人','cs-onlineHands'),
+    hint('玩家在各自设备上领取身份牌。夜间目标与查验结果请用私密口令传递。'));
   return box('cs-passStart',
     button(seen===n?'已全部看牌':seen?'继续看牌 · '+(seen+1)+' 号':'逐人查看身份',
       app.passCards,'cs-passCards cs-glass','card',{disabled:seen===n}),
@@ -70,14 +73,15 @@ function callPanel(app,first){
         entry.actorSeat=actor.seat;
         entry.targetSeats=[d.targetDraft,d.targetDraft2].map(id=>at(g,id)?.seat).filter(Boolean);
       }
-    },{first:true,clear:{targetDraft:null,targetDraft2:null}});
-    else app.transition(s=>nightAction(s,{type,actorId:actor?.id,targetId:d.targetDraft,targetId2:d.targetDraft2,...more}));
+    },{command:{type:'first',move:type,targetId:d.targetDraft,targetId2:d.targetDraft2},first:true,clear:{targetDraft:null,targetDraft2:null}});
+    else app.transition(s=>nightAction(s,{type,actorId:actor?.id,targetId:d.targetDraft,targetId2:d.targetDraft2,...more}),
+      {command:{type:'night',move:type,targetId:d.targetDraft,targetId2:d.targetDraft2,...more}});
   };
   const skip=()=>first?app.transition(s=>{
     s.log.push({day:0,phase:'firstNight',kind:'skip',firstSkipped:num,text:'已跳过「'+name+'」。'});
-  },{first:true,clear:{targetDraft:null,targetDraft2:null}}):submit('ack');
+  },{command:{type:'first',move:'skip'},first:true,clear:{targetDraft:null,targetDraft2:null}}):submit('ack');
   const finish=()=>app.ask(first?'首夜结束':'进入黎明',first?'请确认已完成互认和全部首夜口令。':'确认完成本夜口令后，公布离队情况。',()=>{
-    app.transition(first?endFirstNight:dawn,{cue:true,top:true});
+    app.transition(first?endFirstNight:dawn,{command:{type:first?'endFirst':'dawn'},cue:true,top:true});
   },first?'进入第一日':'进入白天');
   const pick=(need=1,extra=[])=>{
     const except=key==='disruptor'?extra:[actor?.id,...extra];
@@ -87,13 +91,15 @@ function callPanel(app,first){
   const confirm=(text='提交动作',type=key,disabled=false,extra={})=>button(text,()=>submit(type,extra),'cs-gold','',{disabled});
   const main=[];
   if(key==='friends'){
-    actions.push(hint('请全部玩家先闭眼。仅向灾谣阵营示意，避免在场上读出席位。'),
+    actions.push(hint(app.remote?'灾谣玩家领取身份时可看到同伴座号。请勿在公开讨论中读出席位。':'请全部玩家先闭眼。仅向灾谣阵营示意，避免在场上读出席位。'),
       row(alive(g).filter(p=>p.team==='evil').map(p=>tag(p.name+' · '+ROLES[p.role].name))));
     const acknowledge=()=>app.transition(s=>{
       s.log.push({day:0,phase:'firstNight',kind:'info',firstAction:'friends',text:'灾谣互认已完成。'});
-    },{first:true});
+    },{command:{type:'first',move:'friends'},first:true});
     main.push(button('已完成互认',()=>{
-      if(app.dealtSeats>0&&app.dealtSeats<g.playerCount){
+      if(app.remote&&app.dealtSeats<g.playerCount){
+        app.ask('尚未全部看牌','还有 '+(g.playerCount-app.dealtSeats)+' 位玩家未确认。确认已完成互认？',acknowledge,'确认已完成','等待玩家');
+      }else if(app.dealtSeats>0&&app.dealtSeats<g.playerCount){
         app.ask('尚未全部看牌','还有 '+(g.playerCount-app.dealtSeats)+' 位未看牌。确认已用纸牌等方式分发剩余身份并完成互认？进入下一步后将关闭传牌入口。',acknowledge,'确认已完成','返回继续看牌');
       }else acknowledge();
     },'cs-gold','check'));
@@ -180,7 +186,7 @@ function callPanel(app,first){
     txt('span',name+' · '+count(num+1,total),'cs-callName'),
     button('上一项',()=>app.inspect('previous'),'cs-text','back',{disabled:!prev,title:'查看上一项，不重复执行'}),
     box('cs-mainActions',...main),
-    button('暂存',()=>app.ask('暂存并遮屏',app.saving?'本标签页已开启恢复。当前口令和未提交的选择都会保留，刷新后请手动恢复。':
+    app.remote?button('房间',()=>app.inspect('netRoom'),'cs-text','link'):button('暂存',()=>app.ask('暂存并遮屏',app.saving?'本标签页已开启恢复。当前口令和未提交的选择都会保留，刷新后请手动恢复。':
       '当前口令和选择会留在本页。未开启本标签页恢复，刷新或关闭会丢失对局。',()=>{app.persist();app.conceal();},'暂存并遮屏','继续主持'),'cs-text','archive'));
   const panel=box('cs-callPanel',
     key==='friends'?passStart(app):null,
@@ -196,7 +202,7 @@ function callPanel(app,first){
       return txt('span',t+' · '+(i<num?callResult(op):i===num?'当前':'待处理'),i===num?'cs-current':'');
     }))),
     first||key==='dawn'?null:button('提前进入黎明',()=>app.ask('提前进入黎明','尚有 '+(total-num-1)+' 个夜间步骤未处理。确认跳过剩余步骤？',()=>{
-      app.transition(s=>{while(s.step<NIGHT_ORDER.length-1)nightAction(s,{type:'ack'});dawn(s);},{cue:true});
+      app.transition(s=>{while(s.step<NIGHT_ORDER.length-1)nightAction(s,{type:'ack'});dawn(s);},{command:{type:'early'},cue:true});
     },'跳过并进入白天'),'cs-text cs-early'));
   return {panel,controls};
 }
@@ -223,16 +229,16 @@ function roster(app){
       ],()=>{app.selected=p.id;app.inspect('seat');},'cs-person '+role.category+(p.left?' is-out':''),'',{aria:{label:p.name+' '+label(p.role)+' '+flags.join(' ')},data:{seat:p.seat}});
     })),
     box('cs-mini',button('秘密记录与日志',()=>app.inspect('history'),'cs-text','book'),
-      button('会话恢复',()=>app.inspect('storage'),'cs-text','archive')));
+      button(app.remote?'声音与画面':'会话恢复',()=>app.inspect('storage'),'cs-text','archive')));
 }
 export function seatInfo(app){
   const g=app.game,p=at(g,app.selected);
   return box('cs-seatInfo',txt('b',p.name+' · '+(p.left?'已离队':'在场')),explanation(p.role,app.zoom),
     p.inherited?hint('已继承'+ROLES[p.inherited.id].name+'能力 · '+(p.uses.inherited?'已经发动':'从下一普通夜开始可用')):null,
     g.secret.internSeat===p.id?hint('只向实习生本人展示假面「'+ROLES[p.displayRole].name+'」。'):null,
-    g.winner?null:button(p.left?'恢复在场':'设为离队',()=>app.ask(p.left?'恢复在场':'确认离队',
+    g.winner?null:app.remote?.state.ballot?hint('表决进行中，请先结算或撤回表决。'):button(p.left?'恢复在场':'设为离队',()=>app.ask(p.left?'恢复在场':'确认离队',
       p.left?'仅恢复在场状态，技能、接任和韧性结算保持不变。':p.name+' 将立即离队，可能触发接任或终局。',
-      ()=>app.transition(s=>p.left?restoreSeat(s,p.id):eliminate(s,p.id),{top:true})),p.left?'':'cs-danger'));
+      ()=>app.transition(s=>p.left?restoreSeat(s,p.id):eliminate(s,p.id),{command:{type:p.left?'restore':'eliminate',targetId:p.id},top:true})),p.left?'':'cs-danger'));
 }
 export function historyView(app){
   const g=app.game,secret=g.secret;
@@ -261,7 +267,7 @@ export function host(app){
       box('cs-run',
         g.winner?box('cs-finale',card(g.leaderType),txt('h2',g.winner==='community'?'社区阵营获胜':'灾谣阵营获胜'),txt('p',g.winReason),
           hint('本页仍是私屏。终局需另行确认后才会公开身份。'),
-          row(button('查看复盘',()=>app.inspect('history'),'cs-gold'),button('终局展示',app.conceal,'','cover')),button('再开一局',()=>app.go('setup'),'cs-text')):
+          row(button('查看复盘',()=>app.inspect('history'),'cs-gold'),button('终局展示',app.conceal,'','cover')),button('再开一局',app.remote?app.rematch:()=>app.go('setup'),'cs-text')):
           g.phase==='day'?dayPanel(app):call.panel,
         result&&(g.phase==='night'||g.winner)?h('details',{class:'cs-summary',open:g.step===0},
           h('summary',null,'第 '+result.day+' 天结算　韧性 '+result.before+' → '+result.after),

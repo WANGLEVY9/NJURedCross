@@ -78,12 +78,17 @@ async function video(n,seed){
       await a.tap('设为离队','确认');
     }
     assert.equal(await p.locator('.cs-finale').count(),1);
-    if(await p.locator('.ct-mobileBar').isVisible())await a.tap('返回流程');
+    // Both of these views are private. Record the mobile desk explicitly, including its
+    // transition to the host panel. Starting after the tap can lose the first reference
+    // while Chromium is still presenting that desk to the compositor.
+    const mobileDesk=await p.locator('.ct-mobileBar').isVisible();
     await ready();
-    cause='终局主持';
+    await p.screenshot();
+    cause=mobileDesk?'终局私桌':'终局主持';
     cdp.on('Page.screencastFrame',record);
     await cdp.send('Page.startScreencast',{format:'png',everyNthFrame:1});
-    await capture('终局主持','host');
+    if(mobileDesk)await capture('终局私桌','host');
+    await capture('终局主持','host',mobileDesk?'返回流程':null);
     await capture('终局遮屏','cover','遮屏');
     await capture('仅公开结果','public','确认公开展示');
     await capture('终局收回','cover','结束展示并遮屏');
