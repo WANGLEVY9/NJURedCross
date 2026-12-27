@@ -6,8 +6,9 @@ on:
 permissions:
   contents: read
   actions: read
-  pull-requests: read
   issues: write
+  # 分支和 PR 的结果发往对应的 PR 讨论，沿用主线的写权限。
+  pull-requests: write
 concurrency:
   group: ci-result-${{ github.event.workflow_run.id }}
   cancel-in-progress: false

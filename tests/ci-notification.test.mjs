@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const notify = createRequire(import.meta.url)('../.github/scripts/notify.cjs');
+
+test('notification workflow declares the GitHub Actions pull-requests permission once', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/ci-notify.yml', import.meta.url), 'utf8');
+  const permissions = workflow.split(/\r?\n(?=\S)/).find(block => block.startsWith('permissions:')) ?? '';
+  assert.doesNotMatch(permissions, /^\s*pull_requests\s*:/m);
+  assert.equal(permissions.match(/^\s*pull-requests\s*:/gm)?.length, 1);
+  assert.match(permissions, /^\s*pull-requests:\s*(?:read|write)\s*(?:#.*)?$/m);
+});
 
 const BRANCH = 'branch @someone [fake](url)';
 const SHA = 'a'.repeat(40);
