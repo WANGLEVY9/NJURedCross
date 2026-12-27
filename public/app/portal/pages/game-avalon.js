@@ -1,3 +1,4 @@
+import { gameStyles } from '../game-styles.js';
 import { gameFramePage } from './game-frame.js';
 import { reportTiming } from '../../core/telemetry.js';
 import { button } from '../../ui/primitives.js';
@@ -39,9 +40,12 @@ function watchStartup(frame, loading) {
   return dispose;
 }
 
-export default async function () {
+export default async function (context) {
+  if (!await gameStyles(context, 'game-frame')) return;
+  const code = new URLSearchParams(location.search).get('room')?.toUpperCase();
+  const invite = /^[A-HJ-NP-Z2-9]{6}$/.test(code) ? '?room=' + code : '';
   return gameFramePage({
-    title: '艾瓦隆行动', tagline: '5–10 人身份推理 · 单人练习 / 围桌 / 投屏',
-    src: '/games/avalon/index.html', watchStartup,
+    title: '艾瓦隆行动', tagline: '5–10 人 · 单人、围桌、好友联机',
+    src: '/games/avalon/index.html' + invite, watchStartup,
   });
 }

@@ -45,6 +45,7 @@ const styles = [
 ];
 const css = styles
   .map((name) => text('src/' + name + '.css'))
+  .concat(site ? [text('../../public/styles/remote-table.css'), text('src/online.css')] : [])
   .join('\n')
   .replace(
     /url\(['"]?\.\.\/art\/([a-z0-9.-]+)['"]?\)/g,
@@ -74,7 +75,7 @@ for (const key of ['hall', 'table', 'tabletop']) {
 const app = await build({
   absWorkingDir: fileURLToPath(root),
   entryPoints: { app: 'src/start.js' },
-  inject: site ? ['src/site-audio.js'] : [],
+  inject: site ? ['src/site-audio.js', 'src/site-room.js'] : [],
   bundle: true,
   platform: 'browser',
   charset: 'utf8',

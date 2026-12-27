@@ -91,11 +91,12 @@ export function setup(ui) {
     practice = ui.mode === 'solo',
     joining = lan && f.action === 'join';
   const variant = cfg.variant;
-  const display = practice ? '单人练习' : lan ? '联机预览' : '围桌开局';
+  const live = lan && ui.net;
+  const display = practice ? '单人练习' : live ? '好友联机' : lan ? '联机预览' : '围桌开局';
   const subtitle = practice
     ? '你坐在 1 号位，其他玩家由电脑扮演。'
     : lan
-      ? '本次仅预览房间设置，不会创建或加入房间。'
+      ? live ? '每人使用自己的设备。发牌后仅本人可查看身份与线索。' : '本次仅预览房间设置，不会创建或加入房间。'
       : '大家围坐一桌，共用一台设备。';
   const nick = field('name', '昵称', f.name, 16, { placeholder: '输入你的昵称', 'aria-label': '昵称' });
   const roleList = [...new Set([...cfg.guard, ...cfg.threat])];
@@ -109,6 +110,9 @@ export function setup(ui) {
         'glass prep-box',
         el('prep-heading', txt('h1', display), btn('guide', '玩法手册', 'book', 'av-quiet')),
         txt('p', subtitle),
+        live && ui.net.saved && el('av-resume',
+          btn('reconnect', '重连房间 ' + ui.net.saved, 'link', 'av-solid'),
+          btn('forgetRoom', '放弃旧座位', 'close', 'av-quiet')),
         h(
           'form',
           { class: 'prep-body', 'data-form': 'prepare' },
@@ -126,8 +130,8 @@ export function setup(ui) {
               'login-fields',
               nick,
               joining &&
-                field('roomId', '房间码', f.roomId, 4, {
-                  placeholder: '四位房间码',
+                field('roomId', '房间码', f.roomId, live ? 6 : 4, {
+                  placeholder: live ? '六位房间码' : '四位房间码',
                   autocapitalize: 'characters',
                   class: 'code-entry',
                 })
@@ -185,7 +189,7 @@ export function setup(ui) {
             ),
           btn(
             'begin',
-            lan ? '确认并返回大厅' : practice ? '开始练习' : '发牌并开始',
+            live ? (joining ? '加入好友房' : '创建好友房') : lan ? '确认并返回大厅' : practice ? '开始练习' : '发牌并开始',
             'arrow',
             'av-solid wide',
             { type: 'submit' }
