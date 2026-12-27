@@ -65,14 +65,70 @@ export function checkRemoteClient(game, settings) {
     const headers = { 'X-Table-Code': current.code, 'X-Table-Seat': own, 'X-Table-Version': String(current.version) };
     const pending = fetch(path, { headers });
     const auth = { code: current.code, token: own };
-    assert.equal((await post({ op: 'chat', text: '新消息', ...auth })).status, 200);
+    const chat = { op: 'chat', text: '新消息', ...auth, moveId: 'ab'.repeat(16) };
+    const confirmed = await (await post(chat)).json();
+    assert.equal(confirmed.table.receipt, chat.moveId);
+    assert.deepEqual(await (await post(chat)).json(), confirmed);
+    assert.equal((await post({ ...chat, text: '不同的发言' })).status, 409);
+    assert.equal((await post({ ...chat, moveId: 'invalid' })).status, 400);
     const response = await pending;
     const data = await response.json();
     assert.match(response.headers.get('cache-control'), /no-store/);
     assert.equal(data.table.messages[0].text, '新消息');
+    assert.equal(data.table.messages.length, 1);
+    assert.equal(data.table.receipt, chat.moveId);
     assert.ok(!JSON.stringify(data).includes(own));
     assert.equal((await post({ op: 'close', round: 0, ...auth })).status, 200);
     assert.equal((await fetch(path, { headers })).status, 410);
+  });
+
+  test(game + ' 牌桌已同步本人操作时不再等待迟到的写入响应', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let moveId;
+    const { client, calls } = clientScope(t, game, (init, i) => {
+      if (i === 1) return reply({ ok: true, table, token });
+      if (init.method === 'POST') {
+        moveId = JSON.parse(init.body).moveId;
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true });
+        });
+      }
+      return reply({ ok: true, table: { ...table, version: 4, receipt: moveId } });
+    });
+    await client.enter(join);
+    const writing = client.post('chat', { text: '新消息' });
+    assert.equal(client.busy, true);
+    t.mock.timers.tick(1);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(client.current.version, 4);
+    assert.equal(client.busy, false);
+    await writing;
+    assert.equal(calls.length, 3);
+    assert.equal(calls[2].init.headers['X-Table-Version'], '3');
+  });
+
+  test(game + ' 回包丢失时只读回本人回执，下一次操作使用新编号', async t => {
+    const ids = [];
+    const { client, calls, reports, storage } = clientScope(t, game, (init, i) => {
+      if (i === 1) return reply({ ok: true, table, token });
+      if (init.method === 'POST') {
+        const { moveId } = JSON.parse(init.body);
+        assert.match(moveId, /^[a-f0-9]{32}$/);
+        ids.push(moveId);
+        throw new Error('连接中断');
+      }
+      assert.equal(init.headers['X-Table-Seat'], token);
+      assert.equal(init.headers['X-Table-Version'], undefined);
+      return reply({ ok: true, table: { ...table, receipt: ids.at(-1), version: 3 + ids.length } });
+    });
+    await client.enter(join);
+    await client.post('act', { action: { type: 'vote' } });
+    await client.post('chat', { text: '内部口令' });
+    assert.equal(client.current.version, 5);
+    assert.equal(new Set(ids).size, 2);
+    assert.deepEqual(calls.slice(1).map(c => c.init.method), ['POST', 'GET', 'POST', 'GET']);
+    for (const id of ids) assert.ok(!JSON.stringify([reports, ...storage.values()]).includes(id));
+    privateReports(reports, game);
   });
 
   test(game + ' 网络中断只重试入座，动作不重放，恢复时拒收迟到快照', async t => {
@@ -85,7 +141,9 @@ export function checkRemoteClient(game, settings) {
     assert.equal(calls[0].body.nonce, calls[1].body.nonce);
     assert.deepEqual(JSON.parse([...storage.values()][0]), { code, token });
     await assert.rejects(client.post('act', { action: { type: 'test', text: '内部口令' } }));
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 4);
+    assert.equal(calls[3].init.method, 'GET');
+    assert.equal(calls.filter(c => c.body?.op === 'act').length, 1);
     await client.post('chat', { text: '内部口令' });
     assert.equal(changes.length, 1);
     assert.equal(client.current.version, 3);
