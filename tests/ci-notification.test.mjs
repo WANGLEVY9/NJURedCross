@@ -53,6 +53,11 @@ test('repeated result delivery is idempotent but a new attempt is delivered', as
   await notify(f); assert.equal(f.calls.length,0);
   f.context.payload.workflow_run.run_attempt=2; await notify(f); assert.equal(f.calls.length,1);
 });
+test('non-workflow_run event exits silently without posting or throwing', async () => {
+  const f = fixture(); f.context.payload = {};
+  await notify(f);
+  assert.equal(f.calls.length, 0);
+});
 test('invalid recipient configuration fails before posting', async () => {
   const f = fixture(); f.collaborators='@all';
   await assert.rejects(notify(f), /must be configured/); assert.equal(f.calls.length,0);
