@@ -26,7 +26,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -53,7 +53,19 @@ if (problems.length) {
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1' };
 function run(command, args, label, cwd = web) {
   console.log(`\n[check:web] ${label}`);
-  const result = spawnSync(command, args, { cwd, env, stdio: 'inherit', shell: process.platform === 'win32' });
+  const options = { cwd, env, stdio: 'inherit' };
+  let result;
+  if (process.platform === 'win32') {
+    // .cmd shims need cmd.exe. Keep the checkout path in cwd, out of the
+    // command line, and allow only the gate's fixed tools and simple flags.
+    const tool = command === 'npm' ? command : relative(cwd, command);
+    if (!/^(?:npm|node_modules\\\.bin\\[\w-]+\.cmd)$/.test(tool) || args.some(arg => !/^[\w-]+$/.test(arg))) {
+      throw new Error(`Unsupported Windows web check: ${label}`);
+    }
+    result = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', tool, ...args], options);
+  } else {
+    result = spawnSync(command, args, options);
+  }
   if (result.status !== 0) {
     console.error(`[check:web] FAILED: ${label}`);
     process.exit(result.status ?? 1);
