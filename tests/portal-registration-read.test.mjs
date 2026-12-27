@@ -19,18 +19,18 @@ const items = ['已确认', '已签到', '待筛选', '已撤回', '未入选', 
   _id: 'r' + i, 活动ID: id, 报名ID: i === 0 ? 'OWN' : 'registration-' + i, 报名状态: status,
   学号: 'fake-id', 姓名: '测试同学', 邮箱: 'example@example.invalid', 请假原因: { text: 'private' },
 }));
-function adapter() {
+function adapter(registrations = items) {
   const calls = { sql: [], tables: [] };
   return {
     calls,
     async listRows(name) {
       calls.tables.push(name);
-      return name === WF.registrations ? structuredClone(items) : name === BLOOD_SOURCE_TABLE ? structuredClone(seats) : [];
+      return name === WF.registrations ? structuredClone(registrations) : name === BLOOD_SOURCE_TABLE ? structuredClone(seats) : [];
     },
     async query(sql) {
       calls.sql.push(sql);
       // Even if an adapter includes extra columns they must be discarded.
-      return structuredClone(items.slice(0,3));
+      return structuredClone(registrations.slice(0,3));
     },
   };
 }
@@ -41,7 +41,7 @@ test('both public views preserve blood seats, approval and source deduplication 
   const narrow = await workflow.publicRead({ catalogueOnly: true });
   assert.equal(base.calls.tables.filter(t => t === WF.registrations).length, 0);
   assert.deepEqual(base.calls.sql, [
-    "SELECT `_id`, `活动ID`, `报名状态`, `报名ID` FROM `网站活动报名总表` WHERE `报名状态` IN ('已确认','已签到','待筛选') LIMIT 1000 OFFSET 0",
+    "SELECT `_id`, `活动ID`, `报名状态`, `报名ID` FROM `网站活动报名总表` WHERE `报名状态` IN ('已确认','已签到','待筛选') ORDER BY `_id` LIMIT 1000 OFFSET 0",
   ]);
   assert.equal(narrow.events.length, 1);
   assert.equal(JSON.parse(narrow.events[0]['报名页配置']).sourceOccupied, 1);
@@ -63,8 +63,9 @@ test('full pages continue, overlapping pages and truncated reads are rejected, e
   const read = second => readPublicRegistrationRows({
     query: async sql => sql.endsWith('OFFSET 0') ? page : second, listRows: assert.fail,
   }, 0);
-  assert.equal((await read([items[0]])).length, 1001);
-  for (const bad of [[page[123]], [{}], [{ ...items[0], 报名状态: '已撤回' }],
+  assert.equal((await read([page.at(-1), items[0]])).length, 1001);
+  for (const bad of [[], [page[123]], [page.at(-1), page[123]], [page.at(-1), {}],
+    [page.at(-1), { ...items[0], 报名状态: '已撤回' }],
     Object.assign([], { readMeta: { truncated: true } }), null, 'raw DB error']) {
     await assert.rejects(read(bad), { statusCode: 503, code: 'public_registration_read_unavailable' });
   }
@@ -85,13 +86,13 @@ test('public registrations probe the exact 100000-row cap without extending defa
     },
   };
   assert.equal((await readPublicRegistrationRows(base, 0)).length, 100_000);
-  assert.equal(calls.length, 101);
-  assert.deepEqual(calls.slice(-2), [[1000, 99_000], [1, 100_000]]);
+  assert.equal(calls.length, 102);
+  assert.deepEqual(calls.slice(-2), [[100, 99_900], [1, 100_000]]);
 
   calls.length = 0;
   rows.push({ _id: 'overflow', 活动ID: id, 报名状态: '已确认' });
   await assert.rejects(readPublicRegistrationRows(base, 0), { statusCode: 503, code: 'public_registration_read_unavailable' });
-  assert.equal(calls.length, 101);
+  assert.equal(calls.length, 102);
   assert.deepEqual(calls.at(-1), [1, 100_000]);
 
   calls.length = 0;
@@ -113,22 +114,48 @@ test('a display burst shares one narrow read, invalidation and a lost transport 
   await assert.rejects(withRequestBudget(() => readPublicRegistrationRows(transport, 0), { signal: stop.signal }));
 });
 
-test('legacy adapters and the rollback setting retain the original private loader and discard private fields for the catalogue', async () => {
-  const old = process.env.PLATFORM_PUBLIC_REGISTRATION_READ;
+test('legacy adapters and the rollback setting keep both public seat counts aligned when row caches expire separately', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const keys = ['PLATFORM_PUBLIC_REGISTRATION_READ', 'PLATFORM_MANAGEMENT_READ_MS', 'PLATFORM_DISPLAY_STALE_MS'];
+  const old = new Map(keys.map(key => [key, process.env[key]]));
   try {
+    process.env.PLATFORM_MANAGEMENT_READ_MS = '30000';
+    process.env.PLATFORM_DISPLAY_STALE_MS = '15000';
     for (const legacy of [true, false]) {
-      const base = adapter();
-      if (legacy) delete base.query;
+      if (legacy) delete process.env.PLATFORM_PUBLIC_REGISTRATION_READ;
       else process.env.PLATFORM_PUBLIC_REGISTRATION_READ = 'rows';
-      const w = createWorkflow(base, { now: () => now, bloodSourceTable: BLOOD_SOURCE_TABLE });
-      const data = await w.publicRead({ catalogueOnly: true });
-      assert.equal(base.calls.sql.length, 0);
-      assert.equal(base.calls.tables.filter(t => t === WF.registrations).length, 1);
-      assert.equal(JSON.parse(data.events[0]['报名页配置']).sourceOccupied, 1);
-      assert.doesNotMatch(JSON.stringify(data.registrations), /OWN|姓名|学号|邮箱|请假原因|_id|报名ID/);
+      for (const initial of ['已确认', '已撤回']) await t.test((legacy ? 'legacy' : 'rows') + ' from ' + initial, async () => {
+        const registrations = structuredClone(items);
+        registrations[0].报名状态 = initial;
+        const base = adapter(registrations);
+        if (legacy) delete base.query;
+        const w = createWorkflow(base, { now: Date.now, bloodSourceTable: BLOOD_SOURCE_TABLE });
+        const read = () => withDisplayReads(() => w.publicRead({ catalogueOnly: true }));
+        // A separate event edit rebuilds the projection but keeps the original registration rows.
+        await withDisplayReads(() => w.overview());
+        t.mock.timers.tick(22_000);
+        invalidateDisplayReads([WF.events]);
+        const warm = await read();
+        assert.equal(base.calls.tables.filter(name => name === WF.registrations).length, 1);
+        assert.equal(publicWorkflowEvents(warm, Date.now())[0].remaining, 2);
+        // The source seat stays occupied. At 46s the raw rows have expired (30s + 15s stale),
+        // while the 24s-old event projection would still be fresh.
+        registrations[0].报名状态 = initial === '已确认' ? '已撤回' : '已确认';
+        t.mock.timers.tick(24_000);
+        const data = await read();
+        assert.equal(base.calls.sql.length, 0);
+        assert.equal(base.calls.tables.filter(name => name === WF.registrations).length, 2);
+        assert.equal(data.registrations[0].报名状态, registrations[0].报名状态);
+        assert.doesNotMatch(JSON.stringify(data.registrations), /OWN|姓名|学号|邮箱|请假原因|_id|报名ID/);
+        assert.equal(publicWorkflowEvents(data, Date.now())[0].remaining, 2);
+        assert.equal(projectWorkflowEvents(data.events, data.registrations, Date.now())[0].remaining, 2);
+        assert.equal(JSON.parse(data.events[0]['报名页配置']).sourceOccupied, initial === '已确认' ? 2 : 1);
+      });
     }
   } finally {
-    if (old === undefined) delete process.env.PLATFORM_PUBLIC_REGISTRATION_READ;
-    else process.env.PLATFORM_PUBLIC_REGISTRATION_READ = old;
+    for (const [key, value] of old) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 });
