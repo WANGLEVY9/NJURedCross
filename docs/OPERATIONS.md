@@ -117,6 +117,8 @@ Owner 可直接推送 main，其他开发者继续使用主题分支和 PR。mai
 
 独立的 `deploy.yml` 仅保留 `workflow_dispatch` 人工入口。它与自动发布共用 `njuredcross-production` 并发组，但不会自动等待 `ci.yml`。维护者手动发布前应核对所选版本及其质量检查结果。排查重复发布时，请同时核对工作流名称、触发事件和提交编号。
 
+主线自动发布的回执由 `ci.yml` 内的 `Distribute deploy receipt` 发送。发布任务失败或取消会报告相应结果。质量检查未通过、发布任务跳过或提交已被更新版本替代时，不发送成功回执。人工发布的记录可在对应运行中查看。
+
 服务器另有一个十分钟兜底同步 timer：它只部署 `Quality gate` 已成功的最新
 main，并在 Actions 部署失败或延迟时调用同一个发布接收器。安装、状态与回滚
 边界见 [main 分支十分钟同步](MAIN_SYNC_AUTOMATION.md)。

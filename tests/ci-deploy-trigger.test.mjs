@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 
 const directory = new URL('../.github/workflows/', import.meta.url);
 const workflow = async name => (await readFile(new URL(name, directory), 'utf8'))
@@ -34,6 +35,38 @@ test('the independent release workflow remains manual and shares the production 
   assert.match(manual, /steps\.publish\.outcome == 'success' \|\| steps\.publish\.outcome == 'failure'/);
   assert.match(manual, /node scripts\/ci-quality-report\.mjs receipt/);
   assert.match(manual, /name: production-deployment-receipt/);
+});
+
+test('one receipt follows the guarded deployment, never a PR, a skipped job or a superseded push', async () => {
+  const ci = await workflow('ci.yml');
+  const manual = await workflow('deploy.yml');
+  assert.doesNotMatch(manual, /^ {2}notify:|CI_STATUS_ISSUE|issues: write/m);
+  const job = ci.match(/^ {2}notify:\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/m)?.[1];
+  assert.ok(job, 'the automatic deployment must keep its receipt job');
+  assert.match(job, /^ {4}needs: \[deploy\]$/m);
+  assert.match(job, /^ {6}issues: write$/m);
+  assert.doesNotMatch(job, /actions\/checkout|secrets\.|contents: write/);
+  const condition = job.match(/^ {4}if: (.+)$/m)?.[1];
+  assert.match(condition, /^always\(\) && /);
+  // The condition only uses booleans and comparisons of non-empty strings.
+  const sends = (result, deployed = '', event = 'push', ref = 'refs/heads/main') =>
+    runInNewContext(condition, {
+      always: () => true,
+      github: { event_name: event, ref },
+      needs: { deploy: { result, outputs: { deployed } } },
+    });
+  assert.equal(sends('success', 'true'), true);
+  for (const flag of ['', 'false']) assert.equal(sends('success', flag), false);
+  for (const flag of ['', 'true']) {
+    assert.equal(sends('failure', flag), true);
+    assert.equal(sends('cancelled', flag), true);
+    assert.equal(sends('skipped', flag), false);
+  }
+  for (const event of ['workflow_dispatch', 'schedule', 'pull_request', 'pull_request_target']) {
+    assert.equal(sends('success', 'true', event), false);
+    assert.equal(sends('failure', '', event), false);
+  }
+  assert.equal(sends('success', 'true', 'push', 'refs/heads/topic'), false);
 });
 
 test('browser diagnostics are optional but the final quality check is unconditional', async () => {
