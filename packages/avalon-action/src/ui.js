@@ -104,7 +104,7 @@ export const prettyRoom = (v) =>
       ? '9 人 · 谣言版'
       : v.playerCount + ' 人局';
 export const titleOf = (mode) =>
-  ({ shared: '围桌主持', solo: '单人演练', online: '联机对局', cast: '公共投屏' })[mode] || '';
+  ({ shared: '围桌主持', solo: '单人演练', online: '联机预览', cast: '公共投屏' })[mode] || '';
 export function panelTitle(label, sub, exit = 'close') {
   return h(
     'header',

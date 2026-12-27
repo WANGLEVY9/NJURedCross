@@ -273,6 +273,15 @@ export default function loadAvalonPage() {
     mountSurface();
     if (ui.mode === 'shared') projectTable();
   }
+  // The action button is reused at the next seat. Focus a neutral heading instead
+  // of reactivating it with a held Enter key while passing the device.
+  function focusHandoff() {
+    if (ui.mode !== 'shared' || dialog.open) return;
+    const heading = stage.querySelector('.move-title');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
   function cleanupSheet() {
     clearTimeout(secretTimer);
     if (modelCleanup) {
@@ -619,6 +628,7 @@ export default function loadAvalonPage() {
       ui.actor = actorSeat(local);
       ui.v = project(local, shared ? -1 : 0);
       updateView(prev);
+      if (type === 'teamVote' || type === 'missionVote') focusHandoff();
     } catch (e) {
       toast(e.message);
     } finally {
@@ -793,6 +803,7 @@ export default function loadAvalonPage() {
         if (ui.deal >= ui.v.playerCount) ui.dealing = false;
         audio.cue('cover');
         paint();
+        focusHandoff();
         break;
       }
       case 'dawn':
@@ -904,10 +915,23 @@ export default function loadAvalonPage() {
   const runAction = (id) => dispatch(id).catch((e) => toast(e.message || '操作未生效。'));
   watchKeys(root, observe);
   observe(root, 'pointerdown', audio.unlock);
-  observe(root, 'keydown', audio.unlock);
+  observe(root, 'keydown', (e) => {
+    if (e.repeat && (e.key === 'Enter' || (e.key === ' ' && e.target.closest('button')))) {
+      e.preventDefault();
+      return;
+    }
+    audio.unlock(e);
+  });
+  let handoffPoint = null;
   observe(root, 'click', (e) => {
     const b = e.target.closest('[data-do]');
-    if (!b || b.disabled || b.type === 'submit') return;
+    if (!b || b.disabled || b.type === 'submit' || document.hidden || (dialog.open && !dialog.contains(b))) return;
+    // A double tap at the exact handoff point must not open the next seat.
+    // Mobile browsers also count unrelated taps as repeats, even on other controls.
+    if (handoffPoint && e.detail > 1 && ['receive', 'ballot'].includes(b.dataset.do) &&
+        Math.hypot(e.clientX - handoffPoint.x, e.clientY - handoffPoint.y) <= 8) return;
+    handoffPoint = e.detail && ['nextCard', 'castVote'].includes(b.dataset.do)
+      ? { x: e.clientX, y: e.clientY } : null;
     if (!e.detail) audio.unlock(e);
     runAction(b.dataset.do);
   });
@@ -944,7 +968,10 @@ export default function loadAvalonPage() {
     if (e.target === dialog && !privateWindows.has(ui.modal)) close();
   });
   function cover() {
-    if (privateWindows.has(ui.modal)) close(false);
+    if (privateWindows.has(ui.modal)) {
+      close(false);
+      focusHandoff();
+    }
     for (const inp of root.querySelectorAll('[type=password]')) inp.value = '';
     if (ui.page === 'setup') ui.form.pin = '';
   }

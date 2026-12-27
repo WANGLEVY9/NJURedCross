@@ -105,7 +105,7 @@ export function hall(ui) {
         'nav',
         { class: 'hall-menu', 'aria-label': '开始游戏' },
         item('shared', '围桌开局'),
-        el('hall-duo', item('solo', '单人练习'), item('online', '联机对局'))
+        el('hall-duo', item('solo', '单人练习'), item('online', '联机预览'))
       ),
       el(
         'hall-more',

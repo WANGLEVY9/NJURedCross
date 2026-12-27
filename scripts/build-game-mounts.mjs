@@ -5,7 +5,7 @@
 import { cp, mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { brotliCompressSync, gzipSync, constants as zlibConstants } from 'node:zlib';
 
 const root = resolve('.');
@@ -71,7 +71,8 @@ const avalonDir = join(root, 'packages', 'avalon-action');
 const avalonOut = join(outRoot, 'avalon');
 await mkdir(avalonOut, { recursive: true });
 if (!existsSync(join(avalonDir, 'node_modules', 'esbuild'))) {
-  execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: avalonDir, stdio: 'inherit' });
+  // On Windows npm is a .cmd shim. Use a fixed command with no interpolated paths or arguments.
+  execSync('npm ci --no-audit --no-fund', { cwd: avalonDir, stdio: 'inherit', windowsHide: true });
 }
 execFileSync(process.execPath, ['build.mjs', '--site'], { cwd: avalonDir, stdio: 'inherit' });
 for (const name of await readdir(avalonOut)) {

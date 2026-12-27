@@ -91,11 +91,11 @@ export function setup(ui) {
     practice = ui.mode === 'solo',
     joining = lan && f.action === 'join';
   const variant = cfg.variant;
-  const display = practice ? '单人练习' : lan ? '联机对局' : '围桌开局';
+  const display = practice ? '单人练习' : lan ? '联机预览' : '围桌开局';
   const subtitle = practice
     ? '你坐在 1 号位，其他玩家由电脑扮演。'
     : lan
-      ? '本次仅预览房间设置。'
+      ? '本次仅预览房间设置，不会创建或加入房间。'
       : '大家围坐一桌，共用一台设备。';
   const nick = field('name', '昵称', f.name, 16, { placeholder: '输入你的昵称', 'aria-label': '昵称' });
   const roleList = [...new Set([...cfg.guard, ...cfg.threat])];
