@@ -2,7 +2,9 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { promisify } from 'node:util';
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Explicit, documented exclusion (not a silent filter gap): the Next sibling
 // app under web/ is .ts/.tsx, which the .js/.mjs filter below cannot check.
@@ -25,15 +27,33 @@ async function files(directory) {
 }
 const sources = ['server.js', 'eslint.config.js', ...await files('lib'), ...await files('public'), ...await files('scripts'), ...await files('tests')]
   .filter(path => ['.js', '.mjs'].includes(extname(path)) && !path.startsWith('web/'));
-let errors = 0;
-for (const path of sources) {
-  const result = spawnSync(process.execPath, ['--check', resolve(root, path)], { encoding: 'utf8' });
-  if (result.status !== 0) { console.error(path, result.stderr || result.error); errors++; }
+// Keep Node's own syntax checker and never import application code. A small
+// worker pool bounds child processes even on machines with many cores.
+const checkSyntax = promisify(execFile);
+async function checkSource(path) {
+  const messages = [];
+  try { await checkSyntax(process.execPath, ['--check', resolve(root, path)], { windowsHide: true }); }
+  catch (error) { messages.push(`${path} ${error.stderr || error.message}`); }
   const source = await readFile(resolve(root, path), 'utf8');
   for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"](\.[^'"]+)['"]/g)) {
     try { await stat(resolve(dirname(resolve(root, path)), match[1])); }
-    catch { console.error(`${path}: unresolved relative import ${match[1]}`); errors++; }
+    catch { messages.push(`${path}: unresolved relative import ${match[1]}`); }
   }
+  return messages;
+}
+const results = new Array(sources.length);
+let next = 0;
+async function checkWorker() {
+  while (next < sources.length) {
+    const index = next++;
+    results[index] = await checkSource(sources[index]);
+  }
+}
+await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, checkWorker));
+// Emit in original source order so diagnostics stay reproducible.
+let errors = 0;
+for (const messages of results) {
+  for (const message of messages) { console.error(message); errors++; }
 }
 const docs = [...(await readdir(root)).filter(path => path.endsWith('.md')), ...await files('docs'), ...await files('.github'), ...await files('lib'), ...await files('public'), ...await files('scripts'), ...await files('tests'), ...await files('reports')].filter(path => path.endsWith('.md') && !path.startsWith('web/'));
 for (const path of docs) {
