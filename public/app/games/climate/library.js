@@ -11,11 +11,12 @@ export const label=id=>id==='vagrant'?'流浪汉（结对员）':ROLES[id]?.name
 // Never suppress an immediate request to conceal the screen.
 export function button(text,action,cls='',icon='',{allowRepeat=icon==='cover',...opts}={}){
   return h('button',{class:'cs-btn '+cls,type:'button',...opts,on:{click:e=>{
-    if (!e.currentTarget.isConnected || e.currentTarget.disabled || document.hidden || (!allowRepeat&&e.detail>1)) return;
+    if (!e.currentTarget.isConnected || e.currentTarget.disabled || e.currentTarget.closest('[inert]') || document.hidden || (!allowRepeat&&e.detail>1)) return;
     action(e);
   }}},icon?symbol(icon):null,text);
 }
-export const tool=(name,icon,act,on)=>button(null,act,'cs-tool',icon,{title:name,aria:{label:name,...(typeof on==='boolean'?{pressed:String(on)}:{})}});
+export const tool=(name,icon,act,on)=>button(null,act,'cs-tool',icon,{
+  allowRepeat:['cover','sound','muted','motion','still'].includes(icon),title:name,aria:{label:name,...(typeof on==='boolean'?{pressed:String(on)}:{})}});
 export const panel=(title,...kids)=>h('section',{class:'cs-panel'},title?txt('h3',title):null,...kids);
 export const row=(...kids)=>box('cs-row',...kids);
 export function select(title,items,value,change,placeholder='请选择'){

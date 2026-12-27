@@ -1,6 +1,6 @@
 # 气候哨兵
 
-5 至 13 名玩家围桌，一名协调员用同一台设备发牌、主持和投屏。生成的 HTML 包含天文台雨景、原版卡图、字体和三维模型，能在断网环境中单独打开。
+5 至 13 名玩家围桌，一名协调员用同一台设备发牌、主持和投屏。各玩家无需连接服务器，当前版本不提供远程房间。离开页面会暂停雨声和动画，返回时保留原来的静音选择。生成的 HTML 包含天文台雨景、原版卡图、字体和三维模型，能在断网环境中单独打开。
 
 ![雨景大厅，开始游戏与 3D 牌桌并列](docs/lobby.jpg)
 
@@ -45,6 +45,7 @@ blender -b --factory-startup -noaudio --python-exit-code 1 --python scripts/clim
 | 命令 | 检查内容 |
 | --- | --- |
 | `npm run test:table --prefix packages/climate-sentinel` | 大厅、示例、实际对局、慢加载取消、正反切幕 |
+| `node tests/climate-lifecycle.mjs` | 大厅环境音、切后台、开关弹窗、牌桌连续性与遮屏 |
 | `node tests/climate-offline.mjs` | 逐人看牌、假面、盖牌、保存和清除 |
 | `node tests/climate-offline-replay.mjs` | 5 人与 13 人局连续推进、刷新恢复与胜负对照 |
 | `node tests/climate-frames.mjs`、`node tests/climate-tabs.mjs` | 遮屏逐帧对照、切出与切回 |

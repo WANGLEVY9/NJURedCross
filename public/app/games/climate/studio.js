@@ -19,24 +19,24 @@ export function mountClimate(element, projection = {frame:publicFrame,view:publi
   const audio=atmosphere(),motion=window.matchMedia('(prefers-reduced-motion: reduce)');
   let disposeRain=null,disposed=false,screen='host',view='home',saving=false,cached=false;
   let popup=null,focusReturn=null,message='',previousY=0,stopMotion=motion.matches,revealed=false;
-  let reread=false,example=null,projectionRequest=null;
+  let reread=false,example=null,projectionRequest=null,paused=document.hidden;
   const app={
-    zoom:id=>{popup={id:'zoom',artId:id,parent:popup};render();},
+    zoom:id=>{popup={id:'zoom',artId:id,parent:popup};renderOverlay();},
     game:null,draft:defaultDraft(),filter:'all',config:{playerCount:8,seed:1,scriptId:'firstWave',useHoarder:true},
     error:'',lastSummary:null,logOpen:false,first:0,dealtSeats:0,passCards,
     get saved(){return cached;},get saving(){return saving;},
     go,deal,restore,render,inspect,ask,transition,notify,conceal,persist,
     openTable:projection.example?openTable:null,
-    close:()=>{popup=popup?.parent||null;render();},
+    close:()=>{popup=popup?.parent||null;renderOverlay();},
     set:part=>{Object.assign(app.config,part);render();},
     changeFilter:key=>{app.filter=key;render(true);},
     setDraft:values=>{Object.assign(app.draft,values);persist();render();},
     candidateIds:()=>ballotCandidates(app.game),
     tools:()=>[
       tool(audio.on?'关闭声音':'开启声音',audio.on?'sound':'muted',()=>{
-        try{audio.toggle();render();}catch{notify('浏览器暂不支持音效。');}
+        try{audio.toggle();refreshTools();}catch{notify('浏览器暂不支持音效。');}
       },audio.on),
-      tool(stopMotion?'开启动效':'减少动态效果',stopMotion?'still':'motion',()=>{stopMotion=!stopMotion;render();},stopMotion),
+      tool(stopMotion?'开启动效':'减少动态效果',stopMotion?'still':'motion',()=>{stopMotion=!stopMotion;refreshTools();},stopMotion),
       document.fullscreenEnabled?tool(document.fullscreenElement?'退出全屏':'全屏','full',async()=>{
         try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}
         catch{notify('当前环境无法全屏。');}
@@ -65,14 +65,14 @@ export function mountClimate(element, projection = {frame:publicFrame,view:publi
     message=text;render();
   }
   function inspect(id){
-    focusReturn=document.activeElement;
+    if(!popup)focusReturn=document.activeElement;
     popup={id};
-    render();
+    renderOverlay();
   }
   function ask(title,text,yes,accept='确认',cancel='返回修改') {
-    focusReturn=document.activeElement;
+    if(!popup)focusReturn=document.activeElement;
     popup={id:'confirm',title,text,yes,accept,cancel};
-    render();
+    renderOverlay();
   }
   function persist(){
     if (!app.game || !saving || disposed) return;
@@ -200,7 +200,7 @@ export function mountClimate(element, projection = {frame:publicFrame,view:publi
         saving=true;app.error='';persist();render();
       },'开启保存','取消'),'cs-gold','archive'):null,
         cached?button('关闭并清除记录',clear,'cs-danger'):null),
-      box('cs-row',txt('span','声音与画面'),app.tools()),hint('雨声仅在大厅播放。私密动作始终静音。'));
+      box('cs-row cs-mediaTools',txt('span','声音与画面'),app.tools()),hint('雨声仅在大厅播放。私密动作始终静音。'));
     else if(modal.id==='credits')content=box('cs-ask',txt('h2','气候哨兵'),
       txt('p','南京大学红十字会学生分会 · 韧性社区'),hint('场景采用提供的左涤江天文台雨景原图。雨声、提示音和雨丝在本机生成。'),
       hint('采用社团原版角色、铜盾与天气卡。标题字体为 Ma Shan Zheng，使用 SIL 开放字体许可证 1.1。'));
@@ -213,6 +213,44 @@ export function mountClimate(element, projection = {frame:publicFrame,view:publi
     }else content=explanation(modal.id,app.zoom);
     return box('cs-shade',h('div',{class:'cs-dialog'+(modal.id==='zoom'?' cs-magnified':''),role:'dialog',aria:{modal:'true',label:modal.title||'查看详情'}},
       tool('关闭','close',dismiss),content));
+  }
+  // A dialog must not remount the board, discard its scroll position or restart the rain.
+  // All privacy, game and navigation changes still replace the entire screen in render().
+  function renderOverlay(){
+    if(disposed)return;
+    projectionRequest=null;
+    const body=root.firstElementChild;
+    if(!body||root.dataset.screen!==screen)return render();
+    body.inert=Boolean(popup);
+    root.querySelector(':scope > .cs-shade')?.remove();
+    if(popup){
+      const shade=overlay();
+      root.append(shade);
+      (shade.querySelector('.cs-ask .cs-row button')||shade.querySelector('button'))?.focus({preventScroll:true});
+    }else{
+      if(body.contains(focusReturn))focusReturn.focus({preventScroll:true});
+      focusReturn=null;
+    }
+  }
+  function syncRain(){
+    const canvas=root.querySelector('.cs-rain');
+    if(canvas)canvas.style.visibility=stopMotion?'hidden':'';
+    if(canvas&&!paused&&!document.hidden&&!stopMotion)disposeRain??=storm(canvas);
+    else if(disposeRain){disposeRain();disposeRain=null;}
+    audio.scene(Boolean(canvas));
+  }
+  function refreshTools(){
+    if(disposed)return;
+    root.classList.toggle('cs-still',stopMotion);
+    syncRain();
+    const groups=root.querySelectorAll('.cs-lobbyTools,.cs-mediaTools'+(!app.game?',.cs-barTools':''));
+    for(const group of groups){
+      const index=[...group.querySelectorAll('button')].indexOf(document.activeElement);
+      const tools=app.tools().filter(Boolean);
+      if(group.classList.contains('cs-mediaTools'))group.replaceChildren(txt('span','声音与画面'),...tools);
+      else group.replaceChildren(...tools);
+      if(index>=0)tools[index]?.focus({preventScroll:true});
+    }
   }
   function render(top=false){
     if(disposed)return;
@@ -273,9 +311,7 @@ export function mountClimate(element, projection = {frame:publicFrame,view:publi
       for(const summary of scene.querySelectorAll('details summary'))if(openDetails.includes(summary.textContent))summary.parentElement.open=true;
       scene.scrollTop=previousY;
     }
-    const canvas=root.querySelector('.cs-rain');
-    if(canvas&&!stopMotion)disposeRain=storm(canvas);
-    audio.scene(Boolean(canvas));
+    syncRain();
     const panel=root.querySelector('.cs-dialog');
     const candidates=[...(panel||root).querySelectorAll(selectors)];
     const next=!top&&focus&&candidates.find(el=>focusKey(el)===focus&&!el.disabled);
@@ -293,12 +329,17 @@ export function mountClimate(element, projection = {frame:publicFrame,view:publi
   // Cancel an open confirmation too. Returning to the tab must never complete an old action.
   const lockScreen=()=>{
     projectionRequest=null;
+    paused=true;audio.pause(true);syncRain();
     if(example)example.lock();
     else if(screen==='restore'){
       if(popup){popup=null;focusReturn=null;render(true);}
     }else if(popup||!['handoff','cover'].includes(screen))conceal();
   };
-  const hide=()=>{if(document.hidden)lockScreen();};
+  const resume=()=>{
+    if(disposed||document.hidden||!paused)return;
+    paused=false;audio.pause(false);syncRain();
+  };
+  const visibility=()=>{if(document.hidden)lockScreen();else if(document.hasFocus())resume();};
   const keydown=e=>{
     if(!root.contains(e.target)&&e.target!==document.body)return;
     if(e.key==='Escape'){
@@ -314,11 +355,11 @@ export function mountClimate(element, projection = {frame:publicFrame,view:publi
       else if(!e.shiftKey&&list.at(-1)===document.activeElement){e.preventDefault();list[0]?.focus();}
     }
   };
-  const fullscreen=()=>render();
-  const motionChange=()=>{stopMotion=motion.matches;render();};
+  const motionChange=()=>{stopMotion=motion.matches;refreshTools();};
   const events=[[window,'pagehide',lockScreen],[window,'blur',lockScreen],[document,'freeze',lockScreen],
-    [document,'visibilitychange',hide],[document,'keydown',keydown],
-    [document,'fullscreenchange',fullscreen],[motion,'change',motionChange]];
+    [window,'focus',resume],[window,'pageshow',visibility],[document,'resume',visibility],
+    [document,'visibilitychange',visibility],[document,'keydown',keydown],
+    [document,'fullscreenchange',refreshTools],[motion,'change',motionChange]];
   for(const [target,name,fn] of events)target.addEventListener(name,fn);
   element.replaceChildren(root);
   // A pending session always takes precedence over the example, even in the review entry.

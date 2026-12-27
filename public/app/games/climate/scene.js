@@ -47,8 +47,10 @@ export function storm(canvas) {
   if (!ctx) return ()=>{};
   let frame=0, prev=0, w=0, hgt=0, drops=[];
   const resize=()=>{
-    w=canvas.width=Math.max(1,Math.round(canvas.clientWidth));
-    hgt=canvas.height=Math.max(1,Math.round(canvas.clientHeight));
+    const width=Math.max(1,Math.round(canvas.clientWidth)),height=Math.max(1,Math.round(canvas.clientHeight));
+    if(w===width&&hgt===height)return;
+    w=canvas.width=width;
+    hgt=canvas.height=height;
     drops=Array.from({length:Math.min(380,Math.ceil(w*hgt/4200))},()=>{
       const z=Math.random();
       return {x:Math.random()*(w+hgt*.25),y:Math.random()*hgt,v:380+z*600,l:7+z*20,a:.035+z*z*.12};
@@ -75,9 +77,15 @@ export function storm(canvas) {
 
 // Procedural filtered rain and short bell-like harmonics. Private actions are always silent.
 export function atmosphere(){
-  let ctx,master,bed,on=false;
+  let ctx,master,bed,on=false,paused=false,lobby=false;
+  function sync(){
+    if(!ctx)return;
+    const active=on&&!paused&&!document.hidden;
+    bed.gain.setTargetAtTime(active&&lobby ? .12 : 0,ctx.currentTime,.11);
+    (active?ctx.resume():ctx.suspend()).catch(()=>{});
+  }
   function bell(tones=[293.66,440,587.33]) {
-    if(!ctx || !on || document.hidden) return;
+    if(!ctx || !on || paused || document.hidden) return;
     tones.forEach((f,i)=>{
       const t=ctx.currentTime+.09*i;
       const wave=ctx.createOscillator(),gain=ctx.createGain();
@@ -106,9 +114,11 @@ export function atmosphere(){
     toggle(){
       if (!ctx) init();
       on=!on;
-      if(on){ctx.resume().catch(()=>{});bell();}else ctx.suspend().catch(()=>{});
+      sync();
+      if(on)bell();
     },
-    scene(active){if (ctx) bed.gain.setTargetAtTime(on&&active&&!document.hidden ? .12 : 0,ctx.currentTime,.11);},
+    pause(value){if(paused!==value){paused=value;sync();}},
+    scene(value){if(lobby!==value){lobby=value;sync();}},
     bell, close(){if(ctx)ctx.close().catch(()=>{});}
   };
 }

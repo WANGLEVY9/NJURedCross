@@ -97,6 +97,29 @@ try{
     await cmd('Page.navigate',{url});
     await install();
     if(await run("!!document.querySelector('.ct-demo')"))await tap('返回大厅');
+    if(n===5){
+      // Observe the browser's actual audio state across trusted tab switches.
+      await cmd('Runtime.evaluate',{userGesture:true,expression:`
+        window.AudioContext=class extends AudioContext{
+          constructor(...args){super(...args);window.rainAudio=this;}
+        };
+        pick('开启声音')`});
+      await waitFor("rainAudio.state==='running'");
+      await api('Target.activateTarget',{targetId:away});
+      await waitFor("document.hidden&&rainAudio.state==='suspended'");
+      await api('Target.activateTarget',{targetId});
+      await waitFor("!document.hidden&&rainAudio.state==='running'");
+      await tap('关闭声音');
+      await waitFor("rainAudio.state==='suspended'");
+      await api('Target.activateTarget',{targetId:away});
+      await waitFor('document.hidden');
+      await api('Target.activateTarget',{targetId});
+      await waitFor('!document.hidden&&document.hasFocus()');
+      assert.equal(await run('rainAudio.state'),'suspended');
+      assert.ok(await run('events.length===4&&events.every(e=>e.trusted)'));
+      report.audio='paused, resumed and remained muted';
+      console.log('PASS audio on real tab switches');
+    }
     await tap('开始游戏',n+' 人','开始发牌','会话恢复与声音','开启本标签页恢复','开启保存','逐人查看身份','开始传递','我是 1 号，查看身份');
     const shown=await run("document.querySelector('.cs-privateText h2').textContent");
     await switchTab(n,'本人看牌','handoff',true);
