@@ -41,9 +41,17 @@ for (const [count, variant] of [[5], [6], [7], [8], [9, 'hidden'], [9, 'rumor'],
         assert.equal(current.state.phase, 'vote');
         const revision = current.revision;
         const vote = { type: 'teamVote', approve: i > 1 };
-        await seats[0].act(revision, vote);
+        const ballot = { revision, action: vote, moveId: String(i).padStart(32, '0') };
+        const first = await seats[0].call('act', ballot);
+        assert.equal(first.table.receipt, ballot.moveId);
+        assert.deepEqual(await seats[0].call('act', ballot), first);
+        assert.ok(!JSON.stringify(await seats[1].read()).includes(ballot.moveId));
+        await seats[0].call('act', { ...ballot, action: { ...vote, approve: !vote.approve } }, 409);
         await seats[0].act(revision, vote, 409);
         current = latest(await Promise.all(seats.slice(1).map(s => s.act(revision, vote))));
+        const replay = await seats[0].call('act', ballot);
+        assert.equal(replay.table.version, current.version);
+        assert.equal(replay.table.state.viewer.seat, 0);
         await seats[0].act(revision, vote, 409);
       }
       if (i < 2) { assert.equal(current.state.phase, 'team'); continue; }
