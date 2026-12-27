@@ -103,8 +103,10 @@ function callPanel(app,first){
         app.ask('尚未全部看牌','还有 '+(g.playerCount-app.dealtSeats)+' 位未看牌。确认已用纸牌等方式分发剩余身份并完成互认？进入下一步后将关闭传牌入口。',acknowledge,'确认已完成','返回继续看牌');
       }else acknowledge();
     },'cs-gold','check'));
-  }else if(key==='dawn')main.push(button(first?'结束首夜':'进入黎明',finish,'cs-gold','sun'));
-  else{
+  }else if(key==='dawn'){
+    // 与上一步共用触点。连点可以打开确认框，真正推进日期仍需单独确认。
+    main.push(button(first?'结束首夜':'进入黎明',finish,'cs-gold','sun',{allowRepeat:true}));
+  }else{
     if(!actor||actor.left)actions.push(hint('没有在场的对应角色。仍请读完口令，留出相同时间后跳过。'));
     else if(info?.cancelled)actions.push(txt('p','受天气限制，本次行动取消。照常读出口令后跳过。','cs-warn'));
     else if((actor.poisoned||actor.marked)&&!['stationchief','empath','inspector','reviewer','evaluator','intel'].includes(key)){

@@ -148,6 +148,17 @@ try {
   }
   await observed(mobile, t => t?.revision >= 6);
   assert.equal(await firstNightBoard.evaluate(node => node.isConnected), true, 'a private action remounted the player board');
+  if (touch) {
+    // After the final skip, the next button can occupy the same touch point.
+    // Browsers may tag this as a second click. Only opening the prompt is safe.
+    const repeat = control => control.dispatchEvent('click', { detail: 2, bubbles: true });
+    await host.btn('结束首夜').waitFor();
+    await repeat(host.btn('结束首夜'));
+    await host.btn('进入第一日').waitFor();
+    await repeat(host.btn('进入第一日'));
+    assert.equal(await host.btn('进入第一日').count(), 1, 'a repeated tap accepted the prompt');
+    await host.tap('返回修改');
+  }
   await host.tap('结束首夜');
   await host.tap('进入第一日');
   await host.tap('翻天气');
