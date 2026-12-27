@@ -6,7 +6,6 @@ import { cp, mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import sharp from 'sharp';
 import { brotliCompressSync, gzipSync, constants as zlibConstants } from 'node:zlib';
 
 const root = resolve('.');
@@ -58,9 +57,7 @@ await mkdir(outRoot, { recursive: true });
 const boaiMount = await mountPackage('boai-jinling', 'boai');
 // The small board and the lobby share a single preview. Keep the original
 // map available for detail views and for the standalone/offline package.
-await sharp(join(boaiMount, 'assets', 'map.webp'))
-  .resize({ width: 1200, withoutEnlargement: true }).webp({ quality: 87 })
-  .toFile(join(boaiMount, 'assets', 'map-preview.webp'));
+if (!existsSync(join(boaiMount, 'assets', 'map-preview.webp'))) throw new Error('Boai map preview missing');
 const boaiIndex = join(boaiMount, 'index.html');
 const preload = '<link rel="preload" as="image" href="/games/boai/assets/map-preview.webp" data-boai-map>';
 await writeFile(boaiIndex, (await readFile(boaiIndex, 'utf8')).replace('</head>', preload + '</head>'));
