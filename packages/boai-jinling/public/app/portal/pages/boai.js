@@ -32,6 +32,7 @@ export function loadBoaiPage(transport){
  if(!document.querySelector('[data-boai-style]'))document.head.append(h('link',{rel:'stylesheet',href:'/styles/boai.css',data:{boaiStyle:'1'}}))
  const root=D('boai-page')
  const offline=location.protocol==='file:'
+ const website=!offline&&location.pathname.startsWith('/games/boai/')
  const invitation=(new URLSearchParams(location.search).get('room')||'').trim().toUpperCase()
  const preset=!offline&&/^[A-HJ-NP-Z2-9]{4}$/.test(invitation)
  const lan=!offline&&/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(location.hostname)
@@ -39,6 +40,7 @@ export function loadBoaiPage(transport){
  let quiet=read('quiet',sys.matches),sound=read('sound',true),mode='local',name=read('nick',''),size=4,code='',chat=''
  let stepRate=read('stepRate',1)===2?2:1
  let s=null,view=null,disposed=false,overlay='',zoom=0,tile=0,player=0,back='',expanded=false,showEnd=true
+ let painted=null,leaving=false
  let busy=false,travel=null,waiting=0,toastId=0,chatRead=0,legacy=[],rememberFocus=null
  const audio=soundKit(()=>sound)
  const msg=(t)=>{
@@ -55,11 +57,11 @@ export function loadBoaiPage(transport){
  const save=()=>{
   if(local())write('practice',s?{s,ledger:legacy}:null)
  }
- const lock=(flag)=>{
+ const lock=(flag,deadline=true)=>{
    busy=flag
    clearTimeout(waiting)
    root.classList.toggle('await',flag)
-   if(flag)waiting=setTimeout(()=>{if(!disposed&&busy){lock(false);msg('暂未收到回执，请检查房间连接。')}},6000)
+   if(flag&&deadline)waiting=setTimeout(()=>{if(!disposed&&busy){lock(false);msg('暂未收到回执，请检查房间连接。')}},6000)
  }
  const close=()=>{
    if(overlay==='tile'&&back){overlay=back;back=''}else overlay=''
@@ -80,9 +82,15 @@ export function loadBoaiPage(transport){
   overlay=name
   render()
  }
- const exit=()=>{
+ const exit=async()=>{
+  if(leaving)return
   travel?.abort();travel=null
-  if(!local())client.leave()
+  if(!local()&&client.joined){
+   leaving=true;lock(true,false)
+   await client.leave()
+   leaving=false
+   if(disposed)return
+  }
   s=null;view=null;code='';chat='';legacy=[];overlay='';showEnd=true;back='';chatRead=0;lock(false)
   save();render()
  }
@@ -96,7 +104,7 @@ export function loadBoaiPage(transport){
    view=next;mode='online'
    if(same){
      if(overlay==='chat')chatRead=view.messages.at(-1)?.at||0
-     if(!travel)render(true)
+     if(!travel)refreshTable()
      return
    }
    if(!next.state){s=null;lock(false);render(true);return}
@@ -157,14 +165,15 @@ export function loadBoaiPage(transport){
   save();audio.play('right');render()
  }
  async function room(join){
-   if(busy||client.joined)return
+   if(busy||client.session)return
    if(join&&!code.trim())return msg('请先填写房间码')
-   lock(true)
+   lock(true,false)
    try{
     write('nick',name.trim())
     if(join)await client.join(code.trim(),name.trim())
     else await client.create(name.trim(),size)
-    client.connect();render()
+    if(disposed)return
+    lock(false);client.connect();render()
    }catch(e){lock(false);msg(e.message)}
  }
  const field=(id,value,placeholder,limit,set)=>h('input',{type:'text',id,aria:{label:placeholder},value,placeholder,maxlength:limit,autocomplete:'off',on:{input:e=>set(e.target.value)}})
@@ -192,9 +201,12 @@ export function loadBoaiPage(transport){
    h('div',{class:'pace-options',role:'radiogroup',aria:{label:'棋子速度'}},choices))
  }
  function setup(){
+   if(!local()&&client.parked)return D('welcome reconnect',avatar(7),H('房间 '+client.session.roomId),
+     P('原座位保存在当前标签页。请及时回桌，避免其他玩家等待。'),
+     principal('返回牌局',()=>{client.resume();render()}),B('plain','放弃原座位',()=>open('forget')))
    if(!local()&&client.joined&&!view)return D('welcome reconnect',avatar(7),H('正在连接房间'),B('plain','返回大厅',exit))
    const form=D('tickets',
-     D('switch',...['同屏练习',offline?'联机说明':'房间联机'].map((v,i)=>B((local()?0:1)===i?'on':'',v,()=>{if(i&&offline){open('offline');return}mode=i?'online':'local';render()},{aria:{pressed:String((local()?0:1)===i)}}))),
+     D('switch',...['同屏练习',offline?'联机说明':'房间联机'].map((v,i)=>B((local()?0:1)===i?'on':'',v,()=>{if(busy)return;if(i&&offline){open('offline');return}mode=i?'online':'local';render()},{aria:{pressed:String((local()?0:1)===i)}}))),
      D('line',h('label',{for:'nickname'},'你的昵称'),field('nickname',name,'输入昵称（选填）',16,v=>name=v)),
      D('line',I('',local()?'玩家人数':'人数上限'),numPick(size,n=>{size=n;render()})),
      local()?principal('开始游戏',start):D('network',principal('创建房间',()=>room(false)),D('join',field('code',code,'4 位房间码',4,v=>code=v.toUpperCase()),B('plain','加入',()=>room(true)))),
@@ -209,12 +221,23 @@ export function loadBoaiPage(transport){
     D('room-ticket',I('kicker','邀请同学加入'),D('room-code',I('','房间码'),TXT('strong',view.roomId),iconButton('copy','复制',async()=>{
       try{await navigator.clipboard.writeText(view.roomId);msg('房间码已复制')}catch{msg('请手动记录房间码 '+view.roomId)}
     })),P(view.playerCount===3?'3 人到齐后即可开始。':'至少 3 人即可开始，最多 '+view.playerCount+' 人。'),
+    website?D('website-invite',
+     B('plain','复制邀请链接',async()=>{
+       const link=location.origin+'/games/boai?room='+view.roomId
+       try{await navigator.clipboard.writeText(link);msg('邀请链接已复制')}
+       catch{
+         const input=root.querySelector('.website-invite input')
+         if(input){input.hidden=false;input.focus();input.select();msg('请手动复制链接')}
+       }
+     }),
+     h('input',{type:'text',hidden:true,readonly:true,aria:{label:'邀请链接'},value:location.origin+'/games/boai?room='+view.roomId}),
+     P('好友打开链接即可填写昵称加入，房间码会自动填好。','hint')):
     lan?D('invite',h('img',{src:'/invite.svg?room='+view.roomId,alt:'使用同一局域网的手机扫码加入'}),D('',TXT('b','连接同一网络后扫码加入'),P('也可以在手机浏览器中打开下方地址，再填入房间码。'),TXT('code',location.origin))):P('仅本机模式。手机加入请从「同网开房.cmd」或 node server.mjs --choose 启动，选择局域网地址。','hint'),
     D('seats',...Array.from({length:view.playerCount},(_,i)=>{
        const p=arr[i];return D('room-seat'+(p?' filled':''),p?tag(i):I('vacant','+'),TXT('strong',p?.name||'等待加入'),I('',p?[p.isHost?'房主':'',view.seat===i?'你':'',p.connected?'':'离线'].filter(Boolean).join(' · '):''))
     })),
     host?D('line',I('','人数上限'),numPick(view.playerCount,n=>client.setPlayerCount(n),arr.length)):null,
-    view.canStart?principal('开始游戏',()=>{if(!busy){lock(true);client.start(Date.now()%2147483647)}}):P(host?'等待更多同学加入…':'等待房主开始游戏…','footnote'))))
+    view.canStart?principal('开始游戏',()=>{if(!busy){lock(true);client.start(Date.now()%2147483647)}}):P(arr.some(p=>p&&!p.connected)?'有玩家离线，暂留座位 30 秒。':host?'等待更多同学加入…':'等待房主开始游戏…','footnote'))))
  }
 
  function playerRow(p){
@@ -222,8 +245,15 @@ export function loadBoaiPage(transport){
    const crowned=s.winners.some(w=>w.id===p.id)
    return B('roster-row c'+i+(on?' active':'')+(p.retired?' retired':''),[
     tag(i),D('identity',D('nickname',TXT('b',p.name),own?I('you','你'):null,crowned?I('star','★'):null),
-    I('position',p.retired?'已退场':`${num(p.position)} · ${label[p.position]}`)),
+    I('position',positionText(p))),
     D('love',heart(p.love),I('counts',`正式 ${count(s,p,'formal')} · 见习 ${count(s,p,'trainee')}`))],()=>open('player',i),{title:`查看 ${i+1} 号 ${p.name} 的志愿服务`})
+ }
+ function positionText(p){
+   if(p.retired)return '已退场'
+   return !local()&&!view.seats[p.seat]?.connected?'暂时离线':`${num(p.position)} · ${label[p.position]}`
+ }
+ function waitingFor(p){
+   return view.seats[p.seat]?.connected?'等待 '+p.name+' 操作…':'等待 '+p.name+' 回到牌桌…'
  }
  function moveText(p){
   if(s.phase==='over')return '本局结束'
@@ -237,7 +267,7 @@ export function loadBoaiPage(transport){
    const net=canRoll&&!s.immediateChain&&!p.retired&&!p.safetyNetUsed&&p.noGainStreak>=2
    const notice=p.skippedTurns&&!s.immediateChain?'本回合暂停':s.immediateChain?'本回合额外行动':p.extraSteps?'加走 '+p.extraSteps+' 格 · 双六保留':p.extraTurns?'本回合可额外行动':'轮到你了'
    return D('play-action c'+s.turn,
-    D('now',tag(s.turn),D('now-copy',I('prompt',finished?'本局结束':pending?'正在处理':can()?notice:'等待对方行动'),D('turn-name',TXT('strong',p.name),heart(p.love))),
+    D('now',tag(s.turn),D('now-copy',I('prompt',finished?'本局结束':pending?'正在处理':can()?notice:view.seats[p.seat]?.connected?'等待对方行动':'等待对方回桌'),D('turn-name',TXT('strong',p.name),heart(p.love))),
       B('location',[icon('pin'),I('',num(p.position)+' '+label[p.position])],()=>open('tile',p.position),{title:BOARD[p.position].name})),
     finished?principal('查看结算',()=>{showEnd=true;overlay='';render()}):B('primary roll'+(!canRoll?' disabled':''),[dicePair(s.lastRoll),I('',moveText(p))],()=>act({type:'roll'}),{disabled:!canRoll}),
     net?B('safety','申请大保底 +2（本回合结束）',()=>open('safety')):null)
@@ -248,16 +278,18 @@ export function loadBoaiPage(transport){
     I('',`爱心值 ${last.before} → ${last.after} · ${last.complete?'已结算':'进行中'}`)))
   return P(s.log.at(-1)?.text||'开局按双骰总点数排序。','first-log')
  }
+ function chatTitle(){
+   const unseen=view.messages.filter(m=>m.at>chatRead&&m.seat!==view.seat).length
+   return unseen?'聊天 '+unseen:'聊天'
+ }
  function game(){
-   const messages=view?.messages||[]
-   const unseen=messages.filter(m=>m.at>chatRead&&m.seat!==view.seat).length
    const playing=s.phase!=='over'
    const winners=s.winners||[]
    return D('play',top(true),D('desk',D('map-area',
     makeBoard(s,n=>open('tile',n),()=>open('map')),
     D('board-foot',I('sign',I('forward','←'),'从右下角出发，按格号前进'),I('sign tip','点棋格查看详情'))),
     D('rail',D('rail-tools',iconButton('users','玩家',()=>open('players'),'handheld'),iconButton('history','行动记录',()=>open('history')),
-    !local()?iconButton('chat',unseen?'聊天 '+unseen:'聊天',()=>open('chat')):null,iconButton('zoom','全图',()=>open('map'),'handheld')),
+    !local()?iconButton('chat',chatTitle(),()=>open('chat'),'chat-tool'):null,iconButton('zoom','全图',()=>open('map'),'handheld')),
     bar(),
     D('scorecard',
      D('score-head',TXT('strong','行动顺序'),I('badges','热血英雄 ',h('b',null,progress(s)))),
@@ -308,7 +340,7 @@ export function loadBoaiPage(transport){
      q.note?P('原卡备注　'+q.note,'note'):null,
      D('answers',...options),
      own&&info?principal('继续',()=>act({type:'continue'}),'arrow'):null,
-     !own?P('等待 '+p.name+' 操作…','waiting'):null,
+     !own?P(waitingFor(p),'waiting'):null,
      D('question-links',B('text-btn','查看行动记录',()=>open('history')),!local()?B('text-btn','聊天',()=>open('chat')):null,B('text-btn','退出',()=>open('exit'))))],
      false,answer?'三献问答':info?(reveal?'三献问答':'回合记录'):'请作选择')
  }
@@ -318,7 +350,7 @@ export function loadBoaiPage(transport){
     !quiet?medalRain():null,
     D('champions',...victors.map(w=>D('winner',tag(who(s,w.id).seat),TXT('strong',w.name),I('',w.type)))),
     P(s.winReason||'本局已完成结算。','muted'),
-    local()?principal('再来一局',start):view.canRematch?principal('再来一局',()=>{if(!busy){lock(true);client.rematch(Date.now()%2147483647)}}):P('等待房主开启下一局。'),
+    local()?principal('再来一局',start):D('rematch',rematchControl()),
     B('plain','查看棋盘与记录',()=>{showEnd=false;render()}),B('text-btn','返回大厅',exit)),false,`第 ${s.round} 轮 · 三献行动`)
  }
  function tileSheet(){
@@ -392,13 +424,48 @@ export function loadBoaiPage(transport){
     ...rows,...old,h('details',{open:!rows.length&&!old.length,class:'all-logs'},h('summary',null,'本局记录 · 最近 '+s.log.length+' 条'),
      ...s.log.slice().reverse().map(l=>D('logline',I('',l.round+' 轮'),P(l.text))))),true,'回合账单 · 爱心值与行进路线')
  }
+ function rematchControl(){
+   if(view.canRematch)return principal('再来一局',()=>{if(!busy){lock(true);client.rematch(Date.now()%2147483647)}})
+   return P(view.seats.some(p=>!p.connected)?'有玩家离线。可等大家回桌，或返回大厅另开一局。':'等待房主开启下一局。')
+ }
+ function chatLines(){
+   return view.messages.length?view.messages.map(m=>D('chat-line',seat(m.seat),D('',TXT('strong',m.name),P(m.text)))):[P('向同桌的伙伴打个招呼吧。','hint')]
+ }
+ // 聊天、在线状态和房主变化不重建地图、答题选项或正在使用中文输入法的输入框。
+ function refreshChatTitle(){
+   const button=root.querySelector('.chat-tool')
+   if(button){
+     const text=chatTitle()
+     button.title=text;button.setAttribute('aria-label',text)
+     button.querySelector('.tool-label').textContent=text
+   }
+ }
+ function refreshTable(){
+   refreshChatTitle()
+   const feed=root.querySelector('.talk-feed')
+   if(feed){
+     const bottom=feed.scrollTop+feed.clientHeight>=feed.scrollHeight-12
+     feed.replaceChildren(...chatLines())
+     if(bottom)feed.scrollTop=feed.scrollHeight
+   }
+   for(const p of s.players){
+     for(const el of root.querySelectorAll('.roster-row.c'+p.seat+' .position'))el.textContent=positionText(p)
+   }
+   const prompt=root.querySelector('.play-action .prompt')
+   if(prompt&&!can()&&!s.pending&&s.phase!=='over')prompt.textContent=view.seats[s.turn]?.connected?'等待对方行动':'等待对方回桌'
+   const wait=root.querySelector('.question .waiting')
+   if(wait)wait.textContent=waitingFor(whoActs())
+   root.querySelector('.rematch')?.replaceChildren(rematchControl())
+ }
  function chatBox(){
    const send=()=>{
     if(!chat.trim())return
-    client.sendChat(chat.trim());chat='';render()
+    const input=root.querySelector('#chatline')
+    client.sendChat(chat.trim());chat=''
+    if(input){input.value='';input.focus({preventScroll:true})}
    }
    return modal('talk','房间聊天',D('sheet-content',
-    D('talk-feed',view.messages.length?view.messages.map(m=>D('chat-line',seat(m.seat),D('',TXT('strong',m.name),P(m.text)))):P('向同桌的伙伴打个招呼吧。','hint')),
+    D('talk-feed',...chatLines()),
     h('form',{class:'talk-form',on:{submit:e=>{e.preventDefault();send()}}},field('chatline',chat,'说点什么…',120,v=>chat=v),h('button',{type:'submit',class:'plain'},'发送'))))
  }
  function overlayBox(){
@@ -415,7 +482,7 @@ export function loadBoaiPage(transport){
    case 'history':return history()
    case 'map':return modal('big-map','城市全图',D('map-content',
     D('magnify',...['适合屏幕','放大','细看'].map((t,j)=>B(zoom===j?'on':'',t,()=>{zoom=j;render()}))),
-    D('pan',D('map-scale z'+zoom,makeBoard(s,n=>open('tile',n),null))),
+    D('pan',D('map-scale z'+zoom,makeBoard(s,n=>open('tile',n),null,{detail:zoom>0}))),
     P(zoom?'拖动查看四周，点棋格查看原名和费用。':'点棋格查看地点详情。','hint')))
    case 'rules':return modal('rules','玩法说明',D('sheet-content',...adminNotes.map(([k,v])=>D('rule',TXT('strong',k),P(v)))),true,'博爱之城 · 三献行动')
    case 'settings':return modal('preferences','设置',D('sheet-content',
@@ -424,7 +491,8 @@ export function loadBoaiPage(transport){
     B('toggle',[I('',icon('dice'),'减少动态效果'),I('check'+(quiet?' yes':''),quiet?'开':'关')],()=>{quiet=!quiet;write('quiet',quiet);render()},{role:'switch',aria:{checked:String(quiet)}}),
     P(quiet?'棋子直接落位，保留高亮和座位号。关闭后按所选速度走格。':'开启后直接显示骰点和落点，保留棋格高亮和座位号。','hint'),
     document.fullscreenEnabled?B('plain',[icon('zoom'),document.fullscreenElement?'退出全屏':'进入全屏'],async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen();render()}catch{msg('当前设备不支持全屏')}}):null))
-   case 'exit':return modal('confirmation',local()?'退出本局？':'离开房间？',D('sheet-content',P(local()?'退出会结束这局同屏练习。':'离开后可能无法回到原来的座位。'),B('plain','留下',close),B('text-btn danger',local()?'确认退出':'确认离开',exit)))
+   case 'forget':return modal('confirmation','放弃原座位？',D('sheet-content',P('放弃后不能回到原来的牌局，其他玩家可能需要重新开房。'),B('plain','保留座位',close),B('text-btn danger','确认放弃',()=>{client.forget();overlay='';render()})))
+   case 'exit':return modal('confirmation',local()?'退出本局？':'离开房间？',D('sheet-content',P(local()?'退出会结束这局同屏练习。':s?.phase==='playing'?'本局会保留原座位。请在当前标签页点击「返回牌局」继续。':'离开后将释放本次座位。'),B('plain','留下',close),B('text-btn danger',local()?'确认退出':'确认离开',exit)))
    case 'safety':return modal('confirmation','申请大保底',D('sheet-content',P('获得 2 点爱心值。领取后当前回合立即结束，本局不能再次申请。'),principal('领取并结束回合',()=>act({type:'safetyNet'})),B('plain','暂不领取',close)))
    default:return null
   }
@@ -436,16 +504,20 @@ export function loadBoaiPage(transport){
    const oldContent=root.querySelector('.sheet-content')?.scrollTop
    const previous=root.querySelector('.pan')
    if(previous&&overlay==='tile'){expanded=[previous.scrollLeft,previous.scrollTop]}
-   const main=s?game():!local()&&view?lobby():setup()
+   const existing=s&&s===painted&&root.querySelector('.play')
+   const main=existing||(s?game():!local()&&view?lobby():setup())
    const dialog=overlay?overlayBox():s?.phase==='over'?showEnd?over():null:s?.pending?pendingBox():null
    root.classList.toggle('quiet',quiet)
    root.classList.toggle('playing',Boolean(s))
    root.classList.toggle('many',Boolean(s?.players.length>5))
    root.classList.toggle('no-intro',silent||!!s&&!!root.querySelector('.play')||!s&&!!root.querySelector('.welcome'))
    root.dataset.count=s?.players.length||0
-   root.replaceChildren(main)
+   painted=s
+   if(existing)root.querySelector('.veil')?.remove()
+   else root.replaceChildren(main)
+   main.inert=Boolean(dialog)
+   if(existing&&!local())refreshChatTitle()
    if(dialog){
-    main.inert=true
     root.append(dialog)
     const box=dialog.querySelector('.sheet')
     box.focus({preventScroll:true})

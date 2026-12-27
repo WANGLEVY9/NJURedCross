@@ -2,6 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { Buffer } from 'node:buffer';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { handleBoaiRequest } from '../lib/games/boai-room.mjs';
@@ -235,6 +236,8 @@ test('新版房间拒绝无局号或无动作序号的连动请求，刷新保�
   const before = await view(host);
   assert.equal(before.gameId, 0);
   await firstFrame(players[1]);
+  for (let i = 0; i < 40 && (await view(host)).seats[1].connected; i++) await delay(25);
+  await view(players[1]); // 服务端已收到推送关闭，再用同一凭证恢复轮询。
   assert.equal((await submit(host, 'start', { seed: 5, gameId: before.gameId })).status, 200);
   const actor = players[1];
   const start = await firstFrame(actor);
@@ -307,4 +310,62 @@ test('联机客户端携带服务器的局号和动作序号，聊天不改变�
   await client.action('roll');
   assert.equal(sent[1].gameId, '局一');
   assert.equal(sent[1].actionSeq, 9);
+});
+
+test('大厅推送掉线时不能带离线玩家开局，恢复轮询后即可开始', async () => {
+  const [host, guest] = await openRoom(3);
+  await firstFrame(guest);
+  for (let i = 0; i < 40 && (await view(host)).seats[guest.seat].connected; i++) await delay(25);
+  assert.equal((await view(host)).canStart, false);
+  assert.equal((await submit(host, 'start')).status, 409);
+  await view(guest);
+  assert.equal((await view(host)).canStart, true);
+  assert.equal((await submit(host, 'start')).status, 200);
+  const left = await (await leave(guest)).json();
+  assert.equal(left.keepSeat, true);
+  assert.equal((await view(host)).seats[guest.seat].connected, false);
+  assert.equal((await view(guest)).phase, 'playing');
+});
+
+test('仅轮询的大堂保留短断线，超过 30 秒腾位并交回房主，已开局始终保留旧凭证', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const [host, a, b] = await openRoom(3);
+  t.mock.timers.tick(29999);
+  assert.equal((await join(host.roomId, '抢位')).status, 409);
+  await view(a);
+  await view(b);
+  t.mock.timers.tick(1);
+  const replacement = await (await join(host.roomId, '新玩家')).json();
+  assert.equal(replacement.seat, host.seat);
+  assert.equal((await view(a)).hostSeat, a.seat);
+  assert.equal((await fetch(urlFor(host, 'state'))).status, 403);
+  const started = await (await submit(a, 'start')).json();
+  assert.equal(started.version, (await view(b)).version);
+  t.mock.timers.tick(60000);
+  assert.equal((await view(a)).seats[b.seat].connected, false);
+  assert.equal((await join(host.roomId, '开局替补')).status, 409);
+  assert.equal((await view(b)).phase, 'playing');
+  assert.equal((await view(a)).seats[b.seat].connected, true);
+});
+
+test('最后一位主动离开大厅会立即关闭空房间', async () => {
+  const [host] = await openRoom(3, 1);
+  assert.equal((await (await leave(host)).json()).keepSeat, false);
+  assert.equal((await join(host.roomId, '后来者')).status, 404);
+});
+
+test('中文昵称跨请求分片也能完整显示，正文大小按字节检查', async () => {
+  const [host] = await openRoom(3, 1);
+  const bytes = Buffer.from('{"name":"小红同学"}');
+  const entered = once(server, 'request');
+  const req = http.request(root + '/' + host.roomId + '/join', { method: 'POST' });
+  const response = once(req, 'response');
+  req.write(bytes.subarray(0, 10));
+  await entered;
+  req.end(bytes.subarray(10));
+  const [res] = await response;
+  res.resume();
+  assert.equal(res.statusCode, 200);
+  assert.equal((await view(host)).seats[1].name, '小红同学');
+  assert.equal((await join(host.roomId, '中'.repeat(2800))).status, 400);
 });

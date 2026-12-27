@@ -107,7 +107,13 @@
 .boai-page .box-dice .die{transform:rotate(-8deg)}.boai-page .box-dice .die.second{transform:rotate(24deg) translateY(-16%)}
 .boai-page .reconnect,.boai-page .lobby{min-height:85dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px}
 .boai-page .reconnect{color:var(--paper)}
-.boai-page .reconnect .plain{max-width:280px}
+.boai-page .reconnect :is(.plain,.primary){max-width:280px}
+.boai-page .reconnect p{max-width:26em;text-align:center}
+.boai-page .website-invite{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.boai-page .website-invite .plain{width:auto}
+.boai-page .website-invite .hint{flex:1 1 180px}
+.boai-page .website-invite input{width:100%}
+.boai-page .website-invite input[hidden]{display:none}
 .boai-page .room-ticket{width:min(680px,100%)}
 .boai-page .room-code{display:flex;align-items:center;gap:18px}
 .boai-page .room-code strong{color:var(--wax);font:800 clamp(30px,6vw,54px)/1 system-ui;letter-spacing:.052em}

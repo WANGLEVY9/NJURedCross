@@ -239,6 +239,24 @@ async function checkRoom() {
   }
   await host.getByText('开始游戏', { exact: true }).click();
   await fast.locator('button.roll').waitFor();
+  const originalBoard = await phone.locator('.play .boai-board').elementHandle();
+  await phone.locator('.chat-tool').click();
+  await phone.fill('#chatline', '尚未发送');
+  const draft = await phone.locator('#chatline').elementHandle();
+  await draft.evaluate(el => el.setSelectionRange(1, 3));
+  await host.locator('.chat-tool').click();
+  await host.fill('#chatline', '大家准备好了吗');
+  await host.getByText('发送', { exact: true }).click();
+  await phone.locator('.talk-feed').getByText('大家准备好了吗').waitFor();
+  assert.deepEqual(await draft.evaluate(el => [el.isConnected, el.value, el.selectionStart, el.selectionEnd]),
+    [true, '尚未发送', 1, 3]);
+  await host.keyboard.press('Escape');
+  await phone.keyboard.press('Escape');
+  assert.ok(await originalBoard.evaluate(el => el.isConnected && !el.closest('[inert]')));
+  await fast.getByRole('button', { name: '离开房间', exact: true }).click();
+  await fast.getByText('确认离开', { exact: true }).click();
+  await fast.getByText('返回牌局', { exact: true }).click();
+  await fast.locator('button.roll:enabled').waitFor();
   await fast.locator('.mast [title="设置"]').click();
   await fast.getByRole('radio', { name: '快速' }).check();
   await fast.keyboard.press('Escape');

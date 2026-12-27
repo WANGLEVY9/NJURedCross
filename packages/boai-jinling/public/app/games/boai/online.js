@@ -31,9 +31,10 @@ export class BoaiClient {
     this.visibilityHandler = null;
     this.view = null;
     this.closed = false;
+    this.parked = false;
   }
 
-  get joined() { return Boolean(this.session); }
+  get joined() { return Boolean(this.session) && !this.parked; }
   get query() {
     const { seat, token } = this.session;
     return `seat=${encodeURIComponent(seat)}&token=${encodeURIComponent(token)}`;
@@ -72,13 +73,21 @@ export class BoaiClient {
   }
 
   async action(type, extra = {}) {
-    if (!this.session) return;
+    if (!this.joined || this.closed) return;
+    const active = this.session;
     try {
-      await this.request(`rooms/${encodeURIComponent(this.session.roomId)}/action`, {
+      const result = await this.request(`rooms/${encodeURIComponent(this.session.roomId)}/action`, {
         type, ...extra, seat: this.session.seat, token: this.session.token,
         gameId: this.view?.gameId, actionSeq: this.view?.state?.actionSeq,
       });
+      if (this.session !== active || !this.joined || this.closed) return;
+      // An open stream can be buffered. Confirm an acknowledged board change
+      // immediately instead of waiting for the next periodic read.
+      if (result?.version > (this.view?.version ?? -1)) this.refresh?.();
+      return result;
     } catch (error) {
+      if (this.session !== active || !this.joined || this.closed) return;
+      this.refresh?.();
       this.onError(error.message || '操作没有生效');
     }
   }
@@ -89,17 +98,21 @@ export class BoaiClient {
   sendChat(text) { return this.action('chat', { text }); }
 
   apply(view) {
-    if (!view || this.closed || !this.session || view.roomId !== this.session.roomId) return;
-    if ((view.sessionSeat ?? view.seat) !== this.session.seat) return;
-    if (this.view && Number(view.version) <= Number(this.view.version)) return;
-    this.view = view;
-    this.onState(view);
+    if (!view || this.closed || !this.joined || view.roomId !== this.session.roomId) return false;
+    if ((view.sessionSeat ?? view.seat) !== this.session.seat || !Number.isSafeInteger(view.version)
+        || view.version < 0 || !Array.isArray(view.seats) || !Array.isArray(view.messages)) return false;
+    if (!this.view || view.version > this.view.version) {
+      this.view = view;
+      this.onState(view);
+    }
+    return true;
   }
 
   connect() {
-    if (!this.session || this.closed) return;
+    if (!this.joined || this.closed) return;
     this.disconnect();
     const active = this.session;
+    let streaming = false, queued = false;
     const url = `${PREFIX}rooms/${encodeURIComponent(this.session.roomId)}/events?${this.query}`;
     // Only time the handshake through the first usable state, not every frame.
     // A reconnect gets its own server request ID in the first SSE event.
@@ -124,21 +137,25 @@ export class BoaiClient {
         if (this.source !== source || this.session !== active) return;
         let view;
         try { view = JSON.parse(event.data); }
-        catch { finish('incomplete', event.lastEventId); return; }
-        finish('success', event.lastEventId);
-        this.apply(view);
+        catch { /* malformed frame: keep polling */ }
+        streaming = this.apply(view);
+        finish(streaming ? 'success' : 'incomplete', event.lastEventId);
+        if (!streaming) this.refresh?.();
       });
       source.addEventListener('error', () => {
         if (this.source !== source || this.session !== active) return;
         finish('network');
         if (source.readyState === EventSource.CONNECTING) begin();
-        this.onError('连接波动，正在自动重连…');
+        if (streaming) this.onError('连接波动，正在自动重连…');
+        streaming = false;
+        this.refresh?.();
       });
     } catch { finish('network'); this.source = null; }
 
     const poll = async () => {
-      if (this.session !== active || this.closed || document.hidden || this.pollController) return;
+      if (this.session !== active || this.closed || this.parked || document.hidden || this.pollController) return;
       const controller = this.pollController = new AbortController();
+      const deadline = window.setTimeout(() => controller.abort(new DOMException('Timeout', 'TimeoutError')), 5000);
       try {
         const version = this.view ? `&version=${encodeURIComponent(this.view.version)}` : '';
         const path = `${PREFIX}rooms/${encodeURIComponent(active.roomId)}/state?${this.query}${version}`;
@@ -150,49 +167,78 @@ export class BoaiClient {
           this.onExpired('房间已关闭或座位已失效，请重新加入。');
         }
       } finally {
-        if (this.pollController === controller) this.pollController = null;
+        window.clearTimeout(deadline);
+        if (this.pollController === controller) {
+          this.pollController = null;
+          if (queued) { queued = false; void poll(); }
+        }
       }
     };
-    const sseOk = () => this.source && this.source.readyState === 1;
+    this.refresh = () => {
+      if (this.pollController) queued = true;
+      else void poll();
+    };
     const tick = () => {
       if (!this.session || this.closed) return;
       void poll();
-      this.pollTimer = window.setTimeout(tick, sseOk() ? 10000 : 3000);
+      this.pollTimer = window.setTimeout(tick, streaming ? 10000 : 1800);
     };
     this.pollTimer = window.setTimeout(tick, 0);
     this.heartbeat = window.setInterval(() => { if (!document.hidden) void this.action('ping'); }, 30000);
-    this.visibilityHandler = () => { if (!document.hidden) void poll(); };
+    this.visibilityHandler = () => { if (!document.hidden) this.refresh?.(); };
+    window.addEventListener('online', this.visibilityHandler);
+    window.addEventListener('pageshow', this.visibilityHandler);
     document.addEventListener('visibilitychange', this.visibilityHandler);
   }
 
   disconnect() {
     this.cancelStream?.();
     this.cancelStream = null;
+    this.refresh = null;
     this.pollController?.abort();
     this.pollController = null;
     if (this.source) { this.source.close(); this.source = null; }
     if (this.pollTimer) { window.clearTimeout(this.pollTimer); this.pollTimer = null; }
     if (this.heartbeat) { window.clearInterval(this.heartbeat); this.heartbeat = null; }
     if (this.visibilityHandler) {
+      window.removeEventListener('online', this.visibilityHandler);
+      window.removeEventListener('pageshow', this.visibilityHandler);
       document.removeEventListener('visibilitychange', this.visibilityHandler);
       this.visibilityHandler = null;
     }
   }
 
-  leave() {
-    // BOAI-06：主动离开须通知服务端释放席位并触发房主交接（fire-and-forget）。
-    if (this.session) {
-      const snapshot = this.session;
-      void this.request(`rooms/${encodeURIComponent(snapshot.roomId)}/leave`, {
+  async leave() {
+    if (!this.joined) return;
+    const snapshot = this.session;
+    this.disconnect();
+    this.parked = true;
+    let keep = this.view?.phase !== 'over';
+    try {
+      // The host can start between our last lobby snapshot and the leave.
+      const result = await this.request(`rooms/${encodeURIComponent(snapshot.roomId)}/leave`, {
         seat: snapshot.seat, token: snapshot.token,
-      }).catch(() => { /* 离线也要清理本地 */ });
+      });
+      keep = result.keepSeat ?? (this.view?.phase === 'playing');
+    } catch (error) {
+      if (error.status === 403 || error.status === 404) keep = false;
     }
-    this.forget();
+    if (this.session !== snapshot || !this.parked) return;
+    this.view = null;
+    if (!keep) this.forget();
+  }
+
+  resume() {
+    if (!this.parked || !this.session || this.closed) return;
+    this.parked = false;
+    this.view = null;
+    this.connect();
   }
 
   forget() {
     this.disconnect();
     this.session = null;
+    this.parked = false;
     this.view = null;
     try { window.sessionStorage.removeItem(STORE_KEY); } catch { /* 忽略 */ }
   }
