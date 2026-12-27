@@ -369,3 +369,75 @@ test('中文昵称跨请求分片也能完整显示，正文大小按字节检�
   assert.equal((await view(host)).seats[1].name, '小红同学');
   assert.equal((await join(host.roomId, '中'.repeat(2800))).status, 400);
 });
+
+test('回包丢失时房间和座位只分配一次，聊天重发不重复，离席使入座回执失效', async () => {
+  const endpoint = root;
+  async function send(path, body, expected = 200) {
+    const res = await fetch(endpoint + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(res.status, expected);
+    return res.json();
+  }
+  const recover = async (id, expected = 200) => {
+    const res = await fetch(endpoint, { headers: { 'X-Room-Admission': id } });
+    assert.equal(res.status, expected);
+    assert.match(res.headers.get('cache-control'), /no-store/);
+    return res.json();
+  };
+  const create = { deliveryId: '7f'.repeat(16), name: '同学', playerCount: 4 };
+  assert.deepEqual(await recover(create.deliveryId), { ok: true, found: false });
+  const [host, retry] = await Promise.all([send('', create), send('', create)]);
+  assert.deepEqual(host, retry);
+  assert.deepEqual(await recover(create.deliveryId), host);
+  await send('', { ...create, name: '改名' }, 409);
+  const joinPath = '/' + host.roomId + '/join';
+  const guest = { deliveryId: '8a'.repeat(16), name: '同学' };
+  const [person, copy] = await Promise.all([send(joinPath, guest), send(joinPath, guest)]);
+  assert.equal(person.seat, 1);
+  assert.deepEqual(person, copy);
+  assert.deepEqual(await recover(guest.deliveryId), person);
+  const other = await send(joinPath, { ...guest, deliveryId: '91'.repeat(16) });
+  assert.equal(other.seat, 2);
+  assert.notEqual(person.token, other.token);
+  const auth = { seat: person.seat, token: person.token };
+  const action = '/' + host.roomId + '/action';
+  const message = { ...auth, type: 'chat', text: '会合', deliveryId: 'ab'.repeat(16) };
+  await send(action, message);
+  await send(action, message);
+  await send(action, { ...message, text: '更改内容' }, 409);
+  await send(action, { ...message, deliveryId: 'invalid' }, 400);
+  const view = await (await fetch(endpoint + '/' + host.roomId + '/state?seat=0&token=' + host.token)).json();
+  assert.deepEqual(view.messages.map(m => m.text), ['会合']);
+  for (const id of [create.deliveryId, guest.deliveryId, message.deliveryId]) assert.ok(!JSON.stringify(view).includes(id));
+  await send('/' + host.roomId + '/leave', auth);
+  assert.deepEqual(await recover(guest.deliveryId), { ok: true, found: false });
+});
+
+test('建房回包截断后按回执只读恢复，游戏动作不会自动重发', async t => {
+  for (const [key, value] of Object.entries({
+    window: { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout },
+    location: new URL(root),
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else delete globalThis[key];
+    });
+  }
+  const calls = [];
+  const client = new BoaiClient({ transport: { async request(path, options) {
+    calls.push([path, options]);
+    if (options.method === 'POST') throw Object.assign(new Error('截断'), { code: 'incomplete_response' });
+    return { ok: true, roomId: 'ABCD', seat: 0, token: 'synthetic' };
+  } } });
+  assert.equal((await client.create('合成玩家', 3)).seat, 0);
+  assert.deepEqual(calls.map(([, opts]) => opts.method), ['POST', 'GET']);
+  const id = calls[0][1].body.deliveryId;
+  assert.match(id, /^[a-f0-9]{32}$/);
+  assert.equal(calls[1][0], '/api/games/boai/rooms');
+  assert.equal(calls[1][1].headers['X-Room-Admission'], id);
+  await assert.rejects(client.request('rooms/ABCD/action', { type: 'roll' }), /截断/);
+  assert.equal(calls.length, 3);
+});

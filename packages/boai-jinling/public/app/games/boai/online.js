@@ -2,6 +2,8 @@
    博爱之城 · 联机客户端
    同源 SSE 推状态 + 普通 POST 提交动作；低频轮询兜底防代理缓冲。
    ========================================================================== */
+import { roomRequest } from '../room-request.js';
+
 const STORE_KEY = 'nhrc-boai-room';
 const PREFIX = '/api/games/boai/';
 
@@ -45,9 +47,7 @@ export class BoaiClient {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(new DOMException('Timeout','TimeoutError')), 12000);
     try {
-      return await this.transport.request(PREFIX + path, {
-        method:'POST', body:body || {}, signal:controller.signal, retryCsrf:false,
-      });
+      return await roomRequest(this.transport.request.bind(this.transport), PREFIX + 'rooms', PREFIX + path, body, controller);
     } catch (error) {
       if (controller.signal.aborted) throw new Error('请求超时，请先核对房间状态。');
       throw error;

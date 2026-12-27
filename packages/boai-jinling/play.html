@@ -4208,12 +4208,61 @@ function actionOptions(state) {
 return{createGame,applyAction,project,__test,publicQuestion,actorSeat,actionOptions,RULES,BOARD,BOARD_SIZE}
 })();
 
-// app/games/boai/online.js
+// app/games/room-request.js
 const mod3=(()=>{
+// Use the existing instrumented transport. A connection reset can replay a
+// POST below the fetch layer, so each user gesture gets its own random ID.
+async function roomRequest(send, rooms, url, body, controller) {
+  const { signal } = controller;
+  if (body === undefined) return send(url, { method: 'GET', signal, retryCsrf: false });
+  const deliveryId = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)),
+    n => n.toString(16).padStart(2, '0')).join('');
+  const posted = send(url, { method: 'POST', body: { ...body, deliveryId }, signal, retryCsrf: false });
+  if (url !== rooms && !url.endsWith('/join')) return posted;
+
+  // Never send the admission again. If the reply stalls, look for the seat
+  // already allocated to this request. A miss leaves the original POST alive.
+  async function read(readSignal) {
+    const data = await send(rooms, {
+      method: 'GET', headers: { 'X-Room-Admission': deliveryId }, signal: readSignal, retryCsrf: false,
+    });
+    if (!data?.roomId || !data.token || !Number.isInteger(data.seat)) throw new Error('尚未收到入座确认。');
+    return data;
+  }
+  let timer, checking;
+  const early = new Promise(resolve => {
+    timer = setTimeout(() => {
+      if (signal.aborted) return;
+      checking = read(signal);
+      checking.then(resolve, () => { checking = null; });
+    }, 1800);
+  });
+  try {
+    const session = await Promise.race([posted, early]);
+    if (checking) controller.abort(); // release whichever request is still outstanding
+    return session;
+  } catch (error) {
+    const timedOut = signal.reason?.name === 'TimeoutError';
+    if (signal.aborted && !timedOut) throw error;
+    if (error.code !== 'incomplete_response' && ![502, 504].includes(error.status) &&
+        !(globalThis.navigator?.onLine === true && (error.code === 'offline' || timedOut))) throw error;
+    return timedOut ? read(AbortSignal.timeout(2000)) : checking || read(signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+return{roomRequest}
+})();
+
+// app/games/boai/online.js
+const mod4=(()=>{
 /* ==========================================================================
    博爱之城 · 联机客户端
    同源 SSE 推状态 + 普通 POST 提交动作；低频轮询兜底防代理缓冲。
    ========================================================================== */
+const { roomRequest }=mod3;
+
 const STORE_KEY = 'nhrc-boai-room';
 const PREFIX = '/api/games/boai/';
 
@@ -4257,9 +4306,7 @@ class BoaiClient {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(new DOMException('Timeout','TimeoutError')), 12000);
     try {
-      return await this.transport.request(PREFIX + path, {
-        method:'POST', body:body || {}, signal:controller.signal, retryCsrf:false,
-      });
+      return await roomRequest(this.transport.request.bind(this.transport), PREFIX + 'rooms', PREFIX + path, body, controller);
     } catch (error) {
       if (controller.signal.aborted) throw new Error('请求超时，请先核对房间状态。');
       throw error;
@@ -4462,7 +4509,7 @@ return{BoaiClient}
 })();
 
 // app/games/boai/table.js
-const mod4=(()=>{
+const mod5=(()=>{
 /* Original model atlases, board layout and player-facing copy. Rules stay in engine.js. */
 const { h }=mod0;
 const { BOARD, RULES }=mod2;
@@ -4627,7 +4674,7 @@ return{label,reference,xy,num,I,D,B,glyphs,icon,avatar,place,jewel,heart,seat,ta
 })();
 
 // app/games/boai/toss.js
-const mod5=(()=>{
+const mod6=(()=>{
 /* One set of physical faces for the small DOM dice and the large rolling pair.
    The large pair is projected onto a transparent canvas over the felt. */
 const facePoints=[[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]]
@@ -4800,11 +4847,11 @@ return{facePoints,angles,settleAt,impacts,diePose,dieImage,throwPair}
 })();
 
 // app/games/boai/effects.js
-const mod6=(()=>{
+const mod7=(()=>{
 const { h }=mod0;
 const { BOARD }=mod2;
-const { I,D,B,avatar,icon,heart,paintOccupants,updateTile,num,label }=mod4;
-const { facePoints,dieImage,throwPair }=mod5;
+const { I,D,B,avatar,icon,heart,paintOccupants,updateTile,num,label }=mod5;
+const { facePoints,dieImage,throwPair }=mod6;
 
 function die(value,flip=false){
  const src=dieImage(value)
@@ -5061,12 +5108,12 @@ return{die,dicePair,route,soundKit,stepMs,showRoll,medalRain}
 })();
 
 // app/portal/pages/boai.js
-const mod7=(()=>{
+const mod8=(()=>{
 const { h }=mod0;
 const { createGame, applyAction, BOARD, RULES }=mod2;
-const { BoaiClient }=mod3;
-const { I,D,B,icon,seat,tag,avatar,place,miniature,heart,jewel,makeBoard,label,reference,num,progress,count,landmark,who }=mod4;
-const { dicePair,soundKit,showRoll,route,medalRain,stepMs }=mod6;
+const { BoaiClient }=mod4;
+const { I,D,B,icon,seat,tag,avatar,place,miniature,heart,jewel,makeBoard,label,reference,num,progress,count,landmark,who }=mod5;
+const { dicePair,soundKit,showRoll,route,medalRain,stepMs }=mod7;
 
 const TXT=(tag,content,cl='')=>h(tag,{text:content,class:cl})
 const H=(s)=>TXT('h2',s)
@@ -5654,6 +5701,6 @@ function loadBoaiPage(transport){
 return{loadBoaiPage}
 })();
 
-document.body.append(mod7.loadBoaiPage().node);
+document.body.append(mod8.loadBoaiPage().node);
 
 </script></body></html>

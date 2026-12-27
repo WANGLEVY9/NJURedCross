@@ -8,6 +8,7 @@ import { Buffer } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
 import { setInterval, clearInterval, setTimeout, clearTimeout } from 'node:timers';
 import { json, securityHeaders } from '../http/response.js';
+import { beginAdmission, readAdmission, beginMove } from './room-delivery.js';
 import { createGame, applyAction, project, actorSeat, RULES } from '../../public/app/games/boai/engine.js';
 
 const PREFIX = '/api/games/boai/';
@@ -312,13 +313,18 @@ export async function handleBoaiRequest(req, res, url, user = null) {
   const method = req.method || 'GET';
 
   try {
+    if (rest === 'rooms' && method === 'GET' && req.headers['x-room-admission']) {
+      readAdmission(req, res, rooms, user);
+      return true;
+    }
     if (rest === 'rooms' && method === 'POST') {
       const body = await readBody(req);
+      const admit = beginAdmission(res, rooms, user, '', body);
+      if (!admit) return true;
       if (rooms.size >= ROOM_LIMIT) sweepRooms();
       if (rooms.size >= ROOM_LIMIT) { fail(res, 429, '房间已满，请稍后再试。'); return true; }
       const room = makeRoom(body.name, body.playerCount, user);
-      const session = { roomId: room.id, seat: 0, token: room.seats[0].token, playerCount: room.playerCount };
-      json(res, 200, { ok: true, ...session });
+      admit(room, 0, { playerCount: room.playerCount });
       broadcast(room);
       return true;
     }
@@ -327,6 +333,8 @@ export async function handleBoaiRequest(req, res, url, user = null) {
     if (joinMatch && method === 'POST') {
       // 先完整读取请求，之后检查所在阶段、查空位、入座之间不再异步让出。
       const body = await readBody(req);
+      const admit = beginAdmission(res, rooms, user, joinMatch[1].toUpperCase(), body);
+      if (!admit) return true;
       const room = findRoom(joinMatch[1]);
       if (!room) { fail(res, 404, '房间不存在或已过期。'); return true; }
       if (room.phase !== 'lobby') { fail(res, 409, '牌局已经开始。'); return true; }
@@ -340,7 +348,7 @@ export async function handleBoaiRequest(req, res, url, user = null) {
       };
       touch(room);
       if (!room.seats[room.hostSeat]?.connected && !room.hostTimer) room.hostSeat = seat;
-      json(res, 200, { ok: true, roomId: room.id, seat, token: room.seats[seat].token });
+      admit(room, seat);
       broadcast(room);
       return true;
     }
@@ -408,13 +416,16 @@ export async function handleBoaiRequest(req, res, url, user = null) {
       markOnline(room, seat);
 
       if (body.type === 'ping') { json(res, 200, { ok: true }); return true; }
+      const confirm = beginMove(res, room.seats[seat], body, () =>
+        json(res, 200, body.type === 'chat' ? { ok: true } : { ok: true, version: room.version }));
+      if (!confirm) return true;
       if (body.type === 'chat') {
         const text = String(body.text || '').replace(/[\r\n<>]/g, '').trim().slice(0, 120);
         if (!text) { fail(res, 400, '消息不能为空。'); return true; }
         room.messages.push({ seat: playerSeat(room, seat), name: room.seats[seat].name, text, at: Date.now() });
         if (room.messages.length > MESSAGE_LIMIT) room.messages.shift();
         scheduleBroadcast(room, BROADCAST_MS);
-        json(res, 200, { ok: true });
+        confirm();
         return true;
       }
       if (body.type === 'setPlayerCount') {
@@ -423,7 +434,7 @@ export async function handleBoaiRequest(req, res, url, user = null) {
         if (count < room.seats.length) { fail(res, 409, '当前人数已超过新上限。'); return true; }
         room.playerCount = count;
         broadcast(room);
-        json(res, 200, { ok: true, version: room.version });
+        confirm();
         return true;
       }
       // 新版从大厅携带 gameId=0 开局，此后棋局操作和再来一局必须同时匹配局号和动作序号。
@@ -453,7 +464,7 @@ export async function handleBoaiRequest(req, res, url, user = null) {
         room.phase = 'playing';
         if (rematch) room.messages.length = 0;
         broadcast(room);
-        json(res, 200, { ok: true, version: room.version });
+        confirm();
         return true;
       }
       if (!room.state || room.phase !== 'playing') { fail(res, 409, '牌局尚未开始。'); return true; }
@@ -465,7 +476,7 @@ export async function handleBoaiRequest(req, res, url, user = null) {
       if (room.state.phase === 'over') room.phase = 'over';
       // 步骤生效就发布版本，刷新和带旧版本号的轮询也必须能立即读到新状态。
       broadcast(room);
-      json(res, 200, { ok: true, version: room.version });
+      confirm();
       return true;
     }
 
