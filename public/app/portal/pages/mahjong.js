@@ -5,7 +5,7 @@
    ========================================================================== */
 import { h } from '../../core/dom.js';
 import {
-  createGame, applyAction, canSelfDraw, tingTiles, claimChoices, gangChoices, aiAction,
+  createGame, applyAction, canSelfDraw, tingTiles, claimOptions, gangChoices, aiAction,
   MODES, FAN_TUODAO, FAN_XUECAN, PLAYER_COUNT,
 } from '../../games/mahjong/engine.js';
 import { tileLabel, tileSuit } from '../../games/mahjong/data.js';
@@ -243,6 +243,9 @@ export function loadMahjongPage() {
 
   async function enterRoom(join) {
     if (waiting || disposed) return;
+    if (join && !/^[A-HJ-NP-Z2-9]{4}$/.test(roomInput.trim())) { showToast('请填写四位房间码。', true); return; }
+    if (join && client.holdsSeat(roomInput)) { waiting = true; client.connect(); return; }
+    if (!client.confirmSwitch()) return;
     waiting = true;
     showToast('');
     try {
@@ -251,8 +254,8 @@ export function loadMahjongPage() {
       if (!disposed) client.connect();
     } catch (error) {
       waiting = false;
-      if (join && client.joined) showToast('你有未结束的牌局，请点「返回牌局」回桌。', true);
-      else showToast(error.message || (join ? '加入房间失败' : '创建房间失败'), true);
+      const message = error.message || (join ? '加入房间失败' : '创建房间失败');
+      showToast(message + (client.joined ? ' 原座位仍保留。' : ''), true);
     }
   }
 
@@ -260,12 +263,13 @@ export function loadMahjongPage() {
     if (waiting) return;
     waiting = true;
     const keepSeat = await client.leave();
+    if (disposed) return;
     waiting = false;
     online = null;
     localState = null;
     chatText = '';
     render();
-    showToast(keepSeat ? '已离席，重新进入页面可回到原座位。' : '已离开房间。');
+    showToast(keepSeat ? '已离席，点击「返回牌局」可回到原座位。' : '已离开房间。');
   }
 
   async function sendChat() {
@@ -370,7 +374,8 @@ export function loadMahjongPage() {
     if (!pending) {
       const canDraw = canAct() && !state.drew && state.phase === 'playing';
       const canSelfHu = canAct() && canSelfDraw(state, mySeat());
-      const gangTile = canAct() ? gangChoices(state, mySeat())[0] : null;
+      const kongs = canAct() ? gangChoices(state, mySeat()) : [];
+      const declareKong = tile => dispatch({ type:'gang', seat:mySeat(), tile });
       const ting = canAct() && state.drew && !canSelfHu ? tingTiles(state, mySeat()) : [];
       game.ting=ting;
       const own=state.players[mySeat()];
@@ -382,7 +387,10 @@ export function loadMahjongPage() {
         h('span',{class:'mj-turn-tip',text:tip}),
         h('button', { class: 'mj-btn mj-btn--primary', type: 'button', disabled: !canDraw, on: canDraw ? { click: () => dispatch({ type: 'draw', seat: mySeat() }) } : {} }, '摸牌'),
         h('button', { class: 'mj-btn mj-btn--primary', type: 'button', disabled: !canSelfHu, on: canSelfHu ? { click: () => dispatch({ type: 'hu', seat: mySeat() }) } : {} }, '自摸和牌'),
-        h('button', { class: 'mj-btn', type: 'button', disabled: !gangTile, on: gangTile ? { click: () => dispatch({ type: 'gang', seat: mySeat(), tile: gangTile }) } : {} }, '开杠'),
+        kongs.length > 1 ? h('select', { class:'mj-btn', aria:{label:'选择开杠的牌'},
+          on:{change:e=>{ const tile=e.target.value; e.target.value=''; if(tile)declareKong(tile); }} },
+          h('option',{value:'',disabled:true,selected:true},'选择开杠'),...kongs.map(tile=>h('option',{value:tile},tileLabel(tile))))
+          : h('button',{class:'mj-btn',type:'button',disabled:!kongs.length,on:kongs.length?{click:()=>declareKong(kongs[0])}:{}},'开杠'),
         h('span', { class: 'mj-ting', text: ting.length ? `打出可听\u3000${ting.map(tileLabel).join(' ')}` : '' }));
     }
 
@@ -404,10 +412,10 @@ export function loadMahjongPage() {
       const seat = mySeat();
       const names = { hu:'和牌', gang:'杠', peng:'碰', chi:'吃' };
       const tile = pending.tile;
-      const opts = claimChoices(state, seat).map(choice => h('button',{
-        class:'mj-option' + (choice === 'hu' ? ' mj-option--hu' : ''), type:'button', disabled:!isMe, data:{choice},
-        on:isMe ? {click:()=>dispatch({type:'claim',choice})} : {},
-      },names[choice]));
+      const opts = claimOptions(state, seat).map(({choice,combo,sequence}) => h('button',{
+        class:'mj-option' + (choice === 'hu' ? ' mj-option--hu' : ''), type:'button', data:{choice,combo},
+        on:{click:()=>dispatch({type:'claim',choice,combo})},
+      },sequence ? names[choice]+' '+sequence : names[choice]));
       return modal(h('div', { class: 'mj-modal mj-claim' },
         h('span', { class: 'mj-kicker', text: '响应出牌' }),
         face(tile,'decoration'),

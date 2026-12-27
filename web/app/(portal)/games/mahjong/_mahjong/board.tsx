@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import {
-  actorSeat, canSelfDraw, claimChoices, gangChoices, tileLabel, tileSuit, tingTiles,
+  actorSeat, canSelfDraw, claimOptions, gangChoices, tileLabel, tileSuit, tingTiles,
   type GameView, type Move,
 } from '@njuredcross/shared/mahjong';
 import { createTable, fitTableLayout } from '../../../../../../public/app/games/mahjong/table.js';
@@ -62,9 +62,12 @@ function Choices({ state, me, send }: Actions) {
     <h2>{state.players[p.by].name} 打出 {tileLabel(p.tile)}</h2>
     <p className="mj-hint">{own ? '请选择响应，或点「过」继续。' : player + ' 正在考虑…'}</p>
     <div className="mj-options">
-      {own && claimChoices(state, me).map(choice => <button key={choice} data-choice={choice}
-        className={'mj-option' + (choice === 'hu' ? ' mj-option--hu' : '')}
-        onClick={() => send({ type: 'claim', choice })}>{names[choice]}</button>)}
+      {own && claimOptions(state, me).map(({ choice, combo, sequence }) =>
+        <button key={combo ?? choice} data-choice={choice} data-combo={combo}
+          className={'mj-option' + (choice === 'hu' ? ' mj-option--hu' : '')}
+          onClick={() => send({ type: 'claim', choice, combo })}>
+          {sequence ? names[choice] + ' ' + sequence : names[choice]}
+        </button>)}
       <button className="mj-option mj-option--pass" disabled={!own} onClick={() => send({ type: 'claim', choice: 'pass' })}>过</button>
     </div>
   </div>;
@@ -83,7 +86,12 @@ function Controls({ state, me, send, ting }: Actions & { ting: string[] }) {
     <span className="mj-turn-tip">{tip}</span>
     <button className="mj-btn mj-btn--primary" disabled={!draw} onClick={() => send({ type: 'draw', seat: me })}>摸牌</button>
     <button className="mj-btn mj-btn--primary" disabled={!self} onClick={() => send({ type: 'hu', seat: me })}>自摸和牌</button>
-    <button className="mj-btn" disabled={!kongs.length} onClick={() => send({ type: 'gang', seat: me, tile: kongs[0] })}>开杠</button>
+    {kongs.length > 1 ? <select className="mj-btn" aria-label="选择开杠的牌" value=""
+      onChange={event => send({ type: 'gang', seat: me, tile: event.target.value })}>
+      <option value="" disabled>选择开杠</option>
+      {kongs.map(tile => <option key={tile} value={tile}>{tileLabel(tile)}</option>)}
+    </select> : <button className="mj-btn" disabled={!kongs.length}
+      onClick={() => send({ type: 'gang', seat: me, tile: kongs[0] })}>开杠</button>}
     <span className="mj-ting">{ting.length ? '打出可听　' + ting.map(tileLabel).join(' ') : ''}</span>
   </div>;
 }

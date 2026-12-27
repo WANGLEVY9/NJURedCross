@@ -145,3 +145,36 @@ test('自动重连后用新编号记录首个有效状态，轮询先到不重�
   check(reports, ['success', 'success', 'incomplete', 'incomplete', 'aborted']);
   assert.deepEqual(seen, [1, 2, 3]);
 });
+
+test('上一间房的离席回执晚到时，不能清除刚加入的新房间', async t => {
+  browser(t);
+  const client = new MahjongClient();
+  let resolve;
+  client.session = { roomId: 'AAAA', seat: 0, token };
+  client.view = { phase: 'lobby' };
+  client.request = path => path.endsWith('/leave')
+    ? new Promise(done => { resolve = done; })
+    : Promise.resolve({ roomId: 'BBBB', seat: 1, token });
+  const pending = client.leave();
+  await client.join('BBBB', name);
+  client.view = { roomId: 'BBBB', phase: 'lobby' };
+  resolve({ keepSeat: false });
+  await pending;
+  assert.equal(client.session?.roomId, 'BBBB');
+  assert.equal(client.view?.roomId, 'BBBB');
+});
+
+test('取消切换或新房加入失败时仍能取回原座位', async t => {
+  browser(t, () => Response.json({ ok:false, message:'已满' }, { status:409 }));
+  const client = new MahjongClient();
+  const session = { roomId:'AAAA', seat:1, token };
+  client.session = session;
+  globalThis.window.confirm = () => false;
+  assert.equal(client.holdsSeat('aaaa'), true);
+  assert.equal(client.holdsSeat('BBBB'), false);
+  assert.equal(client.confirmSwitch(), false);
+  globalThis.window.confirm = () => true;
+  assert.equal(client.confirmSwitch(), true);
+  await assert.rejects(client.join('BBBB', name), /已满/);
+  assert.equal(client.session, session);
+});

@@ -742,6 +742,12 @@
 .mj-page .mj-claim .mj-tile { --tile-w:56px; margin:10px auto 6px; }
 .mj-page .mj-claim .mj-option { font:400 33px/1.12 var(--mj-calligraphy); }
 .mj-page .mj-claim .mj-option--pass { font-size:25px; }
+.mj-page .mj-claim .mj-option[data-combo] {
+  flex-basis:103px;
+  white-space:nowrap;
+  font:600 17px/1.25 system-ui,sans-serif;
+  letter-spacing:0;
+}
 .mj-page .mj-claim h2 { font-size:22px; }
 .mj-game.is-finale .mj-modal-wrap {
   padding-block:8px; background:radial-gradient(ellipse at center,#052d2778,#001010a6);

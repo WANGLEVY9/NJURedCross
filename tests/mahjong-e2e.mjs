@@ -104,10 +104,16 @@ async function checkMeld(seed, discard, label, kind, viewport, reducedMotion = '
         return animate.call(this, frames, options);
       };
     });
-    await call.click();
+    const multiple = label === '吃 345条';
+    if (multiple) {
+      assert.deepEqual(await page.locator('.mj-option[data-combo]').allTextContents(), ['吃 123条', '吃 234条', '吃 345条']);
+      await call.tap();
+    } else await call.click();
     const meld = page.locator('.is-me .mj-meld').first();
     await meld.waitFor();
-    assert.match(await meld.innerText(), new RegExp(label));
+    if (multiple) {
+      assert.deepEqual(await meld.locator('.mj-tile').evaluateAll(tiles => tiles.map(t => t.dataset.tile).sort()), ['3s', '4s', '5s']);
+    } else assert.match(await meld.innerText(), new RegExp(label));
     const count = kind === 'gang' ? 4 : 3;
     assert.equal(await meld.locator('.mj-tile').count(), count);
     await page.waitForFunction(() => !globalThis.document.querySelector('.mj-call, .mj-claim-flight, .mj-fx'));
@@ -135,6 +141,7 @@ async function checkMeld(seed, discard, label, kind, viewport, reducedMotion = '
 
 try {
   await checkMeld(25, '6m', '吃', 'chi', { width: 390, height: 844 });
+  await checkMeld(9321, '1m', '吃 345条', 'chi', { width: 320, height: 568 });
   await checkMeld(5, '4m', '碰', 'peng', { width: 1440, height: 960 });
   await checkMeld(3228, '8m', '杠', 'gang', { width: 844, height: 390 });
   await checkMeld(5, '4m', '碰', 'peng', { width: 390, height: 844 }, 'reduce');

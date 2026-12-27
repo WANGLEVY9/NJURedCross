@@ -47,6 +47,7 @@ export function aiAction(state: Game): Move | null;
 export function canSelfDraw(state: GameView, seat: number): boolean;
 export function gangChoices(state: GameView, seat: number): string[];
 export function claimChoices(state: GameView, seat: number): Claim[];
+export function claimOptions(state: GameView, seat: number): { choice: Claim; combo?: string; sequence?: string }[];
 export function tingTiles(state: GameView, seat: number): string[];
 export function tileLabel(tile: string): string;
 export function tileSuit(tile: string): Suit | 'z';

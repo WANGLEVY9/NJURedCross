@@ -160,8 +160,9 @@ export function MahjongView() {
   async function enter(code?: string) {
     const connection = client.current;
     if (!connection || busy) return;
-    if (connection.joined) { notify('请先返回原来的牌局。'); return; }
-    if (code !== undefined && !/^[A-Z2-9]{4}$/.test(code)) { notify('请填写四位房间码。'); return; }
+    if (code !== undefined && !/^[A-HJ-NP-Z2-9]{4}$/.test(code)) { notify('请填写四位房间码。'); return; }
+    if (code && connection.holdsSeat(code)) { setBusy(true); connection.connect(); return; }
+    if (!connection.confirmSwitch()) return;
     setBusy(true);
     try {
       const session = code ? await connection.join(code, name.trim()) : await connection.create(name.trim(), mode);
@@ -169,14 +170,17 @@ export function MahjongView() {
     } catch (error) {
       if (connection !== client.current) return;
       setBusy(false);
-      notify(error instanceof Error ? error.message : '连接房间失败，请重试。');
+      const message = error instanceof Error ? error.message : '连接房间失败，请重试。';
+      notify(message + (connection.joined ? ' 原座位仍保留。' : ''));
     }
   }
 
   async function leave() {
-    if (busy || !client.current) return;
+    const connection = client.current;
+    if (busy || !connection) return;
     setBusy(true);
-    const keep = await client.current.leave();
+    const keep = await connection.leave();
+    if (client.current !== connection) return;
     setRoom(null);
     setPanel(null);
     setBusy(false);
