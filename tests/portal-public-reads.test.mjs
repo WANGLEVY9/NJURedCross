@@ -89,6 +89,83 @@ function setup(fetch, clock = {}) {
   return { api, spans, cache: cache.publicReads };
 }
 
+const member = '/api/portal/me?view=warmth';
+const morning = '/api/morning/card';
+const inbox = '/api/public/warmth/blessings/delivered';
+const sent = '/api/public/warmth/blessings/mine';
+const first = { user: { username: 'first' }, csrfToken: 'one' };
+const second = { user: { username: 'second' }, csrfToken: 'two' };
+
+// Keep both the community loader and the HTTP retry / 401 path in this test.
+function warmthRead(slowPath) {
+  const pending = Promise.withResolvers(), started = Promise.withResolvers();
+  const calls = [];
+  const { api } = setup(async path => {
+    calls.push(path);
+    if (path === slowPath && calls.filter(url => url === path).length === 1) {
+      started.resolve();
+      return pending.promise;
+    }
+    return Response.json(path === member
+      ? { ok: true, enrollments: [{ program: 'birthday', status: '已确认' }] }
+      : { ok: true, blessings: [] });
+  });
+  const { loadWarmthState } = moduleUnderTest('../app/(portal)/community/_community/community-data', {}, {
+    '@/lib/api': api, '@/lib/public-reads': {}, './community-copy': { WARMTH_SUBMISSION_LIMIT: 3 },
+  });
+  api.setSession(first);
+  return { api, calls, pending, started: started.promise, result: loadWarmthState() };
+}
+
+test('late private 401 responses cannot sign out a newly signed-in member', async () => {
+  for (const path of [inbox, sent, member, morning]) {
+    const { api, pending, started, result } = warmthRead(path);
+    await started;
+    api.setSession(second);
+    pending.resolve(Response.json({ ok: false }, { status: 401 }));
+    await assert.rejects(result, { status: 401 });
+    assert.equal(api.getSessionState().user?.username, 'second', path);
+  }
+});
+
+test('a transient failure cannot replay an obsolete warmth read as the new member', async () => {
+  for (const path of [inbox, sent, member, morning]) {
+    const { api, calls, pending, started, result } = warmthRead(path);
+    await started;
+    api.setSession(second);
+    pending.resolve(Response.json({ ok: false }, { status: 502 }));
+    await assert.rejects(result, { status: 401 });
+    assert.equal(calls.filter(url => url === path).length, 1, path);
+    assert.equal(api.getSessionState().user?.username, 'second');
+  }
+});
+
+test('signing back in or replacing a session invalidates even a successful old letter read', async () => {
+  for (const change of [api => { api.setSession(second); api.setSession(first); },
+    api => api.setSession({ ...first, csrfToken: 'replacement' })]) {
+    const { api, pending, started, result } = warmthRead(inbox);
+    await started;
+    change(api);
+    pending.resolve(Response.json({ ok: true, blessings: [{ id: 'old' }] }));
+    await assert.rejects(result, { status: 401 });
+    assert.equal(api.getSessionState().user?.username, 'first');
+  }
+});
+
+test('same-session metadata refresh preserves retries and a current 401 still signs out', async () => {
+  const read = warmthRead(inbox);
+  await read.started;
+  read.api.setSession({ ...first, expiresAt: '2028-01-01' });
+  read.pending.resolve(Response.json({ ok: false }, { status: 502 }));
+  assert.equal((await read.result).lettersError, false);
+  assert.equal(read.calls.filter(path => path === inbox).length, 2);
+  const expired = warmthRead(inbox);
+  await expired.started;
+  expired.pending.resolve(Response.json({ ok: false }, { status: 401 }));
+  await assert.rejects(expired.result, { status: 401 });
+  assert.equal(expired.api.getSessionState().authenticated, false);
+});
+
 test('actual API boundary preserves telemetry, bypasses custom requests, clears on session transitions and writes', async () => {
   let calls = 0;
   const { api, spans, cache } = setup(async () => Response.json(data(++calls)));

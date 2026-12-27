@@ -21,6 +21,7 @@ function harness() {
   const jobs = Object.fromEntries([member,morning,sent,inbox].map(path => [path,Promise.withResolvers()]));
   const exports = {};
   const api = {
+    getSessionRevision: () => 0,
     getSessionState: () => structuredClone(session),
     ApiError,
     request(path) { calls.push(path); return jobs[path].promise; },
