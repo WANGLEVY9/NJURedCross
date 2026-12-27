@@ -18,7 +18,19 @@ module.exports = async function notify({ github, context, core, collaborators, i
     return;
   }
   const marker = `<!-- ci-run:${run.id}:${run.run_attempt} -->`;
-  const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: issue, per_page: 100 });
+  // 分支 / PR 的结果评论落到对应 PR 上（只触达 PR 作者/参与者），不进共享状态 issue：
+  // 状态 issue 的作者会自动订阅每条评论，若分支通知也发在那里会持续邮件打扰作者。
+  let target = issue;
+  if (!isMain) {
+    const pulls = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
+    const pr = pulls.find(p => p.head && p.head.ref === run.head_branch);
+    if (!pr) {
+      core.info('No open PR for this branch; skipping distribution');
+      return;
+    }
+    target = pr.number;
+  }
+  const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: target, per_page: 100 });
   if (comments.some(c => c.user?.login === 'github-actions[bot]' && c.body.includes(marker))) {
     core.info('This run attempt was already distributed');
     return;
@@ -36,5 +48,5 @@ module.exports = async function notify({ github, context, core, collaborators, i
     isMain ? '' : '（分支 / PR 验证通知：仅推送给提交作者，不打扰其他协作人。）', '',
     handles.map(h => `@${h}`).join(' '),
   ].join('\n');
-  await github.rest.issues.createComment({ ...repo, issue_number: issue, body });
+  await github.rest.issues.createComment({ ...repo, issue_number: target, body });
 };
