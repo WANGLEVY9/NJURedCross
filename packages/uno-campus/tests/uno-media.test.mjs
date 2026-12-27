@@ -103,3 +103,37 @@ test('59 条本地播报覆盖全牌组，片段连续且不超出音频长度',
   }
   assert.ok(Math.abs(duration - end) < .0001);
 });
+
+test('四人开麦时按对端合并候选地址，断开后取消未发送批次，仍接受单条信令', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const added = [];
+  class Peer {
+    remoteDescription = {};
+    addIceCandidate(item) { added.push(item.candidate); }
+    close() {}
+  }
+  Object.defineProperty(globalThis, 'window', { value: { RTCPeerConnection: Peer }, configurable: true });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'window', previous);
+    else delete globalThis.window;
+  });
+  const sent = [];
+  const voice = new UnoVoice({ sendSignal: signal => sent.push(signal) });
+  voice.active = true;
+  voice.seat = 0;
+  for (const seat of [1, 2, 3]) {
+    const pc = voice.createPeer(seat);
+    for (let index = 0; index < 3; index++) {
+      pc.onicecandidate({ candidate: { toJSON: () => ({ candidate: seat + '-' + index }) } });
+    }
+  }
+  voice.closePeer(2);
+  t.mock.timers.tick(31);
+  assert.deepEqual(sent.map(item => item.to), [1, 3]);
+  assert.equal(sent[0].data.candidate, '1-0');
+  await voice.handleSignal({ ...sent[0], from: 1 });
+  await voice.handleSignal({ kind: 'candidate', from: 3, data: { candidate: 'legacy' } });
+  assert.deepEqual(added, ['1-0', '1-1', '1-2', 'legacy']);
+  voice.stop(false);
+});

@@ -39,3 +39,23 @@ test('uno-campus reload re-deals a clean experience table', async ({ page }) => 
   await expect(page.frameLocator('.game-frame__stage').getByText(/轮到你|无牌可出/).first()).toBeVisible({ timeout: 30000 });
   expect(problems).toEqual([]);
 });
+
+test('手机横屏从邀请链接进入时可点到牌桌底部，房间码自动填好', async ({ page, isMobile }) => {
+  test.skip(!isMobile, '仅检查触屏布局');
+  test.setTimeout(60_000);
+  const problems = watch(page);
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.goto('/games/uno-campus?room=g4qx');
+  const stage = page.locator('.game-frame__stage');
+  const frame = page.frameLocator('.game-frame__stage');
+  await expect(frame.locator('#code')).toHaveValue('G4QX', { timeout: 30000 });
+  await stage.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  await expect.poll(() => stage.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const y = Math.min(rect.bottom, innerHeight) - 24;
+    return document.elementFromPoint(rect.left + rect.width / 2, y) === el;
+  })).toBe(true);
+  await frame.locator('#code').tap();
+  await expect(frame.locator('#code')).toBeFocused();
+  expect(problems).toEqual([]);
+});

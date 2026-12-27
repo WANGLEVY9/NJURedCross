@@ -1,8 +1,9 @@
 // 同源房间。只在本标签页保留凭证；房间码可分享，凭证不写入邀请链接。
 import { request } from '../../../../../../public/app/core/api.js';
 import { reportTiming } from '../../../../../../public/app/core/telemetry.js';
+import { campusSite } from './common.js';
 
-const base = '/api/games/uno/rooms';
+const base = campusSite ? '/api/games/uno-campus/rooms' : '/api/games/uno/rooms';
 const ROOM_TIMEOUT_MS = 6600;
 async function api(path, body) {
   const controller = new AbortController();
@@ -54,6 +55,14 @@ export class Room {
     if(!this.stopped&&view?.roomId===this.auth.roomId && view.version>this.version){
       this.version=view.version;this.update(view);
     }
+  }
+  async voiceServers(){
+    // The site may provide its own TURN relay. A local table needs no external discovery.
+    if (!campusSite || this.stopped) return [];
+    try {
+      const result = await api('/api/games/uno-campus/config');
+      return !this.stopped && Array.isArray(result.iceServers) ? result.iceServers : [];
+    } catch { return []; }
   }
   async connect(){
     const view=await api(this.path+'state'+this.query);
@@ -147,7 +156,14 @@ export class Room {
     if(this.offline)throw new Error('尚未联网，重连后再试');
     try{
       const result=await api(this.path+'action',{...this.auth,...extra,type});
-      this.accept(result.view);return result;
+      this.accept(result.view);
+      // A proxy can buffer an open stream after a valid first event. Compare
+      // the existing heartbeat reply with the last view before requesting data.
+      if (type==='ping' && result.version>this.version && !this.stopped) {
+        this.ready=false;
+        await this.poll();
+      }
+      return result;
     }catch(e){
       if(type!=='leave'&&type!=='rtc'){
         if([404,401].includes(e.status))this.issue(e);else void this.poll();

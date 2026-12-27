@@ -58,7 +58,7 @@ export class UnoVoice {
   }
 
   setIce(servers) {
-    if (Array.isArray(servers) && servers.length) this.iceServers = servers;
+    this.iceServers = Array.isArray(servers) ? servers : DEFAULT_ICE.slice();
   }
 
   get peerCount() {
@@ -264,11 +264,20 @@ export class UnoVoice {
       } else if (signal.kind === 'answer') {
         if (pc.signalingState === 'have-local-offer') await pc.setRemoteDescription(signal.data);
       } else if (signal.kind === 'candidate') {
-        if (pc.remoteDescription) await pc.addIceCandidate(signal.data);
-        else if (entry.pending.length < 32) entry.pending.push(signal.data);
+        // The first candidate keeps the old shape so either client version can use it.
+        const { more, ...first } = signal.data;
+        const candidates = Array.isArray(more) ? [first, ...more.slice(0, 7)] : [first];
+        for (const item of candidates) {
+          if (!item || typeof item.candidate !== 'string') continue;
+          if (pc.remoteDescription) {
+            try { await pc.addIceCandidate(item); } catch { /* Try other network interfaces too. */ }
+          } else if (entry.pending.length < 32) entry.pending.push(item);
+        }
       }
       if (pc.remoteDescription) {
-        for (const candidate of entry.pending.splice(0)) await pc.addIceCandidate(candidate);
+        for (const candidate of entry.pending.splice(0)) {
+          try { await pc.addIceCandidate(candidate); } catch { /* A stale candidate must not lose the rest. */ }
+        }
       }
     } catch { /* 单条信令失败不拆连接，等下一轮 hello/offer 重建 */ }
   }
@@ -390,14 +399,34 @@ export class UnoVoice {
 
   createPeer(peer) {
     const Ctor = window.RTCPeerConnection || window.webkitRTCPeerConnection;
-    const pc = new Ctor({ iceServers: this.iceServers, iceCandidatePoolSize: 2 });
+    let pc;
+    try { pc = new Ctor({ iceServers: this.iceServers, iceCandidatePoolSize: 2 }); }
+    catch {
+      // A bad optional relay configuration must not disable local peers.
+      this.iceServers = [];
+      pc = new Ctor({ iceServers: [], iceCandidatePoolSize: 2 });
+    }
     const entry = { pc, audio: null, pending: [], levels: new Map() };
     this.peers.set(peer, entry);
     if (this.stream) {
       for (const track of this.stream.getAudioTracks()) pc.addTrack(track, this.stream);
     }
-    pc.onicecandidate = (event) => {
-      if (this.peers.get(peer) === entry && event.candidate) this.send({ to: peer, kind: 'candidate', data: event.candidate.toJSON() });
+    // Four seats can negotiate three peer connections each at once. Send nearby ICE
+    // candidates together so that opening voice cannot consume the whole action burst.
+    const gathered = [];
+    const flush = () => {
+      clearTimeout(entry.iceTimer);
+      entry.iceTimer = null;
+      if (!gathered.length || this.peers.get(peer) !== entry) return;
+      const [first, ...more] = gathered.splice(0);
+      this.send({ to: peer, kind: 'candidate', data: more.length ? { ...first, more } : first });
+    };
+    pc.onicecandidate = ({ candidate }) => {
+      if (this.peers.get(peer) !== entry) return;
+      if (!candidate) return flush();
+      gathered.push(candidate.toJSON());
+      if (gathered.length >= 8) flush();
+      else if (!entry.iceTimer) entry.iceTimer = setTimeout(flush, 30);
     };
     pc.ontrack = (event) => {
       if (this.peers.get(peer) !== entry || entry.audio) return;
@@ -446,6 +475,7 @@ export class UnoVoice {
     const entry = this.peers.get(peer);
     if (!entry) return;
     clearTimeout(entry.timer);
+    clearTimeout(entry.iceTimer);
     this.markSpeaking(peer, false);
     this.peers.delete(peer);
     try { entry.pc.close(); } catch { /* 忽略 */ }

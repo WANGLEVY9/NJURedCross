@@ -1,4 +1,4 @@
-import { $,fmt,icon,asset,gem,store,setupIcons,cloths,useCloth,localFile,portraitFile,reduceMotion } from './common.js';
+import { $,fmt,icon,asset,gem,store,setupIcons,cloths,useCloth,localFile,campusSite,portraitFile,reduceMotion } from './common.js';
 import { react,cast,exhibit,wardrobe,sceneHeading,landscape,pose,poseGrid,perform } from './campus.js';
 import { validPose,poses } from './poses.js';
 import { Opening } from './opening.js';
@@ -22,6 +22,7 @@ const sheet=$('sheet'),panel=$('panel');
 let solo=null,view=null,room=null,page='',pendingCard=null,inFlight=false,joining=false,freezeOrigin=null;
 let botTimer=0,endTimer=0,passive=false,unread='',speakWaiting=false;
 const homeOptions={count:4,starter:'roll',level:'normal',win:'first',profile:'legacy',...(store('options')||{})};
+const voiceReturn=campusSite && window.top===window && new URLSearchParams(location.search).get('voice')==='1';
 const roomQuery=localFile?'':(new URLSearchParams(location.search).get('room')||'').trim().slice(0,4).toUpperCase();
 const sound=new Sound(audioUi);
 const opening=new Opening(sound);
@@ -464,21 +465,23 @@ function friends(){
    panelPage('friends','好友房','<div class="copy"><p>单文件版可离线进行完整人机对局。要与好友同桌，可在仓库根目录运行 npm run preview:uno-campus，或双击本地包内的「启动好友房.cmd」。</p></div>'+
    '<a class="primary block" target="_blank" rel="noopener" href="http://127.0.0.1:17771/">打开本机房间服务</a>'+bodyButton('close','继续单人局','soft block'));return;
  }
+ const saved=store('room',undefined,true);
  panelPage('friends','好友房','<p class="subtitle">人机局会暂存，离开房间后可以继续。</p>'+
+   (saved?.token?bodyButton('resumeRoom','重新连接上次的房间','secondary block'):'')+
    '<label class="row"><span>你的昵称</span><input id="name" placeholder="小红" maxlength="12" autocomplete="off" value="'+fmt(store('name')||'')+'"></label>'+
    bodyButton('create','创建房间','primary block')+'<hr><form id="joinForm"><input id="code" maxlength="4" placeholder="输入四位房间码" aria-label="房间码" autocapitalize="characters" value="'+fmt(roomQuery)+'"><button type="submit" class="secondary">加入房间</button></form>'+
-   '<p class="explain">'+(loopback()?'当前使用本机服务。可在本机另一个浏览器窗口中打开邀请链接，或添加电脑搭桌。':'同一局域网的设备可用邀请链接加入。请只分享给同桌好友。')+'</p>');
+   '<p class="explain">'+(campusSite?'好友打开邀请链接或输入房间码即可加入。请只分享给同桌好友。':loopback()?'当前使用本机服务。可在本机另一个浏览器窗口中打开邀请链接，或添加电脑搭桌。':'同一局域网的设备可用邀请链接加入。请只分享给同桌好友。')+'</p>');
 }
 const loopback=()=>['localhost','127.0.0.1'].includes(location.hostname);
-function inviteLink(){return location.origin+'/?room='+encodeURIComponent(view.roomId);}
+function inviteLink(){return location.origin+(campusSite?'/games/uno-campus':'/')+'?room='+encodeURIComponent(view.roomId);}
 function inviteHtml(){
  return '<div class="roomCode"><span>房间码</span><strong>'+fmt(view.roomId)+'</strong>'+
   bodyButton('copy',icon('copy')+'复制邀请','soft')+'</div>'+
-  (loopback()?'':'<details class="nearby"><summary>'+icon('qr')+'扫码加入</summary><img alt="同一网络的设备扫码加入房间" loading="lazy" src="/invite.svg?room='+encodeURIComponent(view.roomId)+'"><small>同一网络的朋友扫码加入</small></details>')+
+  (!campusSite&&loopback()?'':'<details class="nearby"><summary>'+icon('qr')+'扫码加入</summary><img alt="扫码加入房间" loading="lazy" src="'+(campusSite?'/api/games/uno-campus':'')+'/invite.svg?room='+encodeURIComponent(view.roomId)+'"><small>'+(campusSite?'好友扫码加入':'同一网络的朋友扫码加入')+'</small></details>')+
   '<label id="manualLink" class="manualLink" hidden>选中并复制邀请链接<input readonly aria-label="好友房邀请链接" value="'+fmt(inviteLink())+'"></label>';
 }
 function invite(){panelPage('invite','房间信息',inviteHtml()+'<p class="explain">'+
- (loopback()?'邀请链接只对当前电脑有效。用另一个窗口打开，就能坐到不同位置。':'在同一局域网打开邀请链接。')+
+ (campusSite?'请只把链接分享给同桌好友。':loopback()?'邀请链接只对当前电脑有效。用另一个窗口打开，就能坐到不同位置。':'在同一局域网打开邀请链接。')+
  '</p><div class="buttons">'+bodyButton('record',icon('note')+'聊天记录')+bodyButton('close','返回','primary')+'</div>');}
 async function enter(code='',restore=null){
  if(localFile||room||joining)return;
@@ -494,14 +497,20 @@ async function enter(code='',restore=null){
    room=new Room(auth,v=>applyView(v),status=>{const el=$('link');el.hidden=!status;el.textContent=status;},msg=>{
      goSolo();toast(msg);
    });
-   await room.connect();
+   const current=room;
+   voice.setIce([]);
+   void current.voiceServers().then(servers=>{if(room===current)voice.setIce(servers);});
+   await current.connect();
+   if(voiceReturn&&restore&&room===current&&view)voicePanel();
  }catch(e){
-   if(room)goSolo();
+   // Initial state may time out after the server has already assigned a seat.
+   // Keep its handle in this tab until the server explicitly rejects it.
+   if(room)goSolo(![401,403,404].includes(e.status));
    toast(e.message||'无法连接到房间');
  }finally{joining=false;}
 }
-function goSolo(){
- opening.close();stopHold();voice.stop(false);room?.close();room=null;store('room',null,true);inFlight=false;unread='';
+function goSolo(keepSeat=false){
+ opening.close();stopHold();voice.stop(false);room?.close();room=null;if(!keepSeat)store('room',null,true);inFlight=false;unread='';
  $('link').hidden=true;dismiss(true);view=null;freezeOrigin=null;
  solo=cachedSolo();presentSolo(false);
 }
@@ -541,6 +550,15 @@ function voiceList(v){
 }
 function voicePanel(refresh=false){
  if(!room)return;
+ if(campusSite&&window.top!==window&&document.featurePolicy?.allowsFeature('microphone')!==true){
+   const canRestore=store('room',undefined,true)?.token===room.auth.token;
+   panelPage('voice','房间连麦',
+    '<div class="copy"><p>网站内嵌页无法使用麦克风。可在当前标签页打开独立牌桌，回到同一个座位后再选择是否开麦。</p></div>'+
+    (canRestore?'<a class="primary block" target="_top" href="/games/uno-campus/index.html?voice=1">打开独立牌桌</a>':
+      '<p>当前浏览器未保存座位，请留在本页继续游戏。</p>')+
+    bodyButton('close',guest()?'返回房间':'返回牌桌','soft block'),false,refresh);
+   return;
+ }
  const humans=view.seats.map((s,i)=>s.kind==='human'?'<div data-voice-seat="'+i+'"><img alt="" src="'+asset(portraitFile(s,i))+'"><span>'+
   fmt(i===view.seat?'你':s.name)+'</span><small></small></div>':'').join('');
  panelPage('voice','房间连麦',
@@ -552,8 +570,8 @@ function voicePanel(refresh=false){
    bodyButton('resumeVoice','恢复声音','soft','id="resumeVoice" hidden')+bodyButton('hang','退出连麦'):
    bodyButton(voice.starting?'hang':'startVoice',voice.starting?'取消授权等待':'开启麦克风','primary'))+
    bodyButton('close',guest()?'返回房间':'返回牌桌','soft voiceBack')+'</div>'+
-  '<div class="copy"><p>每人需自行开启。声音在同桌设备之间直连，离开房间后麦克风关闭。</p>'+
-  '<p>若听不到声音，可点恢复声音或检查分人调音。不同网络之间未配置中继。</p>'+
+  '<div class="copy"><p>每人需自行开启。离开房间后麦克风关闭。</p>'+
+  '<p>若听不到声音，可点恢复声音或检查分人调音。跨网络连麦取决于网络和中继配置。</p>'+
    (!window.isSecureContext?'<p>当前为普通 HTTP。请在本机回环地址或受信任的 HTTPS 页中连麦。</p>':'')+'</div>',false,refresh);
  micUi();
 }
@@ -641,6 +659,11 @@ async function action(id,el){
   case 'again':return start('',true);
   case 'friends':return friends();
   case 'create':return enter();
+  case 'resumeRoom':{
+    const saved=store('room',undefined,true);
+    if(saved?.token)return enter('',saved);
+    return friends();
+  }
   case 'invite':return invite();
   case 'copy':
     try{await navigator.clipboard.writeText(inviteLink());toast('已复制邀请链接');}
@@ -769,7 +792,7 @@ export async function mountTable() {
     if (view === initial && !table.scene.world && !table.scene.busy) void table.scene.show(view, null);
   }));
   const restored = !localFile && store('room', undefined, true);
-  if (roomQuery) friends();
+  if (roomQuery && roomQuery !== restored?.roomId) friends();
   else if (restored?.roomId && restored?.token) void enter('', restored);
   else if (view.needColor) colorPanel();
   else if (view.phase === 'over') results();

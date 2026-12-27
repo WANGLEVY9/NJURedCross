@@ -24,6 +24,16 @@
   .mobile-dock__item[aria-current="page"], .mobile-dock__item[data-active="true"] { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
   .mobile-dock__item:active { opacity: .7; }
   .mobile-dock__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* A fixed dock can intercept taps inside a same-origin game, particularly
+     the campus room's bottom row in a short landscape viewport. */
+  .portal:has(.game-frame) { padding-bottom: 0; }
+  .portal:has(.game-frame) > :is(.phead, .mobile-dock) { position: relative; inset: auto; }
+  @media (max-height: 500px) {
+    .portal:has(.game-frame) > .phead { display: none; }
+    .portal .game-frame { min-height: 100dvh; }
+    .portal .game-frame__heading p { display: none; }
+    .portal .game-frame__bar { padding-block: 1px; }
+  }
   .console .workspace { padding-bottom: var(--mobile-dock-h); }
   .console .topbar { background: var(--surface); backdrop-filter: none; }
   .console .topbar__refresh, .console .topbar__density { display: none; }

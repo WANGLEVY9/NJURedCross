@@ -35,7 +35,8 @@ const enforceLimit = createRateLimiter();
 // Only expose the exact public ESM dependencies. No directory-mount of the repository.
 const modules = new Map([
   ['/shared/src/uno.js', '../shared/src/uno.js'],
-  ...['games/uno/engine', 'games/uno/ai', 'games/uno/hand-sort', 'core/api',
+  ...['games/uno/campus-dice', 'games/uno/campus-poses', 'games/uno/campus-gameplay',
+      'games/uno/engine', 'games/uno/ai', 'games/uno/hand-sort', 'core/api',
     'core/telemetry', 'shared/telemetry-route', 'core/abort-signals', 'core/public-read-cache', 'core/upload-retry']
     .map(name => ['/public/app/' + name + '.js', '../../public/app/' + name + '.js']),
 ]);

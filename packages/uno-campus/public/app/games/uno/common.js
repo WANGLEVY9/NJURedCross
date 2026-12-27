@@ -9,6 +9,7 @@ export const asset=name=>globalThis.UNO_LOCAL_FILES?.[name]||(/^(?:gege-|act-|ca
 export const avatar=['avatar-xiaohong.webp','avatar-xiaonan.webp','avatar-xiaosuhe.webp','avatar-gege.webp'];
 export const fmt=s=>String(s??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
 export const limit=(v,a,b)=>Math.min(b,Math.max(a,v));
+export const campusSite=globalThis.location?.pathname?.startsWith('/games/uno-campus/')===true;
 export const localFile=globalThis.location?.protocol==='file:'||Boolean(globalThis.UNO_LOCAL_FILES);
 export function store(key,value,session=false){
   try{const db=session?sessionStorage:localStorage;
