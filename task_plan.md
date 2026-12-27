@@ -3142,3 +3142,11 @@ padding:0/overflow:visible）+ 其直接子 workspace flex:1 height:auto；移�
 「请先保存草稿」（自动通知/名单回填推进 pristine 但不推进 saved）。
 验证：Next dev 桌面表单 698px 内滚 2157、移动 2781px 全内容页滚，截图正常；
 本地跨端口写请求受 origin 守卫（origin.host==req.host）限制属开发拓扑，生产同源不受影响。
+
+## 8w. CI 通知分流：main/部署广播、分支仅通知作者（2026-12-27）
+
+Owner 要求减少 PR 推送邮件噪音，且 mazhiyuan 分支开发只通知他本人。
+notify.cjs：以触发运行的 head_branch 判定——main（其验证运行自带 deploy/production-smoke
+job，故为「main/部署」广播单一来源）→ 全体 CI_COLLABORATORS；非 main → 仅 run.actor.login
+（校验 handle 正则），无有效作者则跳过不分发；正文加分流说明。分支元数据转义保留。
+tests/ci-notification.test.mjs 更新为 5 例（main 广播/分支仅作者/无作者跳过/幂等/配置校验）。
