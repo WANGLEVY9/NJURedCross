@@ -19,24 +19,54 @@ function shift(date, i = 0) {
   };
 }
 const session = row => JSON.stringify(['blood-session', BLOOD_SOURCE_TABLE, [row.日期, row.点位, row.活动时间].join('|')]);
-function fixture(t, source, events = []) {
+function fixture(t, source, events = [], registrations = []) {
   const state = createActivityLifecycleStore(), weeks = createBloodWeekStore();
   t.after(() => { state.close(); weeks.close(); });
   const calls = [];
   const base = {
     async listRows(name, _view, _sort, _desc, start, limit) {
       calls.push(name);
-      const rows = name === BLOOD_SOURCE_TABLE ? source : name === WF.events ? events : [];
+      const rows = name === BLOOD_SOURCE_TABLE ? source : name === WF.events ? events : name === WF.registrations ? registrations : [];
       return rows.slice(start, start + limit);
     },
-    async query() { calls.push(WF.registrations); return []; },
+    async query() {
+      calls.push(WF.registrations);
+      return registrations.filter(row => ['待筛选', '已确认', '已签到'].includes(row.报名状态));
+    },
   };
   const flow = createWorkflow(base, {
     now: () => now, bloodSourceTable: BLOOD_SOURCE_TABLE, activityLifecycleStore: state, bloodWeekStore: weeks,
   });
   const read = () => flow.publicRead({ catalogueOnly: true });
-  return { state, weeks, calls, read, display: () => withDisplayReads(read) };
+  return { state, weeks, calls, read, display: () => withDisplayReads(read), management: () => withDisplayReads(() => flow.overview()) };
 }
+
+test('blood seats use one registration snapshot when management and public views warm in either order', async t => {
+  for (const publicFirst of [false, true]) for (const activeFirst of [false, true]) {
+    const source = [{ ...shift('2030-01-07'), 网站报名ID: 'X', 报名结果: '成功' }, { ...shift('2030-01-07'), _id: 'spare' }];
+    const id = generatedBloodEvents(source, now)[0].活动ID;
+    const booking = { _id: 'row', 报名ID: 'X', 活动ID: id, 报名状态: activeFirst ? '已确认' : '已撤回' };
+    const { display, management, calls } = fixture(t, source, [], [booking]);
+    const [warm, next] = publicFirst ? [display, management] : [management, display];
+    const check = (data, active) => {
+      assert.equal(workflowConfig(data.events[0]).sourceOccupied, active ? 0 : 1);
+      const [project] = projectWorkflowEvents(data.events, data.registrations, now);
+      assert.equal(project.confirmed, active ? 1 : 0);
+      assert.equal(project.remaining, 1);
+      assert.equal(publicWorkflowEvents(data, now)[0].remaining, 1);
+    };
+    check(await warm(), activeFirst);
+    // The source seat remains occupied while another client updates the website row.
+    booking.报名状态 = activeFirst ? '已撤回' : '已确认';
+    check(await next(), !activeFirst);
+    check(await next(), !activeFirst);
+    assert.equal(calls.filter(name => name === WF.registrations).length, 2);
+    assert.equal(calls.filter(name => name === BLOOD_SOURCE_TABLE).length, 1);
+    assert.equal(calls.filter(name => name === WF.events).length, 1);
+    invalidateDisplayReads([WF.registrations]);
+    check(await warm(), !activeFirst);
+  }
+});
 
 test('hundreds of shifts read bounded batches and keep decisions on both sides of a batch boundary', async t => {
   const source = Array.from({ length: 38 }, (_, day) => {

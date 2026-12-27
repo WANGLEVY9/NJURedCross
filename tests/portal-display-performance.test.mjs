@@ -4,6 +4,7 @@ import { gunzipSync, brotliDecompressSync } from 'node:zlib';
 import { createServer, get } from 'node:http';
 import { once } from 'node:events';
 import { createPublicMaterialsPortal } from '../lib/materials/public-portal.js';
+import { createProductionMaterialWorkflow } from '../lib/materials/production-workflow.js';
 import { MATERIAL_WORKFLOW_TABLE } from '../lib/materials/workflow-store.js';
 import { CRANE_TABLE, craneAdminRoutes } from '../lib/community/cranes.js';
 import { isDisplayRequest, clearDisplayReads } from '../lib/http/display-reads.js';
@@ -72,6 +73,63 @@ test('an invalid availability record fails closed, then a clean retry succeeds',
   f.tables[MATERIAL_WORKFLOW_TABLE] = [availabilityRow('item-1')];
   assert.equal(has(await f.read(CATALOG), 'item-1'), false);
   assert.equal(times(f, 'metadata'), 2);
+});
+
+test('a missing registration schema does not cache an empty disabled list across recovery', async t => {
+  const f = fixture(t);
+  const tables = f.metadata.tables;
+  f.metadata.tables = tables.filter(row => row.name !== MATERIAL_WORKFLOW_TABLE);
+  const initial = await Promise.all([f.read(CATALOG), f.read(CATALOG)]);
+  for (const items of initial) assert.equal(has(items, 'item-1'), true);
+  assert.equal(times(f, 'metadata'), 1);
+  assert.equal(times(f, MATERIAL_WORKFLOW_TABLE), 0);
+
+  f.metadata.tables = tables;
+  assert.equal(has(await f.read(CATALOG), 'item-1'), false);
+  assert.equal(times(f, 'metadata'), 2);
+  assert.equal(times(f, MATERIAL_WORKFLOW_TABLE), 1);
+  assert.equal(times(f, STOCK), 1);
+  assert.equal(times(f, LEDGER), 1);
+});
+
+test('a missing crane schema is retried immediately and a valid empty feed can be cached', async t => {
+  const f = fixture(t, { messages: 0 });
+  const tables = f.metadata.tables;
+  f.metadata.tables = tables.filter(row => row.name !== CRANE_TABLE);
+  assert.deepEqual(await f.read(CRANES), { ok: true, ready: false, items: [] });
+  assert.equal(times(f, CRANE_TABLE), 0);
+  f.metadata.tables = tables;
+  for (let i = 0; i < 2; i++) assert.deepEqual(await f.read(CRANES), { ok: true, ready: true, items: [] });
+  assert.equal(times(f, 'metadata'), 2);
+  assert.equal(times(f, CRANE_TABLE), 1);
+});
+
+test('a verified empty disabled list is reusable without changing direct availability reads', async t => {
+  const f = fixture(t);
+  f.tables[MATERIAL_WORKFLOW_TABLE] = [];
+  for (let i = 0; i < 2; i++) assert.equal(has(await f.read(CATALOG), 'item-1'), true);
+  assert.equal(times(f, MATERIAL_WORKFLOW_TABLE), 1);
+  f.tables[MATERIAL_WORKFLOW_TABLE].push(availabilityRow('item-1'));
+  assert.equal(has(await f.portal.catalog(f.base), 'item-1'), false);
+  assert.equal(times(f, MATERIAL_WORKFLOW_TABLE), 2);
+});
+
+test('the borrowing filter keeps legacy stock available and rechecks registration state on every call', async () => {
+  const items = [{ id: 'kit' }, { id: 'vest' }];
+  let checks = 0;
+  const workflow = createProductionMaterialWorkflow({ store: {
+    async entries(required) {
+      assert.equal(required, false);
+      checks++;
+      if (checks === 1) return { ready: false, records: [] };
+      const availability = checks === 2 ? 'disabled' : 'active';
+      return { ready: true, records: [{ document: { kind: 'asset', inventoryId: 'kit', availability } }] };
+    },
+  } });
+  assert.deepEqual(await workflow.filterAvailable(items), items);
+  assert.deepEqual(await workflow.filterAvailable(items), [items[1]]);
+  assert.deepEqual(await workflow.filterAvailable(items), items);
+  assert.equal(checks, 3);
 });
 
 test('a display result can never authorize a loan when stock changed or the item was disabled', async t => {

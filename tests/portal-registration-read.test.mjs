@@ -7,6 +7,7 @@ import { publicWorkflowEvents } from '../lib/events/public-workflow-events.js';
 import { readPublicRegistrationRows } from '../lib/events/public-registration-rows.js';
 import { withDisplayReads, invalidateDisplayReads } from '../lib/http/display-reads.js';
 import { withRequestBudget } from '../lib/http/request-budget.js';
+import { rowsByValues, RowsLimitExceeded } from '../lib/http/rows-by-values.js';
 
 const now = Date.parse('2026-10-09T10:00:00+08:00');
 const seats = ['OWN', 'OTHER', null, null, null, null].map((key, i) => ({
@@ -70,6 +71,33 @@ test('full pages continue, overlapping pages and truncated reads are rejected, e
   const fail = async () => { throw new Error('token-value fake user'); };
   await assert.rejects(readPublicRegistrationRows({ query: fail, listRows: assert.fail }, 0),
     e => e.statusCode === 503 && !/token|fake/.test(e.message));
+});
+
+test('public registrations probe the exact 100000-row cap without extending default queries', async () => {
+  const rows = Array.from({ length: 100_000 }, (_, i) => ({ _id: 'r' + i, 活动ID: id, 报名状态: '已确认' }));
+  const calls = [];
+  const base = {
+    listRows: assert.fail,
+    async query(sql) {
+      const [, limit, offset] = / LIMIT (\d+) OFFSET (\d+)$/.exec(sql);
+      calls.push([Number(limit), Number(offset)]);
+      return rows.slice(Number(offset), Number(offset) + Number(limit));
+    },
+  };
+  assert.equal((await readPublicRegistrationRows(base, 0)).length, 100_000);
+  assert.equal(calls.length, 101);
+  assert.deepEqual(calls.slice(-2), [[1000, 99_000], [1, 100_000]]);
+
+  calls.length = 0;
+  rows.push({ _id: 'overflow', 活动ID: id, 报名状态: '已确认' });
+  await assert.rejects(readPublicRegistrationRows(base, 0), { statusCode: 503, code: 'public_registration_read_unavailable' });
+  assert.equal(calls.length, 101);
+  assert.deepEqual(calls.at(-1), [1, 100_000]);
+
+  calls.length = 0;
+  await assert.rejects(rowsByValues(base, WF.registrations, '报名状态', ['已确认']), RowsLimitExceeded);
+  assert.equal(calls.length, 100);
+  assert.deepEqual(calls.at(-1), [1000, 99_000]);
 });
 
 test('a display burst shares one narrow read, invalidation and a lost transport cannot poison the cache', async () => {

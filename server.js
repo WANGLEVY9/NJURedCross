@@ -4042,7 +4042,7 @@ async function loadCatalogInventory(client) {
     // Validate registration documents without caching the private rows.
     displayRead(client, 'materials:disabled-inventory-ids',
       () => withoutReadContext(materialWorkflow.disabledInventoryIds),
-      Math.min(rowsReadMs(), 30_000), [MATERIAL_WORKFLOW_TABLE], { staleMs: 0 }),
+      Math.min(rowsReadMs(), 30_000), [MATERIAL_WORKFLOW_TABLE], { staleMs: 0, cacheIf: ids => ids !== null }),
   ]);
   assertCompleteRows(inventory, flows);
   let byLedger = catalogSummaries.get(inventory);
@@ -4053,7 +4053,7 @@ async function loadCatalogInventory(client) {
   // Threshold configuration is management-only. Check current availability
   // every time, even when the two quantity snapshots have not changed.
   if (!byLedger.has(flows)) byLedger.set(flows, inventorySummaries(inventory, [], flows));
-  return { summaries: byLedger.get(flows).filter(item => !disabled.has(item.id)) };
+  return { summaries: byLedger.get(flows).filter(item => !disabled?.has(item.id)) };
 }
 function inventorySummaries(inventory, configs, flows) {
   const configMap = new Map(configs.map((row) => [String(row['资产编码'] || ''), row]));
