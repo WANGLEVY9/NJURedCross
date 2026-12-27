@@ -7,6 +7,8 @@ permissions:
   contents: read
   actions: read
   issues: write
+  # 分支/PR 结果评论落在 PR 线程上，fork PR 的评论需要 pull_requests 写权限。
+  pull_requests: write
 concurrency:
   group: ci-result-${{ github.event.workflow_run.id }}
   cancel-in-progress: false
