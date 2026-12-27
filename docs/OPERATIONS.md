@@ -394,14 +394,11 @@ Owner 可直接推送 main，但生产部署仍必须通过 `Quality gate`。
 - 浏览器失败截图、trace、JUnit 和 HTML 报告保留 7 天；覆盖率报告保留 14 天；部署回执保留 30 天。
 - 服务重启后允许短暂启动等待，接收器检查持续失败仍触发文件回滚，不覆盖生产 `.env`。
 
-[CI/CD 状态议题](https://github.com/WANGLEVY9/NJURedCross/issues/7) 集中汇总每次运行的所有阶段，并提及全部协作者。
-`CI result distribution` 仅在已完成的 `Project verification` 后运行；读取可信 main 的通知代码，不执行 PR 代码、不读取 PR artifacts，不使用生产凭据。
-每个 run ID 与 attempt 只分发一次。重跑会形成新的结果记录；取消也如实呈现。
+推送到 `main` 时，自动部署流程中的 `Distribute deploy receipt` 将部署结果、提交编号和运行链接发到[CI/CD 状态议题](https://github.com/WANGLEVY9/NJURedCross/issues/7)。手动发布、定时验证和 PR 检查不向协作者广播。即使贡献者的来源分支也叫 `main`，PR 的结果仍在 Checks 中查看。分支失败提醒由 GitHub 按个人通知设置发送。
 
-仓库 Actions variables `CI_STATUS_ISSUE` 为状态议题编号，`CI_COLLABORATORS` 为逗号分隔的 GitHub 登录名。
-新增或移除协作者时，Owner 需同步更新名单；当前包含全部 10 位协作者。
-GitHub 站内通知通过 @mention 分发；邮件是否送达由每位协作者自己的通知设置决定，不能由仓库强制开启。
-通知工作流失败时可重跑其任务，去重标记防止重复发送。
+`CI_STATUS_ISSUE` 指定状态议题编号，`CI_COLLABORATORS` 填写用逗号分隔的 GitHub 登录名。协作者变更时请同步更新名单。回执任务只在状态议题中提及去重后的名单，不读取 PR 产物或生产凭据。
+
+通知缺失时，先核对部署运行及回执任务，再查看仓库变量和议题写权限。相同运行编号、相同尝试次数的机器人回执只发一次。重新运行会增加尝试次数，可能再次通知接收人。
 
 其他开发者合入 main 前必须通过 `Quality gate`，并满足既有 PR 审核规则；Owner 的既有管理员豁免不变，main 禁止强推与删除。
 

@@ -3154,3 +3154,9 @@ tests/ci-notification.test.mjs 更新为 5 例（main 广播/分支仅作者/无
 GitHub 对 issue 每条评论邮件作者，与 @ 无关；且 @ 会重新订阅，退订不持久。
 结构性修复：分支/PR 结果评论改落到对应 open PR（head.ref 匹配 head_branch），只触达 PR 作者/参与者；
 状态 issue 仅保留 main 广播。无 open PR 的分支运行跳过不分发。测试扩为 6 例。
+追加（8w 终局）：Owner 持续收邮件的真因＝ci_activity「运行失败」邮件发给触发者；
+被误触发的 push 型 notify 工作流在 GitHub 侧注册损坏（name 退化为路径、启动 0 jobs 失败），
+改名/加守卫均无效。终局：删除独立 notify 工作流+notify.cjs+其测试；
+main/部署通知由 deploy.yml 内联 notify job 广播（push main 写权限，已实证）；
+分支失败由 GitHub 原生 ci_activity 只邮件触发者（mazhiyuan），成功看 PR checks。
+彻底消除给 Owner 的「运行失败」邮件源。

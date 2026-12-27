@@ -46,7 +46,7 @@
 ## 五、相关文件
 
 - `.github/workflows/ci.yml`：验证、门禁、部署、后置冒烟
-- `.github/workflows/ci-notify.yml`：结果汇总（只加载可信 main 的通知代码）
+- `Distribute deploy receipt` 随自动部署发送主线回执。分支与 PR 的验证结果在对应提交或 PR 的 Checks 中查看，详见[运行通知说明](OPERATIONS.md)。
 - `scripts/ci-select-specs.mjs`：PR 用例挑选（含 `tests/ci-spec-selection.test.mjs` 契约测试）
 - `scripts/run-browser-shard.mjs`：浏览器分片失败分类与证据落盘
 
