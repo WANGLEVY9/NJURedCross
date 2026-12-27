@@ -3150,3 +3150,7 @@ notify.cjs：以触发运行的 head_branch 判定——main（其验证运行�
 job，故为「main/部署」广播单一来源）→ 全体 CI_COLLABORATORS；非 main → 仅 run.actor.login
 （校验 handle 正则），无有效作者则跳过不分发；正文加分流说明。分支元数据转义保留。
 tests/ci-notification.test.mjs 更新为 5 例（main 广播/分支仅作者/无作者跳过/幂等/配置校验）。
+追加（8w 根因深化）：Owner 仍收分支邮件的真因＝他是状态 issue #7 的作者（订阅 reason=author），
+GitHub 对 issue 每条评论邮件作者，与 @ 无关；且 @ 会重新订阅，退订不持久。
+结构性修复：分支/PR 结果评论改落到对应 open PR（head.ref 匹配 head_branch），只触达 PR 作者/参与者；
+状态 issue 仅保留 main 广播。无 open PR 的分支运行跳过不分发。测试扩为 6 例。
