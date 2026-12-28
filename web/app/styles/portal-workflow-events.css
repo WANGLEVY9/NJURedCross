@@ -1,0 +1,1592 @@
+/* ==========================================================================
+   /workflow-events — activity signup and blood-drive shift booking.
+
+   Ported from public/styles/{booking,calendar,cube,portal,components,
+   refinement,base}.css onto the frozen web tokens. Native class names are kept
+   exactly as the TSX emits them; native primitive hooks are retargeted onto the
+   frozen web primitives (.btn -> [data-slot='button'], .filter-segments ->
+   [data-slot='segmented'], .filter-segments__indicator ->
+   [data-slot='segmented-thumb'], .panel__head / .panel__body -> the Panel
+   element's own header / div).
+
+   Unlayered on purpose: a @layer wrapper would lose to Tailwind utilities and to
+   components/shell/shell.css, which is linked after globals.css. Rules are
+   page-scoped so they win on specificity, not source order. Nothing here
+   redeclares .spacer, .ico, .row-N, .stack-N, .shell-container or .sr-only.
+   ========================================================================== */
+
+/* ---- page frame ----------------------------------------------------------
+   The web root is `div.view.workflow-page.shell-container.stack-6`. `.view` is
+   a marker (its native entrance animation is page-prefixed below, so the
+   keyframe cannot collide with another slice's). `.shell-container`
+   (shell.css:21) already owns width / max-width / margin-inline /
+   padding-inline, so only the block padding lands here.
+   cube.css:146 + booking.css:3. */
+.workflow-page {
+  display: grid;
+  align-content: start;
+  gap: var(--s6);
+  min-width: 0;
+  max-width: 100%;
+  padding-block: var(--s6) var(--s16);
+  font-family: var(--font-role-ui);
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed);
+  animation: workflow-view-in var(--dur-3) var(--ease-out);
+}
+
+/* components.css:1586 `.view{animation:view-in …}`, page-prefixed. */
+@keyframes workflow-view-in {
+  from { opacity: 0; transform: translateY(var(--s2)); }
+  to { opacity: 1; transform: none; }
+}
+
+/* portal.css:921-922 forces a sans face on the whole booking page and every
+   descendant with !important. Expressing it as a role-token override reaches the
+   same elements (the editorial utilities and .t-N roles all resolve through
+   --font-role-editorial) without an !important arms race. */
+.workflow-page {
+  --font-role-editorial: var(--font-role-ui);
+  --font-role-annotation: var(--font-role-ui);
+}
+
+/* components.css:1612 — account-owned controls stay inside narrow cards. */
+.workflow-page [data-slot='panel'],
+.workflow-page [data-slot='panel'] > div { min-width: 0; max-width: 100%; }
+
+/* booking.css:4-8 — the editorial page head. PageHead renders a bare <header>,
+   so the native `.pagehead` hook becomes the root's own header child. */
+.workflow-page > header {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  padding: var(--s2) 0 var(--s6);
+  border-bottom: 1px solid var(--border);
+}
+.workflow-page > header::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  width: 128px;
+  height: 3px;
+  background: var(--art-accent);
+  pointer-events: none;
+}
+.workflow-page > header::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 20%;
+  background: var(--canvas-muted);
+  clip-path: var(--art-page-edge);
+  opacity: 0.6;
+  pointer-events: none;
+}
+/* booking.css:7 sets a page-specific display size on top of --fs-h1 (both
+   surfaces share that token); without it the booking headline falls back to the
+   shell scale and loses the step the native page reads at. */
+.workflow-page > header h1 { font-size: clamp(32px, 3.2vw, 44px); line-height: 1.35; letter-spacing: 0; }
+.workflow-page > header p { font-size: var(--fs-body); max-width: 42em; }
+
+/* booking.css:11-17 — the booking page reads one step larger than the shell
+   default and never truncates a control label. */
+.workflow-page [data-slot='button'] {
+  min-height: 44px;
+  height: auto;
+  padding-block: var(--s2);
+  font-size: 15px;
+  white-space: normal;
+}
+.workflow-page [data-slot='badge'] {
+  height: auto;
+  min-height: 24px;
+  padding: 2px var(--s2);
+  font-size: var(--fs-caption);
+  white-space: normal;
+}
+.workflow-page :is(h2, h3, p, dd) { overflow-wrap: anywhere; }
+.workflow-page :is(.field__label, .field__hint, .t-caption) { font-size: 14px; }
+.workflow-page :is(input, textarea) { font-size: 16px; }
+
+/* booking.css:18-19 — the check-in photo picker keeps a 44px hit area. */
+.workflow-page input[type='file'] { max-width: 100%; color: var(--text-secondary); }
+.workflow-page input[type='file']::file-selector-button {
+  min-height: 44px;
+  margin-right: var(--s3);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--canvas-raised);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* portal.css:923-924 — participation links must be distinguishable from prose. */
+.workflow-page a:not([data-slot='button']) {
+  font-weight: var(--fw-bold);
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.workflow-page a:not([data-slot='button']):hover { color: var(--accent-hover); }
+
+/* mobile.css:53-56 — coarse pointers keep the 44px floor. */
+@media (hover: none), (pointer: coarse) {
+  .workflow-page [data-slot='button'] { min-height: 44px; touch-action: manipulation; }
+}
+
+/* ---- sync strip / back link / scroll anchors ----------------------------- */
+
+/* booking.css:9-10 */
+.booking-sync { margin-top: calc(var(--s2) * -1); font-size: 14px; }
+.booking-sync .t-caption { font-size: 14px; }
+
+/* cube.css:165-167 */
+.workflow-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  width: fit-content;
+  margin-left: calc(var(--s3) * -1);
+  padding: 10px 14px;
+  border-radius: var(--r-lg);
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+}
+.workflow-back:hover { color: var(--accent); background: var(--accent-soft); }
+.workflow-back:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+/* portal.css:888 + booking.css:122 — the sticky header is 76px tall. */
+.workflow-event-detail,
+.workflow-detail-anchor { scroll-margin-top: 88px; }
+.workflow-detail-anchor { min-width: 0; outline: none; }
+.workflow-records { scroll-margin-top: 100px; }
+
+/* The loading stand-in for a whole region: one calm block, not a spinner wall.
+   SkeletonBlock already carries .sk--block (min-height:180px). */
+.workflow-skeleton { min-height: 220px; border-radius: var(--r-lg); }
+
+/* booking.css:190 — the mobile frame tightens both the gutter rhythm and the
+   block padding; .shell-container owns the inline gutter. */
+@media (max-width: 700px) {
+  .workflow-page { gap: var(--s5); padding-block: var(--s5) var(--s12); }
+}
+
+/* ==========================================================================
+   blood-calendar — shell, header and controls
+   ========================================================================== */
+
+.workflow-page .blood-calendar {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--calendar-shadow);
+  color: var(--calendar-ink);
+}
+
+.workflow-page .blood-calendar__header {
+  display: grid;
+  gap: 0;
+  padding: 28px 28px 24px;
+  background: var(--art-paper);
+}
+
+.workflow-page .blood-calendar__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s5);
+  margin-bottom: var(--s6);
+}
+
+.workflow-page .blood-calendar__period { display: grid; gap: 7px; min-width: 0; }
+
+.workflow-page .blood-calendar__month {
+  font-size: 28px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+
+.workflow-page .blood-calendar__period-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 11px 7px 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--canvas-raised) 70%, transparent);
+  box-shadow: none;
+  color: var(--calendar-muted);
+  font-size: 15px;
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+.workflow-page .blood-calendar__period-trigger:hover {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+  box-shadow: 0 4px 14px -8px var(--accent-ring);
+}
+.workflow-page .blood-calendar__period-trigger:active { transform: translateY(1px); }
+.workflow-page .blood-calendar__period-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.workflow-page .blood-calendar__period-text { font-feature-settings: 'tnum' 1, 'ss01' 1; }
+
+.workflow-page .blood-calendar__period-trigger-icon {
+  opacity: .55;
+  transition: transform 220ms var(--ease-spring-soft), opacity var(--dur-2) var(--ease-out);
+}
+.workflow-page .blood-calendar__period-trigger:hover .blood-calendar__period-trigger-icon,
+.workflow-page .blood-calendar__period-trigger:focus-visible .blood-calendar__period-trigger-icon {
+  opacity: 1;
+  transform: rotate(180deg);
+}
+
+.workflow-page .blood-calendar__toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-self: start;
+  width: auto;
+  gap: var(--s2);
+}
+.workflow-page .blood-calendar__toolbar [data-slot='button'] {
+  flex: none;
+  min-height: 44px;
+  padding-inline: var(--s3);
+  border: 1px solid var(--border);
+  background: var(--canvas-raised);
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.workflow-page .blood-calendar__filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  align-items: end;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.workflow-page .blood-calendar__filter-group { display: grid; gap: 10px; min-width: 0; }
+.workflow-page .blood-calendar__filter-group .field__label {
+  margin: 0;
+  color: var(--calendar-muted);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  line-height: 20px;
+}
+
+/* The frozen Segmented ships h-8 buttons and a 2px inset thumb; the booking
+   board needs 42px targets and a 4px inset, so height is released explicitly. */
+.workflow-page .blood-calendar [data-slot='segmented'] {
+  gap: 0;
+  min-height: 50px;
+  padding: var(--s1);
+  border: 0;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 5%, var(--canvas-muted));
+}
+.workflow-page .blood-calendar [data-slot='segmented-thumb'] {
+  inset-block: var(--s1);
+  left: var(--s1);
+  width: calc((100% - 8px) / var(--choices, 2));
+  border-radius: calc(var(--r-lg) - 4px);
+  background: var(--accent);
+  box-shadow: 0 4px 8px -4px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.workflow-page .blood-calendar [data-slot='segmented'] > button {
+  height: auto;
+  min-height: 42px;
+  padding-inline: 6px;
+  border-radius: calc(var(--r-lg) - 4px);
+  color: var(--calendar-muted);
+  font-size: 13px;
+  font-weight: var(--fw-medium);
+}
+.workflow-page .blood-calendar [data-slot='segmented'] > button[aria-checked='true'] {
+  color: var(--text-on-accent);
+  font-weight: var(--fw-bold);
+}
+.workflow-page .blood-calendar [data-slot='segmented'] > button:focus-visible { outline-offset: 3px; }
+
+.workflow-page .blood-calendar__result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 66px;
+  padding: var(--s3) 28px;
+}
+.workflow-page .blood-calendar__result [data-slot='button'] { flex: none; }
+
+.workflow-page .blood-calendar__summary {
+  margin: 0;
+  color: var(--calendar-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
+.workflow-page .blood-calendar__display { display: flex; align-items: center; gap: var(--s3); }
+.workflow-page .blood-calendar__density { display: none; }
+
+.workflow-page .blood-calendar__empty-hint {
+  margin: 0 28px var(--s5);
+  padding: 18px var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--accent-soft);
+  color: var(--calendar-ink);
+  font-size: var(--fs-caption);
+  line-height: 1.7;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .workflow-page .blood-calendar__toolbar [data-slot='button']:hover {
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .workflow-page .blood-calendar [data-slot='segmented'] > button:not([aria-checked='true']):hover { color: var(--accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-page .blood-calendar__period-trigger:hover .blood-calendar__period-trigger-icon,
+  .workflow-page .blood-calendar__period-trigger:focus-visible .blood-calendar__period-trigger-icon { transform: none; }
+  .workflow-page .blood-calendar__period-trigger:active { transform: none; }
+}
+[data-motion='reduced'] .workflow-page .blood-calendar__period-trigger:hover .blood-calendar__period-trigger-icon,
+[data-motion='reduced'] .workflow-page .blood-calendar__period-trigger:focus-visible .blood-calendar__period-trigger-icon { transform: none; }
+
+/* ---- 701–1100: the board narrows, the controls stack ---- */
+@media (max-width: 1100px) and (min-width: 701px) {
+  .workflow-page .blood-calendar__filters { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .workflow-page .blood-calendar__filter-group:last-child { max-width: 300px; }
+}
+
+/* ---- ≥1101: a collected left rail beside a broad weekly board ---- */
+@media (min-width: 1101px) {
+  .workflow-page .blood-calendar__header {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: var(--s8);
+    padding: 30px var(--s8);
+    position: relative;
+  }
+  .workflow-page .blood-calendar__header > * { position: relative; z-index: 1; }
+  .workflow-page .blood-calendar__heading { display: grid; align-content: start; gap: 18px; margin: 0; }
+  .workflow-page .blood-calendar__month { color: var(--calendar-ink); font-size: 30px; }
+  .workflow-page .blood-calendar__period { gap: 10px; }
+  .workflow-page .blood-calendar__filters { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 18px; }
+  .workflow-page .blood-calendar__filter-group {
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s3);
+  }
+  .workflow-page .blood-calendar__filter-group:last-child [data-slot='segmented'] { max-width: 280px; }
+  .workflow-page .blood-calendar__result {
+    min-height: 76px;
+    padding: 18px var(--s8);
+    border-top: 1px solid color-mix(in srgb, var(--accent) 7%, var(--surface-raised));
+  }
+  .workflow-page .blood-calendar__density { display: block; }
+  .workflow-page .blood-calendar__density [data-slot='segmented'] {
+    width: 140px;
+    min-height: 36px;
+    padding: 3px;
+    border-radius: var(--r-md);
+    background: var(--canvas-muted);
+  }
+  .workflow-page .blood-calendar__density [data-slot='segmented'] > button {
+    min-height: 30px;
+    font-size: var(--fs-caption);
+  }
+  .workflow-page .blood-calendar__density [data-slot='segmented-thumb'] {
+    inset-block: 3px;
+    left: 3px;
+    width: calc((100% - 6px) / var(--choices, 2));
+    border-radius: var(--r-sm);
+    background: var(--canvas-raised);
+    box-shadow: 0 2px 5px -2px color-mix(in srgb, var(--calendar-ink) 25%, transparent);
+  }
+  .workflow-page .blood-calendar__density [data-slot='segmented'] > button[aria-checked='true'] { color: var(--calendar-ink); }
+}
+
+/* ---- ≥701: long point names scroll inside their own rail ---- */
+@media (min-width: 701px) {
+  .workflow-page .calendar-point-scroll {
+    min-width: 0;
+    margin: calc(var(--s1) * -1);
+    padding: var(--s1);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  .workflow-page .calendar-point-scroll [data-slot='segmented'] { min-width: calc(var(--choices, 2) * 124px); }
+  .workflow-page .blood-calendar__filter-group:first-child [data-slot='segmented'] > button {
+    padding-inline: var(--s3);
+    white-space: nowrap;
+  }
+}
+
+/* ---- ≤700 ---- */
+@media (max-width: 700px) {
+  .workflow-page .blood-calendar__header { padding: 18px var(--s4); }
+  .workflow-page .blood-calendar__heading { gap: 10px; margin-bottom: 18px; }
+  .workflow-page .blood-calendar__month { font-size: 24px; }
+  .workflow-page .blood-calendar__period-trigger { gap: 6px; padding: 6px 10px; font-size: 13px; }
+  .workflow-page .blood-calendar__toolbar {
+    justify-self: stretch;
+    justify-content: space-between;
+    width: 100%;
+    gap: var(--s1);
+  }
+  .workflow-page .blood-calendar__toolbar [data-slot='button'] {
+    gap: 3px;
+    padding-inline: var(--s2);
+    font-size: var(--fs-caption);
+  }
+  .workflow-page .blood-calendar__filters { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .workflow-page .blood-calendar__filter-group:last-child { max-width: none; }
+  .workflow-page .blood-calendar__filter-group:last-child [data-slot='segmented'] { max-width: 280px; }
+  .workflow-page .blood-calendar [data-slot='segmented'] > button {
+    min-height: 48px;
+    padding: 6px;
+    font-size: var(--fs-caption);
+    line-height: 1.45;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .workflow-page .blood-calendar__filter-group:first-child [data-slot='segmented'] > button { padding-inline: 2px; }
+  .workflow-page .blood-calendar__result {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 68px;
+    padding: 14px var(--s4);
+  }
+  .workflow-page .blood-calendar__summary { font-size: var(--fs-caption); }
+  .workflow-page .blood-calendar__empty-hint { margin: 0 var(--s4) var(--s4); padding: 14px; }
+}
+
+/* ==========================================================================
+   blood-calendar — the weekly board
+   ========================================================================== */
+
+.workflow-page .blood-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0;
+  padding: 0 18px var(--s6);
+}
+.workflow-page .blood-calendar--duty .blood-calendar__grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+.workflow-page .blood-calendar__day {
+  min-width: 0;
+  padding: 0 var(--s2);
+  border-inline-end: 1px solid var(--border-soft);
+}
+.workflow-page .blood-calendar__day:last-child { border-inline-end: 0; }
+
+.workflow-page .blood-calendar__date {
+  display: grid;
+  grid-template-rows: 20px 31px 16px;
+  justify-items: center;
+  gap: 3px;
+  width: 100%;
+  height: 100px;
+  min-height: 100px;
+  padding: var(--s3) var(--s1);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--calendar-muted);
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+.workflow-page .blood-calendar__date > span { line-height: 1.2; }
+.workflow-page .blood-calendar__date b {
+  color: var(--calendar-ink);
+  font-family: var(--font-role-numeric);
+  font-size: 27px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-semibold);
+  line-height: 1.15;
+}
+.workflow-page .blood-calendar__date small { font-size: var(--fs-caption); line-height: 1.2; }
+.workflow-page .blood-calendar__date::after {
+  content: '\00a0';
+  grid-row: 3;
+  font-size: var(--fs-caption);
+  line-height: 16px;
+}
+.workflow-page .blood-calendar__date[data-today='true']::after { content: '今天'; color: var(--blood-open-ink); }
+.workflow-page .blood-calendar__date[data-today='true'] b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.workflow-page .blood-calendar__date[data-weekend='true'] > span { color: var(--text-secondary); }
+.workflow-page .blood-calendar__day[data-selected='true'] .blood-calendar__date {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -3px var(--accent);
+  color: var(--accent);
+}
+.workflow-page .blood-calendar__day[data-selected='true'] .blood-calendar__date b { color: var(--accent); }
+.workflow-page .blood-calendar__date:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+.workflow-page .blood-calendar__slots { display: grid; gap: var(--s3); margin-top: var(--s4); }
+
+.workflow-page .blood-calendar__slot {
+  --slot-bg: var(--blood-open-bg);
+  --slot-ink: var(--blood-open-ink);
+  --slot-border: var(--blood-open-border);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: 154px;
+  padding: 14px var(--s3) 10px;
+  border: 1px solid var(--slot-border);
+  border-radius: var(--control-radius);
+  background: var(--slot-bg);
+  box-shadow: none;
+  color: var(--slot-ink);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.workflow-page .blood-calendar__slot strong { color: var(--text-primary); }
+
+.workflow-page .blood-calendar__slot[data-state='available'] {
+  --slot-bg: var(--blood-open-bg);
+  --slot-ink: var(--blood-open-ink);
+  --slot-border: var(--blood-open-border);
+}
+.workflow-page .blood-calendar__slot[data-state='full'] {
+  --slot-bg: var(--blood-full-bg);
+  --slot-ink: var(--blood-full-ink);
+  --slot-border: var(--blood-full-border);
+  border-style: dashed;
+}
+.workflow-page .blood-calendar__slot[data-state='pending'] {
+  --slot-bg: var(--blood-pending-bg);
+  --slot-ink: var(--blood-pending-ink);
+  --slot-border: var(--blood-pending-border);
+}
+.workflow-page .blood-calendar__slot:is([data-state='confirmed'], [data-state='attended']) {
+  --slot-bg: var(--blood-own-bg);
+  --slot-ink: var(--blood-own-ink);
+  --slot-border: var(--blood-own-border);
+}
+.workflow-page .blood-calendar--schedule .blood-calendar__slot[data-state='closed'] {
+  border-color: var(--border);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+}
+
+.workflow-page .blood-slot-top {
+  order: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1);
+  width: 100%;
+}
+.workflow-page .blood-slot-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  line-height: 1.5;
+  white-space: normal;
+}
+.workflow-page .blood-slot-status .ico { width: 14px; height: 14px; flex: none; }
+
+.workflow-page .blood-calendar__slot .blood-slot-location {
+  order: 1;
+  margin-top: 3px;
+  font-size: 16px;
+  font-weight: var(--fw-bold);
+  line-height: 1.45;
+}
+.workflow-page .blood-calendar__slot .blood-calendar__time {
+  order: 2;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-semibold);
+  line-height: 1.6;
+}
+.workflow-page .blood-slot-bottom {
+  order: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1);
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px solid color-mix(in srgb, var(--slot-ink) 16%, transparent);
+}
+.workflow-page .blood-slot-bottom > .ico { opacity: .7; }
+.workflow-page .blood-slot-capacity {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-family: var(--font-role-numeric);
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+.workflow-page .blood-slot-capacity b { font-size: 18px; font-weight: var(--fw-bold); }
+
+.workflow-page .blood-calendar__slot:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.workflow-page .blood-calendar__slot[data-active='true'] { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.workflow-page .blood-calendar__empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 28px var(--s1);
+  color: var(--calendar-muted);
+  font-size: var(--fs-caption);
+  line-height: 1.7;
+  text-align: center;
+}
+.workflow-page .blood-calendar__empty > .ico { opacity: .55; }
+
+.workflow-page .blood-calendar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  padding: 18px 28px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--art-paper);
+  color: var(--calendar-muted);
+  font-size: var(--fs-caption);
+}
+.workflow-page .blood-calendar__legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.workflow-page .blood-calendar__legend i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--blood-open-ink);
+  border-radius: var(--r-xs);
+  background: var(--blood-open-bg);
+}
+.workflow-page .blood-calendar__legend [data-state='full'] i {
+  border-color: var(--blood-full-ink);
+  border-style: dashed;
+  background: var(--blood-full-bg);
+}
+.workflow-page .blood-calendar__legend [data-state='pending'] i {
+  border-color: var(--blood-pending-ink);
+  background: var(--blood-pending-bg);
+}
+.workflow-page .blood-calendar__legend [data-state='confirmed'] i {
+  border-color: var(--blood-own-ink);
+  background: var(--blood-own-bg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .workflow-page .blood-calendar__slot:hover { box-shadow: 0 0 0 1px var(--slot-ink); }
+  .workflow-page .blood-calendar__slot:active { transform: translateY(-1px) scale(.99); }
+  .workflow-page .blood-calendar__date:hover { background: var(--canvas-muted); }
+  .workflow-page .blood-calendar__date:active { filter: brightness(.96); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workflow-page .blood-calendar__slot:hover,
+  .workflow-page .blood-calendar__slot:active { transform: none; }
+}
+[data-motion='reduced'] .workflow-page .blood-calendar__slot:hover,
+[data-motion='reduced'] .workflow-page .blood-calendar__slot:active { transform: none; }
+
+@media (min-width: 701px) {
+  .workflow-page .blood-calendar__grid { align-items: start; }
+  .workflow-page .blood-calendar__date[data-weekend='true']:not([aria-pressed='true']) { background: var(--canvas-muted); }
+  .workflow-page .blood-calendar__date[data-today='true']::after { grid-column: 1 / -1; }
+}
+
+@media (max-width: 1100px) and (min-width: 701px) {
+  .workflow-page .blood-calendar__grid { padding-inline: var(--s2); }
+  .workflow-page .blood-calendar__day { padding-inline: 5px; }
+  .workflow-page .blood-calendar__slot { padding: var(--s3) var(--s2); }
+}
+
+@media (min-width: 1101px) {
+  .workflow-page .blood-calendar__grid { padding: 0 var(--s6) 28px; }
+  .workflow-page .blood-calendar__date {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 20px 18px 16px;
+    align-items: center;
+    justify-items: start;
+    gap: var(--s1) var(--s2);
+    height: 100px;
+    min-height: 100px;
+    padding: 14px;
+    text-align: left;
+  }
+  .workflow-page .blood-calendar__date > span { grid-column: 1; grid-row: 1; }
+  .workflow-page .blood-calendar__date b { grid-column: 2; grid-row: 1 / 3; font-size: 32px; }
+  .workflow-page .blood-calendar__date small { grid-column: 1; grid-row: 2; font-size: var(--fs-caption); }
+  .workflow-page .blood-calendar__slot { min-height: 164px; padding: var(--s4) 14px var(--s3); }
+  .workflow-page .blood-calendar__slot .blood-slot-location { font-size: 17px; }
+  .workflow-page .blood-calendar__slot .blood-slot-status { font-size: var(--fs-caption); }
+  .workflow-page .blood-slot-capacity b { font-size: 24px; }
+  .workflow-page .blood-calendar[data-density='compact'] .blood-calendar__slot { min-height: 125px; gap: 5px; padding: var(--s3); }
+  .workflow-page .blood-calendar[data-density='compact'] .blood-calendar__slots { gap: var(--s2); }
+  .workflow-page .blood-calendar[data-density='compact'] .blood-slot-bottom { padding-top: 6px; }
+  .workflow-page .blood-calendar[data-density='compact'] .blood-slot-capacity b { font-size: 18px; }
+}
+
+/* ≤700: the week becomes a date strip; only the chosen day keeps its shifts,
+   and each shift turns into a two-column card (portal.css:799-812). */
+@media (max-width: 700px) {
+  .workflow-page .blood-calendar__grid { gap: 3px; padding: 0 var(--s3) 18px; }
+  .workflow-page .blood-calendar__day { display: contents; }
+  .workflow-page .blood-calendar__date {
+    position: relative;
+    grid-row: 1;
+    height: 108px;
+    min-height: 108px;
+    padding: 10px 0;
+    font-size: var(--fs-caption);
+  }
+  .workflow-page .blood-calendar__date b { font-size: 22px; }
+  .workflow-page .blood-calendar__date::after {
+    position: absolute;
+    right: 0;
+    bottom: 6px;
+    left: 0;
+    grid-row: auto;
+    font-size: var(--fs-caption);
+    line-height: 1;
+    text-align: center;
+    pointer-events: none;
+  }
+  .workflow-page .blood-calendar__slots { display: none; margin-top: var(--s4); }
+  .workflow-page .blood-calendar__day[data-selected='true'] .blood-calendar__slots {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: var(--s2);
+  }
+  .workflow-page .blood-calendar__slot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s2);
+    min-height: 0;
+    padding: 18px;
+  }
+  .workflow-page .blood-calendar__slot .blood-slot-top { grid-column: 1 / -1; grid-row: auto; }
+  .workflow-page .blood-calendar__slot .blood-slot-status { grid-column: auto; grid-row: auto; }
+  .workflow-page .blood-calendar__slot .blood-slot-location { grid-column: 1; grid-row: 2; margin: 0; font-size: 17px; }
+  .workflow-page .blood-calendar__slot .blood-calendar__time { grid-column: 1; grid-row: 3; font-size: 14px; }
+  .workflow-page .blood-slot-bottom { grid-column: 2; grid-row: 2 / 4; gap: var(--s3); margin: 0; padding: 0; border: 0; }
+  .workflow-page .blood-slot-capacity { display: grid; gap: 2px; text-align: right; }
+  .workflow-page .blood-slot-capacity b { font-size: 27px; }
+  .workflow-page .blood-slot-capacity span { font-size: var(--fs-caption); }
+  .workflow-page .blood-calendar__empty { padding: var(--s8) var(--s3); font-size: var(--fs-caption); }
+  .workflow-page .blood-calendar__legend { gap: 10px var(--s4); padding: var(--s4); }
+}
+
+/* ==========================================================================
+   ordinary-sessions — dates are navigation, venues are columns, slots are choices
+   ========================================================================== */
+
+.workflow-page .ordinary-sessions {
+  display: grid;
+  gap: var(--s6);
+  min-width: 0;
+  max-width: 100%;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--canvas-raised);
+  scroll-margin-top: 100px;
+}
+
+.workflow-page .ordinary-sessions__head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--s6);
+}
+.workflow-page .ordinary-sessions__head > div { min-width: 0; }
+.workflow-page .ordinary-sessions__head h2 { font-size: var(--fs-h2); line-height: 1.45; }
+.workflow-page .ordinary-sessions__head p { margin-top: var(--s2); color: var(--text-secondary); font-size: 15px; }
+
+.workflow-page .ordinary-sessions__cutoff {
+  display: flex;
+  flex: none;
+  gap: var(--s2);
+  padding-left: var(--s5);
+  border-left: 1px solid var(--border);
+}
+.workflow-page .ordinary-sessions__cutoff .ico { margin-top: 5px; }
+.workflow-page .ordinary-sessions__cutoff strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.workflow-page .ordinary-sessions__cutoff small { font-size: var(--fs-caption); }
+
+/* This radiogroup is local to the page, not the frozen Segmented: it has no
+   thumb element, so the checked cell carries the indicator's own skin. The
+   track floor plus inline scrolling is the calendar-point-scroll idiom — the
+   date count is data-driven and must never push the page sideways. */
+.workflow-page .ordinary-sessions__dates {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(124px, 1fr);
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+  min-height: 76px;
+  padding: var(--s1);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--art-paper);
+}
+.workflow-page .ordinary-sessions__dates button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  justify-items: start;
+  gap: 0 10px;
+  min-width: 0;
+  min-height: 68px;
+  padding: var(--s2) var(--s4);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.workflow-page .ordinary-sessions__dates button strong {
+  font-family: var(--font-role-numeric);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-bold);
+}
+.workflow-page .ordinary-sessions__dates button > span { align-self: center; font-size: 14px; }
+.workflow-page .ordinary-sessions__dates button small { grid-column: 1 / -1; font-size: var(--fs-caption); white-space: normal; }
+.workflow-page .ordinary-sessions__dates button[aria-checked='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--accent);
+}
+.workflow-page .ordinary-sessions__dates button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+.workflow-page .ordinary-sessions__venues {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s8);
+}
+.workflow-page .ordinary-sessions__venue { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.workflow-page .ordinary-sessions__venue > header { padding: 0 0 6px; }
+.workflow-page .ordinary-sessions__venue h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  font-size: var(--fs-h3);
+  line-height: 1.5;
+}
+.workflow-page .ordinary-sessions__venue header p { margin: var(--s1) 0 0 23px; color: var(--text-secondary); font-size: 14px; }
+
+.workflow-page .ordinary-sessions__slot {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-width: 0;
+  padding: 14px var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--canvas-raised);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+.workflow-page .ordinary-sessions__time { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.workflow-page .ordinary-sessions__time strong {
+  font-family: var(--font-role-numeric);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-semibold);
+  line-height: 1.4;
+}
+.workflow-page .ordinary-sessions__time > span { color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.workflow-page .ordinary-sessions__time > .ordinary-sessions__position {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.workflow-page .ordinary-sessions__selected { display: grid; place-items: center; flex: none; width: 24px; color: var(--accent); }
+
+.workflow-page .ordinary-sessions__slot:is([data-state='closed'], [data-state='full']) { background: var(--blood-full-bg); }
+.workflow-page .ordinary-sessions__slot[data-state='full'] { border-style: dashed; }
+.workflow-page .ordinary-sessions__slot[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.workflow-page .ordinary-sessions__slot:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.workflow-page .ordinary-sessions__slot:active { background: var(--canvas-muted); }
+@media (hover: hover) {
+  .workflow-page .ordinary-sessions__slot:hover { border-color: var(--accent); }
+}
+
+@media (max-width: 1000px) {
+  .workflow-page .ordinary-sessions__head { flex-wrap: wrap; }
+  .workflow-page .ordinary-sessions__cutoff { padding-left: 0; border: 0; }
+}
+
+@media (max-width: 700px) {
+  .workflow-page .ordinary-sessions { gap: var(--s5); padding: var(--s5) var(--s4); }
+  .workflow-page .ordinary-sessions__dates button {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 0;
+    padding: var(--s2);
+    text-align: center;
+  }
+  .workflow-page .ordinary-sessions__dates button strong { font-size: 18px; }
+  .workflow-page .ordinary-sessions__venues { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+  .workflow-page .ordinary-sessions__slot { flex-wrap: wrap; gap: var(--s2); padding: var(--s3); }
+  .workflow-page .ordinary-sessions__slot [data-slot='badge'] { max-width: 120px; }
+  .workflow-page .ordinary-sessions__time strong { font-size: 18px; }
+}
+
+/* ==========================================================================
+   workflow-event-detail — the selected shift
+   ========================================================================== */
+
+/* Panel ships rounded-xl / shadow-e1 / px-5 py-4 as layered utilities; the
+   booking detail is a quieter, wider frame, so the deltas are unlayered. */
+.workflow-page .workflow-event-detail {
+  overflow: visible;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: none;
+}
+.workflow-page .workflow-event-detail > header { padding: var(--s5) 28px; background: transparent; }
+.workflow-page .workflow-event-detail > header h2 { font-size: var(--fs-h2); line-height: 1.5; }
+.workflow-page .workflow-event-detail > header + div { padding: var(--s6) 28px 28px; }
+
+.workflow-page .blood-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s10);
+  padding-top: var(--s2);
+}
+.workflow-page .blood-detail-information,
+.workflow-page .blood-detail-personal { min-width: 0; }
+.workflow-page .blood-detail-information { display: grid; gap: var(--s4); }
+
+.workflow-page .blood-section-label {
+  margin: 0;
+  font-family: var(--font-role-editorial);
+  font-size: var(--fs-h3);
+  line-height: 1.5;
+}
+.workflow-page .workflow-event-detail .blood-section-label { color: var(--text-primary); font-size: 16px; }
+.workflow-page .blood-detail-information .workflow-copy { max-width: 38em; font-size: 16px; line-height: 1.8; }
+
+.workflow-page .workflow-published-notice { padding-block: var(--s4); border-block: 1px solid var(--border); }
+.workflow-page .workflow-published-notice__body { line-height: 1.85; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.workflow-page .blood-detail-personal {
+  padding: var(--s6);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--art-paper);
+}
+.workflow-page .blood-detail-submit {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s5);
+  padding-top: var(--s5);
+  border-top: 1px solid var(--border);
+}
+
+.workflow-page .blood-signup-controls { display: grid; gap: var(--s3); }
+
+/* The frozen Checkbox has no .check wrapper: its root div is the consent tile. */
+.workflow-page .blood-signup-controls > div {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.workflow-page .blood-signup-controls > div:hover { border-color: var(--border-hover); }
+.workflow-page .blood-signup-controls > div:has([data-state='checked']) {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+}
+.workflow-page .blood-signup-controls > div > button { width: 20px; height: 20px; margin-top: var(--s1); }
+.workflow-page .blood-signup-controls > div > label { min-width: 0; }
+.workflow-page .blood-signup-controls > div > label > span { font-size: 17px; line-height: 28px; }
+
+.workflow-page .booking-consent-hint { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
+
+.workflow-page .blood-signup-controls > [data-slot='button'] { width: 100%; min-height: 52px; font-size: 16px; }
+.workflow-page .blood-signup-controls > [data-slot='button']:disabled {
+  border: 1px solid var(--blood-full-border);
+  background: var(--blood-full-bg);
+  box-shadow: none;
+  color: var(--blood-full-ink);
+  opacity: 1;
+}
+
+.workflow-page .workflow-submit-feedback {
+  padding: var(--s4);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 16px;
+  line-height: 1.7;
+}
+.workflow-page .workflow-submit-feedback:empty { display: none; }
+.workflow-page .workflow-submit-feedback[data-state='error'] { border-color: var(--error); background: var(--error-soft); }
+.workflow-page .workflow-submit-feedback[data-state='success'] { border-color: var(--success); background: var(--success-soft); }
+.workflow-page .workflow-submit-feedback[data-state='uncertain'] { border-color: var(--warning); background: var(--warning-soft); }
+
+.workflow-page .workflow-event-detail .activity-facts dd { font-size: 20px; }
+.workflow-page .blood-detail-personal .vacancy-callout { align-items: stretch; flex-direction: column; background: var(--canvas-raised); }
+
+/* booking.css:84-93 — the participation steps are a numbered rail, not a list. */
+.workflow-page .participation-notice { margin: 0; padding: 0; }
+.workflow-page .participation-notice h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 var(--s5); font-size: 16px; }
+.workflow-page .participation-notice ol {
+  display: grid;
+  counter-reset: participation-step;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workflow-page .participation-notice ol > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--s1) var(--s3);
+  padding: 0 0 var(--s6);
+}
+.workflow-page .participation-notice li::before {
+  content: counter(participation-step);
+  counter-increment: participation-step;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--canvas-raised);
+  color: var(--accent);
+  font-size: 14px;
+}
+.workflow-page .participation-notice li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 28px;
+  bottom: 0;
+  left: 13px;
+  border-left: 1px solid var(--border);
+}
+.workflow-page .participation-notice li:last-child { padding-bottom: 0; }
+.workflow-page .participation-notice li > b,
+.workflow-page .participation-notice li > p { grid-column: 2; margin: 0; }
+.workflow-page .participation-notice li > b { grid-row: 1; font-size: 17px; }
+.workflow-page .participation-notice p { color: var(--text-secondary); font-size: 16px; line-height: 1.75; }
+
+@media (max-width: 1000px) {
+  .workflow-page .blood-detail-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+}
+@media (max-width: 900px) {
+  .workflow-page .workflow-event-detail .blood-detail-personal { padding: 18px; }
+}
+@media (max-width: 700px) {
+  .workflow-page .workflow-event-detail > header { padding: var(--s5) var(--s4); }
+  .workflow-page .workflow-event-detail > header + div { padding: var(--s5) var(--s4); }
+  .workflow-page .blood-detail-personal { padding: var(--s5) var(--s4); }
+}
+
+/* ==========================================================================
+   workflow-records — one card per registration
+   ========================================================================== */
+
+.workflow-page .workflow-records > [data-slot='panel'] { border: 0; background: transparent; box-shadow: none; }
+.workflow-page .workflow-records > [data-slot='panel'] > header { padding: var(--s2) 0 var(--s4); }
+.workflow-page .workflow-records > [data-slot='panel'] > header h2 { font-size: var(--fs-h2); }
+.workflow-page .workflow-records > [data-slot='panel'] > header + div { padding: var(--s5) 0 0; }
+
+.workflow-page .blood-registration {
+  min-width: 0;
+  padding: var(--s5) var(--s6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--canvas-raised);
+  color: var(--text-primary);
+}
+
+.workflow-page .blood-registration__heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s6);
+}
+.workflow-page .blood-registration__heading h3 {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-role-editorial);
+  font-size: var(--fs-h3);
+  line-height: 1.5;
+}
+
+.workflow-page .blood-registration .activity-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s5);
+  margin: var(--s4) 0;
+  padding: 0;
+  border: 0;
+}
+.workflow-page .blood-registration .activity-facts dd { font-size: 16px; line-height: 1.6; }
+
+.workflow-page .blood-registration__journey { padding: var(--s4) 0; border-block: 1px solid var(--border); }
+
+.workflow-page .registration-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.workflow-page .registration-progress li { display: flex; align-items: center; gap: var(--s2); min-width: 0; color: var(--text-secondary); }
+.workflow-page .registration-progress__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+}
+.workflow-page .registration-progress li[data-done='true'] .registration-progress__mark {
+  border-color: var(--blood-open-border);
+  background: var(--blood-open-bg);
+  color: var(--blood-open-ink);
+}
+.workflow-page .registration-progress li[data-current='true'] { color: var(--text-primary); font-weight: var(--fw-bold); }
+.workflow-page .registration-progress li[data-current='true'] .registration-progress__mark {
+  border-color: var(--blood-pending-border);
+  background: var(--blood-pending-bg);
+  color: var(--blood-pending-ink);
+}
+
+.workflow-page .blood-registration__hint { margin: var(--s2) 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.7; }
+
+.workflow-page .blood-registration__actions {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.workflow-page .blood-registration__transaction { display: grid; justify-items: start; gap: var(--s1); min-width: 0; }
+.workflow-page .blood-registration__transaction .t-caption { margin: 0; }
+
+/* cube.css:177-180 — the icon box and label grid are generic, not blood-specific:
+   PositionRoster renders the same family outside .blood-registration. The scoped
+   overrides below still win on specificity. */
+.participation-action__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-lg);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.participation-action__label { display: grid; gap: var(--s1); flex: 1; min-width: 0; }
+.participation-action__label b { font-size: 14px; font-weight: var(--fw-semibold); }
+.participation-action__label > span { font-size: var(--fs-caption); color: var(--text-muted); font-weight: 400; }
+
+.workflow-page .blood-registration > .participation-action,
+.workflow-page .blood-registration > [data-slot='notice'] { margin-top: var(--s4); }
+
+.workflow-page .blood-registration .participation-action {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: transparent;
+}
+.workflow-page .blood-registration .participation-action[open] { flex-basis: 100%; background: var(--art-paper); }
+.workflow-page .blood-registration .participation-action summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 10px var(--s3);
+  border-radius: var(--r-sm);
+  color: var(--text-primary);
+  list-style: none;
+  cursor: pointer;
+}
+.workflow-page .blood-registration .participation-action summary:hover { background: var(--accent-soft); }
+.workflow-page .blood-registration .participation-action summary::-webkit-details-marker { display: none; }
+.workflow-page .blood-registration .participation-action__icon { width: 20px; height: 20px; border-radius: 0; background: transparent; }
+.workflow-page .blood-registration .participation-action__label b { font-size: 15px; }
+.workflow-page .blood-registration .participation-action__label > span { display: none; font-size: 14px; }
+.workflow-page .blood-registration .participation-action[open] .participation-action__label > span { display: block; }
+.workflow-page .blood-registration .participation-action[data-action='camera'] {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+}
+.workflow-page .blood-registration .participation-action__body {
+  margin: 0;
+  padding: var(--s4);
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.workflow-page .blood-registration .participation-action__body .dl { max-width: 860px; margin: 0; }
+.workflow-page .blood-registration .participation-action__body input { min-width: 0; max-width: 100%; }
+.workflow-page .blood-registration input[type='file'] { width: 100%; font-size: 15px; }
+.workflow-page .blood-registration summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+/* booking.css:94,163 — root geometry for the identity rail and the wish letter.
+   Unscoped like native, so the family also renders correctly inside an overlay. */
+.booking-identity { margin-top: var(--s4); }
+.booking-wishes {
+  position: relative;
+  padding: var(--s6);
+  border-block: 1px solid var(--border);
+  background: var(--art-paper);
+}
+
+/* booking.css:100-104 — the identity rail and the disclosure bodies share one
+   definition-list rhythm; the row needs its own display to honour the columns. */
+.workflow-page :is(.booking-identity, .participation-action__body, .booking-wishes) .dl { display: grid; gap: 0; }
+.workflow-page :is(.booking-identity, .participation-action__body, .booking-wishes) .dl__row {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s4);
+  padding-block: 7px;
+  border-bottom: 1px solid var(--border);
+}
+.workflow-page :is(.booking-identity, .participation-action__body, .booking-wishes) .dl__row:last-child { border: 0; }
+.workflow-page :is(.booking-identity, .participation-action__body, .booking-wishes) .dl__row :is(dt, dd) {
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-role-editorial);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.workflow-page :is(.booking-identity, .participation-action__body, .booking-wishes) dd {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.workflow-page .booking-return {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.workflow-page .booking-return p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+
+@media (max-width: 900px) {
+  .workflow-page .booking-return { align-items: start; }
+  .workflow-page .booking-return p { font-size: var(--fs-caption); }
+}
+
+@media (max-width: 700px) {
+  .workflow-page .blood-registration { padding: var(--s5) var(--s4); }
+  .workflow-page .blood-registration__heading h3 { flex-basis: 100%; font-size: 20px; }
+  .workflow-page .blood-registration .activity-facts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .workflow-page .blood-registration .activity-facts__item {
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--s3);
+  }
+  .workflow-page .blood-registration .activity-facts dt { margin: 0; font-size: 14px; }
+  .workflow-page .blood-registration .activity-facts dt .ico { display: none; }
+  .workflow-page .registration-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+  .workflow-page :is(.booking-identity, .participation-action__body, .booking-wishes) .dl__row {
+    grid-template-columns: 4em minmax(0, 1fr);
+    gap: var(--s3);
+  }
+  /* booking.css:218 */
+  .booking-wishes { padding: var(--s5) var(--s4); }
+}
+
+/* ==========================================================================
+   booking-week-picker — jump to any week
+   Modeled on the native blood-week-picker dialog. It is portaled to <body>,
+   so these rules are scoped by the dialog's own class, not by .workflow-page.
+   Positioning, centering and the entrance belong to .overlay-modal already.
+   ========================================================================== */
+
+.booking-week-picker {
+  --font-role-editorial: var(--font-role-ui);
+  overflow: hidden;
+  border-color: var(--border-strong);
+  border-radius: var(--r-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--e4), 0 1px 0 color-mix(in srgb, var(--accent) 8%, transparent) inset;
+}
+.booking-week-picker > header { padding: 22px var(--s6) 6px; border-bottom: 0; }
+.booking-week-picker > header + div { padding: 0; }
+/* nav / weekdays / grid each carry their own padding, as in the native sheet. */
+.booking-week-picker .stack-3 { gap: 0; }
+
+.booking-week-picker__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 10px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent);
+}
+.booking-week-picker__month-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px;
+  border-radius: var(--r-lg);
+  background: var(--canvas-muted);
+}
+.booking-week-picker__nav > [data-slot='button'] { flex: none; }
+.booking-week-picker__month {
+  min-width: 132px;
+  color: var(--text-primary);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-bold);
+  letter-spacing: -.015em;
+  text-align: center;
+}
+
+.booking-week-picker__weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 14px 18px 6px; }
+.booking-week-picker__weekday {
+  color: var(--text-faint);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  letter-spacing: .04em;
+  text-align: center;
+}
+.booking-week-picker__weekday:nth-child(n+6) { color: color-mix(in srgb, var(--text-faint) 70%, var(--accent)); }
+
+.booking-week-picker__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: var(--s1) 18px 18px; }
+.booking-week-picker__row { display: contents; }
+
+.booking-week-picker__cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+  aspect-ratio: 1 / 1;
+  min-height: 44px;
+  padding: var(--s1) 2px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+.booking-week-picker__cell:hover { background: var(--canvas-muted); }
+.booking-week-picker__cell:active { transform: scale(.96); }
+.booking-week-picker__cell:focus-visible {
+  z-index: 1;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.booking-week-picker__cell[data-other='true'] { color: var(--text-faint); }
+.booking-week-picker__cell[data-other='true']:hover { background: color-mix(in srgb, var(--canvas-muted) 50%, transparent); }
+.booking-week-picker__cell[data-today='true']::before {
+  content: '';
+  position: absolute;
+  inset: var(--s1);
+  border: 1.5px solid var(--accent);
+  border-radius: var(--r-md);
+  pointer-events: none;
+}
+
+.booking-week-picker__cell-num { position: relative; z-index: 1; font-feature-settings: 'tnum' 1; }
+.booking-week-picker__cell[data-today='true'] .booking-week-picker__cell-num { color: var(--accent); font-weight: var(--fw-bold); }
+.booking-week-picker__cell[data-other='true'][data-today='true'] .booking-week-picker__cell-num {
+  color: color-mix(in srgb, var(--accent) 70%, var(--text-faint));
+}
+.booking-week-picker__cell[data-event='true']:not([aria-selected='true']) .booking-week-picker__cell-num { font-weight: var(--fw-semibold); }
+
+.booking-week-picker__cell-dot {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--r-full);
+  background: var(--blood-open-ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blood-open-ink) 18%, transparent);
+  transform: translateX(-50%);
+}
+.booking-week-picker__cell[data-other='true'] .booking-week-picker__cell-dot { opacity: .45; }
+
+.booking-week-picker__cell[aria-selected='true'] {
+  background: var(--accent);
+  box-shadow: 0 6px 16px -8px var(--accent-ring);
+  color: var(--text-on-accent);
+}
+.booking-week-picker__cell[aria-selected='true']:hover { background: var(--accent-hover); }
+.booking-week-picker__cell[aria-selected='true'] .booking-week-picker__cell-num { color: var(--text-on-accent); }
+.booking-week-picker__cell[aria-selected='true'] .booking-week-picker__cell-dot {
+  background: color-mix(in srgb, var(--text-on-accent) 92%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-on-accent) 25%, transparent);
+}
+
+.booking-week-picker > footer {
+  flex-wrap: wrap;
+  gap: var(--s4);
+  padding: 14px var(--s6) var(--s4);
+  background: var(--bg-sunken);
+}
+.booking-week-picker__legend { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text-muted); font-size: var(--fs-caption); }
+.booking-week-picker__legend-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--blood-open-ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blood-open-ink) 18%, transparent);
+}
+/* The host footer puts a .spacer before the buttons; an auto margin absorbs the
+   free space first, so the preview sits against them without touching .spacer. */
+.booking-week-picker__preview {
+  flex: 0 1 auto;
+  margin: 0 0 0 auto;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-semibold);
+  text-align: right;
+}
+
+@media (max-width: 700px) {
+  .booking-week-picker > header { padding: 18px 18px var(--s1); }
+  .booking-week-picker__nav { padding: 10px 14px var(--s3); }
+  .booking-week-picker__month { min-width: 104px; font-size: 15px; }
+  .booking-week-picker__weekdays,
+  .booking-week-picker__grid { padding-inline: 14px; }
+  .booking-week-picker__grid { padding-bottom: 14px; }
+  .booking-week-picker__cell { min-height: 48px; font-size: 15px; }
+  .booking-week-picker > footer { padding: 14px 18px 18px; }
+  .booking-week-picker__preview { order: 3; flex: 1 0 100%; margin-left: 0; text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .booking-week-picker__cell:active { transform: none; }
+}
+[data-motion='reduced'] .booking-week-picker__cell:active { transform: none; }
+
+/* ==========================================================================
+   Transactions — the leave / attendance drawers
+   These are portaled too, so the page-level input and file rules do not reach
+   them; booking.css:17-19 is re-scoped onto the form itself.
+   ========================================================================== */
+
+.booking-transaction { min-width: 0; }
+.booking-transaction :is(input, textarea) { font-size: 16px; }
+
+.booking-photo-input { max-width: 100%; color: var(--text-secondary); font-size: 15px; }
+.booking-photo-input::file-selector-button {
+  min-height: 44px;
+  margin-right: var(--s3);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--canvas-raised);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Stands in for the whole PersonalActivityCard panel, so the personal column
+   does not collapse while the profile loads. */
+.booking-personal-skeleton { min-height: 200px; border-radius: var(--r-xl); }

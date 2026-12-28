@@ -45,6 +45,9 @@ const paths = {
   ],
 };
 
+/** The geometry is DOM-free, so the React port draws the same paths in JSX. */
+export { motifs as ACTIVITY_EMBLEM_MOTIFS, paths as ACTIVITY_EMBLEM_PATHS };
+
 /** Decorative artwork; the category is already written beside the date tile. */
 export function activityEmblem(category) {
   const motif=motifs[category];

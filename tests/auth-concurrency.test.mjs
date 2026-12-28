@@ -132,6 +132,7 @@ test('login waits for its own credential mutation, but other mailboxes still log
     readJson: async req => req.body, verifyPassword: async () => true,
     canAuthenticate: () => true, recordAudit: async () => {}, loginAttempts: new Map(),
     makeSession: () => 'synthetic-token', getSession: () => ({}), eventSessionPayload: async () => ({ ok: true }),
+    withPersistedAvatar: async session => session,
     sessionCookie: token => token, json: (_res, status, body) => ({ status, body }),
   });
   vm.runInContext(source.slice(start, end) + ';globalThis.login=authApi;', box);

@@ -1,4 +1,5 @@
 import {openScheduleTotal} from './special-schedule-total.js';
+import {registrationDownloadButton} from './registration-download.js';
 import {scheduledSession} from '../../shared/schedule-board-layout.js';
 import {editAdminActivityInformation} from './activity-admin-information.js';
 import {bloodWeekPicker} from './blood-week-picker.js';
@@ -33,7 +34,9 @@ const compare=(a,b)=>String(a||'').localeCompare(String(b||''),'zh-CN',{numeric:
  * legacy project phase beside the selected project instead of opening the old page. */
 export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptions=[],onWeekChange=()=>{},onChanged=()=>{}}){
  let disposed=false,busy=false,nestedEditor=null,service=null,directory=null,directoryError=false,directoryPending=null;
- let bloodView=new URL(window.location.href).searchParams.get('rosterView')==='list'?'list':'board';
+ // Product feedback: the compact list is easier to scan during check-in review.
+ // Board remains available through the explicit switch and rosterView=board links.
+ let bloodView=new URL(window.location.href).searchParams.get('rosterView')==='board'?'board':'list';
  let hoursView=scheduledSession(event)?'board':'list';
  const rosterStates=new Map(),serviceStates=new Map();
  const session=getSessionState();
@@ -76,16 +79,34 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
 
  function openInformation(){
   const row=current(),c=config(row),rows=sessions();
-  const drawer=openDrawer({title:'活动信息查看',width:900,body:h('div',{class:'stack-4'},
-   panel({title:'活动概览',body:definitionList([
-    ['活动名称',row['活动名称']],
-    ['地区',row['活动地区']||(c.region==='苏州活动'?'苏州地区':'南京地区')],
-    ['类别',row['组织类别']||c.center||row['活动类别']||'待补充'],
-    ['负责人',row['负责人账号ID']||'未设置'],
-    ['审批',row['审批人']?`版本 ${row['批准版本']} · ${row['审批时间']||''}`:'尚未通过审批'],
-    ['活动说明',c.workspaceDescription||c.content||row['工作内容']||'未填写'],
-   ])}),sessionTable(rows),panel({title:'报名通知',body:h('pre',{class:'activity-notice',text:row['通知草稿']||'尚未生成报名通知。'})}))
+  const names=data.displayNames||{};
+  const nameOf=ref=>names[String(ref||'')]||String(ref||'')||'未设置';
+  const facts=[
+   ['地区',row['活动地区']||(c.region==='苏州活动'?'苏州地区':'南京地区')],
+   ['类别',row['组织类别']||c.center||row['活动类别']||'待补充'],
+   ['负责人',nameOf(row['负责人账号ID'])],
+   ['协作负责人',(c.coOwners||[]).map(nameOf).join('、')||'未设置'],
+   ['审批人',row['审批人']?nameOf(row['审批人']):'尚未通过审批'],
+   ['审批版本',row['审批人']?`版本 ${row['批准版本']||'—'}`:'—'],
+   ['审批时间',formatApprovalTime(row['审批时间'])],
+  ];
+  const description=c.workspaceDescription||c.content||row['工作内容']||'未填写';
+  const noticeText=row['通知草稿']||'尚未生成报名通知。';
+  const section=(label,body)=>h('section',{class:'activity-info-section'},h('h3',{class:'activity-info-section__title',text:label}),body);
+  const drawer=openDrawer({title:'活动信息查看',width:900,body:h('div',{class:'activity-info-view'},
+   h('div',{class:'activity-info-summary'},
+    h('div',{class:'activity-info-summary__head'},h('strong',{text:row['活动名称']||'未命名活动'}),h('span',{class:'activity-info-status',text:row['状态']||'—'})),
+    h('dl',{class:'activity-info-facts'},...facts.map(([term,value])=>h('div',{class:'activity-info-fact'},h('dt',{text:term}),h('dd',{text:value})))),
+    h('div',{class:'activity-info-description'},h('span',{class:'activity-info-label',text:'活动说明'}),h('p',{text:description}))),
+   section('场次安排',h('div',{class:'activity-info-table'},sessionTable(rows))),
+   section('报名通知',h('div',{class:'activity-info-notice'},h('pre',{class:'activity-notice',text:noticeText}))))
    ,footer:[button({label:'关闭',onClick:()=>drawer.close()})]});
+ }
+
+ function formatApprovalTime(value){
+  if(!value)return '—';
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?String(value):new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Shanghai'}).format(date);
  }
 
  async function editInformation(){
@@ -165,13 +186,13 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
      container.replaceChildren(build());
      if(bloodView==='list'&&!directory)void refreshDirectory();
     }});
-    view.append(bloodView==='board'?panel({title:'报名与请假',actions:[switcher],body:bloodRegistrationBoard({events:sessions(),registrations:rows,state,busy,canManage:canManage(),hasLedgerEvidence:registration=>data.ledger.some(item=>item['报名行ID']===registration._id),onApprove:approveRegistration,onReject:registration=>reasonAction('拒绝录取并通知',`/registrations/${registration._id}/reject`),onLeave:(registration,approved)=>reasonAction(approved?'批准请假':'驳回请假',`/registrations/${registration._id}/${approved?'leave-approve':'leave-reject'}`),onRenotify:repeatNotifications,onToggleSession:generatedBlood(row)?(event,enabled,control)=>changeSourceRegistration(event,enabled,'event',control):null,onBatchLeave:approved=>batchLeave(row,approved),onBatch:(selected,decision,reopen,reason,progress)=>processBoard(selected,decision,scheduledSession(current())?true:reopen,reason,progress)})}):legacyRosterPanel({event:row,events:sessions(),registrations:rows,directory:directory?.participants||[],directoryError,state,busy,onBatch:()=>batchRegistrations(row,state),onBatchLeave:approved=>batchLeave(row,approved),onApprove:approveRegistration,onReason:reasonAction,context:legacyRosterContext,matches:(registration,state)=>matchesLegacyRoster(registration,state),compact:true,showLegend:sessions().length<=8,headerActions:[switcher]}));
+    view.append(bloodView==='board'?panel({title:'报名与请假',actions:[switcher],body:bloodRegistrationBoard({events:sessions(),registrations:rows,state,busy,canManage:canManage(),hasLedgerEvidence:registration=>data.ledger.some(item=>item['报名行ID']===registration._id),onApprove:approveRegistration,onReject:registration=>reasonAction('拒绝录取并通知',`/registrations/${registration._id}/reject`),onLeave:(registration,approved)=>reasonAction(approved?'批准请假':'驳回请假',`/registrations/${registration._id}/${approved?'leave-approve':'leave-reject'}`),onRenotify:repeatNotifications,onToggleSession:generatedBlood(row)?(event,enabled,control)=>changeSourceRegistration(event,enabled,'event',control):null,onBatchLeave:approved=>batchLeave(row,approved),onBatch:(selected,decision,reopen,reason,progress)=>processBoard(selected,decision,scheduledSession(current())?true:reopen,reason,progress)})}):legacyRosterPanel({event:row,events:sessions(),registrations:rows,directory:directory?.participants||[],directoryError,state,busy,onBatch:()=>batchRegistrations(row,state),onBatchLeave:approved=>batchLeave(row,approved),onApprove:approveRegistration,onProcess:processBoard,onRenotify:repeatNotifications,onRefresh:onChanged,onReason:reasonAction,context:legacyRosterContext,matches:(registration,state)=>matchesLegacyRoster(registration,state),compact:true,showLegend:sessions().length<=8,headerActions:[switcher]}));
     return view;
    }
    if(config(row).ordinary||config(row).blood){
     return legacyRosterPanel({event:row,events:sessions(),registrations:rows,directory:directory?.participants||[],directoryError,state:legacyRosterState(row),busy,
      onBatch:()=>batchRegistrations(row,legacyRosterState(row)),onBatchLeave:approved=>batchLeave(row,approved),onApprove:registrationRow=>approveRegistration(registrationRow),
-     onReason:reasonAction,context:legacyRosterContext,matches:(registration,state)=>matchesLegacyRoster(registration,state),compact:parallel(),showLegend:sessions().length<=8});
+     onProcess:processBoard,onRenotify:repeatNotifications,onRefresh:onChanged,onReason:reasonAction,context:legacyRosterContext,matches:(registration,state)=>matchesLegacyRoster(registration,state),compact:parallel(),showLegend:sessions().length<=8});
    }
    return rosterPanel(row,rows,{refresh:onChanged,directory:directory?.participants||[],directoryError,events:sessions()});
   };
@@ -291,16 +312,24 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
   return h('div',{class:'stack-4'},...parts);
  }
 
- async function changeSourceRegistration(row,enabled,scope,control){
+ async function changeSourceRegistration(row,enabled,scope,control,selectionRows=[]){
   if(busy||service?.isSaving?.())return;
   if(service?.hasUnsaved?.()){notify.warning('请先保存当前时长修改');return;}
-  const project=scope==='project',label=enabled?'开放报名':'结束报名';
-  if(!await confirmAction({title:`${project?'整周':'本场'}${label}？`,description:project?'将统一调整本周所有场次的报名开关，后续新增场次继承该选择。停点和已过期场次不会开放，已有报名与时长记录保留。':`${row['报名日期']} · ${row['地点']} · ${row['报名时段']}。仅调整本场，其他场次不受影响；结束报名后可以再次开放。`,confirmLabel:label}))return;
+  const selection=scope==='selection',project=scope==='project',label=enabled?'恢复新报名':'停止新报名';
+  const affected=selection?selectionRows:project?sessions().filter(item=>['报名中','进行中'].includes(item['状态'])):[row];
+  const countRegistrations=status=>affected.reduce((n,item)=>n+data.registrations.filter(registration=>registration['活动ID']===item['活动ID']&&status(registration)).length,0);
+  const confirmed=countRegistrations(registration=>['已确认','已签到'].includes(registration['报名状态']));
+  const pending=countRegistrations(registration=>registration['报名状态']==='待筛选');
+  const leave=countRegistrations(registration=>registration['请假状态']==='待审批');
+  const scopeName=selection?`当前筛选的 ${affected.length} 场`:project?'本周所有场次':`${row['报名日期']} · ${row['地点']} · ${row['报名时段']}`;
+  const description=enabled?`${scopeName}将重新接受新报名；停点和已过期班次仍不会开放。已有报名、签到、时长和邮件记录均保留。`:`${scopeName}将不再接受新报名，公开展示会停止；底表报名结果、签到、时长和邮件不会撤销。${project?'后续新增场次继承该选择。':'其他场次不受影响，之后可以再次恢复。'}`;
+  if(!await confirmAction({title:`${selection?'批量':project?'整周':'本场'}${label}？`,description,confirmLabel:label,details:[`当前范围内：已报名 ${confirmed} 人 · 待确认 ${pending} 人 · 请假待审批 ${leave} 人`,enabled?'仅恢复新报名入口。':'仅停止新报名入口，不取消已报名人员。']}))return;
   busy=true;control.disabled=true;control.setAttribute('aria-busy','true');
   try{
    const c=config(row),decision=project?c.sourceProjectRegistration:c.sourceRegistration;
-   await mutate(`/events/${encodeURIComponent(row._id)}/source-registration`,{enabled,scope,revision:Number(decision?.revision)||0});
-   notify.success(`${project?'整周':'本场'}${enabled?'报名已开放':'报名已结束'}`);
+   const body=selection?{enabled,scope:'selection',revision:0,ids:affected.map(item=>item._id)}:{enabled,scope,revision:Number(decision?.revision)||0};
+   await mutate(`/events/${encodeURIComponent(row._id)}/source-registration`,body);
+   notify.success(`${selection?'所选场次':project?'整周':'本场'}${enabled?'已恢复新报名':'已停止新报名'}`);
   }catch(error){await onChanged().catch(()=>{});reportError(error,'报名开关未完成，已同步为最新状态，请重试');}
   finally{busy=false;if(!disposed){control.disabled=false;control.removeAttribute('aria-busy');}}
  }
@@ -310,14 +339,7 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
   if(busy||service?.isSaving?.())return;
   if(service?.hasUnsaved?.()){notify.warning('请先保存当前时长修改');return;}
   if(!rows.length){notify.warning('当前筛选结果没有可调整的场次');return;}
-  const label=enabled?'开放报名':'结束报名';
-  if(!await confirmAction({title:`对当前筛选的 ${rows.length} 场${label}？`,description:`按当前日期与搜索条件统一${label}，未筛选到的场次不受影响；停点和已过期场次不会开放，结束报名后可以再次开放。`,confirmLabel:label}))return;
-  busy=true;control.disabled=true;control.setAttribute('aria-busy','true');
-  try{
-   await mutate(`/events/${encodeURIComponent(current()._id)}/source-registration`,{enabled,scope:'selection',revision:0,ids:rows.map(row=>row._id)});
-   notify.success(`已对 ${rows.length} 场${enabled?'开放报名':'结束报名'}`);
-  }catch(error){await onChanged().catch(()=>{});reportError(error,'批量报名开关未完成，已同步为最新状态，请重试');}
-  finally{busy=false;if(!disposed){control.disabled=false;control.removeAttribute('aria-busy');}}
+  await changeSourceRegistration(current(),enabled,'selection',control,rows);
  }
 
  function sourceRegistrationPanel(){
@@ -329,7 +351,7 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
   const batch=h('div',{class:'activity-draft-toolbar row-wrap','aria-label':'按筛选结果批量调整报名'});
   // Buttons capture their disabled flag, so the batch controls are rebuilt with
   // the current filter result instead of being mutated in place.
-  const renderBatch=selectable=>batch.replaceChildren(...[[true,'批量开放报名'],[false,'批量结束报名']].map(([enabled,label])=>
+  const renderBatch=selectable=>batch.replaceChildren(...[[true,'批量恢复新报名'],[false,'批量停止新报名']].map(([enabled,label])=>
    button({label,variant:'secondary',disabled:busy||!selectable.length,onClick:event=>changeSelectionRegistration(selectable,enabled,event.currentTarget)})));
   const renderCards=()=>{
    const visible=rows.filter(row=>(!date.control.value||row['报名日期']===date.control.value)&&(!search.control.value.trim()||`${row['地点']} ${row['报名时段']}`.includes(search.control.value.trim())));
@@ -338,9 +360,9 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
    renderBatch(selectable);
    list.replaceChildren(...visible.map(row=>{
     const c=config(row),available=['报名中','进行中'].includes(row['状态']),enabled=c.sourceRegistration?.enabled!==false;
-    const status=available?enabled?'报名开放':'报名已结束':row['状态']==='停点'?'底表已停点':'场次已结束';
+    const status=available?enabled?'新报名开放':'新报名已暂停':row['状态']==='停点'?'底表已停点':'场次已结束';
     const permitted=superAdmin||row.approvalAccess?.canManageRegistration===true;
-    const toggle=button({label:enabled?'结束报名':'开放报名',variant:enabled?'secondary':'primary',disabled:busy||!available||!permitted,onClick:()=>changeSourceRegistration(row,!enabled,'event',toggle)});
+    const toggle=button({label:enabled?'停止新报名':'恢复新报名',variant:enabled?'secondary':'primary',disabled:busy||!available||!permitted,onClick:()=>changeSourceRegistration(row,!enabled,'event',toggle)});
     return h('article',{class:'source-registration-card',data:{session:row._id},'aria-label':`${row['报名日期']} ${row['地点']} ${row['报名时段']}`},
      h('div',{class:'source-registration-card__content'},h('h4',{text:row['地点']}),h('p',{class:'t-caption',text:`${row['报名日期']} · ${row['报名时段']}`}),h('p',{class:'t-caption',text:`底表名额 ${row['容量']} · ${status}`})),
      h('div',{class:'source-registration-card__action'},toggle,!available?h('span',{class:'t-caption',text:row['状态']==='停点'?'请先在底表恢复排班':row['状态']==='已归档'?'本周项目已结束':'场次已结束'}):null));
@@ -357,7 +379,7 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
   nestedEditor?.dispose?.();nestedEditor=null;service=null;
   const row=current(),state=stage(),c=config(row),controls=[button({label:'活动信息查看',onClick:openInformation}),...(scheduledSession(row)?[button({label:'项目总表',onClick:()=>openScheduleTotal(row)})]:[])];if(superAdmin)controls.push(button({label:'活动信息修改',onClick:()=>canEditMeta(row,{ledger:data.ledger})&&!data.registrations.length&&!c.positionPlan&&!c.parentActivityId&&!c.ordinary&&!c.blood?editInformation():editAdminActivityInformation(row,onChanged)}));
   if(!superAdmin&&canManage()&&['draft','approval','ready'].includes(state)&&!c.positionPlan&&!c.parentActivityId&&!c.ordinary&&!c.blood)controls.push(button({label:'活动信息修改',disabled:!canEditMeta(row,{ledger:data.ledger})||Boolean(data.registrations.length),onClick:editInformation}));
-  if(!superAdmin&&canManage()&&!scheduledSession(row)&&isActivityChangeSupported(row)&&!data.ledger.length&&!data.registrations.some(item=>item['报名状态']==='已签到'))controls.push(button({label:'活动信息修改',onClick:()=>openActivityChangeDrawer({event:row,registrations:data.registrations,onSaved:onChanged})}));
+  if(!superAdmin&&canManage()&&!scheduledSession(row)&&isActivityChangeSupported(row)&&(row['状态']==='已结束'||!data.ledger.length&&!data.registrations.some(item=>item['报名状态']==='已签到')))controls.push(button({label:'活动信息修改',onClick:()=>openActivityChangeDrawer({event:row,registrations:data.registrations,onSaved:onChanged})}));
   if(state==='approval')controls.push(...approvalActions());
   if(config(current()).source?.kind==='generated_blood')controls.push(button({label:'排班来源与模板',onClick:async()=>{
    const {openScheduleSource}=await import('./activity-schedule-source.js');
@@ -373,13 +395,20 @@ export function legacyActivityWorkspace({event,events,data,actionsNode,weekOptio
    try{await mutate(`/events/${encodeURIComponent(row._id)}/close`,{scope:'project'});notify.success('报名已截止');}catch(error){reportError(error,'报名截止未完成');}
   }}));
   if(config(current()).source?.kind==='generated_blood'&&(superAdmin||row.approvalAccess?.canManageRegistration===true)&&sessions().some(item=>['报名中','进行中'].includes(item['状态']))){
-   for(const [enabled,label] of [[true,'整周开放报名'],[false,'整周结束报名']]){
+   for(const [enabled,label] of [[true,'整周恢复新报名'],[false,'整周停止新报名']]){
     const control=button({label,disabled:busy,onClick:()=>changeSourceRegistration(row,enabled,'project',control)});controls.push(control);
    }
   }
   if(c.bookingMode==='grouped'&&['draft','approval','ready'].includes(state)&&canManage()&&!c.positionPlan)controls.push(button({label:'配置报名岗位',onClick:()=>configureProjectPositions(row,onChanged)}));
   if(parallel()){
    const low=controls.splice(0);
+   if(c.recurringDuty===true){
+    // Use the same privileged editor and authorized workbook endpoint as other
+    // activities; keep these common duty operations visible outside the menu.
+    const edit=low.find(control=>control.textContent==='活动信息修改');
+    if(edit){low.splice(low.indexOf(edit),1);controls.push(edit);}
+   }
+   if(scheduledSession(row)&&(superAdmin||row.approvalAccess?.canManageRegistration===true))controls.push(registrationDownloadButton(row));
    controls.push(h('details',{class:'blood-more-actions'},h('summary',{text:'更多操作'}),h('div',{class:'blood-more-menu'},button({label:'通知信息编辑',onClick:()=>editRegistrationContact(current()._id).catch(error=>reportError(error,'通知信息暂时无法加载'))}),...low)));
   }
   else if(actionsNode)controls.push(actionsNode);

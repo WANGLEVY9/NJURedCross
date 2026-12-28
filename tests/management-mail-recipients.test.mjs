@@ -6,7 +6,7 @@ import {authorizeReviewStep} from '../lib/attachment/review-policy.js';
 import {findReimbursementReviewer} from '../lib/reimbursements/reviewer-source.js';
 
 const campus='999990001@smail.nju.edu.cn',preferred='synthetic-notify@example.invalid';
-const account={accountId:'synthetic-manager',email:campus,notificationEmail:preferred,emailVerified:true,status:'启用'};
+const account={accountId:'synthetic-manager',username:'synthetic-manager',email:campus,notificationEmail:preferred,emailVerified:true,status:'启用'};
 const liaison={对接人ID:'synthetic-liaison',姓名:'合成负责人',负责栏目:'活动预热',角色:'对接人',邮箱:campus,启用:'是'};
 const submission={投稿ID:'synthetic-post',标题:'合成活动',类别:'文字稿件',推文类别:'活动预热',审核状态:'待审核',审核层级:'0',审核轨迹:'[]',来源:'公众投稿'};
 
@@ -32,11 +32,17 @@ test('liaison preferences fall back safely without name-based or delivery-addres
  for(const notificationEmail of ['',undefined,'invalid','bad@example.invalid\r\nBcc: other@example.invalid']){
   assert.equal(liaisonMailRecipients([liaison],[{...account,notificationEmail}])[0].邮箱,campus);
  }
- assert.equal(liaisonMailRecipients([liaison],[{...account,email:'someone-else@example.invalid',realName:liaison.姓名}])[0].邮箱,campus);
+ // Delivery preferences never replace another account's identity: a row using
+ // that address is that account's task, not the first person's preference.
+ const otherOwner={...account,username:'other',accountId:'other',email:'another-person@example.invalid',notificationEmail:'third@example.invalid'};
+ assert.equal(liaisonMailRecipients([{...liaison,邮箱:'another-person@example.invalid'}],[account,otherOwner])[0].邮箱,'third@example.invalid');
+ assert.equal(liaisonMailRecipients([liaison],[{...account,email:'someone-else@example.invalid',realName:liaison.姓名,notificationEmail:''}])[0].邮箱,'');
  assert.equal(liaisonMailRecipients([liaison],[{...account,email:'someone-else@example.invalid',notificationEmail:campus}])[0].邮箱,campus);
- for(const accounts of [[{...account,status:'停用'}],[{...account,emailVerified:false}],[account,{...account,accountId:'duplicate'}]]){
+ for(const accounts of [[{...account,status:'停用'}],[{...account,emailVerified:false,notificationEmail:'',email:'someone-else@example.invalid'}]]){
   assert.equal(liaisonMailRecipients([liaison],accounts)[0].邮箱,'');
  }
+ const duplicatePreference=[account,{...account,accountId:'other',username:'other',notificationEmail:account.notificationEmail}];
+ assert.equal(liaisonMailRecipients([liaison],duplicatePreference)[0].邮箱,'');
  assert.equal(liaisonMailRecipients([{...liaison,邮箱:''}],[account])[0].邮箱,'');
 });
 

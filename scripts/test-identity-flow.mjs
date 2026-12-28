@@ -4,14 +4,14 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { BINDING_TABLE, identityRoutes, withIdentityAccountLock } from '../lib/identity/api.js';
-import { ACCOUNT_TABLE, CODE_TABLE, accountFromRow, canAuthenticate, credentialVersion, findAccountByLogin, resolveSignInAccount, hashPassword, verifyPassword, generateMemberCode, listIdentityRows } from '../lib/identity/store.js';
+import { ACCOUNT_TABLE, CODE_TABLE, accountFromRow, canAuthenticate, credentialVersion, findAccountByLogin, resolveSignInAccount, hashPassword, verifyPassword, listIdentityRows } from '../lib/identity/store.js';
 import { passwordPolicyError } from '../public/app/core/password-policy.js';
 import { safePortalNext } from '../public/app/portal/auth-flow.js';
 import { verifyPasswordAsync } from '../lib/identity/password-async.js';
 
 import { reimbursementConfiguration } from '../lib/reimbursements/config.js';
 import { reimbursementFeatureEnabled, productionFinancePermissions } from '../lib/reimbursements/production-api.js';
-import { resolveFinanceReviewerBindings } from '../lib/reimbursements/review-routing.js';
+import { resolveAdditionalFinanceFinalReviewers, resolveFinanceReviewerBindings } from '../lib/reimbursements/review-routing.js';
 
 let checks=0;
 function check(name,condition){assert.ok(condition,name);checks++;console.log(`PASS ${name}`);}
@@ -135,6 +135,7 @@ const box={createHash,createHmac,randomBytes,timingSafeEqual,sessionSecret:'test
   accountsByUsername:new Map([[runtime.username,runtime]]),
   reimbursementConfig:reimbursementConfiguration({}),reimbursementFeatureEnabled,productionFinancePermissions,
   currentFinanceBindings:()=>resolveFinanceReviewerBindings(box.accountsByUsername.values()),
+  currentAdditionalFinalReviewers:()=>resolveAdditionalFinanceFinalReviewers(box.accountsByUsername.values()),
   revokedSessions:{
     entries:new Map(),
     has(key){return this.entries.has(key);},
@@ -148,6 +149,8 @@ const box={createHash,createHmac,randomBytes,timingSafeEqual,sessionSecret:'test
   consoleRoles:new Set(['platform_admin']),roleDefinitions:{member:{label:'member',surfaces:['portal']}},
   accountLoad:{source:'seatable:平台账号表'},getBase:async()=>client,getIdentityBase:async()=>client,readJson:async req=>req.body,recordAudit:async()=>{},
   json:(_res,status,body,headers={})=>({status,body,headers}),Date,Buffer,URL,Map,Set,console,
+  avatarUrl:(account)=>account?.avatarKey?`/api/account-avatar/${account.avatarKey}`:null,
+  withPersistedAvatar:async(session)=>box.sessionPayload(session),
 };
 vm.createContext(box);vm.runInContext(sourceBlock,box);
 const token=box.makeSession(runtime);const req={headers:{cookie:`nju_redcross_session=${token}`},socket:{remoteAddress:'127.0.0.1'}};

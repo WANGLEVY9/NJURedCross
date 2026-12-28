@@ -21,6 +21,7 @@ async function mount(page,mail=false){
  },mail);
 }
 async function choose(page,label,option){await page.getByRole('combobox',{name:label,exact:true}).click();await page.getByRole('option',{name:option,exact:true}).click();}
+function chooseStatus(page, name){return page.getByRole('radiogroup',{name:'报名状态'}).getByRole('radio',{name,exact:true}).click();}
 const names=page=>page.locator('.activity-registration-table tbody [data-roster-column="姓名"]').allTextContents();
 
 test('registration filters combine within one position, reset and clear hidden batch selections',async({page},info)=>{
@@ -31,7 +32,7 @@ test('registration filters combine within one position, reset and clear hidden b
  await choose(page,'校区','鼓楼');await choose(page,'部门','办公室');
  await page.getByRole('searchbox',{name:'搜索报名'}).fill('1003');
  expect(await names(page)).toEqual(['合成甲']);
- await choose(page,'报名状态','报名成功');await expect(page.getByText('暂无符合条件的报名',{exact:true})).toBeVisible();
+ await chooseStatus(page,'报名成功');await expect(page.getByText('暂无符合条件的报名',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'重置',exact:true}).click();expect(await names(page)).toEqual(['合成甲','合成乙','合成丙','合成丁']);
  await expect(page.getByRole('combobox',{name:'排序',exact:true})).toContainText('默认顺序');
  await page.getByRole('button',{name:'批量操作',exact:true}).click();await page.getByRole('checkbox',{name:'选择合成甲',exact:true}).check();
@@ -55,7 +56,7 @@ test('cancelled confirmation preserves compact roster buttons and keyboard focus
  const box=await button.boundingBox();expect(box.height).toBe(info.project.name.startsWith('mobile')?44:28);
  const cancelled=page.getByRole('row').filter({hasText:'合成丁'});await expect(cancelled.getByRole('button')).toHaveCount(0);
  if(!info.project.name.startsWith('mobile'))expect((await cancelled.boundingBox()).height).toBeCloseTo(after.height,2);
- await choose(page,'报名状态','已取消');expect(await names(page)).toEqual(['合成丁']);
+ await chooseStatus(page,'已取消');expect(await names(page)).toEqual(['合成丁']);
  expect(await page.evaluate(()=>window.registrationWrites)).toEqual([]);
 });
 
@@ -68,4 +69,41 @@ test('latest-main mail details and notification preview survive the roster integ
  await page.route('**/api/volunteer/workflow/events/tools-event/notify-results',route=>{const body=route.request().postDataJSON();if(body.preview){previews++;expect(body.ids).toEqual(['c']);return route.fulfill({json:{ok:true,items:[{id:'c',name:'合成丙',email:'synthetic@example.test',information:'合成通知预览'}]}});}sends++;return route.fulfill({json:{ok:true,results:[]}});});
  await page.getByRole('searchbox',{name:'搜索报名'}).fill('1002');await page.getByRole('button',{name:'再次通知',exact:true}).click();
  const preview=page.getByRole('dialog',{name:'再次通知 · 收件核验',exact:true});await expect(preview).toContainText('合成通知预览');await expect(preview.getByRole('button',{name:'确认再次通知',exact:true})).toBeEnabled();expect(previews).toBe(1);expect(sends).toBe(0);await page.keyboard.press('Escape');await expect(preview).toHaveCount(0);expect(sends).toBe(0);
+});
+
+
+test('registration export button issues a read-only GET request',async({page})=>{
+ let method='';
+ await page.route('**/app/portal/shell.js',async route=>{
+  await new Promise(resolve=>setTimeout(resolve,300));
+  await route.continue();
+ });
+ await page.route('**/api/volunteer/workflow/events/tools-event/registration-export',route=>{
+  method=route.request().method();
+  return route.fulfill({status:200,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',body:'synthetic workbook'});
+ });
+ await page.goto('/');
+ // Page load does not await the router's asynchronous first render. Mount only
+ // after it finishes so the real home page cannot replace the export fixture.
+ await expect(page.locator('body')).toHaveClass(/\bpage-ready\b/);
+ await page.evaluate(async()=>{
+  const {h}=await import('/app/core/dom.js');
+  const {registrationDownloadButton}=await import('/app/console/pages/registration-download.js');
+  (document.getElementById('main')||document.body).replaceChildren(h('div',{},registrationDownloadButton({_id:'tools-event',活动名称:'合成报名名单'})));
+ });
+ await page.getByRole('button',{name:'下载报名信息表',exact:true}).click();
+ await expect.poll(()=>method).toBe('GET');
+});
+
+test('desktop roster scrolls with its controls instead of collapsing into a short inner viewport',async({page},info)=>{
+ test.skip(info.project.name.includes('mobile'),'Desktop sizing; physical mobile scrolling is covered by activity-mobile-scroll.spec.mjs');
+ await mount(page);
+ await page.locator('.activity-v2').evaluate(el=>{el.style.height='500px';});
+ const table=page.locator('.activity-registration-table');
+ await expect(table).toBeVisible();
+ const sizes=await table.evaluate(el=>({min:parseFloat(getComputedStyle(el).minHeight),shrink:getComputedStyle(el).flexShrink,parentOverflow:getComputedStyle(el.parentElement).overflowY}));
+ expect(sizes.min).toBeGreaterThanOrEqual(320);
+ expect(sizes.shrink).toBe('0');
+ expect(sizes.parentOverflow).toBe('auto');
+
 });

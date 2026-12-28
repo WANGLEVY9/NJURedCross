@@ -15,7 +15,7 @@ import { OUTREACH_SLIDES } from '../plaza-slides.js';
 
 const CHANNELS = [
   { title: '投稿专栏', iconName: 'edit', description: '文字投稿与文创设计两个入口，同一页切换提交。', detail: '文字稿件 · 文创设计 · 笔名或实名', link: '/submit' },
-  { title: '影像作品', iconName: 'camera', description: '按中心与活动归档上传现场照片，支持批量整理与精选。', detail: '中心归档 · 留用标记 · 精选送审', link: '/photos' },
+  { title: '影像作品', iconName: 'camera', description: '按中心与活动归档上传现场照片，也可整包上传素材压缩包。', detail: '中心归档 · 压缩包整包 · 留用标记 · 精选送审', link: '/photos' },
   { title: '任务申领', iconName: 'sparkle', description: '认领宣传任务，按技能星级匹配心愿清单。', detail: '任务发布 · 心愿清单 · 星级匹配', link: '/tasks' },
   { title: '宣传展示', iconName: 'megaphone', description: '公众号推文与文创作品汇成一块公开展示墙。', detail: '公开可见 · 分组卡片 · 点击直达原文', link: '/showcase' },
 ];
@@ -28,10 +28,10 @@ export default async function outreachPage() {
         ariaLabel: '宣传广场精选',
         slides: OUTREACH_SLIDES,
         copy: { title: '让热心被看见，让故事被记住', motto: '记录 · 表达 · 分享', description: '分享活动记录、影像与创意，\n一起记录红会的校园日常。' },
-        actions: [button({ label: '开始投稿', href: '/submit', variant: 'primary', iconName: 'plus' }), button({ label: '我的投稿', href: '/me?view=records', variant: 'secondary', iconName: 'file' })],
+        actions: [button({ label: '我要投稿', href: '/submit', variant: 'primary', iconName: 'plus' }), button({ label: '我的投稿', href: '/me?view=records', variant: 'secondary', iconName: 'file' })],
       }).node,
       h('section', { class: 'plaza-section', aria: { label: '选择板块' } },
-        h('div', { class: 'plaza-section__head' }, h('h2', { class: 't-h2', text: '你想做什么？' }), h('p', { class: 't-caption', text: '四个板块各自独立，点击直达。' })),
+        h('div', { class: 'plaza-section__head' }, h('h2', { class: 't-h2', text: '你想做什么？' }), h('p', { class: 't-caption', text: '四个板块各自独立，点击直达；投稿后可到会员中心查看审核进度。' })),
         h('div', { class: 'outreach-channels' }, ...CHANNELS.map((channel) =>
           h('a', { class: 'outreach-channel', href: channel.link },
             h('span', { class: 'outreach-channel__icon' }, icon(channel.iconName, 'ico ico--lg')),

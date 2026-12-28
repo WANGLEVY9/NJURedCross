@@ -10,7 +10,7 @@ export async function seedExamples(origin){
  let fixtureWeek=0;
  const content=(name,mode='grouped',region='nanjing')=>{
   const suzhou=region==='suzhou';
-  const value={name,region,category:'生命中心',responsibleId:suzhou?'synthetic-suzhou-director':'synthetic-organizer',bookingMode:mode,date:'2030-11-01',endDate:'2030-11-03',deadline:'2030-10-30T18:00',description:'开展校园急救知识宣传与现场志愿服务。此为隔离预览样例。',...(mode==='grouped'?{positions:[['宣传岗','2030-11-01','09:00','11:30'],['签到岗','2030-11-02','13:00','16:00'],['现场引导岗','2030-11-03','08:30','11:00']].map(([name,date,start,end],i)=>({id:'preview-job-'+i,name,date,start,end,campus:suzhou?'苏州':i===1?'鼓楼':'仙林',location:suzhou?'苏州校区活动室':i===1?'鼓楼校区服务台':'仙林校区活动室',capacity:'3',serviceHours:'2',trainingHours:'0',travelHours:'0',work:['急救宣传及演示','签到与秩序维护','现场引导及物料整理'][i]}))}:{start:'09:00',end:'12:00',location:'仙林校区活动室',capacity:'1',serviceHours:'3',trainingHours:'0',travelHours:'0',work:'校园导医及现场秩序维护'})};
+  const value={name,region,category:'生命中心',responsibleId:suzhou?'synthetic-suzhou-director':'synthetic-organizer',qqGroup:'123456789',bookingMode:mode,date:'2030-11-01',endDate:'2030-11-03',deadline:'2030-10-30T18:00',description:'开展校园急救知识宣传与现场志愿服务。此为隔离预览样例。',...(mode==='grouped'?{positions:[['宣传岗','2030-11-01','09:00','11:30'],['签到岗','2030-11-02','13:00','16:00'],['现场引导岗','2030-11-03','08:30','11:00']].map(([name,date,start,end],i)=>({id:'preview-job-'+i,name,date,start,end,campus:suzhou?'苏州':i===1?'鼓楼':'仙林',location:suzhou?'苏州校区活动室':i===1?'鼓楼校区服务台':'仙林校区活动室',capacity:'3',serviceHours:'2',trainingHours:'0',travelHours:'0',work:['急救宣传及演示','签到与秩序维护','现场引导及物料整理'][i]}))}:{start:'09:00',end:'12:00',location:'仙林校区活动室',capacity:'1',serviceHours:'3',trainingHours:'0',travelHours:'0',work:'校园导医及现场秩序维护'})};
   const anchor=Date.parse('2030-11-01T00:00:00Z')+fixtureWeek++*7*86400000,day=offset=>new Date(anchor+offset*86400000).toISOString().slice(0,10);
   value.date=day(0);value.endDate=day(2);value.deadline=day(-2)+'T18:00';if(value.positions)value.positions.forEach((job,i)=>{job.date=day(i);});
   value.notice=workspaceNotice(value);return value;
@@ -60,7 +60,7 @@ export async function seedExamples(origin){
   const base=`/api/volunteer/workflow/events/${row._id}`;
   if(i===0){const sheet=(await api(base+'/final-hours')).result;await api(base+'/final-hours-export',{token:sheet.token});examples.push({name:'已结束 · 最终表下载与邮件状态',stage:'已结束',eventId:row._id,url:`${origin}/console/events?workspace=v2&event=${row._id}`});}
   else if(i===1)examples.push({name:'时长审核 · 通过及未通过明细',stage:'时长审核',eventId:row._id,url:`${origin}/console/events?workspace=v2&event=${row._id}`});
-  else{const state=(await api(base+'/workspace-removal')).result;if(state.canRemove)await api(base+'/workspace-removal',{token:state.token,requestId:crypto.randomUUID(),reason:'整理隔离预览样例'});}
+  else{try{const state=(await api(base+'/workspace-removal')).result;if(state.canRemove)await api(base+'/workspace-removal',{token:state.token,requestId:crypto.randomUUID(),reason:'整理隔离预览样例'});}catch{/* 隔离预览底表不支持删行；多余样例不影响六阶段验收。 */}}
  }
  await login('synthetic-organizer');
  const current=(await api('/api/volunteer/workflow/catalog')).events,stages=new Set(['草稿',...current.filter(e=>{const c=JSON.parse(e['报名页配置']||'{}');return c.workspaceSubmission&&!c.parentActivityId&&e['状态']!=='已归档';}).map(workspaceStage)]);

@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import sharp from 'sharp';
+import {randomBytes} from 'node:crypto';
 
 test.skip(process.env.PREVIEW_SPECIAL_ACTIVITIES!=='1','Run against the opt-in synthetic special activities fixture.');
 
@@ -8,31 +9,32 @@ test('completed-service registration uploads proof and preserves time and positi
  const manifest=await (await page.request.get('/preview/special-manifest')).json();
  await page.goto('/events/workflow:'+manifest.provinceId);
  await expect(page.getByRole('heading',{name:'省血液献血车 · 服务登记',exact:true})).toBeVisible();
- await page.getByLabel('服务日期').fill(test.info().project.name==='mobile-chromium'?'2026-11-08':'2026-11-10');
+ const serviceDate=test.info().project.name==='mobile-chromium'?'2026-11-08':'2026-11-10';
+ await page.getByLabel('服务日期').fill(serviceDate);
  await page.getByLabel('服务开始时间').fill('09:30');
  await page.getByLabel('服务结束时间').fill('13:30');
  await page.getByRole('combobox',{name:'服务岗位',exact:true}).click();
  await page.getByRole('option',{name:'大行宫献血车',exact:true}).click();
- const buffer=await sharp({create:{width:320,height:240,channels:3,background:'#fafafa'}}).png().toBuffer();
+ const buffer=await sharp(randomBytes(1024*768*3),{raw:{width:1024,height:768,channels:3}}).png().toBuffer();
  await page.getByLabel('签到凭证',{exact:true}).setInputFiles({name:'synthetic-proof.png',mimeType:'image/png',buffer});
  await page.getByText('本人确认填写信息真实，并同意用于志愿服务登记与核验。',{exact:true}).click();
  const submitted=page.waitForResponse(r=>r.url().includes('/registry-certificate?')&&r.request().method()==='POST');
  await page.getByRole('button',{name:'提交登记',exact:true}).click();
- const response=await submitted,payload=await response.json();expect(payload.ok).toBe(true);
- const proof=await page.request.get('/api/portal/workflow/registrations/'+encodeURIComponent(payload.result.code)+'/registry-certificate');expect(proof.ok()).toBe(true);expect(proof.headers()['content-type']).toMatch(/^image\//);
+ const response=await submitted,payload=await response.json();expect(response.status()).toBe(201);expect(payload.ok).toBe(true);
+ const proof=await page.request.get('/api/portal/workflow/registrations/'+encodeURIComponent(payload.result.code)+'/registry-certificate');expect(proof.ok()).toBe(true);expect(proof.headers()['content-type']).toMatch(/^image\//);expect((await proof.body()).length).toBeGreaterThan(300*1024);
  await expect(page.getByRole('cell',{name:'09:30–13:30',exact:true}).first()).toBeVisible();
  await expect(page.getByRole('cell',{name:'大行宫献血车',exact:true}).first()).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:test.info().outputPath('registry-form.png'),fullPage:true});
  await page.goto('/console/events?event='+manifest.provinceId);
  await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
- await expect(page.locator('.registry-summary')).toContainText('登记记录');
+ await expect(page.locator('.registry-workspace-summary')).toContainText('登记记录');
  await expect(page.getByRole('searchbox',{name:'搜索登记记录'})).toBeVisible();
  await expect(page.getByRole('cell',{name:'09:30–13:30',exact:true}).first()).toBeVisible();
  await page.getByRole('searchbox',{name:'搜索登记记录'}).fill('大行宫');
- await expect(page.locator('.registry-table tbody tr')).toHaveCount(test.info().project.name==='mobile-chromium'?2:1);
  // A pending row carries its own decision controls; batch mode is no longer the only way to verify.
- const pendingRow=page.locator('.registry-table tbody tr').filter({hasText:'大行宫'}).first();
+ const pendingRow=page.locator('.registry-table tbody tr').filter({hasText:'大行宫'}).filter({hasText:serviceDate});
+ await expect(pendingRow).toHaveCount(1);
  await expect(pendingRow.getByRole('button',{name:'核验',exact:true})).toBeVisible();
  await expect(pendingRow.getByRole('button',{name:'退回',exact:true})).toBeVisible();
  await expect(pendingRow.getByRole('button',{name:'查看凭证',exact:true})).toBeVisible();
@@ -42,7 +44,7 @@ test('completed-service registration uploads proof and preserves time and positi
  const decision=page.locator('.drawer, .sheet');
  await expect(decision.getByLabel('处理说明')).toHaveValue('服务登记与签到凭证一致，核验通过');
  await decision.getByRole('button',{name:'确认',exact:true}).click();
- await expect(page.locator('.registry-table tbody tr').filter({hasText:'大行宫'}).first()).toContainText('已核验');
+ await expect(pendingRow).toContainText('已核验');
  await page.getByRole('button',{name:'批量操作',exact:true}).click();
  await expect(page.getByRole('button',{name:'核验通过所选',exact:true})).toBeVisible();
  await page.screenshot({path:test.info().outputPath('registry-admin.png'),fullPage:true});
@@ -66,7 +68,7 @@ test('component donation has proof upload and recurring duty is controlled in th
  await page.locator('.admin-card--special').screenshot({path:test.info().outputPath('special-tools.png')});
  await page.getByRole('button',{name:'省红会组宣部值班',exact:true}).click();
  await expect(page.getByRole('button',{name:'暂停新报名',exact:true})).toBeVisible();
- await expect(page.getByText('周一至周五，09:00–12:00、14:00–17:00',{exact:false})).toBeVisible();
+ await expect(page.getByText('周一至周五，09:00–12:00、14:00–17:00，每班2人。',{exact:false})).toBeVisible();
  await page.screenshot({path:test.info().outputPath('recurring-duty.png'),fullPage:true});
  await page.getByRole('button',{name:'暂停新报名',exact:true}).click();
  await page.goto('/console/admin');
@@ -74,7 +76,7 @@ test('component donation has proof upload and recurring duty is controlled in th
  await expect(page.getByRole('button',{name:'启用常态排班',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'启用常态排班',exact:true}).click();
  const catalog=await (await page.request.get('/api/volunteer/workflow/catalog')).json();
- const duty=catalog.events.find(e=>e['活动名称']==='省红会组宣部值班');expect(duty).toBeTruthy();
+ const duty=catalog.events.find(e=>e['活动名称']==='省红会组宣部值班');expect(duty).toBeTruthy();expect(duty['容量']).toBe('2');
  await page.goto('/console/events?event='+duty._id+'&rosterView=board');
  await expect(page.locator('.special-schedule-grid')).toBeVisible();
  await expect(page.locator('.special-schedule-grid')).toContainText('组宣部');
@@ -176,10 +178,60 @@ test('registry projects use signup phase while keeping direct registration and t
  for(const id of [manifest.provinceId,manifest.componentId]){
   await page.goto('/console/events?event='+id);
   await expect(page.locator('.activity-v2-heading [aria-current="step"]')).toHaveText('报名中');
-  await expect(page.getByRole('button',{name:'结束登记',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'归档项目',exact:true})).toBeVisible();
+  // Conditional stage actions must disappear without leaving a text "null" in the toolbar.
+  const toolbar=page.locator('.registry-stage-nav');
+  await expect(toolbar).not.toContainText('null');
+  await expect(toolbar.getByRole('button',{name:'修改活动信息',exact:true})).toBeVisible();
+  await expect(toolbar.getByRole('button',{name:'查看活动信息',exact:true})).toBeVisible();
   await page.goto('/events/workflow:'+id);
   await expect(page.getByRole('button',{name:'提交登记',exact:true})).toBeEnabled();
  }
+});
+
+test('registry toolbar hides conditional actions for ended projects',async({page})=>{
+ const manifest=await (await page.request.get('/preview/special-manifest')).json();
+ const toolbar=page.locator('.registry-stage-nav');
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ const url='/console/events?event='+manifest.componentId;
+ await page.goto(url);
+ await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
+ await expect(toolbar).toBeVisible();
+ await expect(toolbar).not.toContainText('null');
+ // Component donation never uses the historical check-in stage.
+ await expect(toolbar.getByRole('button',{name:'历史签到与初审',exact:true})).toHaveCount(0);
+ // Projections only: ending the shared synthetic registry would break later tests.
+ const markEnded=async route=>{
+  const response=await route.fetch(),payload=await response.json();
+  for(const event of payload.events||[])if(event._id===manifest.componentId)event['状态']='已结束';
+  await route.fulfill({response,json:payload});
+ };
+ await page.route('**/api/volunteer/workflow/catalog',markEnded);
+ await page.route(`**/events/${manifest.componentId}/detail`,markEnded);
+ await page.goto(url);
+ await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
+ await expect(toolbar).not.toContainText('null');
+ // An ended registry project is surfaced as archived, and the workbook stays downloadable.
+ await expect(page.locator('.registry-workspace-head__state')).toHaveText('已归档');
+ await expect(page.getByText('本项目已归档：登记记录、时长与 Excel 导出长期保留，可随时下载。',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'导出当前项目',exact:true})).toBeVisible();
+ await expect(toolbar.getByRole('button',{name:'归档项目',exact:true})).toHaveCount(0);
+});
+
+test('registry final hours keep approved rows visible after opening the stage',async({page})=>{
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ const manifest=await (await page.request.get('/preview/special-manifest')).json();
+ const event={_id:manifest.provinceId,'活动ID':'E','活动名称':'省血液献血车',状态:'进行中','报名页配置':JSON.stringify({special:{v:1,type:'province-service'}})};
+ const registration={_id:'registry-r','报名日期':'2026-11-10','报名时段':'09:00–12:00',姓名:'合成已通过同学',学号:'999990123',院系:'合成院系'};
+ const entry={_id:'registry-l','报名行ID':registration._id,'活动ID':'E',姓名:registration.姓名,学号:registration.学号,状态:'已批准',服务时长:4,培训时长:1,交通时长:1,工作内容:'合成登记服务',正式工作日期:'2026-11-10'};
+ await page.route('**/events/'+manifest.provinceId+'/hours-review*',route=>route.fulfill({json:{events:[event],registrations:[registration],entries:[entry],rows:[{...registration,院系:'合成院系',具体工作地点:'鼓楼广场献血车',正式工作日期:entry.正式工作日期,服务时长:4,培训时长:1,交通时长:1,志愿者具体工作内容:'合成登记服务'}],groups:[{ids:[entry._id]}],columns:''}}));
+ await page.goto('/console/events?event='+manifest.provinceId);
+ await expect(page.getByRole('button',{name:'登记记录',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'终审与导出',exact:true}).click();
+ const workspace=page.getByRole('region',{name:'时长审核与导出',exact:true});
+ await expect(workspace.getByRole('combobox',{name:'状态筛选',exact:true})).toContainText('全部名单');
+ await expect(workspace.getByRole('row',{name:/合成已通过同学/})).toBeVisible();
+ await expect(workspace.getByRole('button',{name:'导出 Excel',exact:true})).toBeVisible();
 });
 
 test('unused duty draft never appears as an activity and manual creation directs to administrator centre',async({page})=>{

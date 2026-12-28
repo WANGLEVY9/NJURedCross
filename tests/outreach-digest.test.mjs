@@ -229,7 +229,7 @@ test('汇总文案：写明条数、栏目、环节与截止说明，且带控�
   const slot = digestSlot(new Date('2026-11-11T12:00:00.000Z'));
   const [recipient] = buildDigest({ rows: [pendingRow()], assignees: ASSIGNEES });
   const subject = digestSubject({ slot, count: recipient.items.length });
-  assert.match(subject, /【宣传待办·晚间汇总】1 条（11-11 20:00）/);
+  assert.match(subject, /待办汇总-宣传 1 条（11-11 20:00）/);
 
   const text = digestMailText({ recipient, slot, baseUrl: 'https://njuredcross.cn/' });
   assert.ok(text.includes('王诺，你好：'));
@@ -262,7 +262,7 @@ test('sendDigest：一人一封，幂等键带时段与邮箱，角色决定邮�
   assert.equal(sent[0].to, LIAISON.邮箱);
   assert.equal(sent[0].kind, 'outreach.digest.liaison');
   assert.equal(sent[0].idempotencyKey, `outreach-digest-2026-11-11-08-${LIAISON.邮箱}`);
-  assert.ok(sent[0].subject.includes('早间汇总'));
+  assert.ok(sent[0].subject.includes('（11-11 08:00）'));
 
   assert.equal(digestKindOf({ roles: ['liaison', 'reviewer'] }), 'outreach.digest.mixed');
   assert.equal(digestKindOf({ roles: ['reviewer'] }), 'outreach.digest.reviewer');
@@ -420,6 +420,19 @@ test('汇总文案：列出已附附件编号，超限与读取失败分别说�
   assert.ok(text.includes('另有 1 个附件超过邮件体积上限未附'));
   assert.ok(text.includes('附件 [1] 正文.docx（48 KB） · 读取失败，请登录控制台查看'));
   assert.ok(text.includes('附件 大图.png（9.0 MB）· 超出单附件上限，请登录控制台查看'));
+});
+
+test('汇总文案：附件索引失败时提醒去控制台，不静默假装没有附件', () => {
+  const slot = digestSlot(new Date('2026-11-11T12:00:00.000Z'));
+  const text = digestMailText({
+    recipient: {
+      email: LIAISON.邮箱, name: '王诺', roles: ['liaison'],
+      attachmentNotice: '本次投稿附件读取不完整，请登录控制台查看原文附件。',
+      items: [],
+    },
+    slot,
+  });
+  assert.ok(text.includes('本次投稿附件读取不完整，请登录控制台查看原文附件。'));
 });
 
 test('sendDigest：附件随信附上，取不到内容的降级为正文点名，引用只留已附的', async () => {

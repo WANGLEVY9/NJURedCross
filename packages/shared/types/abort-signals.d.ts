@@ -1,0 +1,1 @@
+export declare function combineSignals(signals: readonly (AbortSignal | null | undefined)[]): AbortSignal;

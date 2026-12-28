@@ -1,0 +1,251 @@
+/* Materials plaza (`/materials`). Owned by the materials implementer; the import
+   in globals.css is pre-wired so page work never touches the shared stylesheet.
+   Shared surface tokens, framed hero geometry and the focus ring live in
+   plaza.css — do not redeclare them here.
+
+   Ported from public/styles/{portal,portal-discovery,refresh-cards,experience,
+   cube,events-plaza}.css for the hub page (portal/pages/materials-preview.js).
+   The bounds belong to `.shell-container` (shell.css): nothing here redeclares
+   its width or inline padding, which is what keeps the hero edges aligned with
+   the card row below at every viewport.
+
+   Nothing in this file restates `.events-hero__art > img` or the entering-frame
+   rule. plaza.css resolves the ≤640 `object-fit:contain` by source order, so a
+   later `cover` here would re-crop the photograph's top edge during the 420ms
+   crossfade — the regression commit 2c3b0277 removed. */
+
+/* ---- Outlet reservation -------------------------------------------------
+   Native events-plaza.css:21 exempts the two compact plazas from the outlet's
+   full-viewport reservation: a hero plus one row of cards would otherwise leave
+   a dead band above the footer. shell.css keeps the reservation for every route
+   and is frozen, so the exemption is restated here from the page stylesheet —
+   the same place native puts it (a route sheet, not portal.css). `:has()` lifts
+   this to 0,2,0 over shell.css's 0,1,0, and it only ever matches this page. */
+.portal__outlet:has(.materials-page) {
+  min-height: 0;
+}
+
+/* ---- Page rhythm --------------------------------------------------------
+   Native `.plaza-frame` is a start-aligned grid: gap 24px, 22px at ≥1200,
+   16px at ≤640, with 40px (24px at ≤640) below the last block
+   (events-plaza.css:16, 233-237, 169). The frame's own inline padding is the
+   shell container's job here. */
+.materials-page {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  padding-block: 0 40px;
+  animation: materials-view-in var(--dur-3) var(--ease-out);
+}
+
+/* Native `.view` entrance (components.css:1586-1587). The web foundation has no
+   `.view` rule, so the page carries its own; themes.css kills it under both the
+   system preference and the in-app motion switch. */
+@keyframes materials-view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (min-width: 1200px) {
+  .materials-page { gap: 22px; }
+}
+
+@media (max-width: 640px) {
+  .materials-page {
+    gap: 16px;
+    padding-block-end: 24px;
+  }
+}
+
+/* ---- Hero actions -------------------------------------------------------
+   plaza.css owns the framed chrome and the 9px 16px / 13px / radius 9 button
+   geometry. Native additionally floors every button inside the frame at 44px
+   (portal-discovery.css:179), which the frozen ButtonLink's `h-10` does not
+   reach; min-height wins over the utility's height without editing button.tsx. */
+.materials-page .events-hero__actions [data-slot='button'] {
+  min-height: 44px;
+}
+
+/* ---- Service section ----------------------------------------------------
+   portal-discovery.css:155. The section is named by aria-label only; native has
+   no visible heading and no `__head` on this plaza. */
+.materials-page .plaza-section {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Two columns until the row of four fits, then four (portal.css:630,
+   cube.css:32, events-plaza.css:279-281, portal.css:643). */
+.materials-page .square-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 20px;
+}
+
+@media (min-width: 1500px) {
+  .materials-page .square-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 540px) {
+  .materials-page .square-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Card ---------------------------------------------------------------
+   Final cascade per MATERIALS_SPEC §7.4: refresh-cards.css loads last, so it
+   owns border/radius/background/shadow/transition, gap and padding;
+   events-plaza.css:185 owns the heading face; experience.css owns min-height.
+   Colour resolves from the theme tokens, so the five portal palettes follow
+   while the hero's paper palette stays fixed. */
+.materials-page .square-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  min-height: 200px;
+  padding: clamp(22px, 2.2vw, 30px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-primary);
+  text-decoration: none;
+  box-shadow: 0 10px 30px -24px color-mix(in srgb, var(--text-primary) 32%, transparent);
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+.materials-page .square-card__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--accent-ring);
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+/* Native `.ico--lg` is 18px (components.css:229); the shell only ships 15px and
+   13px, so the large size is declared here, scoped to this page. */
+.materials-page .ico--lg {
+  width: 18px;
+  height: 18px;
+}
+
+.materials-page .square-card h2 {
+  margin: 0;
+  font-family: var(--plaza-serif);
+  font-weight: var(--fw-semibold);
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.materials-page .square-card > p {
+  margin: 0;
+  max-width: 48ch;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+/* The detail line reads in the annotation role (events-plaza.css:186). That is
+   the kai stack, not the `font-annotation` Tailwind alias, which points at the
+   editorial serif. */
+.materials-page .square-card .t-caption {
+  font-family: var(--font-role-annotation);
+}
+
+.materials-page .square-card__action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+}
+
+@media (min-width: 1200px) {
+  .materials-page .square-card {
+    gap: 12px;
+    min-height: 200px;
+    padding: 22px;
+  }
+  .materials-page .square-card__icon {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (min-width: 1500px) {
+  .materials-page .square-card {
+    min-height: 250px;
+    padding: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .materials-page .square-card {
+    min-height: 0;
+    padding: 22px;
+  }
+}
+
+/* Hover and keyboard focus share one appearance (refresh-cards.css:55). The
+   ring itself is plaza.css's unified 3px — NOTES §11.5 settled that over
+   native's split 2px/3px, so it is not restated here. */
+.materials-page a.square-card:is(:hover, :focus-visible) {
+  border-color: var(--accent-ring);
+  background: var(--surface-raised);
+  box-shadow: 0 18px 42px -30px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* experience.css:66-67 cancels the theme lift/shift/scale on these cards. */
+@media (hover: hover) and (pointer: fine) {
+  .materials-page a.square-card:hover { transform: none; }
+}
+
+/* ---- Disabled entry -----------------------------------------------------
+   `场地借用` is a div[aria-disabled], never a link or a button: no href, no tab
+   stop, no arrow, no hover. The route exists; the entry is withheld by product
+   decision (materials-preview.js:16, 34-35). */
+.materials-page .square-card--disabled {
+  opacity: 0.72;
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.materials-page .square-card--disabled .square-card__icon {
+  color: var(--text-muted);
+  background: var(--bg-readonly);
+}
+
+.materials-page .square-card--disabled .square-card__action {
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .materials-page .square-card { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .materials-page .square-card {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+}

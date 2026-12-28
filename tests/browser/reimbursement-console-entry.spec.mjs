@@ -6,8 +6,8 @@ test('an inventory administrator can open the finance entry without a silent red
   f.state.username = 'material-admin';
   page.on('request', request => { reads.push(new URL(request.url()).pathname); });
   try {
-    await page.goto(f.origin + '/console/materials/rooms');
-    await page.getByRole('link', { name: '财务报销', exact: true }).click();
+    // 跨模块导航条已按模块独立化要求移除，财务入口直接按 URL 打开。
+    await page.goto(f.origin + '/console/reimbursements');
     await expect(page).toHaveURL(f.origin + '/console/reimbursements');
     await expect(page.getByText('未分配财务权限', { exact: true })).toBeVisible();
     for (const path of ['/console/reimbursements/summary', '/console/reimbursements/ledger']) {
@@ -24,8 +24,7 @@ test('an inventory administrator can open the finance entry without a silent red
 test('a closed finance service explains its state on the requested console page', async ({ page }) => {
   const f = await reimbursementTableServer(); f.state.username = 'material-admin'; f.config.enabled = false;
   try {
-    await page.goto(f.origin + '/console/materials/rooms');
-    await page.getByRole('link', { name: '财务报销', exact: true }).click();
+    await page.goto(f.origin + '/console/reimbursements');
     await expect(page).toHaveURL(f.origin + '/console/reimbursements');
     await expect(page.getByText('财务报销尚未正式开放，请联系财务负责人。', { exact: true })).toBeVisible();
     await expect(page.getByText('未分配财务权限', { exact: true })).toBeVisible();
@@ -60,5 +59,25 @@ test('a super-administrator can switch between initial review and the final fina
     await page.getByRole('link', { name: '终审财务工作台', exact: true }).click();
     await expect(page.getByRole('heading', { name: '终审财务工作台', exact: true })).toBeVisible();
     expect(f.fixture.calls).toEqual([]);
+  } finally { await f.close(); }
+});
+
+test('finance reviewers get a dedicated navigation entry without inventory scope', async ({ page }) => {
+  const f = await reimbursementTableServer(); f.state.username = 'initial-suzhou';
+  try {
+    await page.goto(f.origin + '/console/reimbursements');
+    const nav = page.locator('#console-navigation');
+    await expect(nav.getByRole('link', { name: '财务管理' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: '物资管理' })).toHaveCount(0);
+  } finally { await f.close(); }
+});
+
+test('inventory administrators do not get finance navigation without a finance assignment', async ({ page }) => {
+  const f = await reimbursementTableServer(); f.state.username = 'material-admin';
+  try {
+    await page.goto(f.origin + '/console/reimbursements');
+    const nav = page.locator('#console-navigation');
+    await expect(nav.getByRole('link', { name: '物资管理' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: '财务管理' })).toHaveCount(0);
   } finally { await f.close(); }
 });

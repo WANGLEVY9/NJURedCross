@@ -64,28 +64,16 @@
   background: var(--bg-base);
   transition: border-color 160ms ease-out, background-color 160ms ease-out, box-shadow 160ms ease-out;
 }
-/* All public pages share the activity plaza's navigation typography. */
+/* Shared public navigation keeps the editorial role stack; the plaza's
+   licensed brand subset remains scoped to /events and its design specimen. */
 .portal :is(.phead,.pfoot,.mobile-dock) {
-  --font-sans:'NJU Heading','Microsoft YaHei','PingFang SC',sans-serif;
-  --font-heading:var(--font-sans);--font-ui:var(--font-sans);--font-reading:var(--font-sans);--font-numeric:var(--font-sans);
-  font-family:var(--font-sans);
+  font-family:var(--font-ui);
 }
 .portal .phead .plogo { min-width: 0; flex-shrink: 1; }
 .portal .phead .plogo__text { min-width: 0; max-width: min(15em, 34vw); }
 .portal .phead .plogo__text b { overflow: hidden; text-overflow: ellipsis; }
-.portal :is(.phead,.pfoot) .plogo__text b {
-  font-family:'Events Running','STXingkai','KaiTi',cursive;
-  font-size:27px;font-weight:400;line-height:1.15;letter-spacing:.02em;-webkit-text-stroke:.25px currentColor;
-}
-.portal :is(.phead,.pfoot) .plogo__text .brand-wordmark { font-family:Georgia,'Times New Roman',serif;font-size:9px;letter-spacing:0;line-height:1.3; }
-.portal .phead :is(.pnav__link,.phead__auth [data-account]) { font-family:'NJU Heading','Microsoft YaHei',sans-serif; }
+.portal .phead :is(.pnav__link,.phead__auth [data-account]) { font-family:var(--font-ui); }
 .portal .phead .phead__auth [data-account] { font-weight:700; }
-@media(max-width:1150px) and (min-width:641px) {
-  .portal :is(.phead,.pfoot) .plogo__text b { font-size:24px; }
-}
-@media(max-width:640px) {
-  .portal :is(.phead,.pfoot) .plogo__text b { font-size:19px; }
-}
 .phead[data-stuck="true"] {
   border-bottom-color: var(--border);
   background: var(--surface);
@@ -102,9 +90,7 @@
 }
 .plogo { display: flex; align-items: center; gap: var(--s3); flex: none; }
 /* 英文全称只作为副标，限宽省略，任何视口都不会把页头顶宽。 */
-.plogo__text { display: grid; white-space: nowrap; max-width: min(15em, 34vw); }
-.plogo__text b { font-size: var(--fs-title); font-weight: var(--fw-semibold); letter-spacing: var(--tracking-heading); color: var(--accent); }
-.plogo__text span { font-size: 9px; letter-spacing: 0.1em; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.plogo__text { max-width: min(18em, 38vw); }
 /* Leave room for navigation and appearance controls at narrow widths and zoom. */
 .portal .phead .plogo { flex:0 1 auto; min-width:0; }
 .portal .phead .plogo__text { min-width:0; max-width:100%; }
@@ -592,9 +578,7 @@
 /* Phone surfaces: stable masthead, comfortable forms, compact footer. */
 @media (max-width: 600px) {
   .plogo { gap: var(--s2); }
-  .plogo__text { gap: 3px; }
-  .plogo__text b { font-size: 15px; line-height: 1.35; }
-  .plogo__text span { font-size: 9px; letter-spacing: .16em; line-height: 1.2; }
+  .plogo__text { max-width: min(16em, 52vw); }
   .phead__inner > .spacer { min-width: 0; }
   .hero h1 { font-size: clamp(32px, 9vw, 40px); line-height: 1.15; }
   .hero__figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -629,8 +613,7 @@
   .pfoot__bar > .spacer { display: none; }
 }
 @media (max-width: 360px) {
-  .plogo__text b { font-size: 14px; }
-  .plogo__text span { font-size: 8px; letter-spacing: .12em; }
+  .plogo__text { max-width: min(15em, 56vw); }
   .phead__inner { gap: var(--s1); }
   .hero__cta { flex-direction: column; align-items: stretch; }
 }
@@ -733,10 +716,14 @@
 .photocard__check { position: absolute; top: var(--s2); right: var(--s2); z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--r-full); background: var(--surface-raised); color: var(--text-muted); cursor: pointer; transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
 .photocard__check:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
 .photocard__check:has(:focus-visible) { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+/* 压缩包占了这个位置但不可勾选（不参与精选），别让鼠标显示成可点。 */
+.photocard__check--static { cursor: default; background: var(--bg-sunken); }
 .photocard__thumb { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; border: 0; padding: 0; background: var(--bg-sunken); color: var(--text-muted); cursor: zoom-in; overflow: hidden; }
 /* 预览图盖住占位图标；加载失败时 img 会被移除，图标自然露出来。 */
 .photocard__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--bg-sunken); }
 .photocard__thumb:hover { color: var(--accent); }
+/* 压缩包点一下是下载，不是放大看图。 */
+.photocard__thumb--download { cursor: pointer; }
 .photocard__thumb:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; }
 .photocard__body { display: grid; gap: var(--s1); padding: var(--s3) var(--s4) 0; min-width: 0; }
 .photocard__name { font-size: var(--fs-body); font-weight: var(--fw-medium); color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -744,12 +731,13 @@
 .photocard__corner { position: absolute; top: var(--s2); left: var(--s2); z-index: 2; padding: 2px var(--s2); border-radius: var(--r-full); background: var(--accent); color: var(--text-on-accent); font-size: var(--fs-caption); font-weight: var(--fw-medium); }
 @media(hover:hover) { .photocard:hover { border-color: var(--border-hover); box-shadow: var(--e2); } }
 
-.photo-lightbox { position: fixed; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--s5); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(6px); animation: fade-in var(--dur-2) var(--ease-out); }
-.photo-lightbox__panel { display: grid; gap: var(--s3); max-width: min(1080px, 100%); max-height: 100%; }
-.photo-lightbox__img { max-width: 100%; max-height: min(76vh, 100%); object-fit: contain; border-radius: var(--r-lg); box-shadow: var(--e4); }
-.photo-lightbox__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--e3); }
-.photo-lightbox__name { font-size: var(--fs-caption); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media(max-width:640px) { .photo-lightbox { padding: var(--s3); } .photo-lightbox__bar { flex-direction: column; align-items: stretch; gap: var(--s2); } }
+.photo-lightbox { position: fixed; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--s5); background: color-mix(in srgb, var(--bg) 92%, transparent); animation: fade-in var(--dur-2) var(--ease-out); }
+.photo-lightbox__panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--s3); width: min(1080px, 100%); height: min(840px, 100%); min-height: 0; }
+.photo-lightbox__figure { position: relative; min-height: 0; margin: 0; overflow: hidden; background: var(--surface); border-radius: var(--r-lg); }
+.photo-lightbox__img { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; }
+.photo-lightbox__bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-lg); background: var(--surface-raised); box-shadow: var(--e3); }
+.photo-lightbox__name { min-width: 0; flex: 1 1 220px; font-size: var(--fs-caption); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media(max-width:640px) { .photo-lightbox { padding: var(--s3); } .photo-lightbox__bar { flex-direction: column; align-items: stretch; gap: var(--s2); } .photo-lightbox__name { flex: none; } }
 
 /* ===== 宣传展示墙（/showcase） ============================================ */
 .showcase-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s5); }
@@ -900,7 +888,7 @@
 .workflow-event-detail, .workflow-detail-anchor { scroll-margin-top: 88px; }
 
 /* Keep the complete brand legible alongside touch controls on narrow phones. */
-@media (max-width: 400px) { .portal .phead .plogo__text b { font-size: 13px; } }
+@media (max-width: 400px) { .portal .phead .plogo__text { max-width: min(13em, 58vw); } }
 
 /* Development rollout: a calm branded waiting page, with no endless spinner. */
 .development-gate { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:clamp(28px,5vw,76px); width:min(100%,1440px); margin:auto; padding:clamp(28px,5vw,76px); min-height:calc(100svh - 76px); background:radial-gradient(circle at 8% 10%,#b50b3008,transparent 50%); }

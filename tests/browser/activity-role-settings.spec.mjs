@@ -10,11 +10,11 @@ test('super-admin role editor binds stable accounts and sends exact centre scope
  await page.goto('/console/admin');
  await page.getByRole('button',{name:'活动权限与负责人配置',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'活动权限与负责人配置',exact:true});
- await dialog.getByRole('button',{name:'添加账号',exact:true}).click();
- const trigger=dialog.getByRole('combobox',{name:'平台账号',exact:true});await trigger.click();await page.getByRole('option',{name:'合成分管主席（synthetic-chair）',exact:true}).click();
- const initialRegion=dialog.getByRole('combobox',{name:'配置地区',exact:true});await expect(initialRegion).toContainText('待选择');await initialRegion.click();await page.getByRole('option',{name:'南京主任团／主席团',exact:true}).click();
- await dialog.getByRole('checkbox',{name:'R05 · 南京终审',exact:true}).check();
- await dialog.getByRole('checkbox',{name:'生命中心',exact:true}).check();
+ await dialog.locator('.role-workspace__summary').getByRole('button',{name:'添加负责人',exact:true}).click();
+ const trigger=dialog.locator('.role-editor').getByRole('combobox',{name:'人员',exact:true});await trigger.click();await page.getByRole('option',{name:'合成分管主席',exact:true}).click();
+ await dialog.locator('.role-editor').getByRole('tab',{name:'南京主任团／主席团',exact:true}).click();
+ await dialog.locator('.role-editor').getByRole('checkbox',{name:'南京终审',exact:true}).check();
+ await dialog.locator('.role-editor').getByRole('checkbox',{name:'生命中心',exact:true}).check();
  await dialog.getByRole('button',{name:'保存活动权限',exact:true}).click();await expect(dialog).toHaveCount(0);
  expect(submitted).toEqual({version:7,assignments:[{accountId:'synthetic-chair',roles:['R05'],finalCategories:['生命中心'],initialCategories:[]}]});
 });
@@ -33,7 +33,7 @@ test('off-campus positions retain hours internally and show numbered saved previ
  await page.goto(`/console/events?draft=${draft.id}`);const pane=page.getByRole('region',{name:'活动操作工作区'});
  await expect(pane.getByLabel('校区',{exact:true})).toHaveCount(0);await expect(pane.locator('.activity-position-label')).toHaveText('岗位一');
  await expect(pane.getByLabel('立项负责人（本人）',{exact:true})).toHaveValue('合成生命主任');
- await expect(pane.getByRole('group',{name:'协作负责人（可选择）',exact:true}).getByRole('checkbox',{checked:true})).toHaveCount(1);
+ await expect(pane.getByRole('combobox',{name:'协作负责人（可多选）',exact:true})).toContainText('已选 1 人');
  await pane.getByLabel('地点',{exact:true}).fill('校外社区服务站东门');
  const notice=pane.getByLabel('通知正文',{exact:true});await expect(notice).toHaveValue(/09:15-11:45/);await expect(notice).not.toHaveValue(/志愿时长|培训1小时|交通0.5小时/);
  await pane.getByRole('button',{name:'保存草稿',exact:true}).click();await expect(pane.getByRole('status').filter({hasText:'已保存'})).toHaveText('已保存');

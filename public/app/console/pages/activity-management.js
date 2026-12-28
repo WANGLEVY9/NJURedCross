@@ -1,4 +1,6 @@
-import {leaveReviewActions,leaveStatus,canReviewLeave} from './activity-leave-review.js';
+import {leaveReviewActions,leaveStatus,canReviewLeave,batchLeaveButton} from './activity-leave-review.js';
+import {registrationCapabilities} from '../../shared/registration-capabilities.js';
+import {registrationDownloadButton} from './registration-download.js';
 import {rosterColumns} from '../roster-columns.js';
 import {registrationCapacity} from '../../shared/activity-registration.js';
 import {successMailEditor} from './success-mail-composer.js';
@@ -81,6 +83,7 @@ export function openRosterLeaveDrawer(row, { refresh }) {
 }
 
 export function rosterPanel(event, registrations, {refresh, directory, directoryError,viewState,events=[event]}) {
+  const capabilities=registrationCapabilities(event);
   let regional=false;try{regional=JSON.parse(event['报名页配置']||'{}').approval?.mode==='workspace-regional';}catch{/* Invalid configuration grants no new behavior. */}
   const review=rosterReview(event),finalized=review?.phase==='final',committing=review?.phase==='publishing',editing=!finalized&&!committing&&event['状态']==='报名中';
   const savedState=viewState?.eventId===event._id&&viewState.finalized===finalized&&viewState.committing===committing?viewState:null;
@@ -88,7 +91,7 @@ export function rosterPanel(event, registrations, {refresh, directory, directory
   if(savedState)Object.assign(filters,savedState.filters,{campus:[...savedState.filters.campus]});
   const selected=new Set(),body=h('div',{class:'activity-roster',data:{editing:String(editing)}}),records=h('div',{class:'activity-roster-records'}),selection=h('div',{class:'activity-roster-selection'});
   const rows=registrations.map(r=>({...rosterRow(event,r),participant:registrationParticipant(r,directory.find(p=>p.accountId===r['账号ID'])||{})}));
-  const columns=rosterColumns({columns:['序号','选择','姓名','学号','部门','岗位 / 日期','校区','急救证','核心成员','报名结果 / 邮件','操作'],key:'registration-'+event._id});
+  const columns=rosterColumns({columns:['序号','选择','姓名','学号','部门','岗位 / 日期','校区','急救证','核心成员','报名结果 / 邮件','操作'],key:'registration-'+event._id,defaultHidden:['部门']});
   const positions=createPositionLabels({event,events,registrations});
   if(!savedState&&!rows.some(r=>r['报名状态']==='待筛选'))filters.status='';
   const eligible=r=>editing&&canDecideRegistration(r);
@@ -416,7 +419,7 @@ export function rosterPanel(event, registrations, {refresh, directory, directory
         h('td',{class:'activity-person-check','data-roster-column':'选择'},check),
         h('td',{class:'activity-person-name','data-roster-column':'姓名',title:`报名时间：${created} · 来源：${r['报名类型']||r['资料来源']||'未记录'}`},h('strong',{text:r['姓名']})),cell('学号',r['学号']||'未提供'),cell('部门',r['部门']||p.organizationDepartment||p.division||'未提供'),
         cell('岗位 / 日期',h('span',{text:positions.labelFor(r)}),h('small',{text:[r['报名日期'],r['报名时段']].filter(Boolean).join(' ')})),cell('校区',p.campus||'未提供'),cell('急救证',statusLabel(p.certificateStatus)),cell('核心成员',statusLabel(p.coreMemberStatus)),
-        h('td',{class:'activity-person-result-cell','data-roster-column':'报名结果 / 邮件'},h('div',{class:'activity-person-result'},badge(label,{tone:r['报名状态']==='待筛选'?'warning':r.rosterDraft?'neutral':['报名成功','已签到'].includes(label)?'success':label==='报名失败'?'danger':'warning'}),mailLabel),r['请假原因']?h('span',{class:'activity-person-note',text:r['请假原因']}):null,r['处理说明']?h('span',{class:'activity-person-note',text:r['处理说明']}):null),
+        h('td',{class:'activity-person-result-cell','data-roster-column':'报名结果 / 邮件'},h('div',{class:'activity-person-result'},badge(label,{tone:label==='请假待审批'?'error':r['报名状态']==='待筛选'?'warning':r.rosterDraft?'neutral':['报名成功','已签到'].includes(label)?'success':label==='报名失败'?'danger':'warning'}),mailLabel),r['请假原因']?h('span',{class:'activity-person-note',text:r['请假原因']}):null,r['处理说明']?h('span',{class:'activity-person-note',text:r['处理说明']}):null),
         h('td',{class:'activity-person-actions','data-roster-column':'操作'},r['请假状态']==='待审批'?leaveReviewActions(r,{enabled:!committing&&canReviewLeave(event),decide:(id,approved,reason)=>request(`${root}/registrations/${id}/${approved?'leave-approve':'leave-reject'}`,{method:'POST',body:{reason}}),refresh}):h('div',{class:'row-2 row-wrap'},eligible(r)?button({label:'批准录取',size:'sm',variant:'primary',onClick:async event=>{selected.clear();selected.add(r._id);await decide('confirm',event.currentTarget);}}):null,actions.firstChild,actions.childNodes.length?h('details',{class:'roster-more'},h('summary',{text:'处理选项'}),actions):null))));
       }
     }
@@ -439,6 +442,8 @@ export function rosterPanel(event, registrations, {refresh, directory, directory
   const capacityState=registrationCapacity(event,registrations);
   if(regional&&capacityState.full)body.append(badge('报名中 · 报名已满',{tone:'warning'}));
   body.append(button({label:review?.confirmedAt?'查看成功邮件':'编辑成功邮件（可选）',onClick:()=>successMailEditor(event,refresh)}),...(rows.some(r=>r.rosterDraft)?[notice('有历史暂存结果尚未公布。可逐条发布并通知，或撤销暂定后重新处理；不会自动批量发送。',{tone:'info'})]:[]),h('div',{class:'activity-roster-summary'},h('span',{text:'推荐录取 '+event['容量']+' 人'}),h('strong',{text:'已录取 '+confirmed+' 人'})),...(directoryError?[notice('志愿者资料暂未加载成功，请刷新重试。未提供的证书和成员身份不会被视为“否”。',{tone:'warning'})]:[]),finalActions,tabs,h('div',{class:'activity-roster-search'},search,toggleFilters,columns.control),tools,chips,selection,records,batch);render();
+  if(capabilities.batchLeave)body.prepend(batchLeaveButton({getRows:()=>canReviewLeave(event)&&!committing?registrations:[],refresh}));
+  if(capabilities.exportRegistration)body.prepend(registrationDownloadButton(event));
   void loadMailStatuses();
   return panel({title:'报名管理',description:finalized?'报名结果与通知状态分开显示。':'',body});
 }
@@ -446,7 +451,7 @@ export function rosterPanel(event, registrations, {refresh, directory, directory
 export function publicationReadiness(event,config) {
   const plan=config.positionDraft||config.positionPlan,positions=plan?.positions||[];
   const grouped=config.bookingMode==='grouped';
-  const positionsReady=!grouped||(positions.length>0&&Boolean(activityWindow(plan.deadline,config.window?.start))&&positions.every(p=>p.name?.trim()&&p.location?.trim()&&['鼓楼','仙林','浦口','苏州'].includes(p.campus)&&Number.isInteger(Number(p.capacity))&&Number(p.capacity)>0&&positionWithinActivity(p,config.window)));
+  const positionsReady=!grouped||(positions.length>0&&Boolean(activityWindow(plan.deadline,config.window?.end))&&positions.every(p=>p.name?.trim()&&p.location?.trim()&&['鼓楼','仙林','浦口','苏州'].includes(p.campus)&&Number.isInteger(Number(p.capacity))&&Number(p.capacity)>0&&positionWithinActivity(p,config.window)));
   const scheduled=event['状态']==='报名中'&&Date.parse(config.publishAt)>Date.now();
   // Group configuration can close registration while older parent records stay
   // 报名中. Re-publication is idempotent; the API rechecks approval and all children.

@@ -1,0 +1,19 @@
+{
+  "name": "@njuredcross/avalon-action",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "description": "艾瓦隆行动 · 单人练习与共享设备围桌版",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser/run.mjs",
+    "test:loops": "node tests/browser/audio.cjs --loops"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
