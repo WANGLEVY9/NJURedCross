@@ -10,7 +10,7 @@ import { consoleApi, ApiError } from '../../core/api.js';
 import { shake, prefersReducedMotion } from '../../core/motion.js';
 import { openDrawer, confirmAction } from '../../ui/overlay.js';
 import { dataTable } from '../../ui/table.js';
-import { asyncRegion, region, reloadAction } from '../lib.js';
+import { asyncRegion, reloadAction } from '../lib.js';
 import {
   pageHead, metric, metricRow, badge, button, field, notice, receipt, impactPreview,
   emptyState, segmented, skeletonMetrics, skeletonRows, statusFor, statusIndicator,
@@ -21,7 +21,6 @@ import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
 import { integerInput, returnProgress, returnPreview, flowsCsv, inventoryLifecycleEnabled, inventoryOperationAllowed, applicationActions } from '../materials-model.js';
 import { openInventoryCreateDrawer, openAvailabilityDrawer } from '../materials-lifecycle.js';
-import { materialServices } from '../../shared/material-services.js';
 import { watchMaterialChanges } from '../../shared/materials-sync.js';
 
 function applicationStatus(status) {
@@ -1284,8 +1283,7 @@ export default async function materialsPage(context, shell) {
 
   const node = h(
     'div',
-    { class: 'view wspad wspad--wide material-management-page' },
-    materialServices('loan', { console: true }),
+    { class: 'view wspad wspad--wide operations-module material-management-page console-operations-redesign' },
     pageHead({
       label: '物资中心',
       title: '物资管理',

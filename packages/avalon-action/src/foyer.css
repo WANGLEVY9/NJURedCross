@@ -1,0 +1,762 @@
+/* Lettering and in-game controls for the Honggege hall proof. */
+@font-face {
+  font-family: 'AvEdition';
+  font-weight: 350 850;
+  src: url('../art/imprint.woff2') format('woff2');
+  font-display: swap;
+}
+.av-page:is([data-scene='home'], [data-scene='setup']) {
+  --print: AvEdition, AvSerif, STSong, serif;
+  --pale: #f5ebd3;
+  --brass: #dec48e;
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='146' height='146' viewBox='0 0 146 146'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0H146V146H0Z' fill='%23808080' filter='url%28%23s%29' opacity='.29'/%3E%3C/svg%3E");
+  --ink-rule: #efdfb94d;
+  --ink-shadow: 0 2px 5px #0b150e75;
+}
+.av-page .hall {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  color: var(--pale);
+}
+.av-page .hall-head,
+.av-page .hall-id,
+.av-page .hall-kicker,
+.av-page .hall-title,
+.av-page .hall-name,
+.av-page .hall-more,
+.av-page .hall-link,
+.av-page .key-ink,
+.av-page .inspect-label,
+.av-page .return-square {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.av-page .hall-head {
+  position: absolute;
+  left: max(4.15vw, env(safe-area-inset-left));
+  right: max(3.25vw, env(safe-area-inset-right));
+  top: max(4.1dvh, env(safe-area-inset-top), 14px);
+  z-index: 3;
+  justify-content: space-between;
+}
+.av-page .hall-id {
+  gap: 0.64em;
+  font: 540 clamp(16px, min(2.4dvh, 1.41vw), 29px) / 1.42 var(--print);
+  white-space: nowrap;
+  color: #f1dfba;
+  text-shadow: var(--ink-shadow);
+}
+.av-page .hall-host {
+  letter-spacing: 0.063em;
+}
+.av-page .hall-mark {
+  display: block;
+  width: 2.54em;
+  height: 2.54em;
+  flex: none;
+  overflow: visible;
+}
+.av-page .hall-head .av-tools,
+.av-page[data-scene='setup'] .prep-toolbar .av-tools {
+  gap: clamp(5px, 0.64vw, 16px);
+}
+.av-page .hall-head .av-glyph,
+.av-page[data-scene='setup'] .prep-toolbar .av-glyph {
+  width: clamp(42px, 3.25vw, 65px);
+  height: clamp(42px, 3.25vw, 65px);
+  background: none;
+  border: 0;
+  color: #fff1d4;
+  border-radius: 5px;
+  box-shadow: none;
+}
+.av-page .hall-head .av-glyph .ico,
+.av-page[data-scene='setup'] .prep-toolbar .av-glyph .ico {
+  width: 54%;
+  height: 54%;
+  stroke-width: 1.65;
+  filter: drop-shadow(0 1px 2px #210e00) drop-shadow(0 0 6px #1c1008);
+}
+.av-page .return-square {
+  color: var(--pale);
+  gap: 8px;
+  left: 3.5vw;
+  bottom: 2.2dvh;
+  position: absolute;
+}
+.av-page .hall-rail {
+  position: absolute;
+  top: 50.8%;
+  left: var(--left-axis);
+  width: var(--rail);
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  --key-size: clamp(19px, min(1.59vw, 2.8dvh), 37px);
+  --key-height: clamp(51px, min(5vw, 8.6dvh), 104px);
+}
+.av-page .hall-brand {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.av-page h1.hall-title {
+  gap: 0.08em;
+  font:
+    400 calc(var(--rail) * 0.3) / 1.08 AvBrush,
+    var(--print);
+  letter-spacing: 0;
+  color: var(--pale);
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 4px #07140c6b);
+}
+.av-page .hall-name {
+  padding: 0 0.015em 0.062em 0;
+  font-size: inherit;
+  color: #f5e5bf;
+}
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .av-page .hall-name {
+    background: var(--paper-grain), linear-gradient(165deg, #ebdab3, #fff1d0 47%, #e1c58d);
+    background-blend-mode: soft-light, normal;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+.av-page .letter {
+  display: block;
+}
+.av-page .letter.l0 {
+  margin-left: 0.012em;
+}
+.av-page .letter.l1 {
+  margin-left: -0.073em;
+}
+.av-page .letter.l2 {
+  margin-left: -0.003em;
+}
+.av-page .hall-deck {
+  display: block;
+  position: relative;
+  font:
+    400 0.268em/1.08 AvBrush,
+    var(--print);
+  padding: 0.118em 0.062em 0.059em;
+  transform: rotate(-1.2deg);
+  border-radius: 4px 2px 5px 3px;
+  background: var(--paper-grain), #a83120;
+  background-blend-mode: overlay;
+  color: #ffedc5;
+}
+.av-page .hall-deck:before {
+  content: '';
+  position: absolute;
+  inset: 1.7px;
+  border: 1px solid #fce4a98a;
+  border-radius: 3px 2px 2px 4px;
+  pointer-events: none;
+}
+.av-page .hall-action {
+  display: block;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.085em;
+  line-height: 1.38;
+}
+.av-page .hall-kicker {
+  gap: 0.73em;
+  font: 690 clamp(14px, min(2.31dvh, 1.35vw), 32px) / 1.34 var(--print);
+  margin: 0 0 1.08dvh;
+  letter-spacing: 0.51em;
+  padding-left: 0.51em;
+  color: #ecca8b;
+  text-shadow: 0 1px 4px #1512078f;
+  white-space: nowrap;
+}
+.av-page .hall-kicker .stroke {
+  height: 1px;
+  width: 2.6em;
+  position: relative;
+  left: -0.255em;
+  background: linear-gradient(90deg, transparent, #d3b271);
+}
+.av-page .hall-kicker .stroke:last-child {
+  transform: scaleX(-1);
+}
+.av-page .hall-kicker .stroke:after {
+  content: '';
+  width: 0.35em;
+  height: 0.35em;
+  display: block;
+  transform: translateY(-50%) rotate(45deg);
+  background: linear-gradient(100deg, #ad8043, #f5d994 34%, #c7985f 54%, #f5dfa2 70%, #c79653);
+  position: absolute;
+  top: 50%;
+  right: 0;
+}
+.av-page .hall-more .break {
+  width: 1px;
+  height: 0.8em;
+  background: #e3c89571;
+}
+.av-page .hall-menu {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 0.92dvh, 14px);
+  margin-top: clamp(26px, 6.6dvh, 94px);
+  width: 90%;
+}
+.av-page .hall-duo {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.av-page button.hall-key {
+  display: flex;
+  position: relative;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--key-height);
+  padding: 0 8%;
+  color: #f5e9ca;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  font: 560 var(--key-size) / 1.34 var(--print);
+  text-shadow: var(--ink-shadow);
+  transition:
+    color 0.18s,
+    background-color 0.18s,
+    transform 0.15s;
+}
+.av-page .hall-key.major {
+  color: #fff1d7;
+  font-weight: 700;
+  border-radius: 3px;
+  background: var(--paper-grain), radial-gradient(ellipse at 25% 0, #a1392b, #8e291e 74%);
+  background-blend-mode: soft-light, normal;
+  box-shadow:
+    0 3px 6px #0a140e77,
+    inset 0 1.3px #e3a06b70,
+    inset 0 -1px #612016;
+  text-shadow: 0 1px 2px #44190f88;
+  min-height: calc(var(--key-height) * 1.075);
+}
+.av-page .hall-key.major:before {
+  content: '';
+  position: absolute;
+  inset: 4.5px;
+  border: 1px solid #f4d99d8f;
+  border-radius: 1px;
+  pointer-events: none;
+}
+.av-page .hall-duo .hall-key + .hall-key {
+  background-image: linear-gradient(90deg, transparent, #dec99562 29%, #dec99562 71%, transparent);
+  background-size: 100% 1px;
+  background-position: top center;
+  background-repeat: no-repeat;
+}
+.av-page .key-ink {
+  width: 100%;
+  justify-content: center;
+  gap: 0.87em;
+}
+.av-page .key-label {
+  white-space: nowrap;
+  letter-spacing: 0.16em;
+}
+.av-page .ink {
+  display: block;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  color: var(--brass);
+  pointer-events: none;
+}
+.av-page .key-ink .ink {
+  width: 1.34em;
+  height: 1.34em;
+}
+.av-page .hall-key.major .ink {
+  color: #fbe2b5;
+}
+.av-page .hall-key > .ink {
+  position: absolute;
+  right: 7%;
+  transition:
+    opacity 0.18s,
+    transform 0.21s cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+.av-page .hall-key .ink-next {
+  width: 1.27em;
+  height: 1.27em;
+}
+.av-page .hall-key .ink-chevron {
+  width: 1.1em;
+  opacity: 0;
+}
+.av-page .hall-key:focus-visible > .ink {
+  opacity: 1;
+  transform: translateX(2px);
+}
+.av-page .hall-more {
+  gap: 1.52em;
+  margin-top: clamp(19px, 3.25dvh, 59px);
+  color: #f2dfbd;
+  font: 460 clamp(14px, min(1.15vw, 2.06dvh), 25px) / 1.5 var(--print);
+  text-shadow: var(--ink-shadow);
+}
+.av-page button.hall-link {
+  min-height: 44px;
+  white-space: nowrap;
+  gap: 0.58em;
+  letter-spacing: 0.06em;
+  font: inherit;
+  text-shadow: inherit;
+}
+.av-page .hall-link .ink {
+  width: 1.27em;
+  height: 1.27em;
+}
+.av-page .hall-piece {
+  display: block;
+  position: absolute;
+  left: calc(var(--life-cx) - var(--life-width) * 0.207);
+  bottom: calc(var(--face-height) * 0.143);
+  width: calc(var(--life-width) * 0.363);
+  height: calc(var(--face-height) * 0.686);
+  cursor: zoom-in;
+  border-radius: 28%;
+  z-index: 1;
+}
+.av-page .inspect-label {
+  position: absolute;
+  top: 39%;
+  left: 100%;
+  border-radius: 50%;
+  width: clamp(40px, 3.35vw, 66px);
+  height: clamp(40px, 3.35vw, 66px);
+  background: #16261db5;
+  box-shadow: 0 1px 5px #261d1029;
+  color: #ffe9be;
+}
+.av-page .inspect-label .ink {
+  width: 69%;
+  height: 69%;
+  color: inherit;
+}
+.av-page .inspect-name {
+  white-space: nowrap;
+  position: absolute;
+  right: 0;
+  top: 115%;
+  font-size: 14px;
+  padding: 0.34em 0.78em;
+  border-radius: 4px;
+  background: #14271fee;
+  color: var(--pale);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+.av-page .hall-piece:focus-visible {
+  outline: none;
+}
+.av-page .hall-piece:focus-visible .inspect-label {
+  outline: 2px solid #ffe1a4;
+  outline-offset: 4px;
+}
+.av-page .hall-piece:focus-visible .inspect-name {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .av-page .hall-key.major:hover {
+    filter: brightness(1.085);
+  }
+  .av-page .hall-key.minor:hover {
+    background-color: #d6bd8012;
+    color: #fff9df;
+  }
+  .av-page .hall-key:hover > .ink {
+    transform: translateX(4px);
+    opacity: 1;
+  }
+  .av-page .hall-link:hover,
+  .av-page .hall-link:hover .ink {
+    color: #fff7dc;
+  }
+  .av-page .hall-piece:hover .inspect-label,
+  .av-page .hall-head .av-glyph:hover,
+  .av-page[data-scene='setup'] .prep-toolbar .av-glyph:hover {
+    background: #11261bb8;
+    color: #fff6e3;
+  }
+  .av-page .hall-piece:hover .inspect-name {
+    opacity: 1;
+  }
+}
+@media (max-aspect-ratio: 155/100) {
+  .av-page .inspect-label {
+    left: 97%;
+    width: 42px;
+    height: 42px;
+  }
+  .av-page .hall-menu {
+    width: 96%;
+  }
+}
+@media (min-aspect-ratio: 851/1000) and (max-height: 660px) {
+  .av-page .hall-head {
+    left: max(3vw, env(safe-area-inset-left), 14px);
+    right: max(2vw, env(safe-area-inset-right), 13px);
+    top: max(2.7dvh, env(safe-area-inset-top), 8px);
+  }
+  .av-page .hall-id {
+    font-size: 14px;
+    gap: 9px;
+  }
+  .av-page .hall-head .av-glyph {
+    width: 36px;
+    height: 36px;
+  }
+  .av-page .hall-head .av-glyph .ico {
+    width: 58%;
+    height: 58%;
+  }
+  .av-page .hall-rail {
+    top: 53%;
+    --key-size: clamp(15px, min(3dvh, 2.14vw), 20px);
+    --key-height: clamp(36px, 8.55dvh, 55px);
+  }
+  .av-page .hall-brand {
+    width: 100%;
+  }
+  .av-page .hall-menu {
+    margin-top: 5dvh;
+    width: 97%;
+    gap: 4px;
+  }
+  .av-page .hall-kicker {
+    font-size: 13px;
+    margin-bottom: 5px;
+  }
+  .av-page .hall-more {
+    margin-top: 3.2dvh;
+    gap: 1.1em;
+    font-size: 13px;
+  }
+  .av-page button.hall-link {
+    min-height: 36px;
+    gap: 0.4em;
+  }
+  .av-page .inspect-label {
+    width: 37px;
+    height: 37px;
+    left: 97%;
+  }
+  .av-page .inspect-name {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 851/1000) and (max-height: 539px) {
+  .av-page .hall-head {
+    top: max(1.9dvh, env(safe-area-inset-top), 6px);
+    left: max(3.1vw, env(safe-area-inset-left));
+    right: max(2vw, env(safe-area-inset-right));
+  }
+  .av-page .hall-id {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .av-page .hall-host {
+    letter-spacing: 0.062em;
+  }
+  .av-page .hall-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .av-page .hall-head .av-glyph {
+    width: 32px;
+    height: 32px;
+  }
+  .av-page .hall-head .av-tools {
+    gap: 7px;
+  }
+  .av-page .hall-rail {
+    top: 55.2%;
+    --key-size: clamp(14px, 4.1dvh, 18px);
+    --key-height: clamp(37px, 10.75dvh, 52px);
+  }
+  .av-page h1.hall-title {
+    font-size: min(calc(var(--rail) * 0.281), 17.45dvh);
+  }
+  .av-page .hall-kicker {
+    font-size: clamp(11px, 3.35dvh, 14px);
+    margin-bottom: 0.65dvh;
+  }
+  .av-page .hall-menu {
+    margin-top: 2.9dvh;
+  }
+  .av-page .hall-deck:before {
+    inset: 1px;
+  }
+  .av-page .hall-more {
+    margin-top: 2.3dvh;
+    font-size: 13px;
+  }
+  .av-page button.hall-link {
+    min-height: 33px;
+    letter-spacing: 0;
+  }
+  .av-page .key-ink {
+    gap: 12px;
+  }
+  .av-page .inspect-label {
+    top: 38%;
+    left: 94%;
+    width: 35px;
+    height: 35px;
+  }
+  .av-page .hall-key.major:before {
+    inset: 3px;
+  }
+}
+@media (max-aspect-ratio: 104/100) and (min-height: 530px), (max-aspect-ratio: 17/20) {
+  .av-page .hall-rail {
+    display: contents;
+  }
+  .av-page .hall-head {
+    top: var(--safehead);
+    left: max(5vw, env(safe-area-inset-left));
+    right: max(4.5vw, env(safe-area-inset-right));
+  }
+  .av-page .hall-head .av-tools {
+    gap: clamp(4px, 1.65vw, 10px);
+  }
+  .av-page .hall-head .av-glyph {
+    width: clamp(33px, min(9.2vw, 5dvh), 49px);
+    height: clamp(33px, min(9.2vw, 5dvh), 49px);
+  }
+  .av-page .hall-head .av-glyph .ico {
+    width: 59%;
+    height: 59%;
+  }
+  .av-page .hall-id {
+    font-size: clamp(13px, min(3.8vw, 2dvh), 22px);
+    gap: 0.66em;
+  }
+  .av-page .hall-host {
+    letter-spacing: 0.055em;
+  }
+  .av-page .hall-mark {
+    width: 2.43em;
+    height: 2.43em;
+  }
+  .av-page .hall-brand {
+    position: absolute;
+    top: calc((var(--safehead) + var(--upper-ui) + clamp(34px, 5.3dvh, 58px)) * 0.5);
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 100%;
+  }
+  .av-page h1.hall-title {
+    font-size: min(20.2vw, 10dvh);
+  }
+  .av-page .hall-kicker {
+    font-size: clamp(12px, min(3.65vw, 1.98dvh), 22px);
+    margin-bottom: 0.68dvh;
+  }
+  .av-page .hall-deck {
+    font-size: 0.285em;
+  }
+  .av-page .hall-deck:before {
+    inset: 1px;
+  }
+  .av-page .hall-menu,
+  .av-page .hall-more {
+    position: absolute;
+    width: var(--rail);
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+  }
+  .av-page .hall-more {
+    bottom: calc(var(--safebase) + clamp(5px, 1.1dvh, 15px));
+    font-size: clamp(14px, 1.95dvh, 22px);
+    gap: 5vw;
+  }
+  .av-page button.hall-link {
+    min-height: clamp(36px, 4.7dvh, 64px);
+    gap: 0.55em;
+  }
+  .av-page .hall-menu {
+    bottom: calc(var(--safebase) + clamp(49px, 6.95dvh, 87px));
+    gap: clamp(7px, 1.15dvh, 16px);
+    --key-height: clamp(43px, 6.1dvh, 78px);
+    --key-size: clamp(15px, min(4.45vw, 2.06dvh), 24px);
+  }
+  .av-page .hall-key.major {
+    font-size: calc(var(--key-size) * 1.2);
+    min-height: calc(var(--key-height) * 1.13);
+  }
+  .av-page .hall-key.major:before {
+    inset: 3px;
+  }
+  .av-page .hall-key.major .key-ink {
+    flex: 1;
+    justify-content: center;
+    gap: 0.8em;
+  }
+  .av-page .hall-key.major .key-label {
+    letter-spacing: 0.19em;
+  }
+  .av-page .hall-key.major .ink-next {
+    position: absolute;
+    right: 7%;
+    width: 1.24em;
+  }
+  .av-page .hall-duo {
+    grid-template-columns: 1fr 1fr;
+    position: relative;
+  }
+  .av-page .hall-duo:after {
+    content: '';
+    position: absolute;
+    display: block;
+    left: 50%;
+    top: 26%;
+    height: 48%;
+    width: 1px;
+    background: var(--ink-rule);
+  }
+  .av-page .hall-duo .hall-key {
+    justify-content: center;
+    padding: 0 1%;
+  }
+  .av-page .hall-duo .hall-key + .hall-key {
+    background-image: none;
+  }
+  .av-page .hall-duo {
+    border-bottom: 1px solid #dbc0924f;
+  }
+  .av-page .hall-duo .key-ink {
+    gap: 0.57em;
+  }
+  .av-page .hall-duo .key-label {
+    letter-spacing: 0.07em;
+  }
+  .av-page .hall-duo .ink-chevron {
+    display: none;
+  }
+  .av-page .hall-piece {
+    height: calc(var(--face-height) * 0.705);
+    width: calc(var(--life-width) * 0.563);
+    left: calc(var(--life-cx) - var(--life-width) * 0.318);
+    bottom: calc(var(--bottom-ui) + var(--face-height) * 0.135);
+  }
+  .av-page .inspect-label {
+    left: auto;
+    right: calc(var(--life-cx) + var(--life-width) * 0.245 - 94.5vw);
+    width: clamp(38px, 10vw, 54px);
+    height: clamp(38px, 10vw, 54px);
+    top: 26%;
+  }
+  .av-page .inspect-name {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 104/100) and (max-height: 725px) and (min-height: 530px),
+  (max-aspect-ratio: 17/20) and (max-height: 529px) {
+  .av-page .hall-head {
+    left: 4.5vw;
+    right: 3.8vw;
+  }
+  .av-page .hall-id {
+    font-size: 13.5px;
+    gap: 8px;
+  }
+  .av-page .hall-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .av-page .hall-head .av-tools {
+    gap: 4px;
+  }
+  .av-page h1.hall-title {
+    font-size: min(18.67vw, 8.97dvh);
+  }
+  .av-page .hall-menu {
+    --key-height: 43px;
+    --key-size: clamp(14px, 4.66vw, 16px);
+    bottom: calc(var(--safebase) + 50px);
+  }
+}
+@media (max-width: 340px) {
+  .av-page .hall-id {
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  .av-page .hall-head .av-tools {
+    gap: 2px;
+  }
+  .av-page .hall-mark {
+    width: 29px;
+    height: 29px;
+  }
+  .av-page .hall-host {
+    letter-spacing: 0.025em;
+  }
+  .av-page .hall-more {
+    font-size: 13.5px;
+    gap: 4vw;
+  }
+  .av-page .hall-menu {
+    --key-size: 14px;
+  }
+}
+@media (max-height: 529px) and (max-aspect-ratio: 104/100) and (min-aspect-ratio: 851/1000) {
+  .av-page .hall-rail {
+    --rail: 40vw;
+    left: 22.2vw;
+  }
+  .av-page .hall-head {
+    left: 3vw;
+    right: 3vw;
+  }
+  .av-page .hall-more {
+    gap: 10px;
+    font-size: 12px;
+  }
+  .av-page button.hall-link {
+    gap: 4px;
+  }
+  .av-page .hall-key.major > .ink {
+    display: none;
+  }
+  .av-page .inspect-label {
+    left: 95%;
+  }
+}
+@media (forced-colors: active) {
+  .av-page .hall-name {
+    color: CanvasText;
+  }
+  .av-page button.hall-key {
+    border: 1px solid ButtonText;
+  }
+}
+
+.av-page[data-scene='play'] {
+  --print: AvEdition, AvSerif, STSong, serif;
+  --pale: #f5ebd3;
+  --brass: #dec48e;
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='146' height='146' viewBox='0 0 146 146'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0H146V146H0Z' fill='%23808080' filter='url%28%23s%29' opacity='.29'/%3E%3C/svg%3E");
+  --ink-rule: #efdfb94d;
+  --ink-shadow: 0 2px 5px #0b150e75;
+}

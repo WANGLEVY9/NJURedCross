@@ -1,0 +1,956 @@
+/* 管理端运营模块共享基线：Operate 模式。仅作用于带 redesign 标记的页面，
+   保留既有主题 token、共享按钮、表格与数据结构。 */
+.console-operations-redesign {
+  --ops-control-h: 40px;
+  --ops-radius: var(--r-md);
+  --ops-line: var(--border);
+  --ops-soft: var(--surface-muted, var(--bg-sunken));
+  --ops-editorial: var(--font-role-editorial);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+  letter-spacing: var(--tracking-body);
+  color: var(--text-primary);
+}
+
+.console-operations-redesign :is(button, input, select, textarea, summary) {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+.console-operations-redesign :is(h1, h2, h3, h4, strong, th) {
+  font-family: var(--font-heading);
+  letter-spacing: var(--tracking-heading);
+}
+
+.console-operations-redesign :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+.console-operations-redesign > .pagehead {
+  align-items: center;
+  gap: var(--s4);
+  padding-bottom: var(--s4);
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.console-operations-redesign > .pagehead h1 {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-snug);
+  font-weight: var(--fw-bold);
+}
+
+.console-operations-redesign > .pagehead p {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}
+
+/* Editorial masthead: the console reads like a newsroom desk, not a landing page. */
+.console-operations-redesign.newsroom-desk > .pagehead .pagehead__text {
+  gap: var(--s1);
+}
+
+.console-operations-redesign.newsroom-desk > .pagehead .pagehead__text > .t-label {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-label);
+  color: var(--accent);
+}
+
+.console-operations-redesign.newsroom-desk > .pagehead .pagehead__text > h1::after {
+  content: '';
+  display: block;
+  width: 32px;
+  height: 2px;
+  margin-top: var(--s2);
+  background: var(--accent);
+}
+
+/* Newsroom desk layer: editorial headings over dense operational data. */
+.newsroom-desk {
+  display: grid;
+  gap: var(--s6);
+  align-content: start;
+}
+
+.console-operations-redesign.newsroom-desk > .pagehead {
+  padding-bottom: var(--s5);
+}
+
+.console-operations-redesign.newsroom-desk > .pagehead h1 {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-h1);
+  line-height: 1.2;
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+}
+
+.console-operations-redesign.newsroom-desk .wsregion__head h2 {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+}
+
+/* Activity health: a compact editorial ledger instead of four compressed KPI tiles. */
+.activity-health {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.9fr) minmax(0, 1.1fr);
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--surface);
+}
+
+.activity-health__summary {
+  display: grid;
+  align-content: center;
+  gap: var(--s2);
+  padding-right: var(--s4);
+  border-right: 1px solid var(--ops-line);
+}
+
+.activity-health__eyebrow {
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-label);
+  color: var(--text-secondary);
+}
+
+.activity-health__figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.activity-health__figure strong {
+  font-family: var(--ops-editorial);
+  font-size: clamp(2rem, 2.6vw, 2.75rem);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-health__figure span {
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+
+.activity-health__note {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}
+
+.activity-health__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s4);
+  margin: 0;
+}
+
+.activity-health__metric {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+  padding-block: var(--s2);
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.activity-health__metric dt {
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.activity-health__metric dd {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-health__metric dd strong {
+  font-size: var(--fs-title);
+  line-height: 1;
+}
+
+/* The activity-health card shares a two-column grid with inventory; keep the
+   metric labels on one line so compact panels never wrap into each other. */
+.activity-health__metric {
+  gap: var(--s3);
+  padding-block: var(--s1);
+}
+
+.activity-health__metric dt {
+  font-size: var(--fs-caption);
+}
+
+.activity-health__metric dd span {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.console-operations-redesign .overview-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2) var(--s4);
+}
+
+.desk-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.85fr);
+  gap: var(--s4);
+  align-items: start;
+}
+
+.desk-main,
+.desk-side {
+  min-width: 0;
+}
+
+.desk-side {
+  display: grid;
+  gap: var(--s4);
+  position: sticky;
+  top: var(--s4);
+}
+
+.desk-side > section {
+  padding: var(--s4);
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--surface);
+}
+
+.desk-side h2 {
+  margin: 0 0 var(--s2);
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+}
+
+.desk-side p {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-relaxed);
+  color: var(--text-secondary);
+}
+
+.desk-side dl {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.desk-side dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.desk-side dl > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.desk-side dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+
+.desk-side dd {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-pipeline {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--surface);
+  overflow: hidden;
+  list-style: none;
+}
+
+.desk-pipeline li {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  border-left: 1px solid var(--ops-line);
+}
+
+.desk-pipeline li:first-child {
+  border-left: 0;
+}
+
+.desk-pipeline b {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desk-pipeline span {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-board {
+  gap: var(--s3);
+  align-items: start;
+}
+
+.desk-board .board__col {
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--ops-soft);
+}
+
+.desk-board .board__head {
+  min-height: 44px;
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.desk-board .board__head h2 {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+
+.desk-board .board__items {
+  padding: var(--s2);
+}
+
+.desk-board .board__card {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border-radius: calc(var(--ops-radius) - 2px);
+  background: var(--surface);
+  box-shadow: none;
+  text-align: left;
+}
+
+.desk-board .board__card b {
+  font-family: var(--ops-editorial);
+  font-size: var(--fs-body);
+  line-height: var(--lh-snug);
+}
+
+.desk-board .board__card .t-caption {
+  font-size: var(--fs-secondary);
+}
+
+.console-operations-redesign > .pagehead .btn {
+  min-height: var(--ops-control-h);
+  padding-inline: var(--s4);
+  font-size: var(--fs-secondary);
+  box-shadow: none;
+}
+
+.console-operations-redesign .stack-8 {
+  gap: var(--s6);
+}
+
+/* Metric strip stays one connected band, but reads as data rather than four
+   identical marketing cards. */
+.console-operations-redesign .metrics {
+  gap: 0;
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.console-operations-redesign .metric {
+  display: grid;
+  align-content: center;
+  gap: var(--s1);
+  min-height: 92px;
+  padding: var(--s4);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.console-operations-redesign .metric__value {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+}
+
+.console-operations-redesign .metric + .metric {
+  border-left: 1px solid var(--ops-line);
+}
+
+.console-operations-redesign .metric :is(.t-label, .metric__label) {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0;
+  color: var(--text-secondary);
+}
+
+.console-operations-redesign .metric__value {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.console-operations-redesign .metric__unit {
+  margin-left: var(--s1);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-regular);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.console-operations-redesign .metric__foot,
+.console-operations-redesign .metric__foot .t-caption {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}
+
+/* Regions are full-width work bands; titles carry themselves. */
+.console-operations-redesign .wsregion {
+  gap: var(--s4);
+}
+
+.console-operations-redesign .wsregion__head {
+  align-items: center;
+  gap: var(--s3);
+  min-height: 48px;
+  padding: 0 var(--s4) var(--s3);
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.console-operations-redesign .section-head__text {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.console-operations-redesign .section-head__text>.t-label {
+  display: none;
+}
+
+.console-operations-redesign .section-head__text>.t-caption {
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+}
+
+.console-operations-redesign .wsregion__head h2 {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+}
+
+.console-operations-redesign .wsregion__head>.btn {
+  min-height: 36px;
+  padding-inline: var(--s3);
+  font-size: var(--fs-secondary);
+  white-space: nowrap;
+}
+
+.console-operations-redesign .wsregion__body {
+  padding: 0 var(--s4) var(--s4);
+}
+
+/* Overview task rows: no decorative rail, clear hierarchy and stable targets. */
+.console-operations-redesign .overview-board {
+  gap: var(--s4);
+}
+
+.console-operations-redesign .overview-board__main {
+  gap: var(--s2);
+}
+
+.console-operations-redesign .overview-task {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--s3);
+  min-height: 72px;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--surface);
+  transition: border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.console-operations-redesign .overview-task:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--ops-line));
+  box-shadow: var(--e1);
+}
+
+.console-operations-redesign .overview-task:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.console-operations-redesign .overview-task__rail {
+  display: none;
+}
+
+.console-operations-redesign .overview-task>.ico {
+  display: none;
+}
+
+.console-operations-redesign .overview-task__body {
+  gap: var(--s1);
+}
+
+.console-operations-redesign .overview-task__head {
+  gap: var(--s2);
+}
+
+.console-operations-redesign .overview-task__head strong {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+}
+
+.console-operations-redesign .overview-task__head .t-caption,
+.console-operations-redesign .overview-task__body>.t-caption {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}
+
+.console-operations-redesign .overview-task__count strong {
+  font-size: var(--fs-h3);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.console-operations-redesign .overview-task__go {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  color: var(--accent);
+}
+
+.console-operations-redesign .overview-board__side {
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--ops-soft);
+}
+
+.console-operations-redesign .overview-board__title {
+  margin: 0 0 var(--s1);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+
+.console-operations-redesign .overview-bar {
+  grid-template-columns: minmax(48px, auto) minmax(0, 1fr) 32px;
+  gap: var(--s2);
+}
+
+.console-operations-redesign .overview-bar__label,
+.console-operations-redesign .overview-bar__value {
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.console-operations-redesign .overview-bar__track {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--border-strong) 35%, var(--surface));
+}
+
+.console-operations-redesign .overview-bar__fill {
+  display: block;
+  max-width: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 68%, var(--text-secondary));
+}
+
+/* Data lists and facts use the same compact reading rhythm. */
+.console-operations-redesign .overview-facts,
+.console-operations-redesign .overview-lists {
+  gap: var(--s3);
+}
+
+.console-operations-redesign .overview-facts dt {
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+}
+
+.console-operations-redesign .overview-facts dd {
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.console-operations-redesign .overview-list li {
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--ops-line);
+  font-size: var(--fs-body);
+}
+
+.console-operations-redesign .overview-list li:last-child {
+  border-bottom: 0;
+}
+
+.console-operations-redesign :is(.input, .select, .textarea, .select-menu__trigger) {
+  min-height: var(--ops-control-h);
+  font-size: var(--fs-body);
+}
+
+.console-operations-redesign .btn {
+  min-height: var(--ops-control-h);
+  font-size: var(--fs-body);
+}
+
+.console-operations-redesign .t-caption {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+}
+
+.console-operations-redesign :is(.toolbar, .queue__filters, .audit-log__toolbar) {
+  align-items: center;
+  gap: var(--s2);
+  min-height: 56px;
+}
+
+.console-operations-redesign .operations-dashboard {
+  gap: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+}
+
+.console-operations-redesign .operations-dashboard>.wsregion,
+.console-operations-redesign .operations-dashboard>.panel {
+  border-radius: var(--ops-radius);
+}
+
+.console-operations-redesign .datatable--records {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* Phone cards replace the table columns; a minimum table width would create a hidden horizontal scroll. */
+@media (max-width: 800px) {
+  .console-operations-redesign .datatable--records table { min-width: 0; width: 100%; }
+}
+
+/* Operate 模式的可读数据基线：审核名单是管理员反复核对和点击的工作区，
+   不使用门户表格的 13px 紧凑字号，也不靠缩小按钮换取行数。 */
+.console-operations-redesign .notice,
+.console-operations-redesign .t-caption,
+.console-operations-redesign .t-secondary,
+.console-operations-redesign .t-label,
+.console-operations-redesign .field__label,
+.console-operations-redesign .field__hint,
+.console-operations-redesign .toolbar__count,
+.console-operations-redesign .table-pagination,
+.console-operations-redesign .segmented button,
+.console-operations-redesign .btn--sm,
+.console-operations-redesign .badge {
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+}
+
+.console-operations-redesign .table,
+.console-operations-redesign .datatable--records .table,
+.console-operations-redesign .table tbody td,
+.console-operations-redesign .table thead th,
+.console-operations-redesign .board__card,
+.console-operations-redesign .board__head h2 {
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+}
+
+.console-operations-redesign .table thead th {
+  height: 48px;
+  padding-inline: var(--s4);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.console-operations-redesign .table tbody td {
+  height: 56px;
+  padding-block: var(--s2);
+  color: var(--text-primary);
+}
+
+.console-operations-redesign .table tbody tr:last-child td {
+  height: auto;
+  padding-block: var(--s3);
+}
+
+.console-operations-redesign .badge {
+  height: 28px;
+  padding-inline: var(--s3);
+  font-weight: var(--fw-semibold);
+}
+
+.console-operations-redesign .segmented {
+  padding: var(--s1);
+}
+
+.console-operations-redesign .segmented button {
+  height: 40px;
+  padding-inline: var(--s4);
+  color: var(--text-secondary);
+}
+
+.console-operations-redesign .segmented button[aria-selected="true"] {
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+.console-operations-redesign .btn--sm {
+  min-height: 40px;
+  padding-inline: var(--s4);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+}
+
+.console-operations-redesign .toolbar .search-field {
+  width: min(100%, 400px);
+}
+
+.console-operations-redesign .toolbar .search-field > .input {
+  height: 44px;
+  min-height: 44px;
+  font-size: var(--fs-body);
+}
+
+.console-operations-redesign .toolbar {
+  padding: var(--s3) var(--s4);
+}
+
+.console-operations-redesign .notice {
+  padding: var(--s3) var(--s4);
+}
+
+.console-operations-redesign .board__card {
+  padding: var(--s4);
+}
+
+/* Dense operation tables and filter bars: keep the readable text scale, but
+   remove the extra vertical padding added for editorial pages. */
+.console-operations-redesign .operations-content {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.console-operations-redesign .operations-toolbar,
+.console-operations-redesign .operations-content > .segmented {
+  padding: 0;
+  min-height: 40px;
+}
+
+.console-operations-redesign .operations-content .segmented button {
+  height: 36px;
+}
+
+.console-operations-redesign .datatable--records .toolbar {
+  min-height: 56px;
+  padding: var(--s3) var(--s3);
+}
+
+.console-operations-redesign .datatable--records .table thead th {
+  height: 40px;
+  padding-inline: var(--s3);
+}
+
+.console-operations-redesign .datatable--records .table tbody td {
+  height: 48px;
+  padding-block: var(--s2);
+}
+
+.console-operations-redesign .operations-content > .segmented {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.console-operations-redesign .operations-content {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 960px) {
+  .newsroom-desk .desk-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .newsroom-desk .desk-side {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .desk-pipeline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .desk-pipeline li:nth-child(4) {
+    border-left: 0;
+    border-top: 1px solid var(--ops-line);
+  }
+
+  .console-operations-redesign.wspad {
+    padding-inline: var(--s3);
+  }
+
+  .console-operations-redesign>.pagehead {
+    align-items: flex-start;
+    gap: var(--s3);
+  }
+
+  .console-operations-redesign>.pagehead .pagehead__actions {
+    width: 100%;
+  }
+
+  .console-operations-redesign>.pagehead .pagehead__actions>.btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .console-operations-redesign .stack-8,
+  .console-operations-redesign .operations-dashboard {
+    gap: var(--s4);
+  }
+
+  .console-operations-redesign .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .console-operations-redesign .metric {
+    min-height: 88px;
+    padding: var(--s3);
+  }
+
+  .console-operations-redesign .metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .console-operations-redesign .metric:nth-child(n+3) {
+    border-top: 1px solid var(--ops-line);
+  }
+
+  .console-operations-redesign .wsregion__head {
+    padding-inline: var(--s3);
+    flex-wrap: wrap;
+  }
+
+  .console-operations-redesign .wsregion__body {
+    padding-inline: var(--s3);
+  }
+
+  .console-operations-redesign .overview-board,
+  .console-operations-redesign .overview-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .activity-health {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .activity-health__summary {
+    padding-right: 0;
+    padding-bottom: var(--s3);
+    border-right: 0;
+    border-bottom: 1px solid var(--ops-line);
+  }
+
+  .console-operations-redesign .overview-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .console-operations-redesign .overview-task {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--s3);
+  }
+
+  .console-operations-redesign .overview-task__go {
+    display: none;
+  }
+
+  .console-operations-redesign .overview-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .console-operations-redesign :is(.input, .select, .textarea, .select-menu__trigger, .btn) {
+    min-height: 44px;
+    font-size: var(--fs-body);
+  }
+
+  .console-operations-redesign .btn--sm {
+    min-height: 44px;
+    font-size: var(--fs-body);
+  }
+
+  .console-operations-redesign .datatable--records .table tbody td,
+  .console-operations-redesign .table tbody tr:last-child td {
+    height: auto;
+    padding-block: 0;
+  }
+
+  .console-operations-redesign .datatable--records td::before {
+    font-size: var(--fs-secondary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console-operations-redesign .overview-task {
+    transition: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .newsroom-desk .desk-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk-pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .desk-pipeline li:nth-child(3),
+  .desk-pipeline li:nth-child(5) {
+    border-left: 0;
+    border-top: 1px solid var(--ops-line);
+  }
+
+  .activity-health__metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

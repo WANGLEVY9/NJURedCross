@@ -1,10 +1,27 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {workflowMode,PRODUCTION_VOLUNTEER_BASE,TEST_WORKFLOW_BASE} from '../lib/events/workflow-mode.js';
+import {workflowMode,volunteerNoticeTable,PRODUCTION_VOLUNTEER_BASE,TEST_WORKFLOW_BASE} from '../lib/events/workflow-mode.js';
+import {readVolunteerNotices} from '../lib/events/notice-feed.js';
 import {generatedBloodEvents,bloodSourceOccupied} from '../lib/events/blood-source.js';
 import {syncBloodBooking} from '../lib/events/blood-booking.js';
 const slot={_id:'source',日期:'2026-10-12',点位:'新街口中央',活动时间:'上午 11~15点',周次:46};
 const registration={报名ID:'website-one',账号ID:'account',学号:'999990001',姓名:'合成测试',邮箱:'999990001@smail.nju.edu.cn'};
 test('production opt-in cannot write to another Base; test opt-in cannot enable production',()=>{assert.equal(workflowMode({PLATFORM_WORKFLOW_MODE:'production',SEATABLE_VOLUNTEER_BASE_UUID:PRODUCTION_VOLUNTEER_BASE}).bloodSourceTable,'市献血车汇总');for(const env of [{PLATFORM_TEST_WORKFLOW:'true',SEATABLE_VOLUNTEER_BASE_UUID:PRODUCTION_VOLUNTEER_BASE},{PLATFORM_WORKFLOW_MODE:'production',SEATABLE_VOLUNTEER_BASE_UUID:TEST_WORKFLOW_BASE},{}])assert.throws(()=>workflowMode(env));});
+test('volunteer notice table follows the bound Base and a failed read is empty, not fatal',async()=>{
+ const prod={PLATFORM_WORKFLOW_MODE:'production',SEATABLE_VOLUNTEER_BASE_UUID:PRODUCTION_VOLUNTEER_BASE};
+ const testEnv={PLATFORM_WORKFLOW_MODE:'test',SEATABLE_VOLUNTEER_BASE_UUID:TEST_WORKFLOW_BASE};
+ assert.equal(volunteerNoticeTable(prod),'活动报名通知');
+ assert.equal(volunteerNoticeTable(testEnv),'报名通知');
+ assert.equal(volunteerNoticeTable({...prod,SEATABLE_VOLUNTEER_NOTICE_TABLE:' 自定义通知表 '}),'自定义通知表');
+ assert.equal(volunteerNoticeTable({}),'报名通知');
+ const seen=[];
+ const read=async (_base,table)=>{seen.push(table);return [{活动名称:'合成活动'}];};
+ assert.deepEqual(await readVolunteerNotices({base:{},read,env:prod}),[{活动名称:'合成活动'}]);
+ assert.deepEqual(await readVolunteerNotices({base:{},read,env:testEnv}),[{活动名称:'合成活动'}]);
+ assert.deepEqual(seen,['活动报名通知','报名通知']);
+ assert.deepEqual(await readVolunteerNotices({base:{},read:async()=>{throw Object.assign(new Error('table not found'),{code:'table_not_found'});},env:prod}),[]);
+ assert.deepEqual(await readVolunteerNotices({base:null,read,env:prod}),[]);
+ assert.equal(seen.length,2);
+});
 test('linked identities and pending source rows occupy slots, empty arrays do not',()=>{assert.ok(bloodSourceOccupied({...slot,报名结果:'待审核'}));assert.ok(bloodSourceOccupied({...slot,姓名2:['合成']}));assert.equal(Boolean(bloodSourceOccupied({...slot,姓名2:[],邮箱2:[]})),false);});
 test('each row is a position; partial stop removes only that position',()=>{const e=generatedBloodEvents([{...slot,报名结果:'停点'},{...slot,_id:'second',报名结果:'可报名'},{...slot,_id:'third',报名结果:'待审核'}],0)[0];assert.equal(e.状态,'报名中');assert.equal(e.容量,2);assert.equal(JSON.parse(e.报名页配置).sourceOccupied,1);assert.equal(generatedBloodEvents([{...slot,报名结果:'停点'}],0)[0].状态,'停点');});
 test('production reservation reconciles lost acknowledgements and releases only owned rows',async()=>{const rows=[{...slot,报名结果:'可报名'}];let writes=0;const base={async listRows(){return structuredClone(rows);},async getRow(_t,id){return structuredClone(rows.find(r=>r._id===id));},async updateRow(_t,id,patch){writes++;Object.assign(rows.find(r=>r._id===id),patch);if(writes===1)throw Error('lost acknowledgement');}};const event=generatedBloodEvents(rows,0)[0];assert.equal(await syncBloodBooking(base,'source',event,registration),'source');assert.equal(rows[0].报名结果,'待审核');assert.equal(JSON.parse(generatedBloodEvents(rows,0,new Set([registration.报名ID]))[0].报名页配置).sourceOccupied,0);await syncBloodBooking(base,'source',event,registration,'成功');assert.equal(rows[0].报名结果,'成功');await syncBloodBooking(base,'source',event,registration,'可报名');assert.equal(rows[0].网站报名ID,'');assert.equal(rows[0].姓名,'');assert.equal(rows[0].报名结果,'可报名');});

@@ -72,6 +72,10 @@ restarted / bridgeReady / localHealth / publicHealth / backup`。`bridgeReady:fa
 手工覆盖。改 `deploy-bridge-control.mjs` 或 `receive-release.py` 后执行（两者都是
 每次调用时重新读取，不需要重启任何服务）：
 
+Next.js 兄弟服务（strangler 迁移）的接收器白名单、重启逻辑、健康清单与
+nginx/systemd 安装补丁见 [发布接收器 strangler 迁移补丁](../scripts/receiver-migration.md)；
+同样只能由 Owner 手工安装，CI 不会替它上线。
+
 ```sh
 scp scripts/receive-release.py scripts/deploy-bridge-control.mjs root@47.82.5.176:/tmp/
 ssh root@47.82.5.176 'install -m 0755 /tmp/receive-release.py /usr/local/sbin/njuredcross-ci-deploy.py && \
@@ -115,11 +119,27 @@ Owner 可直接推送 main；其他开发者继续使用主题分支和 PR。mai
 main，并在 Actions 部署失败或延迟时调用同一个发布接收器。安装、状态与回滚
 边界见 [main 分支十分钟同步](MAIN_SYNC_AUTOMATION.md)。
 
+2026-11-18 起，Actions 先通过受限部署密钥读取服务器当前运行文件的实际 SHA-256，再打包差异文件及完整清单；接收器在持锁后重新核对所有未传输文件的哈希，缺失或不一致则拒绝发布，不会把不完整版本记为成功。服务器接收器需先更新为支持 `NJRC-MANIFEST-V1` 的版本，否则新工作流会停止；原完整包仍受支持。独立托管的 `public/assets/plaza` 与 `public/assets/volunteers` 不在 Git 和发布包内，迁移或恢复服务器时必须另行备份、复制并逐项核对媒体清单，不能只验证源码发布记录。
+
 `scripts/package-release.py` 只打包已跟踪的运行源码（server.js、package/lockfile、lib JavaScript、public 资源），排除隐藏文件、.env、数据库和生产日志。服务器通过独立且限于部署命令的 SSH 密钥接收；主机公钥固定校验，不关闭 SSH 主机验证。密钥保存在 GitHub Actions 加密 Secrets 中，生产 NJUTable Token 不上传到 GitHub。
 
 接收器 `scripts/receive-release.py` 安装在 `/usr/local/sbin/njuredcross-ci-deploy.py`，校验路径、压缩包、文件哈希与 JS 语法，仅替换发生变化的文件。每次备份在 `/opt/njuredcross-backups/main-*`；部署状态与完整运行文件哈希记录在 `/var/lib/njuredcross-deploy/release.json`。只删除上一次部署明确管理、而新提交已移除的运行文件。前端变更无需重启：交付层会按 `index.html` 与 `public/styles/**/*.css` 的文件指纹刷新 HTML shell 和样式 bundle；后端变更重启服务；依赖变化执行 `npm ci --ignore-scripts --omit=dev`。
 
 部署后检查 systemd、HTTPS 页面、运行文件哈希和 .env 未变化。失败恢复已替换文件、依赖和服务，部署状态不前移。此代码回滚不涉及数据库，也不撤销外部业务操作。照片、私有 Base 和环境配置始终独立保留。修改服务器接收器或轮换部署密钥时，需要由 Owner 显式维护外部安装文件和 Secrets。
+
+### 2026-11-22 生产连接恢复
+
+新生产服务器为 `47.116.184.159`，实例 `i-uf6356uwag85yyjpejk0`。本机保留旧
+`njuredcross` 别名指向旧 IP；新主机配置两个独立别名，均严格校验 `known_hosts`：
+
+| 本机别名 | 私钥 | 用途 |
+| --- | --- | --- |
+| `njuredcross-prod` / `njuredcross-new` | `~/.ssh/njuredcross_deploy_diag_ed25519` | GitHub Actions 使用的受限部署密钥；服务器仅允许执行 `/usr/local/sbin/njuredcross-ci-deploy.py` |
+| `njuredcross-diag` | `~/.ssh/njuredcross_readonly_diag_ed25519` | 受限只读诊断密钥；服务器仅允许执行 `/usr/local/sbin/njuredcross-readonly-diagnostics.sh` |
+
+部署密钥通过 `printf 'NJRC-MANIFEST-V1\n' | ssh njuredcross-prod` 返回全部运行文件哈希；CI 部署回执中的 `verifiedFiles` 与该清单一致。诊断密钥直接执行 `ssh njuredcross-diag`，输出 `release.json` 关键字段、systemd 状态、脱敏遥测聚合和 Nginx timing 尾部；不提供 shell、端口转发或文件传输，也不读取账号、Cookie、请求正文或业务表。两把密钥的 `authorized_keys` 行都必须使用带引号的 `command="..."`，否则选项中的空格会被解析成额外 token。
+
+私钥只保存在本机与 GitHub Actions 加密 Secrets，公钥指纹不视为机密；不要输出私钥正文。需要重新配置服务器入口时，使用已登录的阿里云 ECS 云助手对实例执行一次性只读安装脚本，不新增开放端口或安全组规则。
 
 本地验证接收器：`python3 -m unittest discover -s tests -p '*_test.py'`。查看发布状态：GitHub Actions 的部署任务，以及服务器上的 `release.json`。
 
@@ -145,6 +165,8 @@ main，并在 Actions 部署失败或延迟时调用同一个发布接收器。�
 ## 全链路耗时诊断
 
 生产环境默认启用 `PLATFORM_TELEMETRY`（显式 `false` 关闭）；非生产需显式 `true`。JSON 日志写标准输出，由 `njuredcross.service` 的 journald 接收，不新增第三方上报服务，不写 NJUTable。应用使用独立 journal，目标保留 7 天并限制为 256 MiB。安装、查询和质量门禁见 [链路观测与保留策略](TELEMETRY.md)。Nginx timing 日志另按既有 14 份日轮转。
+
+应用提供三个脱敏运维端点：`/healthz` 只报告进程存活；`/readyz` 报告配置、私有状态目录、任务队列和监听状态；`/metrics` 输出固定的 Prometheus 文本指标，仅响应本机回环地址。探针与指标不调用业务数据源，不返回账号、Token、Cookie、查询参数或业务行内容。`PLATFORM_HTTP_CONCURRENCY` 与 `PLATFORM_HTTP_QUEUE_LIMIT` 控制普通 HTTP 请求的并发与等待队列，默认 32 / 64；队列满时返回明确的 503，UNO SSE 长连接不占该闸门。
 
 - `http`：所有入口的脱敏路由、方法、状态、总耗时、断开标志、活动请求数、依赖次数/累计耗时。返回 `X-Request-ID`，Nginx 配置同步更新后亦记录该 ID。
 - `dependency`：SeaTable SDK 请求（包括认证）、SMTP、NJUBox、OSS、外部内容、队列等待、密码计算及后台任务分类。默认最多 10000 条诊断记录/分钟/进程，丢弃数量进入下一条 runtime；并行调用的累计耗时可能大于请求墙钟耗时，不要相减计算网络时间。
@@ -173,7 +195,8 @@ ssh -S /private/tmp/njuredcross-config.sock root@47.82.5.176 "journalctl --names
 
 | 方法 + 路径 | 预算 | 原因 |
 | --- | --- | --- |
-| `POST /api/public/media`、`POST /api/public/attachments/<id>`、`POST /api/console/showcase/batch` | 180 秒 | 照片字节要从本机中转，30 秒会在「写表」那一步把请求掐断 |
+| `POST /api/public/media`、`POST /api/public/attachments/<id>` | 30 分钟 | 中转兜底；字节由请求体传入，入口请求限额按上传接口放行，nginx `client_max_body_size 160M` 与 `proxy_read_timeout 1800s` 需同步 |
+| `POST /api/console/showcase/batch`、`POST /api/portal/workflow/registrations/<id>/attendance`（及后台补签）、附件直传票据/复核 | 180 秒 | 请求体较小或只需云端元数据操作；真正的字节走浏览器直传 |
 | 其余 `/api/*` | 30 秒 | 常规读写，超时即视为依赖异常 |
 
 判定线上「上传很久然后失败」时的顺序：
@@ -190,6 +213,8 @@ ssh -S /private/tmp/njuredcross-config.sock root@47.82.5.176 "journalctl --names
 - 因此 `Content-Security-Policy` 的 `connect-src` 必须包含 Box 源（取 `NJUBOX_SERVER_URL` 的 origin）。漏配的表现是控制台 CSP 报错、页面只显示「上传失败」，容易被误判成云盘故障。
 - 票据 30 分钟内有效、绑定上传人，只能本人确认；过期需重新领票，不要复用旧链接。
 - 直传不可用时（老版本服务端返回 404/501/503）前端自动回落到原中转路径，不需要改配置或回滚。
+
+投稿附件从 2026-11-26 起同样支持大文件直传：图片 ≤100MB、PDF/Word/表格 ≤200MB、视频/压缩包/设计源文件 ≤500MB，可执行内容与 HTML/SVG 仍拒绝。入口限额与中转体量的唯一口径在 `public/app/shared/upload-limits.js`；`POST /api/public/attachments/<id>/upload-ticket` 只签发直链并预建目录，`confirm` 在 `listDir` 核对文件大小与名称后写表，不把字节拉回服务器。nginx 站点配置的 160M/1800s 必须随发布单独安装，`ops/nginx/njuredcross-site.conf` 不在自动发布包内。
 
 ## 回滚和故障
 
@@ -244,6 +269,8 @@ SMTP 结果不确定的任务需人工核对，不能保证恰好投递一次。
 `draft`/`returned`、项目内已无班次在报名中、且 `hoursReadiness` 的待处理人数为 0——
 即「只差一下提交」；已提交、最终表已导出、献血周已归档、已提交主席团终审、空名单都不提醒。
 **两边按邮箱合并**：同一个人只收一封，主题在混装时显示「红会待办」。
+主题在 2026-12-02 起统一为「红会待办中心 · …」，正文给出精确控制台入口；
+宣传待办直达「公众投稿」，方便负责人按当前审核环节处理。收信邮箱只用于投递，对接人表原邮箱仍是身份锚点，匹配不到唯一账号时不猜测收件人。
 活动侧数据读失败只告警，宣传侧照常发送（反之亦然）；活动待办不带附件。
 
 汇总邮件**随附该收件人待办稿件的投稿附件**（2026-11-13 定案）。体积上限见
@@ -254,6 +281,11 @@ SMTP 结果不确定的任务需人工核对，不能保证恰好投递一次。
 附件本体在 NJU Box，按「投稿附件表」的「投稿ID」索引取回，只认「已上传 + 有对象键 + njubox」
 的行。补发时从加密信封里的引用重新取一次——信封只存引用与内容摘要，不存附件本体；
 取不回来就发无附件版并在正文点名，提醒本身不能因为附件而丢失。
+附件索引必须完整读取「投稿附件表」；2026-12-06 修复前该读取沿用默认 5000 行上限，
+越过上限后被静默降级为空索引，邮件没有文件也没有提示。现在该表按 20,000 行读取，
+读取失败会进入脱敏依赖遥测并在正文提示登录控制台查看，不写错误码、路径或账号信息。
+活动通知表、活动附件表按 20,000 行读取，活动项目表按 100,000 行读取；
+到达上限仍视为读不全并拒绝相关写操作，不能通过抬高默认上限掩盖上游异常。
 
 同机共享写入协调已经覆盖参与的服务任务和维护脚本，
 但不保证跨服务器协调。多实例部署前仍须核验会话撤销、
@@ -375,6 +407,14 @@ GitHub 站内通知通过 @mention 分发；邮件是否送达由每位协作者
 
 
 ## 活动变更申请状态
+
+## 邮件模板、参与说明与明日活动提醒
+
+超级管理员进入「管理员中心 → 明日活动提醒」，可直接打开「活动参与提醒」邮件类型和前一天自动提醒时间；「邮件模板与参与说明」仍维护其他邮件正文和献血车参与说明。普通管理员无权读写模板配置；公开接口只返回参与说明。配置保存在 `PLATFORM_WRITE_STATE_DIR` 下的 `mail-settings.json`，采用版本校验和原子替换；上线及回滚须保留并备份这个私有文件。验证码和账号安全模板必须保留 `{原正文}`。
+
+生产环境需配置 `PLATFORM_WORKFLOW_MODE=production` 与完整 SMTP。后台每 60 秒使用统一观测入口检查一次，默认在班次开始日期前一天北京时间 18:00 生成提醒，不依赖机器本地时区；班次开始后不补发。18:00 后才确认成功的报名，在班次开始前仍可收到一封提醒。待筛选、请假待审批、已请假、归档、删除、名单发布中及已结束归档不发送；**截止报名、暂停报名或停点后的班次仍向已确认参与者发送**。收件人优先使用账号最新「收信邮箱」，身份核验仍要求业务行中的校园邮箱与学号匹配。
+
+提醒复用 `activity-decision-mail.sqlite` 加密任务库与现有 SMTP 幂等留痕；按报名行、活动、班次实际起始时刻及提醒时间去重，重启不重复发送。读取、入队、SMTP 失败、超时及取消均记为脱敏 `dependency background/deliver` 记录；模板在首次实际发送准备时冻结，发送结果不明确时停止自动重发并转人工核对。合成测试只使用内存数据和邮件 stub，不发送真实邮件，也不写生产业务表。
 
 报名中活动的信息修改回执、配置完整性校验及损坏配置的恢复边界，见
 [活动信息修改的配置完整性与恢复](ACTIVITY_EDIT_RECOVERY.md)。

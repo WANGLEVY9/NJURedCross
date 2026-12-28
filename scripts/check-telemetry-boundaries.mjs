@@ -7,6 +7,7 @@ const ceilings = new Map([
   ['public/app/console/pages/outreach.js', 1],
   ['public/app/console/pages/reimbursement-ledger.js', 1],
   ['public/app/games/uno/client.js', 2],
+  ['public/app/games/boai/online.js', 1],
   ['public/app/portal/reimbursement-retained-materials.js', 1],
   ['public/app/shared/reimbursement-details.js', 1],
   ['lib/agent/compatible-model.js', 1],

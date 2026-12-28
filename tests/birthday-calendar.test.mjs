@@ -6,6 +6,7 @@ import { validateBirthdayCalendar, lunarDateOn, isBirthdayOn, birthdayCalendarSc
 import { planBirthdaySchema } from '../lib/community/birthday-schema.js';
 import { inspectBirthdaySchema, BIRTHDAY_TABLE_NAMES } from '../lib/community/birthday-rollout.js';
 import { notifyBlessingDelivered } from '../lib/community/author-notifications.js';
+import { mailSubject } from '../lib/mail/subject.js';
 import { STATE_SCHEMA } from '../lib/production-schema.js';
 import { mailRecipient } from '../lib/identity/mail-recipient.js';
 
@@ -128,6 +129,7 @@ test('birthday delivery selects lunar members by Shanghai date and remains idemp
   const { birthdayDeliveryQuota } = await import('../lib/community/birthday-delivery.js');
   const context = vm.createContext({
     mailRecipient,
+    mailSubject,
     shanghaiMonthDay: date => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(date).slice(5),
     shanghaiYear: date => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(date).slice(0, 4),
     isBirthdayOn, birthdayDeliveryQuota,

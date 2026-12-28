@@ -7,7 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { createStaticHandler } from '../lib/http/static.js';
 import { morningInvitationRoutes, createInvitationToken, invitationTokenHash } from '../lib/morning/invitations.js';
 import { MORNING_CARD_TABLE, MORNING_INVITE_TABLE } from '../lib/morning/shared.js';
-import { toMorningPlazaDetailView } from '../lib/morning/plaza.js';
+import { morningPlazaRoutes } from '../lib/morning/plaza.js';
+import { morningRoutes } from '../lib/morning/api.js';
+import { morningTagRoutes } from '../lib/morning/tags.js';
+import { openMorningPlazaSnapshotStore } from '../lib/morning/plaza-snapshot-store.js';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const port = Number(process.env.PORT || 3301);
 const origin = `http://127.0.0.1:${port}`;
@@ -25,6 +30,15 @@ const card = { _id: 'card-row', 名片ID: 'PREVIEW-CARD', 账号ID: 'inviter', �
 const invitations = [], messages = [], sentKeys = new Set();
 const recipientCard = { ...card, _id: 'recipient-card-row', 名片ID: 'PREVIEW-RECIPIENT', 账号ID: 'recipient', 昵称: '预览用户' };
 const session = { username: 'preview-recipient', accountId: 'recipient', role: 'platform_admin' };
+const recipientAccount = { accountId: 'recipient', username: session.username, realName: '预览用户',
+  studentId: '2025000001', gender: '男', email: accounts.recipient.email, campus: '仙林',
+  department: '电子科学与工程学院', grade: '2025级', qq: '', wechat: '', role: session.role, status: '启用' };
+const birthdayEnrollment = { id: 'PREVIEW-BIRTHDAY', program: 'birthday', status: '已确认', campus: '仙林',
+  nickname: '预览用户', birthdayMonthDay: '06-01', birthdayCalendar: '公历' };
+const deliveredBlessing = { id: 'PREVIEW-DELIVERED', submissionId: 'PREVIEW-SUBMISSION',
+  content: '愿你被这个世界温柔以待，也愿你始终有勇气奔向热爱。', nickname: '匿名同学', senderCampus: '仙林',
+  writtenLabel: '写给寿星', withdrawn: false, source: 'public', reported: true, reportId: 'PREVIEW-REPORT',
+  reportStatus: '已受理', reportResolution: '', reportAcknowledged: false, deliveredAt: new Date().toISOString() };
 for (const direction of ['sent', 'received']) for (const accepted of [false, true]) {
   const id = `HISTORY-${direction}-${accepted ? 'accepted' : 'pending'}`;
   const expiresAt = new Date(Date.now() + 3 * 86400000).toISOString();
@@ -43,6 +57,8 @@ const client = {
 };
 const ctx = { getBase: async () => client, listRows: async (_client, table) => table === MORNING_CARD_TABLE ? [card, recipientCard] : table === MORNING_INVITE_TABLE ? invitations : [],
   assertCompleteRows() {}, actor: () => 'recipient', requirePortalSession: () => session,
+  accountForSession: async () => recipientAccount,
+  morningPlazaSnapshotStore: await openMorningPlazaSnapshotStore(join(tmpdir(), 'njuredcross-preview-morning.sqlite')),
   requirePortalWrite: (req, res) => { if (req.headers['x-csrf-token'] === csrf) return session; json(res, 403, { ok: false, code: 'csrf_failed' }); return null; },
   enforcePublicLimit() {}, readJsonObject: readJson, json, inviteSecret: secret, publicBaseUrl: origin,
   accountForRef: async ref => accounts[ref], recordAudit() {},
@@ -100,12 +116,20 @@ const server = http.createServer(async (req, res) => {
       return res.end(html(`<h1>本地模拟发件箱</h1><p>仅记录在内存中，未发送真实邮件。</p><a href="/preview">返回预览入口</a>${messages.map(message => `<section><h2>${escape(message.subject)}</h2><p>收件人：${escape(message.to)}</p><pre>${escape(message.text)}</pre></section>`).join('') || '<p>尚未选择同意或拒绝。</p>'}`));
     }
     if (url.pathname === '/morning/plaza') { res.writeHead(302, { Location: '/preview' }); return res.end(); }
-    if (url.pathname === '/api/portal/me') return json(res, 200, { ok: true, account: session, registrations: [], submissions: [], enrollments: [] });
+    if (url.pathname === '/api/portal/me') return json(res, 200, { ok: true, account: session, registrations: [], submissions: [], enrollments: [birthdayEnrollment] });
     if (url.pathname === '/api/auth/session') return json(res, 200, { ok: true, authenticated: true, csrfToken: csrf, user: { ...session, label: '本地预览用户', permissions: ['community'], consoleAccess: true, surfaces: ['portal', 'console'], email: accounts.recipient.email } });
     if (url.pathname === '/api/public/warmth/capabilities') return json(res, 200, { ok: true, morning: { enabled: true, ready: true }, birthday: { enabled: true, ready: true } });
     if (url.pathname === '/api/telemetry/client') { req.resume(); res.writeHead(204); return res.end(); }
     if (url.pathname === '/api/morning/invitations/mine' || url.pathname.startsWith('/api/morning/invitations/feedback/')) return await morningInvitationRoutes(req, res, url, ctx);
-    if (url.pathname === '/api/morning/cards') return json(res, 200, { ok: true, cards: [toMorningPlazaDetailView(card)], viewer: { canBrowse: true, canInvite: false }, stats: { total: 1 } });
+    if (url.pathname === '/api/public/warmth/blessings/delivered') return json(res, 200, { ok: true, blessings: [deliveredBlessing] });
+    if (req.method === 'POST' && /^\/api\/public\/warmth\/reports\/[^/]+\/acknowledge$/.test(url.pathname)) {
+      await readJson(req);
+      return json(res, 200, { ok: true, reportId: url.pathname.split('/')[5], acknowledged: true });
+    }
+    if (url.pathname.startsWith('/api/morning/')
+      && (await morningRoutes(req, res, url, ctx)
+        || await morningPlazaRoutes(req, res, url, ctx)
+        || await morningTagRoutes(req, res, url, ctx))) return;
     if (url.pathname.startsWith('/api/')) return json(res, 200, { ok: true, notifications: [], stats: {}, profile: { missing: [] }, enrollments: [], registrations: [], submissions: [] });
     return await staticFile(req, res, url);
   } catch { if (!res.headersSent) json(res, 500, { ok: false, message: '本地预览暂不可用' }); else res.end(); }

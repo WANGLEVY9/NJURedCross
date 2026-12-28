@@ -96,7 +96,7 @@ test('full ordinary session sends one vacancy notice after approved cancellation
  await f.w.confirm(r._id);await f.wishlist.subscribe(id,b);await f.wishlist.deliver();assert.equal(f.messages.length,0);
  await f.w.requestLeave(r['报名ID'],a,'合成冲突');await f.wishlist.deliver();assert.equal(f.messages.length,0);
  await f.w.decideLeave(r._id,true,'批准');await f.wishlist.deliver();await f.wishlist.deliver();
- assert.equal(f.messages.length,1);assert.match(f.messages[0].subject,/活动班次/);assert.equal(f.messages[0].to,b.email);
+ assert.equal(f.messages.length,1);assert.match(f.messages[0].subject,/班次空位/);assert.equal(f.messages[0].to,b.email);
 });
 test('deadline is inclusive and administrative closure affects whole group but retains evidence',async()=>{
  const f=await fixture(),id=f.events[0]._id,r=await f.w.register(id,account());

@@ -1,10 +1,14 @@
 # 脚本与外部写入边界
 
+本目录只放本地检查、发布、数据预览和运维工具，文件命名与职责边界见 [文件与命名约定](../docs/NAMING.md)。新增 Node 工具统一用 `.mjs`；Python 运维工具用 kebab-case，已有 `main_sync.py` 等服务器安装路径保持稳定。发布包只包含运行源码，脚本工具默认不会部署。
+
 只有 `check`、lint、`test:*` 和 UI `preview` 进入默认离线验证；其他工具各自需要配置。不要把 `scripts/*.mjs` 全部执行。
 
 ## 无业务数据访问
 
 `check-project.mjs` 检查语法、导入、本地文档链接；`test-*.mjs` 使用合成夹具；`preview-site.mjs` 仅提供前端静态文件。基础设施测试位于 `tests/`。
+
+`check-web.mjs`（`npm run check:web`）是 Next 兄弟应用 `web/` 的独立门禁：tsc --noEmit、web 自己的 eslint、next build 与 standalone 发布契约；原生 check/lint 显式排除 `web/`，由 CI `web` job 强制本门禁。`web/` 不存在时惰性放行。发布打包（`package-release.py`）在 `web/` 存在时构建 standalone 运行包；接收器/nginx/systemd 的 Owner 手工补丁见[发布接收器 strangler 迁移补丁](receiver-migration.md)。
 
 `npm run preview:materials`（或 `preview:materials:api`）运行 `preview-materials-api.mjs`，只读加载物资 API 完整快照，再以隔离内存数据启动 `127.0.0.1:3122` 的本地可操作副本。远端适配器不传入业务服务，没有同步回远端的功能；读取失败不回退到合成数据。重启清空本地改动并重新读取。该模式使用模拟身份，不证明真实鉴权或生产业务验收完成。
 
@@ -22,6 +26,14 @@
 | `audit:data` | 对照数据源和应用结果；输出可能含内部业务统计，不直接公开 |
 
 其他 smoke 使用 `BASE_URL`，默认端口不统一，见 [测试指南](../docs/TESTING.md)。默认账号口令是历史夹具，不能用于生产。
+
+`npm run inspect:production-performance` 调用 `scripts/inspect-production-performance.sh`，只在应用服务器上读取 `release.json`、systemd 状态、脱敏后的 `journalctl` 遥测和现有 Nginx timing 日志，不修改服务、业务表、配置或凭据。脚本把 `summarize-telemetry.mjs` 按 `service + operation` 聚合，可分别核对 `queue/wait`、`activity-read`、`activity-external-write`、`activity-mutation`、`background/run` 与 `background/skipped`。参数依次是 `--since` 字符串和最大日志行数，默认 `2 hours ago` 与 `30000`。这是有界样本，不代表完整请求率或 SLA。
+
+恢复新生产服务器的直连后，也可直接从本机执行 `ssh njuredcross-diag` 取得相同的有界只读诊断输出；该密钥由 `authorized_keys` 强制绑定到服务器上的只读脚本，不能执行任意 shell。部署密钥别名 `njuredcross-prod` 只用于 `NJRC-MANIFEST-V1` 与发布接收器，不用于日常日志巡检。别名和密钥职责见 [部署、回滚与运行维护](../docs/OPERATIONS.md)。
+
+`npm run correlate:telemetry-traces -- 1000 20` 进一步按 `traceId/spanId/parentSpanId` 还原最慢链路的区间、并发重叠、关键路径和独占耗时热点；参数依次为最小链路耗时（毫秒）和返回条数。配合 `scripts/inspect-telemetry-trace.mjs <UUID>` 可从聚合结果钻取单条链路。字段含义与排障顺序见 [链路观测与保留策略](../docs/TELEMETRY.md)。
+
+该工具是本地运维工具，不在生产发布包内；输入必须是原始结构化遥测行（例如 `journalctl ... -o cat` 或有界日志导出）。`ssh njuredcross-diag` 输出的是发布记录、服务状态和聚合摘要，只用于核验与定位时间窗口，不直接作为关联工具输入。
 
 ## main 十分钟兜底同步
 

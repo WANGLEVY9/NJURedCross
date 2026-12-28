@@ -19,7 +19,7 @@ test('field inspector combines evidence and hours, saves once and refreshes only
  await expect(page.locator('.service-table tbody tr')).toHaveCount(20);expect(evidence).toBe(0);
  const row=page.locator(':is([data-registration-id="r0"], .service-mobile-records [data-row-key="r0"]):visible');await row.getByRole('button',{name:'核验并录入',exact:true}).click();
  const drawer=page.getByRole('dialog',{name:'志愿者0 · 签到详情'});
- await expect(drawer.getByText('未找到可唯一关联的旧表签到记录；这不代表同学一定未到场。')).toBeVisible();expect(evidence).toBe(1);
+ await expect(drawer.getByText('未找到可唯一关联的旧表签到记录；这不代表同学一定未到场。请按姓名、学号、活动、日期、时段和岗位在原表核对。')).toBeVisible();expect(evidence).toBe(1);
  await expect(drawer.getByRole('button',{name:'确认签到并录入时长'})).toBeDisabled();
  await drawer.getByRole('spinbutton',{name:'服务时长 必填',exact:true}).fill('2.5');
  await drawer.locator('label.check').filter({hasText:'已核对签到依据与实际到场情况'}).click();
@@ -118,7 +118,7 @@ test('mobile attendance shows compact summaries and opens full evidence and work
  await page.screenshot({path:info.outputPath('attendance-mobile.png'),fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'核验并录入',exact:true}).click();
  const detail=page.getByRole('dialog');await expect(detail).toContainText('合成院系');
- await expect(detail.getByText('未找到可唯一关联的旧表签到记录；这不代表同学一定未到场。')).toBeVisible();
+ await expect(detail.getByText('未找到可唯一关联的旧表签到记录；这不代表同学一定未到场。请按姓名、学号、活动、日期、时段和岗位在原表核对。')).toBeVisible();
  await expect(detail.getByRole('textbox',{name:'志愿者具体工作内容 必填',exact:true})).toHaveValue('现场引导');
 });
 
@@ -144,4 +144,21 @@ test('mobile hours review and export preview retain dates, work and download',as
  await page.screenshot({path:info.outputPath('export-mobile.png'),fullPage:true,animations:'disabled'});
  await dialog.getByRole('button',{name:'关闭',exact:true}).click();await expect(dialog).toBeHidden();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'导出 Excel',exact:true}).click();expect((await downloaded).suggestedFilename()).toMatch(/\.xlsx$/);
+});
+
+test('service details use grouped record cards and preserve all editable fields',async({page},info)=>{
+ await setup(page,1);
+ const entry={_id:'detail-0',姓名:'志愿者0',学号:'2030000',活动ID:event.活动ID,报名行ID:'r0',状态:'待批准',核对人:'another-checker',核对摘要:'a'.repeat(64),服务时长:3,培训时长:0,交通时长:1,工作内容:'现场引导',具体工作地点:'合成服务点',正式工作日期:'2030-10-14 09:00–12:00',备注:''};
+ await page.route('**/api/volunteer/workflow/events/field-event/hours-review',r=>r.fulfill({json:{entries:[entry],registrations:registrations(1),events:[event],rows:[{...entry,志愿者具体工作内容:entry.工作内容,院系:'合成院系'}],groups:[{ids:[entry._id]}],columns:Object.keys(entry)}}));
+ await page.getByRole('tab',{name:'时长录入与导出',exact:true}).click();
+ await page.locator(':is(.service-desktop-records tbody tr, .service-mobile-records tbody tr):visible').first().getByRole('button',{name:'编辑信息',exact:true}).click();
+ const drawer=page.getByRole('dialog',{name:'志愿者0 · 服务明细'});
+ await expect(drawer.locator('.service-detail-identity')).toContainText('志愿者0');
+ await expect(drawer.locator('.service-detail-record')).toHaveCount(1);
+ await expect(drawer.locator('.hours-fields__section')).toHaveCount(3);
+ await expect(drawer.getByRole('textbox',{name:'具体工作地点 必填',exact:true})).toHaveValue('合成服务点');
+ await expect(drawer.getByRole('textbox',{name:'志愿者具体工作内容 必填',exact:true})).toHaveValue('现场引导');
+ await expect(drawer.locator('.hours-fields__hours input')).toHaveCount(3);
+ await expect(drawer.getByRole('button',{name:'保存修改',exact:true})).toBeVisible();
+ await page.screenshot({path:info.outputPath('service-details.png'),fullPage:true,animations:'disabled'});
 });

@@ -22,9 +22,7 @@ import {
 import { donutChart } from '../../ui/chart.js';
 import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
-
-const PROGRAM_LABEL = { birthday: '生日祝福', morning: '早安晚安' };
-const FREQUENCY_LABEL = { once: '只参加一次', weekly: '按周期接收' };
+import { FREQUENCY_LABEL, PROGRAM_LABEL } from '../../shared/warmth-console.js';
 
 function openInterestDrawer(interest, { onDone }) {
   const drawer = openDrawer({
@@ -563,9 +561,10 @@ export default async function communityPage(context, shell) {
 
   const node = h(
     'div',
-    { class: 'view wspad wspad--wide operations-module operations-community' },
+    { class: 'view wspad wspad--wide operations-module operations-community console-operations-redesign newsroom-desk' },
     pageHead({
-            title: '内建管理',
+      label: '成员关怀 · 两条项目线',
+      title: '内建管理',
       description: '按项目管理参加记录、内容审核与举报，检查发送规则和处理结果。',
       meta: [statusIndicator('默认不自动发送', { tone: 'warning' })],
       actions: [button({ label: '公众端项目页', variant: 'ghost', iconAfter: 'external', href: '/warmth', data: { native: 'true' } })],

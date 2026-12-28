@@ -6,11 +6,11 @@ import { serviceStatus } from '../public/app/console/pages/activity-service-stat
 
 test('attendance evidence labels reflect actual photos, text and verification rather than invented codes', () => {
   assert.deepEqual(attendanceEvidenceState({}, null), { label: '待现场签到', text: '', hasPhoto: false });
-  assert.equal(attendanceEvidenceState({}, null, true).label, '待提交图片');
+  assert.equal(attendanceEvidenceState({}, null, true).label, '未签到');
   assert.equal(attendanceEvidenceState({ 签到照片ID: 'synthetic' }, null).hasPhoto, true);
   assert.equal(attendanceEvidenceState({}, { legacy: [{ photos: ['https://table.nju.edu.cn/synthetic'] }] }).label, '图片签到');
   const text = attendanceEvidenceState({}, { legacy: [{ note: '现场签到文字' }, { note: '现场签到文字' }, { note: '补充说明' }] });
-  assert.equal(text.label, '文字签到'); assert.equal(text.text, '现场签到文字\n补充说明');
+  assert.equal(text.label, '旧表文字签到'); assert.equal(text.text, '现场签到文字\n补充说明');
   const checked = attendanceEvidenceState({}, { verified: { note: '核对到场身份与时间' } });
   assert.equal(checked.label, '现场核验'); assert.equal(checked.text, '核对到场身份与时间');
 });

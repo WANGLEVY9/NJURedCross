@@ -292,7 +292,7 @@ for (const decision of ['accept', 'reject']) {
    delivered.add(message.idempotencyKey); return send(message);
   };
   await call(state.ctx, 'POST', '/api/morning/cards/MNG-2/invitations');
-  assert.equal(state.mails[0].subject, '南大红会·早安晚安：您有新的好友邀约');
+  assert.equal(state.mails[0].subject, '早安晚安-收到新的好友邀约');
   assert.ok(!state.mails[0].text.includes('inviter@smail.nju.edu.cn'));
   assert.equal((state.mails[0].text.match(/https?:/g) || []).length, 1);
   const token = new URL(state.mails[0].text.match(/https:\/\/\S+/)[0]).searchParams.get('token');
@@ -308,7 +308,7 @@ for (const decision of ['accept', 'reject']) {
   assert.equal(state.mails.length, 2);
   assert.equal(state.mails[1].to, 'inviter@smail.nju.edu.cn');
   assert.ok(state.mails[1].text.includes('南京大学红十字会'));
-  assert.ok(state.mails[1].subject.includes(decision === 'accept' ? '已被同意' : '已被拒绝'));
+  assert.ok(state.mails[1].subject.includes(decision === 'accept' ? '已同意' : '已拒绝'));
   await call(state.ctx, 'POST', path, { decision });
   assert.equal(state.mails.length, 2);
   assert.equal((await call(state.ctx, 'POST', path, { decision: decision === 'accept' ? 'reject' : 'accept' })).status, 409);

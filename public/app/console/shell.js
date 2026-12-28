@@ -1,5 +1,6 @@
 import { CONSOLE_SECTIONS, consoleSection } from './navigation.js';
 import { themeButton } from '../ui/theme-picker.js';
+import { brandLockup } from '../ui/brand-lockup.js';
 /* ==========================================================================
    console/shell.js — the internal operations workspace.
    Layout: navigation rail · centre workspace · right context inspector.
@@ -9,7 +10,7 @@ import { themeButton } from '../ui/theme-picker.js';
 
 import { h, icon, clear, trapFocus } from '../core/dom.js';
 import { swapView } from '../core/motion.js';
-import { navigate, refreshCurrent } from '../core/router.js';
+import { navigate, refreshCurrent, prefetchRoute } from '../core/router.js';
 import { createScrollState } from './scroll-state.js';
 import {
   registerCommands,
@@ -17,9 +18,9 @@ import {
   openPalette,
   closePalette,
 } from '../ui/palette.js';
-import { button, iconButton, tooltip, avatar, statusIndicator, badge, queueRow, emptyState, skeletonRows, errorState } from '../ui/primitives.js';
+import { button, iconButton, tooltip, avatar, statusIndicator, badge, queueRow, emptyState, skeletonRows, errorState, field, runWithLoading } from '../ui/primitives.js';
 import { openDrawer, menuFromTrigger, confirmAction } from '../ui/overlay.js';
-import { consoleApi, getSessionState, hasPermission, logout, onSessionChange, prefetchRead } from '../core/api.js';
+import { consoleApi, getSessionState, hasPermission, logout, onSessionChange, patchSessionUser, prefetchRead } from '../core/api.js';
 import { prefs } from '../core/store.js';
 import { bindKeys, MOD_LABEL } from '../core/keys.js';
 import { notify, reportError } from '../core/toast.js';
@@ -37,6 +38,7 @@ const NAV_PREFETCH = {
   '/console/materials': '/api/materials/overview',
   '/console/outreach': '/api/outreach/overview',
   '/console/community': ['/api/community/overview', '/api/community/submissions'],
+  '/console/feedback': '/api/console/feedback',
   '/console/audit': '/api/audit/logs?limit=50',
   '/console/volunteers': '/api/volunteer/overview',
 };
@@ -49,6 +51,7 @@ const NAV_MODULES = {
   '/console/materials': () => import('./pages/materials.js'),
   '/console/outreach': () => import('./pages/outreach.js'),
   '/console/community': () => import('./pages/community.js'),
+  '/console/feedback': () => import('./pages/feedback.js'),
   '/console/audit': () => import('./pages/audit.js'),
   '/console/agent': () => import('./pages/agent.js'),
   '/console/admin': () => import('./pages/admin.js'),
@@ -67,6 +70,15 @@ const VIEW_ROUTES = {
 export function createShell() {
   const scrollState = createScrollState();
   let displayedContext = null;
+  const displayName = user => user?.displayName || user?.realName || user?.username || '未登录';
+  function renderAvatar(user) {
+    if (user?.avatarUrl) {
+      const image = h('img', { class: 'who__image', src: user.avatarUrl, alt: '', width: 32, height: 32, decoding: 'async' });
+      image.addEventListener('error', () => image.replaceWith(avatar(displayName(user))));
+      return image;
+    }
+    return avatar(displayName(user));
+  }
   /* ---- Navigation ---------------------------------------------------- */
   const dock = h('nav', { class: 'mobile-dock mobile-dock--console', aria: { label: '常用管理模块' } });
   const navItems = new Map();
@@ -79,12 +91,17 @@ export function createShell() {
     for (const section of NAV_GROUPS) {
       const visibleItems = section.items.filter((item) => item.sharedEntry || !item.scope || hasPermission(item.scope));
       if (!visibleItems.length) continue;
-      if (section.group) navScroll.append(h('p', { class: 'nav__group t-label', text: section.group }));
+      let currentGroup = null;
       for (const item of visibleItems) {
-        const count = h('span', { class: 'nav__item-count' });
+        const group = section.group || item.group || '';
+        if (group && group !== currentGroup) {
+          navScroll.append(h('p', { class: 'nav__group t-label', text: group }));
+          currentGroup = group;
+        }
+        const count = h('span', { class: 'nav__item-count', attrs: { 'aria-hidden': 'true' } });
         const link = h(
           'a',
-          { class: 'nav__item', href: item.path },
+        { class: 'nav__item', href: item.path, aria: { label: item.label } },
           icon(item.iconName, 'ico ico--sm'),
           h('span', { class: 'nav__item-label', text: item.label }),
           count,
@@ -94,7 +111,7 @@ export function createShell() {
         const module = NAV_MODULES[item.path];
         if (prefetch || module) {
           const warm = () => {
-            module?.().catch(() => {});
+            if (module) prefetchRoute(item.path, module);
             if (prefetch) (Array.isArray(prefetch) ? prefetch : [prefetch]).forEach((path) => prefetchRead(path));
           };
           let timer;
@@ -113,6 +130,7 @@ export function createShell() {
             timer = undefined;
           };
           link.addEventListener('pointerenter', start);
+          link.addEventListener('pointerdown', start);
           link.addEventListener('focus', start);
           link.addEventListener('pointerleave', stop);
           link.addEventListener('blur', stop);
@@ -130,6 +148,18 @@ export function createShell() {
     markActive(activePath);
   }
   renderNavigation();
+
+  // Warm the most likely next destinations during idle time so their page
+  // chunks are local by the time a button or nav item is clicked. Data reads
+  // stay on hover/focus to avoid background pressure on every console visit.
+  const warmNavigationModules = () => {
+    for (const path of ['/console/events', '/console/overview', '/console/admin']) {
+      const module = NAV_MODULES[path];
+      if (module) prefetchRoute(path, module);
+    }
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(warmNavigationModules, { timeout: 4000 });
+  else setTimeout(warmNavigationModules, 2500);
 
   const healthStatus = h('div', { class: 'nav__health' }, statusIndicator('连接中', { tone: 'warning', live: true }));
 
@@ -156,7 +186,7 @@ export function createShell() {
     h(
       'div',
       { class: 'nav__brand' },
-      h('a', { class: 'row-3', href: '/console/overview' }, h('img', { class: 'brand-emblem', src: '/assets/nju-red-cross-emblem-128.webp', alt: '', width: 44, height: 44 }), h('span', { class: 'nav__brand-text' }, h('b', { text: '南大红会管理端' }), h('span', { class: 'brand-wordmark', text: 'NJURedCross' }))),
+      brandLockup({className:'nav__brand-text',href:'/console/overview'}),
       iconButton({ iconName: 'close', label: '关闭导航', variant: 'icon-btn--mobile nav__close', onClick: () => setMobileNav(false) }),
     ),
     h(
@@ -200,7 +230,7 @@ export function createShell() {
     label: '切换信息密度',
     keys: 'mod+shift+d',
     onClick: () => {
-      const next = prefs.get('density', 'comfortable') === 'compact' ? 'comfortable' : 'compact';
+      const next = prefs.get('density', 'compact') === 'compact' ? 'comfortable' : 'compact';
       prefs.set('density', next);
       document.documentElement.dataset.density = next;
       notify.info('已切换信息密度', next === 'compact' ? '紧凑模式：适合大批量数据核对。' : '标准模式：适合日常操作。');
@@ -210,8 +240,8 @@ export function createShell() {
   const whoButton = h(
     'button',
     { class: 'who', type: 'button', aria: { label: '账号菜单' }, on: { click: (event) => openAccountMenu(event.currentTarget) } },
-    avatar(getSessionState().user?.username || '管'),
-    h('span', { class: 'who__text' }, h('b', { text: getSessionState().user?.username || '未登录' }), h('small', { text: getSessionState().user?.roleLabel || '运营端' })),
+    h('span', { class: 'who__avatar' }, renderAvatar(getSessionState().user)),
+    h('span', { class: 'who__text' }, h('b', { text: displayName(getSessionState().user) }), h('small', { text: getSessionState().user?.roleLabel || '运营端' })),
     icon('chevronDown', 'ico ico--sm'),
   );
 
@@ -470,11 +500,12 @@ export function createShell() {
   function openAccountMenu(trigger) {
     const session = getSessionState();
     menuFromTrigger(trigger, [
-      { label: session.user?.username || '未登录', heading: true },
+      { label: displayName(session.user), heading: true },
       { label: `会话到期 ${fmt.relative(session.expiresAt)}`, iconName: 'clock', disabled: true, onSelect: () => {} },
       { separator: true },
       { label: '管理员中心', iconName: 'user', onSelect: () => navigate('/console/admin') },
       { label: '快捷键一览', iconName: 'help', keys: `${MOD_LABEL}K`, onSelect: () => openPalette({ initialQuery: '' }) },
+      { label: '更新头像', iconName: 'image', onSelect: () => openAvatarDialog() },
       { separator: true },
       {
         label: '退出登录',
@@ -498,6 +529,47 @@ export function createShell() {
         },
       },
     ]);
+  }
+
+  function openAvatarDialog() {
+    let committed = false;
+    const picker = field({ label: '选择头像', name: 'avatar', type: 'file' });
+    picker.control.required = true;
+    picker.control.accept = 'image/jpeg,image/png,image/webp';
+    const hint = h('p', { class: 't-caption', text: '仅支持 JPG、PNG、WebP，不超过 2 MB。上传后会自动裁成正方形并压缩。' });
+    const errorSlot = h('p', { class: 'field__error', attrs: { role: 'alert', 'aria-live': 'polite' }, hidden: true });
+    const save = button({ label: '保存头像', variant: 'primary', iconName: 'upload', onClick: () => runWithLoading(save, async () => {
+      const file = picker.control.files?.[0];
+      errorSlot.hidden = true;
+      if (!file) {
+        errorSlot.hidden = false;
+        errorSlot.textContent = '请先选择一张图片。';
+        picker.control.focus();
+        return;
+      }
+      const form = new FormData();
+      form.append('avatar', file);
+      try {
+        const result = await consoleApi.updateAvatar(form);
+        patchSessionUser(result.user);
+        committed = true;
+        await drawer.close();
+        notify.success('头像已更新');
+      } catch (error) {
+        errorSlot.hidden = false;
+        errorSlot.textContent = error.message || '头像更新失败，请稍后重试。';
+        reportError(error, '头像更新失败');
+      }
+    }) });
+    const drawer = openDrawer({
+      eyebrow: '账号设置',
+      title: '更新头像',
+      description: '头像只用于当前管理端账号识别，不会出现在公众端。',
+      width: 420,
+      body: [picker.control, hint, errorSlot],
+      footer: [button({ label: '取消', variant: 'ghost', onClick: () => drawer.close() }), h('span', { class: 'spacer' }), save],
+      onClose: () => { if (!committed) picker.control.value = ''; },
+    });
   }
 
   /* ---- Commands + shortcuts -------------------------------------------- */
@@ -584,7 +656,7 @@ export function createShell() {
   ]);
 
   let chromeLoaded = false, chromeVersion = 0;
-  const sessionKey = session => JSON.stringify([session.user?.username,session.user?.role,session.user?.consoleAccess,[...(session.user?.permissions||[])].sort()]);
+  const sessionKey = session => JSON.stringify([session.user?.username,session.user?.role,session.user?.consoleAccess,[...(session.user?.permissions||[])].sort(),[...(session.user?.financePermissions||[])].sort()]);
   let chromeKey = sessionKey(getSessionState());
   onSessionChange((session) => {
     const key = sessionKey(session);
@@ -598,9 +670,14 @@ export function createShell() {
       healthStatus.replaceChildren(statusIndicator(session.authenticated?'连接中':'未登录',{tone:'neutral'}));
     }
     const label = whoButton.querySelector('.who__text b');
-    if (label) label.textContent = session.user?.username || '未登录';
+    if (label) label.textContent = displayName(session.user);
     const role = whoButton.querySelector('.who__text small');
     if(role)role.textContent=session.user?.roleLabel||'运营端';
+    const avatarSlot = whoButton.querySelector('.who__avatar');
+    if (avatarSlot) {
+      clear(avatarSlot);
+      avatarSlot.append(renderAvatar(session.user));
+    }
     if (session.authenticated) loadChromeData();
   });
 

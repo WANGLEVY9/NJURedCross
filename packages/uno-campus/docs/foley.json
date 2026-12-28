@@ -1,0 +1,50 @@
+{
+  "casino-audio": {
+    "source": "https://kenney.nl/assets/casino-audio",
+    "sha256": "f36250766ac5bc378c13708ddf12a23a8e54a3251f8d482c7536e51b5dbafa18",
+    "names": [
+      "card-place-1.ogg",
+      "card-place-2.ogg",
+      "card-place-3.ogg",
+      "card-place-4.ogg",
+      "card-shove-3.ogg",
+      "card-slide-1.ogg",
+      "card-slide-2.ogg",
+      "card-slide-4.ogg",
+      "card-slide-5.ogg",
+      "card-slide-6.ogg",
+      "card-slide-8.ogg",
+      "die-throw-1.ogg",
+      "die-throw-2.ogg",
+      "die-throw-3.ogg",
+      "die-throw-4.ogg"
+    ]
+  },
+  "impact-sounds": {
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+    "names": [
+      "impactSoft_medium_000.ogg",
+      "impactSoft_medium_001.ogg",
+      "impactSoft_medium_002.ogg",
+      "impactSoft_medium_003.ogg",
+      "impactWood_light_000.ogg",
+      "impactWood_light_001.ogg",
+      "impactWood_light_002.ogg",
+      "impactWood_light_003.ogg",
+      "impactWood_light_004.ogg"
+    ]
+  },
+  "interface-sounds": {
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+    "names": [
+      "drop_001.ogg",
+      "drop_002.ogg",
+      "drop_003.ogg",
+      "drop_004.ogg",
+      "pluck_001.ogg",
+      "pluck_002.ogg"
+    ]
+  }
+}

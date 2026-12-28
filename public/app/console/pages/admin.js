@@ -10,6 +10,7 @@ import { patchQuery } from '../../core/router.js';
 import { pageHead, button, segmented, definitionList, badge } from '../../ui/primitives.js';
 import { CONSOLE_SECTIONS } from '../navigation.js';
 import settingsPage from './settings.js';
+import {DUTY_CAPACITY} from '../../shared/special-activity.js';
 
 /* 一行动作：图标 + 标题 + 说明 + 箭头。href 走原生链接，其余走按钮。 */
 function actionRow({ iconName, title, description, action = null, href = null }) {
@@ -47,7 +48,6 @@ export default async function adminPage(context) {
   const tabs=segmented({items:views,value:active,ariaLabel:'管理员中心视图',onChange:value=>{active=value;tabs.setValue(value);patchQuery({view:value},{navigate:false});draw();}});
 
   function accountCard() {
-    const permissions = CONSOLE_SECTIONS.filter(section => section.scope && hasPermission(section.scope));
     return h('section', { class: 'admin-card admin-card--profile' },
       h('div', { class: 'admin-card__head' },
         h('div', null,
@@ -55,7 +55,10 @@ export default async function adminPage(context) {
           h('p', { class: 'admin-card__desc', text: '账号资料与本次会话的管理权限。' }))),
       h('div', { class: 'admin-profile' },
         h('div', { class: 'admin-profile__identity' },
-          h('span', { class: 'admin-profile__avatar', attrs: { 'aria-hidden': 'true' } }, icon('user', 'ico')),
+          h('span', { class: 'admin-profile__avatar', attrs: { 'aria-hidden': 'true' } },
+            user.avatarUrl
+              ? h('img', { src: user.avatarUrl, alt: '', width: 52, height: 52 })
+              : icon('user', 'ico')),
           h('div', { class: 'admin-profile__meta' },
             h('h3', { class: 'admin-profile__name', text: user.label || user.username || '管理员' }),
             h('div', { class: 'admin-profile__subs' },
@@ -66,7 +69,7 @@ export default async function adminPage(context) {
           button({ label: '修改登录密码', href: '/change-password', variant: 'secondary', iconName: 'lock' }))));
   }
 
-  function sessionCard({ goTab }) {
+  function sessionCard() {
     const permissions = CONSOLE_SECTIONS.filter(section => section.scope && hasPermission(section.scope));
     return h('section', { class: 'admin-card admin-card--aside' },
       h('div', { class: 'admin-card__head' },
@@ -109,6 +112,10 @@ export default async function adminPage(context) {
             iconName: 'mail', title: '邮件模板与参与说明',
             description: '统一维护各类邮件正文、提醒与参与须知。',
             action: () => openMailSettings().catch(error => reportError(error, '设置暂时无法加载')),
+          }), actionRow({
+            iconName: 'clock', title: '明日活动提醒',
+            description: '配置前一天自动提醒时间与活动参与邮件。',
+            action: () => openMailSettings('participation-reminder').catch(error => reportError(error, '设置暂时无法加载')),
           })],
         }));
         groups.push(actionGroup({
@@ -127,7 +134,7 @@ export default async function adminPage(context) {
         if(current!==generation)return;
         const items=[];
         if(capabilities?.enableRegistry)items.push(actionRow({iconName:'file',title:'启用长期登记项目',description:'省血液献血车、成分献血的登记与核验。',action:async()=>{const {openRegistryEnable}=await import('./special-registry-enable.js');openRegistryEnable();}}));
-        if(capabilities?.enableRegistry)items.push(actionRow({iconName:'calendar',title:'省红会组宣部值班',description:'工作日上下午两班，每班1人。',action:async()=>{const {openRecurringDuty}=await import('./special-registry-enable.js');await openRecurringDuty();}}));
+        if(capabilities?.enableRegistry)items.push(actionRow({iconName:'calendar',title:'省红会组宣部值班',description:`工作日上下午两班，每班${DUTY_CAPACITY}人。`,action:async()=>{const {openRecurringDuty}=await import('./special-registry-enable.js');await openRecurringDuty();}}));
         if(capabilities?.bloodSchedule)items.push(actionRow({iconName:'heart',title:'献血车排班',description:'查看排班，维护周次与发布。',action:async()=>{const {openScheduleSource}=await import('./activity-schedule-source.js');await openScheduleSource();}}));
         if(items.length){activityTools.hidden=false;activityTools.replaceChildren(actionGroup({title:'活动专项管理',description:'长期登记与常态排班，统一维护。',items,special:true}));}
       }).catch(()=>{/* Permission or connectivity failures leave privileged tools hidden. */});
@@ -139,7 +146,7 @@ export default async function adminPage(context) {
       const goTab = (value) => { active = value; tabs.setValue(value); patchQuery({ view: value }, { navigate: false }); draw(); };
       body.append(h('div', { class: 'admin-center' },
         h('div', { class: 'admin-center__main' }, accountCard(), ...groups),
-        h('div', { class: 'admin-center__side' }, sessionCard({ goTab }), shortcutCard({ goTab }))));
+        h('div', { class: 'admin-center__side' }, sessionCard(), shortcutCard({ goTab }))));
     } else {
       const result=await settingsPage({embedded:true,initialTab:active});
       if(current===generation)body.append(result.node);

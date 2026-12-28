@@ -19,7 +19,7 @@ import {hoursLocked,hoursReadiness,supportsHoursSubmission} from '../../shared/h
 
 const generatedBlood=event=>nativeGeneratedBlood(event)||scheduledSession(event)||(()=>{try{return JSON.parse(event?.['报名页配置']||'{}').special?.type==='province-service';}catch{return false;}})();
 const root = '/api/volunteer/workflow';
-const tone = row => ['已批准', '已入账'].includes(row?.['状态']) ? 'success' : 'warning';
+const tone = row => ['已批准', '已入账'].includes(row?.['状态']) ? 'success' : 'error';
 
 export function serviceWorkspace({ event, events = [event], registrations, ledger, kind, actor, superAdmin, state, onSaved, onNavigate, bloodBoard }) {
   if (kind === 'hours') return hoursWorkspace({ event, actor, superAdmin, state, onSaved, onNavigate, bloodBoard });
@@ -34,6 +34,7 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
   state.sort ||= 'time';
   state.sortDirection ||= 'asc';
   const node = h('section', { class: 'service-workspace field-attendance stack-4', 'aria-label': '签到核验与时长录入' });
+  if (bloodBoard) node.classList.add('blood-attendance-workspace');
   const content = h('div', { class: 'service-content' });
   const feedback = h('div', { 'aria-live': 'polite' });
   const memberFeedback = h('div', { 'aria-live': 'polite' });
@@ -48,8 +49,29 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
   }
   function renderEvidence(registration) {
     const evidence = attendanceEvidenceState(registration, undefined, sessionFor(registration).blood);
-    return h('div', { class: 'service-evidence-summary stack-1' }, h('span', { text: registration['签到照片ID'] ? evidence.label : '查看到场依据' }),
-      button({ label: '查看签到记录', variant: 'secondary', size: 'sm', onClick: () => showAttendance(registration) }));
+    const signedIn = registration['签到照片ID'] || registration['签到行ID'] || registration['报名状态'] === '已签到';
+    // Without detail data, legacy/offline evidence cannot be ruled out from the row projection.
+    const label = signedIn ? evidence.label : bloodBoard ? '未签到（可核对原表）' : '待核对签到记录';
+    return h('div', { class: 'service-evidence-summary stack-1' }, h('span', {
+      class: label.startsWith('未签到') ? 'service-evidence-missing' : '', text: label,
+    }), h('div', { class: 'service-evidence-actions' }, bloodBoard ? reminderButton(registration) : null, button({ label: '查看签到记录', variant: 'secondary', size: 'sm', onClick: () => showAttendance(registration) })));
+  }
+  const reminding = new Set();
+  function reminderButton(registration) {
+    const control = button({ label: '提醒签到', variant: 'secondary', size: 'sm', iconName: 'bell', title: '向该同学发送签到提醒邮件', onClick: async () => {
+      if (reminding.has(registration._id)) return;
+      reminding.add(registration._id); control.disabled = true; control.querySelector('span').textContent = '正在提醒…';
+      try {
+        const actual = events.find(item => item['活动ID'] === registration['活动ID']) || event;
+        const result = await request(`${root}/events/${encodeURIComponent(actual._id)}/attendance-reminder`, { method: 'POST', body: { registrationId: registration._id } });
+        notify[result.status === 'checked_in' ? 'warning' : 'success'](result.message);
+        await onSaved();
+      } catch (error) { reportError(error, '签到提醒未完成，请核对发送结果后再试'); }
+      finally { reminding.delete(registration._id); control.disabled = false; control.querySelector('span').textContent = '提醒签到'; }
+    } });
+    control.classList.add('service-reminder-button');
+    control.disabled = reminding.has(registration._id);
+    return control;
   }
   node.hasUnsaved = () => [...state.drafts.values()].some(value => value.dirty);
   node.isSaving = () => busy;
@@ -174,10 +196,10 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
           cell('服务时长', numberInput(registration, 'serviceHours', '服务时长', enabled), 'service-hours-cell'),
           cell('培训时长', numberInput(registration, 'trainingHours', '培训时长', enabled), 'service-hours-cell'),
           cell('交通时长', numberInput(registration, 'travelHours', '交通时长', enabled), 'service-hours-cell'),
-          cell('志愿者工作内容', enabled ? h('textarea', { class: 'input service-work-input', rows: 2, maxlength: 500, disabled: busy,
+          cell('志愿者工作内容', enabled && !bloodBoard ? h('textarea', { class: 'input service-work-input', rows: 2, maxlength: 500, disabled: busy,
             'aria-label': `${registration['姓名']} 工作内容`, text: value.work, on: { input: e => { value.work = e.target.value; value.dirty = true; } } }) : h('span', { text: value.work })),
           cell('状态', h('div', { class: 'stack-2' }, badge(event.bloodAbsences?.[id]?'未到场':event.hoursSubmission?.absences?.[id]?'缺席':entry?.['状态']==='待批准'&&!locked?'已录入，待整表提交':serviceStatus(entry, false, registration, session.blood), { tone: tone(entry) }))),
-          cell('操作', edit || h('div', { class: 'stack-2' }, h('small', { text: submitted.has(id) ? '已录入，请刷新查看最新记录' : blockReason(registration, entry) }), button({ label: eligible(registration,true)?'核实到场与初审':'查看签到详情', size: 'sm', onClick: () => showAttendance(registration) }))));
+          cell('操作', h('div', { class: 'service-attendance-actions stack-2' }, edit || h('div', { class: 'stack-2' }, h('small', { text: submitted.has(id) ? '已录入，请刷新查看最新记录' : blockReason(registration, entry) }), button({ label: eligible(registration,true)?'核实到场与初审':'查看签到详情', size: 'sm', onClick: () => showAttendance(registration) })))));
       tbody.append(row);
     }
     content.append(serviceRecords({ rows: rows.map(registration => ({ id: registration._id, registration,
@@ -288,7 +310,7 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
         ['管理员核验', detail.verified ? `${detail.verified.by} · ${time(detail.verified.at)}` : '尚未核验'], ['核验说明', detail.verified?.note || '暂无']])];
       if (detail.hasPhoto) items.push(h('h3', { text: '本次提交的签到照片' }), h('img', { class: 'service-evidence', src: `${root}/registrations/${registration._id}/photo`, alt: '本次活动签到凭证', on: { error: e => { const image=e.target; const retry=h('div', { class: 'stack-2' }, notice('照片暂时无法加载，不能据此判断是否到场。', { tone: 'warning' }), button({ label: '重新加载照片', onClick: () => { retry.replaceWith(image); image.src = `${root}/registrations/${registration._id}/photo?retry=${Date.now()}`; } })); image.replaceWith(retry); } } }));
       items.push(h('h3', { text: '旧签到表关联记录' }));
-      if (!detail.legacy.length) items.push(h('p', { class: 't-caption', text: '未找到可唯一关联的旧表签到记录；这不代表同学一定未到场。' }));
+      if (!detail.legacy.length) items.push(h('p', { class: 't-caption', text: '未找到可唯一关联的旧表签到记录；这不代表同学一定未到场。请按姓名、学号、活动、日期、时段和岗位在原表核对。' }));
       for (const record of detail.legacy) items.push(definitionList([['活动时间', time(record.time)], ['提交时间', time(record.submittedAt)], ['备注', record.note || '无'], ['原表核对状态', record.status || '未记录']]),
         ...record.photos.map((url, index) => h('a', { class: 'btn btn--secondary', text: `打开原表照片 ${index + 1}`, href: url, target: '_blank', rel: 'noopener noreferrer', data: { native: true } })));
       for (const warning of detail.warnings) items.push(notice(warning, { tone: 'warning' }));
@@ -340,11 +362,14 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
     renderTable(); search.input.focus();
   } });
   if(bloodBoard)resetFilters.classList.add('blood-clear-filters');
+  resetFilters.classList.add('service-reset-filters');
   const sort = field({ label: '排列方式', value: state.sort, options: [{ value: 'time', label: '报名时间' }, { value: 'name', label: '姓名' }, { value: 'id', label: '学号' }], onInput: e => { state.sort = e.target.value; renderTable(); } });
-  const sortDirection = button({ label: state.sortDirection === 'asc' ? '升序 ↑' : '降序 ↓', variant: 'secondary', onClick: () => {
+  if(!bloodBoard)sort.classList.add('service-sort-field');
+  const sortDirection = button({ label: state.sortDirection === 'asc' ? '升序 ↑' : '降序 ↓', variant: 'secondary', iconName: 'sortArrow', onClick: () => {
     state.sortDirection = state.sortDirection === 'asc' ? 'desc' : 'asc';
     sortDirection.querySelector('span').textContent = state.sortDirection === 'asc' ? '升序 ↑' : '降序 ↓'; renderTable();
   } });
+  sortDirection.classList.add('service-sort-toggle');
   primary = button({ label: '确认签到并录入', variant: 'primary', onClick: save });
   selectedText = h('span', { text: '已选 0 人', 'aria-live': 'polite' });
   const pending = ledger.filter(row => row['状态'] === '待批准').length;
@@ -353,13 +378,19 @@ export function serviceWorkspace({ event, events = [event], registrations, ledge
     null),
     h('div', { class: 'service-primary-actions' }, bloodBoard?.switcher, onNavigate&&!bloodBoard ? button({ label: '去审核时长 →', onClick: () => onNavigate('hours') }) : null)));
   const pendingCount = hoursReadiness(registrations, ledger, event.hoursSubmission||{absences:event.bloodAbsences}).pending.length;
-  node.append(h('p', { class: 'service-counts', text: `待处理 ${pendingCount} 人 · 已录入 ${pending + approved.length} 人。` }));
+  node.append(h('div', { class: 'service-workflow-summary', 'aria-label': '签到处理概览' },
+    h('div', { class: 'service-workflow-summary__item' }, h('span', { class: 'service-workflow-summary__label', text: '待处理' }), h('strong', { class: 'service-workflow-summary__value', text: `${pendingCount} 人` })),
+    h('div', { class: 'service-workflow-summary__item' }, h('span', { class: 'service-workflow-summary__label', text: '已录入' }), h('strong', { class: 'service-workflow-summary__value', text: `${pending + approved.length} 人` })),
+    h('div', { class: 'service-workflow-summary__item' }, h('span', { class: 'service-workflow-summary__label', text: '当前环节' }), h('strong', { class: 'service-workflow-summary__value', text: '签到与初审' }))));
   selectVisible = button({ label: '全选当前名单', variant: 'secondary', onClick: () => { if (busy) return; for (const item of visible.filter(row => row.enabled)) state.selected.add(item.id); renderTable(); } });
   clearSelection = button({ label: '取消选择', variant: 'ghost', onClick: () => { state.selected.clear(); renderTable(); } });
   bulkEdit = button({ label: '批量修改', variant: 'secondary', onClick: editSelected });
   bulkEdit.classList.add('service-edit-button');
-  node.append(h('div', { class: 'service-table-operations' },
-    h('div', { class: 'service-tools service-tools--attendance service-context-filters' }, search, dateFilter, bloodBoard?null:positionFilter, bloodBoard?null:sessionFilter, registrationFilter, filter, resetFilters, bloodBoard?boardTools:h('details', { class: 'service-sort-options' }, h('summary', { text: '调整排列' }), sort, sortDirection)),
+  const filterFields = h('div', { class: 'service-filter-fields' }, search, dateFilter, bloodBoard?null:positionFilter, bloodBoard?null:sessionFilter, registrationFilter, filter);
+  const filterActions = h('div', { class: 'service-filter-actions' }, resetFilters, bloodBoard?boardTools:h('details', { class: 'service-sort-options' }, h('summary', { text: '调整排列' }), sort, sortDirection));
+  node.append(h('section', { class: 'service-table-operations service-filter-panel', 'aria-label': '签到记录筛选' },
+    h('div', { class: 'service-filter-panel__head' }, h('h4', { text: '筛选记录' }), h('p', { text: '按人员、日期、场次和状态缩小核对范围' })),
+    h('div', { class: 'service-tools service-tools--attendance service-context-filters' }, filterFields, filterActions),
     ), memberFeedback, feedback, h('div', { class: 'service-selection-tools service-attendance-actions', 'aria-label':'初审批量操作' }, selectedText, selectVisible, clearSelection, bulkEdit, primary), content);
   failurePanel(state.result);
   renderTable();

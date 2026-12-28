@@ -18,6 +18,8 @@ export default defineConfig({
     command: 'node scripts/preview-workflow.mjs',
     url: `http://127.0.0.1:${previewPort}/api/auth/session`,
     reuseExistingServer: false,
+    // 预览启动需重建游戏挂载（含艾瓦隆 esbuild 与首次 npm ci）。
+    timeout: 180_000,
     env: { PORT: previewPort, PREVIEW_START_SIGNED_OUT: '1' },
   },
 });

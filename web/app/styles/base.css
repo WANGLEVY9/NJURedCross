@@ -1,0 +1,480 @@
+/* ==========================================================================
+   Base layer — element defaults, focus language, keyframes and the overlay
+   geometry that the design-system primitives rely on.
+
+   Everything here is external CSS: the platform CSP is `style-src 'self'`
+   (plus a per-request nonce for Next's own inline bootstrap), so component
+   styling must come from stylesheets or CSSOM, never from SSR style attributes.
+   ========================================================================== */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-role-ui);
+    font-size: var(--fs-body);
+    line-height: var(--lh-normal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* One focus language across both surfaces. */
+  :focus-visible {
+    outline: 3px solid var(--accent-ring);
+    outline-offset: 2px;
+    border-radius: var(--r-xs);
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--text-primary);
+  }
+
+  /* Numbers in tables/metrics never inherit the editorial serif. */
+  table,
+  td,
+  th,
+  input,
+  select,
+  textarea,
+  button {
+    font-family: var(--font-role-ui);
+  }
+
+  [data-slot='table'] {
+    font-family: var(--font-role-numeric);
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-role-editorial);
+    font-weight: var(--fw-semibold);
+    text-wrap: balance;
+  }
+
+  p { text-wrap: pretty; }
+
+  /* The native shell locks the document element while an overlay is open. */
+  html[data-scroll-locked='true'] { overflow: hidden; }
+}
+
+/* ==========================================================================
+   Keyframes
+   ========================================================================== */
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scrim-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes drawer-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes sheet-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes modal-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(6px) scale(0.985); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.97) translateY(-2px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.78); }
+}
+@keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+
+/* ==========================================================================
+   Overlay surfaces — stacked, inert background, scroll locked, focus trapped.
+   Radix DismissableLayer owns the stack; these classes own the geometry and
+   the enter/exit choreography (exit runs while data-closing="true").
+   ========================================================================== */
+@layer components {
+  /* ---- Segmented (inline layout) -------------------------------------------
+     Tab rails with many options (宣传 9 视图、内建 6 视图、阶段筛选) must never
+     crush their labels into one character per line. Options keep their natural
+     width and the rail scrolls horizontally when it is wider than its column. */
+  [data-slot='segmented'][data-layout='inline'] {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  [data-slot='segmented'][data-layout='inline']::-webkit-scrollbar {
+    display: none;
+  }
+  [data-slot='segmented'][data-layout='inline'] > button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* ---- Structure utilities (native base.css:258-298) --------------------
+     Each variant is self-sufficient so a page can use one without the other.
+     Modifiers carry no gap of their own, which is what lets "row-2 row-wrap"
+     keep its spacing. `.spacer` is deliberately not ported: Tailwind's flex-1
+     already expresses it, and the primitives use that instead. */
+  .stack,
+  .stack-1, .stack-2, .stack-3, .stack-4, .stack-5,
+  .stack-6, .stack-8, .stack-10, .stack-12 {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+  }
+  .stack { gap: var(--s4); }
+  .stack-1 { gap: var(--s1); }
+  .stack-2 { gap: var(--s2); }
+  .stack-3 { gap: var(--s3); }
+  .stack-4 { gap: var(--s4); }
+  .stack-5 { gap: var(--s5); }
+  .stack-6 { gap: var(--s6); }
+  .stack-8 { gap: var(--s8); }
+  .stack-10 { gap: var(--s10); }
+  .stack-12 { gap: var(--s12); }
+
+  .row,
+  .row-1, .row-2, .row-3, .row-4, .row-5, .row-6,
+  .row-top, .row-base, .row-wrap, .row-between, .row-end {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .row { gap: var(--s3); }
+  .row-1 { gap: var(--s1); }
+  .row-2 { gap: var(--s2); }
+  .row-3 { gap: var(--s3); }
+  .row-4 { gap: var(--s4); }
+  .row-5 { gap: var(--s5); }
+  .row-6 { gap: var(--s6); }
+  .row-top { align-items: flex-start; }
+  .row-base { align-items: baseline; }
+  .row-wrap { flex-wrap: wrap; }
+  .row-between { justify-content: space-between; }
+  .row-end { justify-content: flex-end; }
+
+  /* Radix renders Overlay and Content as siblings inside one portal, so each
+     surface positions itself and shares the overlay z-index; DOM order (mount
+     order) decides stacking. The scrim never intercepts clicks meant for a
+     surface above it. */
+  .overlay-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    background: var(--scrim);
+    animation: scrim-in var(--dur-2) ease-out both;
+  }
+  .overlay-scrim[data-closing='true'] { animation: scrim-out var(--dur-2) ease-in both; }
+
+  .overlay-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    width: min(var(--drawer-w, 480px), 100vw);
+    height: 100dvh;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    box-shadow: var(--e4);
+    animation: drawer-in var(--dur-3) var(--ease-out-expo) both;
+  }
+  .overlay-drawer[data-closing='true'] { animation: drawer-out var(--dur-2) var(--ease-in-out-quint) both; }
+
+  .overlay-sheet {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: 92dvh;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    box-shadow: var(--e4);
+    animation: sheet-in var(--dur-3) var(--ease-out-expo) both;
+  }
+  .overlay-sheet[data-closing='true'] { animation: sheet-out var(--dur-2) var(--ease-in-out-quint) both; }
+
+  .overlay-modal {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--modal-w, 440px), calc(100vw - 2 * var(--s4)));
+    height: fit-content;
+    max-height: min(86dvh, 720px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--e4);
+    animation: modal-in var(--dur-2) var(--ease-spring-soft) both;
+  }
+  .overlay-modal[data-closing='true'] { animation: modal-out var(--dur-1) var(--ease-in-out-quint) both; }
+
+  /* Menus must sit above any open drawer/sheet they were opened from. */
+  .overlay-menu {
+    z-index: var(--z-toast);
+    min-width: 200px;
+    max-width: 320px;
+    padding: var(--s1);
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--e3);
+    animation: menu-in var(--dur-1) var(--ease-out-expo) both;
+    transform-origin: var(--origin, top left);
+  }
+
+  /* Combobox over a hidden native select: the select keeps form validity and
+     the stable values, the trigger keeps the visible label. Radix owns
+     positioning and dismissal; these classes own the chrome. */
+  .select-menu { position: relative; display: flex; flex-direction: column; }
+  .select-menu__native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+    clip-path: inset(50%);
+  }
+  .select-menu__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .select-menu__trigger[aria-expanded='true'] { border-color: var(--accent); }
+  .select-menu__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .select-menu__popup {
+    z-index: var(--z-toast);
+    display: flex;
+    flex-direction: column;
+    width: var(--radix-popover-trigger-width);
+    min-width: 180px;
+    max-width: calc(100vw - 16px);
+    max-height: min(320px, var(--radix-popover-content-available-height));
+    padding: 6px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--e3);
+    overflow: hidden;
+    animation: menu-in var(--dur-1) var(--ease-out-expo) both;
+    transform-origin: var(--radix-popover-content-transform-origin);
+  }
+  .select-menu__search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    padding: 6px 8px 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  /* 16px keeps iOS from zooming the page when the search box takes focus. */
+  .select-menu__search {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
+    color: var(--text-primary);
+    background: transparent;
+    border: 0;
+    outline: none;
+  }
+  .select-menu__list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .select-menu__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-secondary);
+    line-height: 1.5;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .select-menu__option > span:first-child { flex: 1 1 auto; min-width: 0; }
+  .select-menu__description {
+    flex: 0 1 38%;
+    max-width: 38%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    color: var(--text-muted);
+    font-size: var(--fs-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  .select-menu__option[aria-selected='true'] { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .select-menu__option[data-highlighted='true'] { outline: 1px solid var(--accent); outline-offset: -1px; }
+  .select-menu__option[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+  .select-menu__empty { padding: 16px 12px; color: var(--text-muted); font-size: var(--fs-secondary); }
+  @media (hover: hover) and (pointer: fine) {
+    .select-menu__option:not([aria-disabled='true']):hover { background: var(--accent-soft); }
+  }
+
+  /* A drawer becomes a bottom sheet on narrow screens without a remount, so
+     the flow keeps its state when the viewport crosses the 720px threshold. */
+  @media (max-width: 720px) {
+    .overlay-drawer {
+      top: auto;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: auto;
+      max-height: 92dvh;
+      border-left: 0;
+      border-top: 1px solid var(--border);
+      border-radius: var(--r-xl) var(--r-xl) 0 0;
+      animation-name: sheet-in;
+    }
+    .overlay-drawer[data-closing='true'] { animation-name: sheet-out; }
+    .overlay-drawer::before,
+    .overlay-sheet::before {
+      content: '';
+      display: block;
+      width: 36px;
+      height: 4px;
+      margin: 8px auto 0;
+      border-radius: var(--r-full);
+      background: var(--border-strong);
+      flex: none;
+    }
+    .overlay-drawer > header,
+    .overlay-sheet > header,
+    .overlay-modal > header {
+      padding: 12px 16px;
+    }
+    .overlay-drawer > div,
+    .overlay-sheet > div,
+    .overlay-modal > div {
+      padding: 14px 16px;
+    }
+    .overlay-drawer > footer,
+    .overlay-sheet > footer {
+      flex-wrap: wrap;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .overlay-modal {
+      width: calc(100vw - 24px);
+      max-height: 88dvh;
+      border-radius: var(--r-xl);
+    }
+    .overlay-modal > footer {
+      flex-wrap: wrap;
+      padding: 12px 16px;
+    }
+  }
+
+  /* ---- Skeletons: structure first, data second ------------------------- */
+  .sk {
+    position: relative;
+    overflow: hidden;
+    background: var(--skeleton-base);
+    border-radius: var(--r-xs);
+  }
+  .sk::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+    animation: sheen 1.5s linear infinite;
+  }
+  .sk--line { height: 12px; }
+  .sk--text { height: 10px; }
+  .sk--num { height: 28px; width: 46%; }
+  .sk--circle { border-radius: var(--r-full); }
+  .sk--avatar { width: 32px; height: 32px; flex: none; }
+  .sk--block { min-height: 180px; }
+  .sk-w-40 { width: 40%; }
+  .sk-w-55 { width: 55%; }
+  .sk-w-70 { width: 70%; }
+  .sk-w-85 { width: 85%; }
+
+  /* ---- Status dot: colour is never the only signal --------------------- */
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: var(--r-full);
+    background: currentColor;
+  }
+  .status-dot[data-live='true'] { animation: dot-pulse 1.6s var(--ease-in-out-quint) infinite; }
+
+  /* ---- Async button busy state ---------------------------------------- */
+  [data-busy='true'] { cursor: progress; }
+  [data-busy='true'] [data-slot='button-spinner'] { animation: spin 900ms linear infinite; }
+
+  /* ---- Typed-confirmation rejection ----------------------------------- */
+  [data-shake='true'] { animation: shake 320ms var(--ease-in-out-quint) both; }
+
+  /* ---- Queue rows (components.css:866-886) ----------------------------- */
+  .queue-row {
+    display: grid;
+    grid-template-columns: 3px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s4);
+    width: 100%;
+    padding: var(--s3) var(--s5) var(--s3) 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    transition: background-color var(--dur-1) var(--ease-out);
+  }
+  .queue-row:last-child { border-bottom: 0; }
+  .queue-row:hover { background: var(--surface-raised); }
+  button.queue-row { cursor: pointer; }
+  .queue-row__rail {
+    align-self: stretch;
+    border-radius: 0 2px 2px 0;
+    background: var(--queue-color, var(--border-strong));
+  }
+  .queue-row[data-priority='high'] { --queue-color: var(--error); }
+  .queue-row[data-priority='medium'] { --queue-color: var(--warning); }
+  .queue-row[data-priority='low'] { --queue-color: var(--info); }
+  .queue-row__body { display: grid; gap: 3px; min-width: 0; padding-left: var(--s5); }
+
+  /* ---- Row action affordance must be reachable by keyboard -------------
+     Native gap: .queue__action was hover-only (components.css:886). */
+  [data-slot='row-action'] { opacity: 0; transition: opacity var(--dur-1) var(--ease-out-expo); }
+  [data-slot='row']:hover [data-slot='row-action'],
+  [data-slot='row']:focus-within [data-slot='row-action'],
+  [data-slot='row-action']:focus-visible { opacity: 1; }
+  [data-slot='row'][data-actions='true'] [data-slot='row-action'] { opacity: 1; }
+  @media (hover: none) { [data-slot='row-action'] { opacity: 1; } }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Tailwind v4 emits `.row-<number>` as `grid-row: <number>`, colliding with the
+   structure classes above. Left alone, a `.row-N` inside a grid is pinned to row
+   N and auto-placement scrambles its siblings. Unlayered so it outranks the
+   utilities layer regardless of import order. */
+.row-1, .row-2, .row-3, .row-4, .row-5, .row-6 { grid-row: auto; }
