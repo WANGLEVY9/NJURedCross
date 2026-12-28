@@ -143,7 +143,13 @@ export function focusFirst(scope) {
  */
 export function focusOnDesktop(control) {
   if (!window.matchMedia('(min-width: 861px) and (pointer: fine)').matches) return;
-  requestAnimationFrame(() => control?.focus({ preventScroll: true }));
+  requestAnimationFrame(() => {
+    if (!control?.isConnected || control.closest('[inert]')) return;
+    // 路由可能先聚焦主区域，关闭中的弹窗也可能暂留焦点。用户已选中的控件优先。
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.getElementById('main') && !active.closest('[inert]')) return;
+    control.focus({ preventScroll: true });
+  });
 }
 
 /** Focus trap for modal surfaces. Returns a release function. */
