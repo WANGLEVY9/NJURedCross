@@ -1,5 +1,6 @@
 import {leaveReviewActions,leaveStatus,canReviewLeave,batchLeaveButton} from './activity-leave-review.js';
 import {h} from '../../core/dom.js';
+import {rosterColumns} from '../roster-columns.js';
 import {button,field,definitionList,notice} from '../../ui/primitives.js';
 import {openModal,confirmAction} from '../../ui/overlay.js';
 import {reportError} from '../../core/toast.js';
@@ -19,6 +20,14 @@ export function activityRunningWorkspace({adminEditInformation,event,data,review
  const leaves=h('section',{class:'stack-3'}),body=h('tbody'),tabs=h('div',{class:'activity-registration-positions',role:'tablist','aria-label':'活动岗位'}),summary=h('span',{class:'t-caption',role:'status'});
  // 补录人员不进初审名单，单独列区展示，避免负责人补完看不到结果。
  const supplementBox=h('section',{class:'stack-2'});
+ const leaveFields=['姓名','学号','部门','请假状态','请假原因','操作'];
+ const leaveColumns=rosterColumns({columns:leaveFields,key:'running-leave-'+event._id,defaultHidden:['部门']});
+ const leaveBody=h('tbody');
+ const leaveTable=h('table',{},h('thead',{},h('tr',{},...leaveFields.map(name=>leaveColumns.cell(name,h('th',{scope:'col',text:name}))))),leaveBody);
+ leaves.append(
+  h('div',{class:'row-between row-wrap'},h('h3',{text:'待办事项 · 请假待审批'}),leaveColumns.control),
+  h('div',{class:'activity-registration-table'},leaveTable),
+ );
  const batch=hoursBatchReview({title:'批量负责人初审',description:'按各人的现有或岗位预设时长保存初审结果；纸质签到可由负责人确认。保存后仍需预览完整时长表并提交主席团终审。',getToken:()=>state.token,itemOf:row=>row.item,save:saveReview,onSaved:fresh,onSaving:value=>{busy=value;if(!disposed)render();}});
  const filter=field({label:'初审状态',options:[{value:'',label:'全部状态'},{value:'待初审',label:'待初审'},{value:'初审通过',label:'初审通过'},{value:'初审不通过',label:'初审不通过'}],onInput:render});
  const attention=leaveAttention({onOpen:id=>{if(busy||!id)return;active=id;render();leaves.tabIndex=-1;leaves.focus({preventScroll:true});leaves.scrollIntoView({block:'nearest'});}});
@@ -74,7 +83,14 @@ export function activityRunningWorkspace({adminEditInformation,event,data,review
   const pending=state.canRecord?all.filter(row=>row.review==='待初审').length:0;todo.hidden=!pending;todo.textContent=pending?`待办事项：签到与时长待核对 ${pending} 人`:'';
   summary.textContent=`参与 ${all.length} 人 · 待初审 ${all.filter(row=>row.review==='待初审').length} 人`;
   const leaveRows=event.approvalAccess?.canManageRegistration===true&&canReviewLeave(event)?(leaveSummary.get(active)?.rows||[]).filter(row=>row['请假状态']==='待审批'):[];
-  leaves.hidden=!leaveRows.length;leaves.replaceChildren(h('h3',{text:'待办事项 · 请假待审批'}),h('div',{class:'activity-registration-table'},h('table',{},h('thead',{},h('tr',{},...['姓名','学号','请假状态','请假原因','操作'].map(text=>h('th',{scope:'col',text})))),h('tbody',{},...leaveRows.map(row=>h('tr',{},h('td',{text:row['姓名']}),h('td',{text:row['学号']}),h('td',{text:leaveStatus(row)}),h('td',{text:row['请假原因']}),h('td',{},leaveReviewActions(row,{enabled:event.approvalAccess?.canManageRegistration===true&&canReviewLeave(event)&&!busy,decide:decideLeave,refresh:fresh}))))))));
+  leaves.hidden=!leaveRows.length;
+  const departments=new Map((snapshot.participants||[]).map(person=>[person.accountId,person.organizationDepartment]));
+  leaveBody.replaceChildren(...leaveRows.map(row=>{
+   const values=[row['姓名'],row['学号'],row['部门']||departments.get(row['账号ID'])||'—',leaveStatus(row),row['请假原因']];
+   return h('tr',{},...values.map((text,index)=>leaveColumns.cell(leaveFields[index],h('td',{text}))),
+    leaveColumns.cell('操作',h('td',{},leaveReviewActions(row,{enabled:!busy,decide:decideLeave,refresh:fresh}))));
+  }));
+  leaveColumns.apply(leaveTable);
   body.replaceChildren(...rows.map(({registration:row,entry,firstReview,review,ambiguous})=>{
    const evidence=h('div',{class:'activity-running-evidence-actions'});
    if(row['签到照片ID']||row['签到行ID'])evidence.append(button({label:'查看签到',variant:'ghost',size:'sm',onClick:()=>attendance(row)}));
@@ -106,22 +122,22 @@ export function activityRunningWorkspace({adminEditInformation,event,data,review
   const supplements=state.supplements||[];
   const supplementGroups=new Map();
   for(const row of supplements){
-   const key=row.position||'未标岗位';
+   const key=row.positionLabel||row.position||'未标岗位';
    if(!supplementGroups.has(key))supplementGroups.set(key,[]);
    supplementGroups.get(key).push(row);
   }
   supplementBox.hidden=!supplements.length;
   supplementBox.replaceChildren(...(supplements.length?[
-   h('h3',{class:'activity-section-title',text:`已补录 ${supplements.length} 人`}),
+   h('h3',{class:'activity-section-title',text:`已补录 ${supplements.length} 条`}),
    h('p',{class:'t-caption',text:'补录人员不计入初审名单；主席团确认后才计入最终时长表。'}),
    ...[...supplementGroups].flatMap(([position,rows])=>[
-    h('h4',{text:`${position} · ${rows.length} 人`}),
+    h('h4',{text:`${position} · ${rows.length} 条`}),
     ...rows.map(row=>h('div',{class:'row-between row-wrap'},
      h('span',{class:'t-caption',text:`${row.name} · ${row.studentId} · ${row.department||'院系未填'} · 服务 ${row.serviceHours??'—'} · 培训 ${row.trainingHours??'—'} · 交通 ${row.travelHours??'—'}`}),
      h('span',{class:'row-2'},
       h('span',{class:'t-caption',text:row.approval==='pending'?'待主席团确认':'已确认'}),
       row.canRevoke&&revokeSupplement?button({label:'撤回',size:'sm',variant:'ghost',onClick:async()=>{
-       if(!await confirmAction({title:'撤回这条补录？',description:`${row.name} · ${row.studentId}`,confirmLabel:'撤回补录'}))return;
+       if(!await confirmAction({title:'撤回这条补录？',description:`${row.name} · ${row.studentId} · ${position} · 服务 ${row.serviceHours??'—'} 小时`,confirmLabel:'撤回补录'}))return;
        try{await revokeSupplement({rowId:row.id});await fresh();}catch(error){reportError(error,'撤回失败');}
       }}):null)))])]:[]));
  }

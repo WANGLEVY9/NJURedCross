@@ -154,7 +154,6 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* Carousel targets keep their own shared baseline below. */
 
-.home-redesign .home-banner__dots button,
 .events-hero__dots button {
   position: relative;
   display: grid;
@@ -167,19 +166,6 @@ h1, h2, h3 { text-wrap: balance; }
   background: transparent;
   cursor: pointer;
   touch-action: manipulation;
-}
-
-.home-redesign .home-banner__dots button::after {
-  width: 7px;
-  height: 7px;
-  margin: 0;
-  border-radius: 50%;
-  background: #fff9;
-}
-
-.home-redesign .home-banner__dots button[aria-pressed=true]::after {
-  background: #bc1539;
-  box-shadow: 0 0 0 2px #fff9;
 }
 
 .events-hero__dots button::after {
@@ -195,13 +181,8 @@ h1, h2, h3 { text-wrap: balance; }
   background: var(--plaza-red);
 }
 
-.home-redesign .home-banner__dots,
 .events-hero__dots {
   gap: 0;
-}
-
-.home-redesign .home-banner__dots {
-  padding: 0;
 }
 
 @media (max-width: 960px) {
@@ -220,7 +201,6 @@ h1, h2, h3 { text-wrap: balance; }
 }
 
 @media (min-width: 961px) and (hover: hover) and (pointer: fine) {
-  .home-redesign .home-banner__dots button,
   .events-hero__dots button {
     width: 32px;
     height: 32px;

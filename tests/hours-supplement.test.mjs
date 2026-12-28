@@ -260,3 +260,25 @@ test('a supplement records the position chosen at entry, not the project default
  assert.equal(finalRow.position,'第二打卡点');
  assert.equal(finalRow.serviceHours,4);
 });
+
+for(const reviewer of ['chair','director'])test('supplement confirmation survives final edits and export: '+reviewer,async()=>{
+ const f=fixture({phase:'submitted'});
+ const {id}=await f.service.addSupplement('p',body(),'director',{accountId:'member'});
+ if(reviewer==='director')Object.assign(f.roster.rows.find(row=>row.accountId==='director'),{role:'presidium',initialCategories:['生命中心']});
+ await f.service.confirmSupplement('p',{rowId:id},reviewer);
+ const proof=()=>JSON.parse(f.data.ledger.find(row=>row['报名行ID']===id)['备注']).m;
+ const confirmed=proof();
+ assert.equal(confirmed.approvedBy,reviewer);
+ assert.equal(confirmed.approvedAt,new Date(1700000000000).toISOString());
+ assert.equal(confirmed.self===true,reviewer==='director');
+ const sheet=await f.service.finalHours('p','chair');
+ const visible=sheet.rows.find(row=>row.id===id);
+ for(const key of ['approvedBy','approvedAt','selfReview'])assert.equal(Object.hasOwn(visible,key),false);
+ await f.service.saveFinalHours('p',{token:sheet.token,items:[{id,remark:'核实服务地点'}]},'chair');
+ assert.deepEqual(proof(),confirmed);
+ const saved=await f.service.finalHours('p','chair');
+ assert.equal(saved.rows.find(item=>item.id===id).remark,'核实服务地点');
+ await f.service.exportFinalHours('p',{token:saved.token},'chair');
+ assert.deepEqual(proof(),confirmed);
+ assert.equal(f.data.ledger.find(row=>row['报名行ID']===id)['批准人'],'chair');
+});

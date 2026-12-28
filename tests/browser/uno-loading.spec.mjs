@@ -7,14 +7,8 @@ import { test, expect } from '@playwright/test';
  * synchronous/stable and the game module graph warm before navigation.
  */
 const UNO_MODULES = [
-  '/app/portal/pages/uno.js',
-  '/app/games/uno/engine.js',
-  '/app/games/uno/ai.js',
-  '/app/games/uno/client.js',
-  '/app/games/uno/bgm.js',
-  '/app/games/uno/announce.js',
-  '/app/games/uno/hand-sort.js',
-  '/app/games/uno/voice.js',
+  '/app/portal/pages/game-uno-campus.js',
+  '/app/portal/pages/game-frame.js',
 ];
 
 async function openPlaza(page, { holdCapabilities = false } = {}) {
@@ -37,7 +31,7 @@ test('UNO entry paints with the first frame and is not rebuilt later', async ({ 
     visibleAtMs: await page.evaluate(() => Math.round(performance.now())),
     capabilitiesHeld: true,
   }));
-  await expect(page.locator('#uno-entry a[href="/games/uno"]')).toBeVisible();
+  await expect(page.locator('#uno-entry a[href="/games/uno-campus"]')).toBeVisible();
   await page.locator('#uno-entry').evaluate(node => { node.dataset.probe = 'stable'; });
 
   release();
@@ -54,21 +48,20 @@ test('plaza warms the full UNO module graph before an early click', async ({ pag
   const modulePaths = new Set();
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith('/app/games/uno/') || path.endsWith('/pages/uno.js')) modulePaths.add(path);
+    if (path.startsWith('/app/portal/pages/game-')) modulePaths.add(path);
   });
   await page.goto('/community');
   await expect(page.locator('#uno-entry')).toBeVisible();
   for (const module of UNO_MODULES) {
     await expect(page.locator(`link[rel="modulepreload"][href*="${module}"]`)).toHaveCount(1);
   }
-  await expect(page.locator('link[rel="preload"][as="style"][href*="/styles/uno.css"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="preload"][as="style"][href*="/styles/game-frame.css"]')).toHaveCount(1);
   await expect.poll(() => UNO_MODULES.every(module => modulePaths.has(module))).toBe(true);
 
   const warmed = new Set(modulePaths);
-  await page.locator('#uno-entry a[href="/games/uno"]').click();
-  await expect(page.locator('.uno-page')).toBeVisible();
-  // Clicking must not discover any new game module: the waterfall is gone.
+  await page.locator('#uno-entry a[href="/games/uno-campus"]').click();
+  await expect(page.locator('.game-frame__stage')).toBeVisible();
+  // Clicking must not discover any new frame module: the waterfall is gone.
   expect([...modulePaths].filter(path => !warmed.has(path))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
-  expect(await page.locator('.uno-page .uno-hand__cards .uno-card__img').count()).toBeGreaterThan(0);
 });

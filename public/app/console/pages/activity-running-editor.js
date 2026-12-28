@@ -32,7 +32,8 @@ export function runningReviewEditor({rows,token,importFile,preview,submit,save,o
    const bytes=new Uint8Array(await chosen.arrayBuffer());let binary='';for(const value of bytes)binary+=String.fromCharCode(value);
    const result=await importFile({name:chosen.name,bytes:btoa(binary)});if(disposed)return;
    if(result.items.length!==rows.length||result.items.some(item=>!rows.some(row=>row.item.id===item.id)))throw Error('参与名单已变化，请关闭窗口并刷新名单后重新上传');
-   items=result.items.map(defaultDecision);token=result.token;dirty=true;proof=null;feedback.replaceChildren();render();
+   const previous=new Map(items.map(item=>[item.id,item]));
+   items=result.items.map(item=>{const old=previous.get(item.id);return defaultDecision({...item,...(old?{decision:old.decision,reason:old.reason}:{} )});});token=result.token;dirty=true;proof=null;feedback.replaceChildren();render();
   }catch(error){reportError(error,'时长表读取失败');}finally{busy=false;renderControls();file.control.value='';}
  }
  file.control.addEventListener('change',()=>void picked());

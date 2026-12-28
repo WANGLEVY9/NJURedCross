@@ -58,6 +58,11 @@ async function walk(dir) {
   return result;
 }
 
+// Explicit, documented exclusion: web/ (Next sibling, .ts/.tsx) is not scanned
+// by these native-source rules — its required gates are tsc --noEmit, the web
+// eslint config and next build (scripts/check-web.mjs, CI `web` job), plus
+// framework-specific review. The rules below target native DOM/credential sinks
+// and keep their full native scope; nothing here is relaxed.
 const candidates = [
   'server.js',
   'README.md',
@@ -68,7 +73,7 @@ const candidates = [
   ...await walk('public/app'),
   ...await walk('docs'),
   ...await walk('scripts'),
-].filter(path => ['.js', '.mjs', '.md'].includes(extname(path)));
+].filter(path => ['.js', '.mjs', '.md'].includes(extname(path)) && !path.startsWith('web/'));
 
 let errors = 0;
 let findings = 0;

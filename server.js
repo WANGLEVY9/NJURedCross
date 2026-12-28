@@ -51,13 +51,15 @@ import { readPagedRows } from './lib/http/paged-rows.js';
 import { updateRows, deleteRows } from './lib/http/batch-write.js';
 import { validateAttendancePhoto } from './lib/events/photo-validation.js';
 import { messageRoutes, MESSAGE_TABLE } from './lib/community/messages.js';
-import { craneRoutes } from './lib/community/cranes.js';
+import { craneRoutes, craneAdminRoutes } from './lib/community/cranes.js';
 import { birthdayDeliveryQuota } from './lib/community/birthday-delivery.js';
 import { friendBlessingTarget, friendSchemaReady, assertFriendSchema, deliverFriendBlessings, shanghaiDate as friendDeliveryDate } from './lib/community/friend-blessings.js';
 import { birthdayRolloutConfig, inspectBirthdaySchema } from './lib/community/birthday-rollout.js';
 import { workflowMode } from './lib/events/workflow-mode.js';
+import { readVolunteerNotices } from './lib/events/notice-feed.js';
 import {participantDirectory} from './lib/events/participant-directory.js';
 import {buildActivityDigest} from './lib/events/activity-digest.js';
+import {hoursSheetNotification} from './lib/events/hours-sheet-mail.js';
 import http from 'node:http';
 import { observer } from './lib/observability.js';
 import { clientTelemetry } from './lib/client-telemetry.js';
@@ -89,6 +91,7 @@ import {createActivityApprovalRouter,readWorkspaceProfileData,createWorkspaceRos
 import {workspaceDraftAccess,workspaceDraftListScope,createWorkspaceDraftAuthorization} from './lib/events/workspace-draft-access.js';
 import {assertWorkspaceResponsible} from './lib/events/workspace-responsible.js';
 import {configureMailer,mailerStatus,sendMail,getMailDeliveryStatuses,repairMailRecords,retryQueuedMail} from './lib/mailer.js';
+import {mailSubject} from './lib/mail/subject.js';
 import {isValidDeliveryEmail, mailRecipient} from './lib/identity/mail-recipient.js';
 import {eventResponsibleIds} from './public/app/shared/activity-responsibility.js';
 import { eventsOpsRoutes } from './lib/events/api.js';
@@ -97,7 +100,7 @@ import * as njubox from './lib/events/njubox.js';
 import { summarizeVolunteerWorkflow, registrationReadiness, previewHoursEntry } from './lib/events/volunteer-workflow.js';
 import { projectWorkflowEvents, finishedSubmissionActivities } from './lib/events/public-workflow.js';
 import { reimbursementActivityCatalogue } from './lib/reimbursements/activity-catalogue.js';
-import { activityKind, activityRegion, categoryFacets } from './public/app/shared/activity-taxonomy.js';
+import { activityKind, activityRegion, categoryFacets, activityFeedbackTemplate } from './public/app/shared/activity-taxonomy.js';
 import { createWorkflow, WF } from './lib/events/workflow.js';
 import {createHoursSubmissionStore} from './lib/events/hours-submission-store.js';
 import { ORDINARY_GROUP_TABLE } from './lib/events/ordinary-groups.js';
@@ -158,6 +161,9 @@ import {
 import { uploadSeaTableImageRequest } from './lib/http/seatable-image.js';
 import { collectRequestBody } from './lib/http/request-body.js';
 import { readJsonObject } from './lib/http/json-body.js';
+import { processAvatar } from './lib/account-avatar.js';
+import { readAvatarUpload } from './lib/http/avatar-upload.js';
+import { createAccountAvatarService } from './lib/account-avatar-service.js';
 import { createRequestConcurrencyGate, DEFAULT_JSON_BODY_LIMIT_BYTES, DEFAULT_UPLOAD_BODY_LIMIT_BYTES } from './lib/http/request-limits.js';
 import { createRequestMiddleware } from './lib/http/request-middleware.js';
 import { openMaterialReceiptStore } from './lib/materials/receipt-store.js';
@@ -167,12 +173,12 @@ import { publicMaterialRoutes } from './lib/materials/public-api.js';
 import { createMaterialsService, applicationProgress as materialApplicationProgress } from './lib/materials/service.js';
 import { openMaterialWorkflowStore } from './lib/materials/workflow-store.js';
 import { createProductionMaterialWorkflow } from './lib/materials/production-workflow.js';
-import { materialManagementRoutes } from './lib/materials/management-api.js';
+import { materialManagementRoutes, privateMaterialTables } from './lib/materials/management-api.js';
 import { createVenueService } from './lib/materials/venue-service.js';
 import { venueManagementRoutes, venuePublicRoutes } from './lib/materials/venue-api.js';
-import { reimbursementConfiguration, reimbursementConnection, reimbursementReviewerBindings } from './lib/reimbursements/config.js';
+import { reimbursementAdditionalFinalReviewerBindings, reimbursementConfiguration, reimbursementConnection, reimbursementReviewerBindings } from './lib/reimbursements/config.js';
 import { createReimbursementNotifier } from './lib/reimbursements/notifications.js';
-import { FINANCE_REVIEWERS, resolveFinanceReviewerBindings } from './lib/reimbursements/review-routing.js';
+import { FINANCE_REVIEWERS, resolveAdditionalFinanceFinalReviewers, resolveFinanceReviewerBindings } from './lib/reimbursements/review-routing.js';
 import { findReimbursementReviewer, findReimbursementApplicant } from './lib/reimbursements/reviewer-source.js';
 import { createReimbursementTableStore } from './lib/reimbursements/table-store.js';
 import { createReimbursementWriteFence } from './lib/reimbursements/write-fence.js';
@@ -334,8 +340,11 @@ const withBackgroundMaintenanceLock = await createWriteCoordinator(
   join(writeStateDir, 'background-maintenance-lock.sqlite'),
 );
 // 财务使用独立 Base 与独立表，与活动/报名表没有交集；大附件上传不应阻塞报名按钮。
+// 报销的单次写要合并 PDF、生成 Word 包并写事务日志，等待上限给到 60 秒：
+// 30 秒以内的排队失败会让申请人反复重试，而实际只是前面那条正在生成汇总。
 const withReimbursementWriteLock = await createWriteCoordinator(
   join(writeStateDir, 'write-lock-reimbursements.sqlite'),
+  { waitMs: 60_000 },
 );
 const morningPlazaSnapshotStore = await openMorningPlazaSnapshotStore(
   join(writeStateDir, 'morning-plaza-daily.sqlite'),
@@ -386,6 +395,7 @@ const mainAccess = createSeaTableAccess(base);
 // Construction does no network or file writes.
 const reimbursementConfig = reimbursementConfiguration();
 const currentFinanceBindings = () => resolveFinanceReviewerBindings(accountsByUsername.values(), reimbursementReviewerBindings());
+const currentAdditionalFinalReviewers = () => resolveAdditionalFinanceFinalReviewers(accountsByUsername.values(), reimbursementAdditionalFinalReviewerBindings());
 const reimbursementStore = createReimbursementTableStore({ getClient: reimbursementConnection(reimbursementConfig.table),
   allowWrites: reimbursementConfig.allowWrites,
   fence: createReimbursementWriteFence(join(writeStateDir, 'reimbursement-write-fence.json')) });
@@ -398,7 +408,7 @@ const reimbursementService = createTableReimbursementService({ store: reimbursem
   } });
 const reimbursementApi = createProductionReimbursementApi({ config: reimbursementConfig, store: reimbursementStore, service: reimbursementService,
   requirePortalSession, requirePortalWrite, enforceLimit: enforcePublicLimit,
-  actorFor: session => { const account = accountsByUsername.get(session.username); return isAccountActive(account) ? productionReimbursementActor(account, currentFinanceBindings()) : null; } });
+  actorFor: session => { const account = accountsByUsername.get(session.username); return isAccountActive(account) ? productionReimbursementActor(account, currentFinanceBindings(), currentAdditionalFinalReviewers()) : null; } });
 const reimbursementNotifier = createReimbursementNotifier({ service: reimbursementService,
   origin: process.env.PUBLIC_BASE_URL || 'https://njuredcross.cn',
   enabled: () => process.env.PLATFORM_REIMBURSEMENTS_MAIL_ENABLED === 'true' && reimbursementFeatureEnabled(reimbursementConfig) && mailerStatus().configured,
@@ -444,6 +454,7 @@ const publicMaterialRequests = openPublicMaterialRequestStore(
 const materialWorkflowStore = openMaterialWorkflowStore({ file: join(writeStateDir, 'material-workflow-intents.sqlite'), getClient: getBase, listRows: listAllRows });
 const materialServiceLocks = new Map();
 const materialCore = actor => createMaterialsService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
+  readFresh: table => getBase().then(client => loadAllRows(client, table)), actorId: actor.id,
   uploadPhoto: uploadSeaTableImage, actor: actor.realName || actor.id, locks: materialServiceLocks, revealApplicantNames: true });
 const materialWorkflow = createProductionMaterialWorkflow({ store: materialWorkflowStore, getClient: getBase, listRows: listAllRows,
   getCore: materialCore, readOverview: getMaterialsOverview, performApplication: performMaterialApplication,
@@ -458,12 +469,13 @@ const publicMaterialsPortal = createPublicMaterialsPortal({
   store: publicMaterialRequests,
 });
 
-// Activity-room borrowing (D3): shared locks coordinate across per-actor service instances.
-const venueServiceLocks = new Map();
-const venueCore = actor => createVenueService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
-  actor: actor.realName || actor.id, locks: venueServiceLocks });
-const publicVenueService = createVenueService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
-  actor: '公众端', locks: venueServiceLocks });
+// Availability and ownership must be checked against the same authoritative source.
+const venueOptions = {
+  client: base, getClient: getBase, locks: new Map(), receipts: materialWorkflowStore,
+  listRows: table => getBase().then(client => loadAllRows(client, table)),
+};
+const venueCore = actor => createVenueService({ ...venueOptions, actor: actor.realName || actor.id, actorId: actor.id });
+const publicVenueService = createVenueService({ ...venueOptions, actor: '公众端' });
 async function performMaterialApplication({ req, session, client }, applicationId, action, body, photo) {
       const assetCode = String(body.assetCode || '').trim();
       const operation = action === 'checkout' ? '出库' : '归还';
@@ -549,7 +561,7 @@ async function performMaterialApplication({ req, session, client }, applicationI
           }
 
           const destination = incoming.payload.destination
-            || `${maskedApplicant(application['姓名'])} · `
+            || `${String(application['姓名'] || '').trim() || '未填写'} · `
               + String(application['借用用途'] || '未填写');
           const transaction = transactionPayload({
             operation: incoming.payload.operation,
@@ -810,7 +822,7 @@ const organizationEvents=accountLoad.source.startsWith('seatable:');
  */
 function accountRefreshTtlMs(){
  const raw=Number(process.env.PLATFORM_ACCOUNT_REFRESH_MS);
- return Number.isSafeInteger(raw)&&raw>=0?raw:5_000;
+ return Number.isSafeInteger(raw)&&raw>=0?raw:15_000;
 }
 const accountRefreshCache=new Map();
 const accountRefreshPending=new Map();
@@ -971,6 +983,27 @@ function queueHoursSync({manual=false}={}){
  }).catch(()=>console.warn('Hours posting deferred; inspect synchronization status'));});
 }
 function queueFinalHoursMail(){setImmediate(()=>{void withoutRequestBudget(reconcileFinalHoursMail).catch(()=>console.warn('Final hours mail deferred for reconciliation'));});}
+/**
+ * 时长表「提交」与「退回」的通知。
+ *
+ * 写库已经成功，这封邮件只是副作用：任何一步失败都只留日志，不能反过来
+ * 让提交/退回报错——否则审核人以为没退成功，会再点一次，把状态搅乱。
+ * 与最终时长表投递一样走后台，避免 SMTP 串行拖慢接口响应。
+ */
+async function deliverHoursSheetNotice(kind,id,actor,reason){
+ if(!mailerStatus().configured)return;
+ try{
+  const w=await getWorkflow(),state=await w.hoursSubmissionStatus(id);
+  const {messages,skipped}=await hoursSheetNotification(kind,{state,accounts:await eventDirectory(),routing:approvalRouting,origin:publicBaseUrl,actorName:accountByBusinessRef(actor)?.realName||'',reason:reason||''});
+  if(skipped)console.warn(`Hours sheet notice skipped: ${skipped}`);
+  for(const message of messages){
+   try{await sendMail(message);}catch(error){console.warn(`Hours sheet notice failed: ${String(error?.code||error?.message||error).slice(0,120)}`);}
+  }
+ }catch(error){console.warn(`Hours sheet notice deferred: ${String(error?.message||error).slice(0,120)}`);}
+}
+function notifyHoursSheet(kind,id,actor,reason){
+ setImmediate(()=>{void withoutRequestBudget(()=>deliverHoursSheetNotice(kind,id,actor,reason)).catch(()=>{});});
+}
 async function getRegistrationNotifications(){
  const base=await getVolunteerBase();
  if(!registrationNotifications)registrationNotifications=createRegistrationNotifications(base,{send:sendMail,recipientFor:recipientForBusinessRow,enabled:()=>process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true'&&mailerStatus().configured,origin:process.env.PUBLIC_BASE_URL||'https://njuredcross.cn'});
@@ -1314,7 +1347,7 @@ async function blacklistParticipant(client, { participantRef, reason, operator }
   }
   const mail = await sendMail({
     to: mailRecipient(account),
-    subject: '关于你的生日祝福计划参与资格',
+    subject: mailSubject('生日祝福', '参与资格暂停通知'),
     text: `你已被移出南京大学红十字会生日祝福计划，并暂停参与资格。\n\n原因：${reason}\n\n如有疑问请联系平台管理员。\n\n南京大学红十字会`,
     kind: 'warmth-blacklist',
     idempotencyKey: `WARMTH-BLACKLIST:${blacklistId}`,
@@ -1511,7 +1544,7 @@ async function runWarmthBirthdayDeliveryUnlocked(client, { now = new Date(), onl
     if (existing && String(existing['站内状态'] || '') === DELIVERY_SITE_DONE) return false;
     const mail = await sendMail({
       to: mailRecipient(account),
-      subject: '南京大学红十字会｜今天有人给你写了生日祝福',
+      subject: mailSubject('生日祝福', '今日祝福已送达'),
       text: `今天是你的生日，这里有一段祝福：\n\n${blessing.content}\n\n—— ${blessing.nickname || '一位同学'}\n\n（平台在你生日当天自动送达；也可以登录网站查看。）`,
       kind: 'warmth-birthday',
       idempotencyKey: `WARMTH-BIRTHDAY:${blessing.submissionId}:${studentId}:${year}-${day}`,
@@ -1590,7 +1623,7 @@ async function runWarmthBirthdayDeliveryUnlocked(client, { now = new Date(), onl
     const account = accountByBusinessRef(row['收件人标识']);
     const mail = await sendMail({
       to: mailRecipient(account),
-      subject: '南京大学红十字会｜今天有人给你写了生日祝福',
+      subject: mailSubject('生日祝福', '今日祝福已送达'),
       text: `今天是你的生日，这里有一段祝福：\n\n${blessing.content}\n\n—— ${blessing.nickname || '一位同学'}\n\n（平台在你生日当天自动送达；也可以登录网站查看。）`,
       kind: 'warmth-birthday',
       idempotencyKey: `WARMTH-BIRTHDAY:${submissionId}:${studentId}:${year}-${day}`,
@@ -1767,6 +1800,14 @@ const AUDIT_BOARDS = Object.freeze([
   { key: 'media', label: '影像素材', prefix: 'media.' },
   { key: 'morning', label: '早安晚安', prefix: 'morning.' },
   { key: 'public', label: '公众提交', prefix: 'public.' },
+  { key: 'portal', label: '用户端', prefix: 'portal.' },
+  { key: 'data', label: '数据结构', prefix: 'data.' },
+  { key: 'messages', label: '留言墙', prefix: 'messages.' },
+  { key: 'cranes', label: '纸鹤', prefix: 'cranes.' },
+  { key: 'mail', label: '邮件设置', prefix: 'mail.' },
+  { key: 'feedback', label: '问题反馈', prefix: 'feedback.' },
+  { key: 'admin', label: '系统与数据', prefix: 'admin.' },
+  { key: 'agent', label: '工作助手', prefix: 'agent.' },
   { key: 'script', label: '脚本运行', prefix: 'script.' },
   { key: 'system', label: '系统与数据', prefix: 'system.' },
 ]);
@@ -1878,8 +1919,8 @@ async function readOutreachSubmissionRows(client) {
  * 投稿附件全表（校验「附件绑定」用）。
  *
  * 与 readOutreachAttachmentIndex 同理必须翻页：SeaTable 单页上限 1000，
- * 而每次投稿最多绑 6 个附件（MAX_FILES_PER_SUBMISSION），附件表过一千行
- * 只需要约 167 篇投稿。一旦溢出一页，投稿人**刚上传**的附件就不在读到的那批里，
+ * 而每次投稿最多绑 12 个附件（MAX_FILES_PER_SUBMISSION），附件表过一千行
+ * 只需要约 84 篇投稿。一旦溢出一页，投稿人**刚上传**的附件就不在读到的那批里，
  * validateAttachmentBinding 会回「附件 X 不存在，请移除后重新提交」——
  * 用户无论怎么重传都过不去，这是把基础设施上限变成了用户侧的假错误。
  *
@@ -1905,17 +1946,26 @@ async function readSubmissionAttachmentRows(client) {
  * 汇总邮件里静默「没有附件」，且没有任何报错。
  */
 async function readOutreachAttachmentIndex(client) {
-  const rows = await readPagedRows(client, SUBMISSION_ATTACHMENT_TABLE, { requireComplete: true });
+  const rows = await readPagedRows(client, SUBMISSION_ATTACHMENT_TABLE, {
+    requireComplete: true,
+    maxRows: 20_000,
+  });
   const index = {};
+  const issues = [];
   for (const row of rows) {
     const record = attachmentFromRow(row);
     if (!record.submissionId || !record.id || !record.filename) continue;
     if (record.status !== ATTACHMENT_STATUS.uploaded || !record.objectKey) continue;
     if (record.provider !== ATTACHMENT_PROVIDER_NJUBOX) continue;
+    const size = Number(record.size);
+    if (!Number.isFinite(size) || size <= 0) {
+      issues.push('附件体积无效');
+      continue;
+    }
     (index[record.submissionId] ||= []).push({
       id: record.id,
       filename: record.filename,
-      size: record.size,
+      size,
       mimeType: record.mimeType,
       contentType: record.mimeType,
       objectKey: record.objectKey,
@@ -1927,7 +1977,7 @@ async function readOutreachAttachmentIndex(client) {
   for (const list of Object.values(index)) {
     list.sort((a, b) => String(a.uploadedAt || '').localeCompare(String(b.uploadedAt || '')));
   }
-  return index;
+  return { index, issues };
 }
 
 function outreachReviewsFromRows(rows) {
@@ -2794,6 +2844,53 @@ function safeUploadName(name = 'photo.jpg') {
   return `nju-redcross-${Date.now()}-${randomBytes(5).toString('hex')}.${extension}`;
 }
 
+const avatarService = await createAccountAvatarService({
+  dir: join(writeStateDir, 'avatars'),
+  mappingFile: join(writeStateDir, 'account-avatars.json'),
+});
+
+function sanitizeAvatarKey(value) {
+  return avatarService.key(value);
+}
+
+function avatarUrl(account) {
+  const key = sanitizeAvatarKey(account?.avatarKey);
+  return key ? `/api/account-avatar/${key}` : null;
+}
+
+async function persistedAvatarUrl(account) {
+  const key = sanitizeAvatarKey(account?.avatarKey) || avatarService.get(account?.username);
+  return key ? `/api/account-avatar/${key}` : null;
+}
+
+async function withPersistedAvatar(session) {
+  const payload = await eventSessionPayload(session);
+  if (payload?.user) payload.user.avatarUrl = await persistedAvatarUrl(accountsByUsername.get(session.username));
+  return payload;
+}
+
+async function accountAvatarRoutes(req, res, url) {
+  const match = url.pathname.match(/^\/api\/account-avatar\/([^/]+)$/);
+  if (!match || req.method !== 'GET') return false;
+  const key = sanitizeAvatarKey(decodeURIComponent(match[1]));
+  if (!key) return json(res, 404, { ok: false, message: '头像不存在。' });
+  try {
+    const bytes = await avatarService.read(key);
+    if (!bytes) return json(res, 404, { ok: false, message: '头像不存在。' });
+    res.writeHead(200, {
+      ...securityHeaders(),
+      'Content-Type': 'image/webp',
+      'Content-Length': bytes.length,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.end(bytes);
+  } catch (error) {
+    if (error?.code === 'ENOENT') return json(res, 404, { ok: false, message: '头像不存在。' });
+    throw error;
+  }
+}
+
 async function uploadSeaTableImage(file) {
   if (!file) return null;
   const bytes = Buffer.from(await file.arrayBuffer());
@@ -2853,8 +2950,9 @@ const genericWriteProtectedTables = new Map([
 ]);
 
 function genericDataAccess(table) {
-  const reason = genericWriteProtectedTables.get(table) || '';
-  return { read: true, write: !reason, mode: reason ? 'business-route-only' : 'controlled-repair', reason };
+  const reason = privateMaterialTables.get(table) || genericWriteProtectedTables.get(table) || '';
+  const read = !privateMaterialTables.has(table);
+  return { read, write: !reason, mode: reason ? 'business-route-only' : 'controlled-repair', reason };
 }
 
 function assertGenericWriteAllowed(table) {
@@ -3028,7 +3126,7 @@ function applicationSummary(row) {
   return {
     requestedAssetCode: linked?.length === 1 ? `NJU-RC-${linked[0]}` : null,
     needsVerification: linked?.length !== 1,
-    id: row._id, code: `REQ-${row._id}`, applicant: maskedApplicant(row['姓名']), purpose: String(row['借用用途'] || '未填写'), items: String(row['借用物资名及数量'] || row['借用物资类型'] || '未填写'), quantity: toFiniteNumber(row['借用件数']), status, approval, returnStatus: String(row['归还状态'] || ''),
+    id: row._id, code: `REQ-${row._id}`, applicant: String(row['姓名'] || '').trim() || '未填写', purpose: String(row['借用用途'] || '未填写'), items: String(row['借用物资名及数量'] || row['借用物资类型'] || '未填写'), quantity: toFiniteNumber(row['借用件数']), status, approval, returnStatus: String(row['归还状态'] || ''),
     plannedBorrowDate: row['拟借用日期'] || null, plannedReturnDate: row['拟归还日期'] || null, actualBorrowDate: row['实际借用日期'] || null, actualReturnDate: row['实际归还日期'] || null, returned, overdueDays,
   };
 }
@@ -3143,6 +3241,7 @@ async function safeRows(client, tableName, maxRows = 5000) {
  * Collects the legacy content sources into one review queue. Extracted so
  * that writing a review conclusion can snapshot the source title without
  * re-deriving the whole overview. 课程反馈投稿模块已于 v2 彻底移除。
+ * 控制台投稿人实名（Owner 2026-12-19）：本接口需管理会话，与公众端脱敏投影分离。
  */
 async function buildCampaignRows(client) {
   const [planning, submissions] = await Promise.all([
@@ -3152,8 +3251,8 @@ async function buildCampaignRows(client) {
   return {
     counts: { planning: planning.length, creative: submissions.length },
     rows: [
-      ...planning.map((row) => ({ id: `planning:${row._id}`, type: '策划案', title: String(row['策划案名称'] || row['团队名称'] || '未命名策划'), status: '已收集', source: '博爱青春策划案 线下答辩', author: maskedApplicant(row['负责人'] || row['团队负责人'] || row['答辩人姓名'] || row['姓名']), submittedAt: row['提交时间'] || row['创建时间'] || row._ctime || row._mtime || null, summary: String(row['策划案简介'] || row['项目简介'] || row['策划案内容'] || '暂无摘要'), authorization: String(row['授权'] || row['是否同意公开'] || '未采集') })),
-      ...submissions.map((row) => ({ id: `creative:${row._id}`, type: '文创征集', title: String(row['文创名称'] || row['参赛类别'] || '未命名作品'), status: '已收集', source: '博爱青春纪念品大赛', author: maskedApplicant(row['作者'] || row['姓名'] || row['学号'] || row['负责人']), submittedAt: row['提交时间'] || row['创建时间'] || row._ctime || row._mtime || null, summary: String(row['作品简介'] || row['设计理念'] || row['参赛说明'] || '暂无摘要'), authorization: String(row['授权'] || row['是否同意公开'] || '未采集') })),
+      ...planning.map((row) => ({ id: `planning:${row._id}`, type: '策划案', title: String(row['策划案名称'] || row['团队名称'] || '未命名策划'), status: '已收集', source: '博爱青春策划案 线下答辩', author: String(row['负责人'] || row['团队负责人'] || row['答辩人姓名'] || row['姓名'] || '').trim() || '未填写', submittedAt: row['提交时间'] || row['创建时间'] || row._ctime || row._mtime || null, summary: String(row['策划案简介'] || row['项目简介'] || row['策划案内容'] || '暂无摘要'), authorization: String(row['授权'] || row['是否同意公开'] || '未采集') })),
+      ...submissions.map((row) => ({ id: `creative:${row._id}`, type: '文创征集', title: String(row['文创名称'] || row['参赛类别'] || '未命名作品'), status: '已收集', source: '博爱青春纪念品大赛', author: String(row['作者'] || row['姓名'] || row['学号'] || row['负责人'] || '').trim() || '未填写', submittedAt: row['提交时间'] || row['创建时间'] || row._ctime || row._mtime || null, summary: String(row['作品简介'] || row['设计理念'] || row['参赛说明'] || '暂无摘要'), authorization: String(row['授权'] || row['是否同意公开'] || '未采集') })),
     ],
   };
 }
@@ -3161,7 +3260,7 @@ async function buildCampaignRows(client) {
 async function getOutreachOverview(client, { notificationsOnly = false } = {}) {
   const [{ counts, rows: campaignRows }, notices, publications, assigneeRows, submissionRows] = await Promise.all([
     buildCampaignRows(client),
-    !notificationsOnly && volunteerBase ? getVolunteerBase().then(base => safeRows(base, process.env.SEATABLE_VOLUNTEER_NOTICE_TABLE || '报名通知')) : Promise.resolve([]),
+    !notificationsOnly && volunteerBase ? getVolunteerBase().then(base => readVolunteerNotices({ base, read: safeRows })).catch(() => []) : Promise.resolve([]),
     readOutreachPublications(client),
     readOutreachAssignees(client).catch(() => []),
     readOutreachSubmissionRows(client),
@@ -3178,7 +3277,7 @@ async function getOutreachOverview(client, { notificationsOnly = false } = {}) {
       title: shape.title || '未命名投稿',
       status: chain.done ? '已通过' : chain.status,
       source: '公众端内容投稿',
-      author: shape.author || '',
+      author: shape.contactName || shape.author || '',
       submittedAt: shape.submittedAt || null,
       summary: shape.summary || '',
       authorization: shape.authorization || '已采集',
@@ -3614,12 +3713,14 @@ function isPubliclyListed(project) {
 
 function publicEventProjection(project, sessions, registrations) {
   const eventId = String(project['活动ID'] || '');
+  const feedbackTemplate = activityFeedbackTemplate(project['活动标签'],project['活动反馈模板']);
   const related = registrations.filter((row) => String(row['活动ID'] || '') === eventId && row['报名状态'] !== '已取消');
   const capacity = Math.max(0, Math.floor(toFiniteNumber(project['容量'])));
   const confirmed = related.filter((row) => row['报名状态'] === '已确认').length;
   const waitlisted = related.filter((row) => row['报名状态'] === '候补').length;
   return {
     eventId,
+    ...(feedbackTemplate ? { feedbackTemplate } : {}),
     name: String(project['活动名称'] || '未命名活动'),
     type: String(project['活动类型'] || '公益活动'),
     description: String(project['活动简介'] || ''),
@@ -3820,6 +3921,7 @@ async function resolveFeedbackActivity(client, activityId) {
     id: activityId,
     name: choice.name,
     status: choice.status || selected.status,
+    feedbackTemplate: choice.feedbackTemplate,
     ...(choice.locations ? { locations: choice.locations } : {}),
     recipients,
   };
@@ -3904,7 +4006,7 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
       const application = applicationMap.get(String(flow['申请单ID'] || ''));
       const flowDestination = String(flow['流转去向'] || '').trim();
       if (application || flowDestination) {
-        const destination = { applicationId: application?._id || '', applicant: application ? maskedApplicant(application['姓名']) : '', purpose: application ? String(application['借用用途'] || '未填写') : '', label: flowDestination || `${maskedApplicant(application['姓名'])} · ${String(application['借用用途'] || '未填写')}`, quantity, date: flow['操作时间'] || null };
+        const destination = { applicationId: application?._id || '', applicant: application ? String(application['姓名'] || '').trim() || '未填写' : '', purpose: application ? String(application['借用用途'] || '未填写') : '', label: flowDestination || `${String(application['姓名'] || '').trim() || '未填写'} · ${String(application['借用用途'] || '未填写')}`, quantity, date: flow['操作时间'] || null };
         if (!stats.destinations.some((item) => item.applicationId === destination.applicationId && item.purpose === destination.purpose)) stats.destinations.push(destination);
       }
       flowStats.set(code, stats);
@@ -3921,7 +4023,9 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
   const totalDifference = inventory.reduce((sum, item) => sum + item.difference, 0);
   const totalUntrackedDifference = inventory.reduce((sum, item) => sum + item.untrackedDifference, 0);
   const totalLossQuantity = inventory.reduce((sum, item) => sum + item.loss, 0);
-  const recentFlows = flowRaw.slice().sort((a, b) => String(b['操作时间'] || b._mtime || '').localeCompare(String(a['操作时间'] || a._mtime || ''))).slice(0, 8).map((flow) => ({
+  // The physical ledger still determines stock and settlement. Only the displayed ledger is filtered.
+  const visibleFlows = flowRaw.filter(row => row['归档状态'] !== '已归档');
+  const recentFlows = visibleFlows.slice().sort((a, b) => String(b['操作时间'] || b._mtime || '').localeCompare(String(a['操作时间'] || a._mtime || ''))).slice(0, 8).map((flow) => ({
     id: flow._id,
     operation: String(flow['操作类型'] || '未标注'),
     material: String(flow['物资名称'] || '未标注'),
@@ -3933,14 +4037,14 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
     operator: String(flow['操作人'] || '未标注'),
     date: flow['操作时间'] || null,
     note: String(flow['异常说明'] || ''),
-    destination: (() => { const direct = String(flow['流转去向'] || '').trim(); if (direct) return direct; const application = applicationMap.get(String(flow['申请单ID'] || '')); return application ? `${maskedApplicant(application['姓名'])} · ${String(application['借用用途'] || '未填写')}` : ''; })(),
+    destination: (() => { const direct = String(flow['流转去向'] || '').trim(); if (direct) return direct; const application = applicationMap.get(String(flow['申请单ID'] || '')); return application ? `${String(application['姓名'] || '').trim() || '未填写'} · ${String(application['借用用途'] || '未填写')}` : ''; })(),
   }));
   return {
     ok: true,
     policy: { thresholdRule: '优先采用配置表阈值；未配置时采用初始数量的 20%（至少 1，且不高于初始数量）', source: '物资配置表 + 物资流水表' },
     reads: { applications: readMeta(applicationsRaw), inventory: readMeta(inventoryRaw), config: readMeta(configRaw), flows: readMeta(flowRaw) },
-    stats: { categoryCount: inventory.length, totalInventoryItems: inventory.length, totalInitialQuantity, totalCurrentQuantity, totalDifference, totalUntrackedDifference, totalLossQuantity, lowStockCount: lowStock.length, thresholdNoticeCount: thresholdNotices.length, pendingCount: pending.length, borrowedCount: applications.filter((item) => !item.returned && item.status.includes('借出')).length, overdueCount: overdue.length, abnormalReturnCount: abnormalReturns.length, flowCount: flowRaw.length },
-    series: dailySeries(flowRaw, {
+    stats: { categoryCount: inventory.length, totalInventoryItems: inventory.length, totalInitialQuantity, totalCurrentQuantity, totalDifference, totalUntrackedDifference, totalLossQuantity, lowStockCount: lowStock.length, thresholdNoticeCount: thresholdNotices.length, pendingCount: pending.length, borrowedCount: applications.filter((item) => !item.returned && item.status.includes('借出')).length, overdueCount: overdue.length, abnormalReturnCount: abnormalReturns.length, flowCount: visibleFlows.length },
+    series: dailySeries(visibleFlows, {
       inbound: (row) => (['入库', '归还', '盘点增加'].includes(String(row['操作类型'] || '')) ? [row['操作时间'], toFiniteNumber(row['数量'])] : null),
       outbound: (row) => (['出库', '报损', '盘点减少'].includes(String(row['操作类型'] || '')) ? [row['操作时间'], toFiniteNumber(row['数量'])] : null),
     }),
@@ -4021,7 +4125,7 @@ async function sendOverdueRemindersUnlocked() {
     if (flows.some((flow) => flow['幂等键'] === key)) continue;
     const delivery = await sendMail({
       to: email,
-      subject: `南京大学红十字会物资归还提醒：已逾期 ${overdueDays} 天`,
+      subject: mailSubject('物资归还', `借用物资已逾期 ${overdueDays} 天`),
       text: `您好，您借用的物资“${application['借用物资名及数量'] || ''}”已逾期 ${overdueDays} 天。请联系物资管理员尽快归还。借用用途：${application['借用用途'] || ''}。`,
       kind: 'overdue',
       idempotencyKey: key,
@@ -4250,13 +4354,15 @@ function sessionPayload(session) {
       surfaces: role?.surfaces || [],
       consoleAccess: consoleRoles.has(session.role),
       reimbursementsEnabled: reimbursementFeatureEnabled(reimbursementConfig),
-      financePermissions: productionFinancePermissions(account, currentFinanceBindings()),
+      financePermissions: productionFinancePermissions(account, currentFinanceBindings(), currentAdditionalFinalReviewers()),
       activityWorkspaceV2: true,
       permissions: normalizePermissions(account?.permissions, session.role, account),
       memberCode: account?.memberCode || session.memberCode || null,
       email: account?.email || session.email || null,
       notificationEmail: account?.notificationEmail || null,
       realName: account?.realName || null,
+      displayName: account?.label || account?.realName || null,
+      avatarUrl: avatarUrl(account),
       studentId: account?.studentId || null,
       phone: account?.phone || null,
       // v3 第 3/12 项：笔名（首次填写即绑定，绑定后不可改）
@@ -4281,7 +4387,7 @@ async function eventSessionPayload(session){
 async function authApi(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/auth/session') {
     const session = getSession(req);
-    return json(res, 200, session ? await eventSessionPayload(session) : { ok: true, authenticated: false });
+    return json(res, 200, session ? await withPersistedAvatar(session) : { ok: true, authenticated: false });
   }
   if (req.method === 'POST' && url.pathname === '/api/auth/login') {
     const ip = clientIp(req);
@@ -4334,7 +4440,7 @@ async function authApi(req, res, url) {
     clearLoginFailures(ip, username);
     const token = makeSession(account);
     const session = getSession({ headers: { cookie: `nju_redcross_session=${token}` } });
-    return json(res, 200, await eventSessionPayload(session), { 'Set-Cookie': sessionCookie(token) });
+    return json(res, 200, await withPersistedAvatar(session), { 'Set-Cookie': sessionCookie(token) });
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/auth/logout') {
@@ -5341,6 +5447,7 @@ const identityCtx = {
   readJson,
   getBase: getIdentityBase,
   requireCsrf,
+  readAvatarUpload,
   requireSession,
   getSession,
   makeSession,
@@ -5352,6 +5459,21 @@ const identityCtx = {
   sendMail,
   accounts: accountsByUsername,
   accountStore: { tableName: ACCOUNT_TABLE, generateMemberCode },
+  avatar: {
+    sessionPayload,
+    accounts: accountsByUsername,
+    save: async (session, file) => {
+      if (!file) throw Object.assign(new Error('请选择一张头像图片。'), { statusCode: 400, code: 'avatar_required' });
+      const processed = await processAvatar(file);
+      const account = [...accountsByUsername.values()].find(item => item.username === session.username || item.accountId === session.username) || accountsByUsername.get(session.username);
+      if (!account) throw Object.assign(new Error('账号不可用。'), { statusCode: 404, code: 'account_missing' });
+      const url = await avatarService.save(account.username, processed.key, processed.buffer);
+      account.avatarKey = processed.key;
+      const payload = sessionPayload(session);
+      payload.user.avatarUrl = url;
+      return { ok: true, avatarUrl: url, user: payload.user };
+    },
+  },
   config: {
     isProduction,
     privateIdentity: Boolean(identityApiToken),
@@ -5564,7 +5686,7 @@ const taskCtx = {
     if (!to || typeof sendMail !== 'function') return false;
     await sendMail({
       to,
-      subject: pending ? `[南大红会] 已提交任务申领：${task.title}` : `[南大红会] 任务认领成功：${task.title}`,
+      subject: pending ? mailSubject('任务申领', `${task.title}已提交待审核`) : mailSubject('任务申领', `${task.title}认领成功`),
       text: pending
         ? `你已提交任务「${task.title}」（${task.stars} 星）的申领，等待管理员审核。\n\n任务说明：${task.description || '（无）'}\n\n审核结果会再通知你。`
         : `你已认领任务「${task.title}」（${task.stars} 星）。\n\n任务说明：${task.description || '（无）'}\n\n请按说明完成并在完成后联系发布人。`,
@@ -5672,6 +5794,7 @@ async function dispatchApi(req, res, url) {
       || url.pathname.startsWith('/api/console/feedback/')
     ) {
       return await feedbackRoutes(req, res, url, {
+        withMutation:withSharedWriteLock,
         json,
         readJson,
         getBase,
@@ -5694,6 +5817,15 @@ async function dispatchApi(req, res, url) {
         canViewActivity: async (activityId, session, account) => (
           canViewFeedbackActivity(await getBase(), activityId, session, account)
         ),
+        contactNameFor: async (row) => {
+          const all = [...accountsByUsername.values()];
+          const id = String(row['提交人标识'] || '');
+          const byId = id ? all.find((candidate) => candidate.accountId === id) : null;
+          const email = String(row['反馈人邮箱'] || '').trim().toLowerCase();
+          const byMail = !byId && email ? all.find((candidate) => String(candidate.email || '').trim().toLowerCase() === email) : null;
+          const account = byId || byMail;
+          return account ? (account.realName || account.displayName || account.username || '') : '';
+        },
         managementUrl: `${publicBaseUrl}/console/feedback`,
       });
     }
@@ -5701,7 +5833,7 @@ async function dispatchApi(req, res, url) {
     if(['/api/volunteer/workflow','/api/portal/workflow','/api/public/workflow/events'].some(prefix=>url.pathname===prefix||url.pathname.startsWith(`${prefix}/`))) {
       return await workflowRoutes(req,res,url,{getWorkspaceRoleStore,getWorkspaceDrafts,getWorkspaceSubmissions,getWorkspaceRoster,getWorkspaceProfileData,getWorkspaceBridge,approvalRouting,getWorkflow,getPublicWorkflowData,getWishlist,getManagedSources:async()=>getEventsOverview(await getBase(),{notificationsOnly:true}).then(data=>data.events),requireConsoleAccess,requirePortalSession,requireCsrf,readJson,json,
         ...(organizationEvents?{getEventAuthority:eventAuthority,getAuthorityBase:getVolunteerBase,queueApprovalReminders}:{}),...(process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true'?{queueRegistrationNotifications}:{}),notifyRegistrationDecisions,getDirectory:eventDirectory,
-        ...(profileAccess?{getParticipantDirectory:async(accounts,registrations)=>participantDirectory(accounts,registrations,await getProfileBase())}:{}),getResultMailStatus:getMailDeliveryStatuses,sendHoursMail:sendMail,queueFinalHoursMail,queueHoursSync,sendResultMail:async message=>process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true'?(await getRegistrationNotifications()).dispatch(message):mailerStatus().configured?sendMail(message):{ok:false},
+        ...(profileAccess?{getParticipantDirectory:async(accounts,registrations)=>participantDirectory(accounts,registrations,await getProfileBase())}:{}),getResultMailStatus:getMailDeliveryStatuses,sendHoursMail:sendMail,sendStopMail:sendMail,queueFinalHoursMail,notifyHoursSheet,queueHoursSync,sendResultMail:async message=>process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true'?(await getRegistrationNotifications()).dispatch(message):mailerStatus().configured?sendMail(message):{ok:false},
         actor:businessAccountRef,getAccount:async session=>{
           const account=await findAccountByLogin(await getIdentityBase(),session.username);
           const booking=url.pathname==='/api/portal/workflow/me'||/^\/api\/portal\/workflow\/events\/[^/]+\/register$/.test(url.pathname);
@@ -5811,6 +5943,7 @@ if (isConsoleShowcaseApi) {
 if (url.pathname.startsWith('/api/public/')) {
   return await publicRoutes(req, res, url);
 }
+    if (await accountAvatarRoutes(req, res, url)) return;
     if (url.pathname.startsWith('/api/auth/')) {
       const identity = await identityRoutes(req, res, url, identityCtx);
       if (identity !== false) return identity;
@@ -5971,6 +6104,8 @@ if (url.pathname.startsWith('/api/public/')) {
 
     const client = await getBase();
     if(url.pathname==='/api/community/messages'||url.pathname.startsWith('/api/community/messages/'))return await messageRoutes(req,res,url,{base:client,session,json,readJson,audit:recordAudit});
+    // 千纸鹤寄语审核：community scope + CSRF already enforced by the console boundary above.
+    if(url.pathname==='/api/community/cranes'||url.pathname.startsWith('/api/community/cranes/'))return await craneAdminRoutes(req,res,url,{base:client,session,json,readJson,audit:recordAudit});
 
     if (req.method === 'GET' && url.pathname === '/api/materials/overview') {
       return json(res, 200, await materialWorkflow.overview(materialPortalActor(session)));
@@ -5981,7 +6116,7 @@ if (url.pathname.startsWith('/api/public/')) {
       audit: (req, session, action, outcome) => recordAudit(req, session, action, 'materials', outcome, {}) }) !== false) return;
     if (await venueManagementRoutes(req, res, url, { venue: venueCore, client, json,
       actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readJson,
-      audit: (req, session, action, outcome) => recordAudit(req, session, action, 'venue', outcome, {}) }) !== false) return;
+      audit: (req, session, action, outcome, id) => recordAudit(req, session, action, id || 'venue', outcome, {}) }) !== false) return;
 
 
         const recoveryAction = url.pathname.match(
@@ -6615,8 +6750,11 @@ if (url.pathname.startsWith('/api/public/')) {
           signature: item.signature,
           excerpt: String(item.content || '').slice(0, 220),
           content: item.content,
-          contact: maskedApplicant(item.contactName),
-          contactEmail: maskedEmail(item.contactEmail),
+          // 管理端核对需要完整姓名 + 邮箱：本投影只服务持 outreach 权限的控制台会话
+          // （requireConsoleAccess），公众端 /api/public/*、/api/portal/me 不返回这两列，
+          // 公众侧掩码口径不变。
+          contact: String(item.contactName || '').trim() || '未填写',
+          contactEmail: String(item.contactEmail || '').trim() || '未填写',
           portraitConfirm: item.portraitConfirm,
           attachmentCount: Array.isArray(item.attachmentIds) ? item.attachmentIds.length : 0,
           status: item.status,
@@ -6907,9 +7045,7 @@ if (url.pathname.startsWith('/api/public/')) {
         const reporter = accountByBusinessRef(report.reporterRef);
         const notified = await sendMail({
           to: mailRecipient(reporter),
-          subject: isEdit
-            ? '关于你举报的生日祝福：处理结果已更新'
-            : action === 'handle' ? '关于你举报的生日祝福：已受理' : '关于你举报的生日祝福：处理结果',
+          subject: mailSubject('祝福举报', isEdit ? '处理结果已更新' : action === 'handle' ? '举报已受理' : '处理结果'),
           text: isEdit
             ? `你举报的这条生日祝福，管理员更新了处理结果。\n\n当前处理结果：${status}\n\n处理意见：${note || '—'}\n\n南京大学红十字会`
             : action === 'handle'
@@ -7264,12 +7400,13 @@ if (url.pathname.startsWith('/api/public/')) {
         dataAccess: genericDataAccess(name),
       }));
       const runtime = permissions.includes('settings')
-        ? { cache: displayReadCacheStats(), queue: jobQueue.stats(), latency: latencyLedger.snapshot() }
+        ? { cache: displayReadCacheStats(), queue: jobQueue.stats(), latency: latencyLedger.snapshot(), stages: observer.runtime().stages }
         : undefined;
       return json(res, 200, { ok: true, server: serverUrl, configuredTable: configuredTable || null, tableCount: allTables.length, metadataVisible, tables, volunteerSourceConfigured: Boolean(volunteerBase), ...(runtime ? { runtime } : {}) });
     }
     if (req.method === 'GET' && url.pathname === '/api/rows') {
       const table = tableFrom(url);
+      if (!genericDataAccess(table).read) throw Object.assign(httpError(403, '请通过对应的物资或场地服务查阅记录。'), { code: 'business_route_required' });
       const rows = await readPagedRows(client, table, {
         pageSize: 100,
         maxRows: 100,
@@ -7412,6 +7549,15 @@ server.listen(port, () => {
     let warming=false;
     const warm=async()=>{if(warming)return;warming=true;try{await observer.dependency('background','refresh',()=>withDisplayReads(async()=>getPublicEvents(await getBase())));}catch{console.warn('Activity snapshot refresh deferred');}finally{warming=false;}};
     const vacancyTimer=setInterval(()=>{if(!backgroundGate.allow())return;observer.dependency('background','deliver',()=>getWishlist().then(w=>w.deliver())).catch(()=>console.warn('Vacancy reminders deferred'));},60_000);vacancyTimer.unref();
+    // 管理端投影预热：与展示缓存同窗口周期重取，避免每次跨页导航都冷读 SeaTable。
+    // 写入仍按表标签立即失效；预热失败只告警，不影响请求路径。
+    let managementWarming=false;
+    const managementWarm=async()=>{if(managementWarming)return;managementWarming=true;try{
+      const w=await getWorkflow(),base=await getVolunteerBase();
+      await withDisplayReads(async()=>{await Promise.all([w.overview(),w.catalog(),readAuthorityEvents(base)]);});
+    }catch(error){console.warn('Management snapshot refresh deferred');}finally{managementWarming=false;}};
+    const managementWarmTimer=setInterval(()=>{if(backgroundGate.allow())void observer.dependency('background','refresh',managementWarm);},25_000);managementWarmTimer.unref();registerShutdownCleanup(server,()=>clearInterval(managementWarmTimer));
+    void observer.dependency('background','refresh',managementWarm);
     let operationsRunning=false;
     let profilesRunning=false;
     const profiles=async()=>{if(profilesRunning)return;profilesRunning=true;try{
@@ -7425,7 +7571,6 @@ server.listen(port, () => {
       // 参与提醒/报名通知只依赖活动与报名两张表；原先每 180 秒 read() 全量
       // 读 6~10 张表（实测约 13 秒），是前台目录请求变慢的主要来源之一。
       const data=await workflow.publicRead();
-      if(mailerStatus().configured){const messages=participationReminderMessages(data.events,data.registrations,process.env.PUBLIC_BASE_URL||'https://njuredcross.cn',Date.now(),recipientForBusinessRow);if(messages.length)decisionMail.enqueue(messages.map(m=>({kind:'participation',id:m.registrationId,requestAt:m.startAt})));}
       // Inventory is observational outside booking mutations; never changes registration history.
       if(process.env.PLATFORM_REGISTRATION_NOTIFICATIONS==='true')await observer.dependency('background','reconcile',()=>reconcileRegistrationNotifications(data));
       await reconcileApprovalReminders();
@@ -7446,8 +7591,37 @@ server.listen(port, () => {
     const bloodWeekTimer=setInterval(()=>{if(backgroundGate.allow())void bloodWeekAutomation();},5*60*1000);
     bloodWeekTimer.unref();
     void bloodWeekAutomation();
+    // 请假逾期默认通过：项目内班次全部结束满 24 小时仍待审批的请假自动批准，
+    // 免得一条没人处理的申请把整周归档永远挡住（2026-11-27 第 49 周即此例）。
+    // 归档入口也会先跑一遍，这里只负责让看板和名单在事件结束后自己变干净。
+    let leaveSweepRunning=false;
+    const leaveSweep=async()=>{
+      if(leaveSweepRunning)return;
+      leaveSweepRunning=true;
+      try{
+        const workflow=await getWorkflow();
+        const outcome=await workflow.autoApproveOverdueLeaves();
+        if(outcome?.approved||outcome?.normalized)console.log(`[leave] 逾期自动通过 ${outcome.approved} 条，状态补齐 ${outcome.normalized} 条`);
+      }catch(error){console.warn('Leave auto approval deferred:',error.code||'service_unavailable');}
+      finally{leaveSweepRunning=false;}
+    };
+    const leaveSweepTimer=setInterval(()=>{if(backgroundGate.allow())void leaveSweep();},30*60*1000);
+    leaveSweepTimer.unref();
+    void leaveSweep();
     // 一次 operations() 会全量读活动/报名/通知表并跑对账（实测单次约 13 秒）。原来每分钟一次，
     // 前台 detail/catalog 请求被后台挤到 4–12 秒。报名决策仍会即时入队，这里只负责兜底补偿。
+    // 每日 18:00 的提醒窗口只有一次：与 180 秒的对账轮分开，按一分钟探测，
+    // 由决策邮件队列、模板时间及 SMTP 幂等键共同去重。
+    let tomorrowReminderRunning=false;
+    const tomorrowReminder=async()=>{if(tomorrowReminderRunning||!mailerStatus().configured)return;tomorrowReminderRunning=true;try{
+      await withRequestBudget(()=>observer.dependency('background','deliver',async()=>{
+        const data=await (await getWorkflow()).publicRead();
+        const messages=participationReminderMessages(data.events,data.registrations,process.env.PUBLIC_BASE_URL||'https://njuredcross.cn',Date.now(),recipientForBusinessRow);
+        if(messages.length)decisionMail.enqueue(messages.map(m=>({kind:'participation',id:m.registrationId,requestAt:m.startAt})));
+        return messages.length;
+      }));
+    }catch{console.warn('Tomorrow activity reminders deferred');}finally{tomorrowReminderRunning=false;}};
+    const tomorrowReminderTimer=setInterval(()=>{if(backgroundGate.allow())void tomorrowReminder();},60_000);tomorrowReminderTimer.unref();void tomorrowReminder();
     const registrationTimer=setInterval(()=>{if(backgroundGate.allow())operations();},180_000);registrationTimer.unref();
     const finalHoursTimer=setInterval(()=>{if(backgroundGate.allow())queueFinalHoursMail();},60_000);finalHoursTimer.unref();queueFinalHoursMail();
     const hoursSyncTimer=setInterval(()=>{if(backgroundGate.allow())queueHoursSync();},60_000);hoursSyncTimer.unref();queueHoursSync();
@@ -7521,12 +7695,19 @@ server.listen(port, () => {
         const digestAccounts = observer.dependency('content','read',async()=>identityApiToken
           ? [...(await loadAccountsFromTable(await getIdentityBase())).values()]
           : [...accountsByUsername.values()]);
+        let attachmentIssues = [];
         const [rows, assignees, publications, attachments, activityRecipients, accounts] = await Promise.all([
           readOutreachSubmissionRows(client),
           readOutreachAssignees(client),
           readOutreachPublications(client),
-          // 附件是加成，不是前提：附件表读失败也要把提醒发出去。
-          readOutreachAttachmentIndex(client).catch(() => ({})),
+          // 附件是加成，不是前提：附件表读失败也要把提醒发出去，但必须留痕。
+          observer.dependency('content', 'read', () => readOutreachAttachmentIndex(client))
+            .then(({ index, issues }) => { attachmentIssues = issues; return index; })
+            .catch((error) => {
+              console.warn(`[outreach-digest] ${slot.key} 投稿附件索引读取失败，汇总邮件将不带文件：${error?.code || error?.message || 'error'}`);
+              attachmentIssues = ['索引读取失败'];
+              return {};
+            }),
           // 活动业务失败可独立降级；账号地址是双方投递的共同前提。
           digestAccounts.then(readActivityDigestRecipients),
           digestAccounts,
@@ -7537,6 +7718,10 @@ server.listen(port, () => {
           activityRecipients,
         );
         if (!recipients.length) { outreachDigestDone = slot.key; return; }
+        // 只说明附件未随信，不影响审核状态；正文不写错误码、文件路径或账号信息。
+        if (attachmentIssues.length) for (const recipient of recipients) {
+          recipient.attachmentNotice = '本次投稿附件读取不完整，请登录控制台查看原文附件。';
+        }
         const results = await digestFlow.sendDigest({
           mail: sendMail,
           configured: true,
@@ -7574,7 +7759,7 @@ server.listen(port, () => {
     // 单封 20MB 双向传输实测可达数分钟，放到 10 分钟，靠 running 标记防重入。
     const DIGEST_REQUEST_TIMEOUT_MS = 10 * 60_000;
     const digestTimer=setInterval(()=>{if(backgroundGate.allow())void withRequestBudget(outreachDigest,{timeoutMs:DIGEST_REQUEST_TIMEOUT_MS});},60_000);digestTimer.unref();
-    registerShutdownCleanup(server,()=>{clearInterval(vacancyTimer);clearInterval(activityTimer);clearInterval(registrationTimer);clearInterval(profileTimer);clearInterval(finalHoursTimer);clearInterval(hoursSyncTimer);clearInterval(bloodWeekTimer);clearInterval(digestTimer);});
+    registerShutdownCleanup(server,()=>{clearInterval(vacancyTimer);clearInterval(activityTimer);clearInterval(tomorrowReminderTimer);clearInterval(registrationTimer);clearInterval(profileTimer);clearInterval(finalHoursTimer);clearInterval(hoursSyncTimer);clearInterval(bloodWeekTimer);clearInterval(digestTimer);});
   }
 
   const warmthDeliveryHour = Number(process.env.WARMTH_DELIVERY_HOUR || 8);

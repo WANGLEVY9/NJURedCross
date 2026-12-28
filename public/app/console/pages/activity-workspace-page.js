@@ -61,7 +61,7 @@ export default async function activityWorkspacePage(context){
   const recycling=context.query.get('history')==='trash';
   let drafts=[],events=[],selected=context.query.get('draft')||context.query.get('event')||'',editor=null,disposed=false,loadSequence=0,detailSequence=0,canSubmit=false,canCreate=true,creationScopes=null;
   const occupancy=new Map();
-  const list=h('div',{class:'activity-v2-list',role:'list','aria-label':'活动列表'}),pane=h('section',{class:'activity-v2-detail','aria-label':'活动操作工作区'}),message=h('div',{class:'activity-v2-message'}),count=h('span',{class:'t-caption'});
+  const list=h('div',{class:'activity-v2-list'}),pane=h('section',{class:'activity-v2-detail','aria-label':'活动操作工作区'}),message=h('div',{class:'activity-v2-message'}),count=h('span',{class:'activity-v2-directory-count','aria-live':'polite'});
   let directoryCollapsed=false;
   const mobile=window.matchMedia('(max-width:960px)');
   const directoryKey=`${getSessionState().user?.username||''}:${context.path}:${context.query.get('history')||'active'}`;
@@ -92,7 +92,7 @@ export default async function activityWorkspacePage(context){
   function toggleDirectory(){directoryCollapsed=!directoryCollapsed;workspace.classList.toggle('is-directory-collapsed',directoryCollapsed);directoryWidth?.sync();for(const control of pane.querySelectorAll('.activity-v2-collapse')){control.textContent=directoryCollapsed?'›':'‹';control.setAttribute('aria-label',directoryCollapsed?'展开活动列表':'收起活动列表');control.setAttribute('aria-expanded',String(!directoryCollapsed));}}
   const currentActor=getSessionState().user?.accountId||getSessionState().user?.username;
   let searchDebounce=0;
-  const search=field({label:'搜索活动',type:'search',placeholder:'搜索活动名称',onInput:()=>{clearTimeout(searchDebounce);searchDebounce=setTimeout(renderList,150);}});
+  const search=field({label:'搜索活动',type:'search',placeholder:'输入活动名称',iconName:'search',onInput:()=>{clearTimeout(searchDebounce);searchDebounce=setTimeout(renderList,150);}});
   const activeStageFilters=[
     {value:'active',label:'未结束',compactLabel:'未结束'},
     {value:'ongoing',label:'进行中',compactLabel:'进行中'},
@@ -163,35 +163,75 @@ export default async function activityWorkspacePage(context){
   function renderList(){
     const history=context.query.get('history')==='1';
     const rows=records().filter(r=>(!history||r.stage==='已结束')&&(!search.control.value||r.name?.includes(search.control.value))&&matchesStage(r,stageValue)&&(!region.control.value||r.region===region.control.value)&&(!category.control.value||r.category===category.control.value));
-    count.textContent=`${rows.length} 项`;
-    const cards=rows.map(row=>{
-      const sessionCount=row.sessionCount??1;
-      const status=h('span',{class:'activity-v2-status'},h('span',{class:'activity-v2-badge',text:row.stage==='报名中'&&occupancy.get(row.id)?'报名中 · 报名已满':row.statusLabel||row.stage||'未分类'}),activityRegionTag(row));
-      const facts=h('span',{class:'activity-v2-card__facts'},status,sessionCount>1?h('small',{class:'activity-v2-card__count',text:`${sessionCount} 个场次`}):null);
-      const footer=h('span',{class:'activity-v2-card__footer'},facts,h('span',{class:'activity-v2-card__entry','aria-hidden':'true'},'进入活动',icon('chevronRight','ico ico--sm')));
-      return h('button',{type:'button',class:'activity-v2-card',data:{record:row.id,region:row.region||'',category:row.category||'',sessions:String(sessionCount)},aria:{pressed:String(row.id===selected)},role:'listitem',on:{click:()=>openActivity(row)}},h('strong',{title:row.name,text:row.name}),h('span',{class:'activity-v2-card__meta',text:[row.region==='suzhou'?'苏州地区':'南京地区',row.category,row.date].filter(Boolean).join(' · ')}),footer);
-    });
-    const blood=rows.filter(row=>config(row.event||{}).source?.kind==='generated_blood');count.textContent=`${rows.length-blood.length+(blood.length?1:0)} 项`;
-    const schedules=new Map();for(const row of rows.filter(r=>scheduledSession(r.event))){const key=config(row.event).special.rootId;schedules.set(key,[...(schedules.get(key)||[]),row]);}
-    list.replaceChildren(...cards.filter((_card,index)=>!blood.includes(rows[index])&&!scheduledSession(rows[index].event)));
-    for(const group of schedules.values()){const active=group.find(row=>row.id===selected)||weekRowContainingDate(group,shanghaiToday())||group[0];list.append(h('button',{type:'button',class:'activity-v2-card',role:'listitem',data:{category:'排班专项',region:'nanjing'},'aria-pressed':String(group.some(row=>row.id===selected)),on:{click:()=>openActivity(active)}},h('strong',{title:active.name,text:active.name}),h('span',{class:'activity-v2-status'},h('span',{class:'activity-v2-badge',text:context.query.get('history')==='1'?'已结束':active.statusLabel}),activityRegionTag(active)),h('small',{class:'t-caption',text:`${group.length} 周排班 · 进入后选择周次`})))}
-    count.textContent=`${rows.length-blood.length+(blood.length?1:0)-[...schedules.values()].reduce((n,group)=>n+group.length-1,0)} 项`;
-    if(blood.length){
-     const active=blood.find(row=>row.id===selected)||weekRowContainingDate(blood,shanghaiToday())||blood[0];
-     const allBlood=records().filter(row=>config(row.event||{}).source?.kind==='generated_blood');
-     const archived=allBlood.filter(row=>config(row.event||{}).bloodWeekArchive||row.stage==='已结束');
-     const historyTarget=archived.find(row=>row.id===selected)||archived[0]||active;
-     const openWeek=(row,task)=>{
-      const query={...Object.fromEntries(context.query),draft:null,event:row.id,history:'1',scheduleTask:task,rosterView:'list'};
-      return navigate(buildPath(context.path,query),{state:{activityDirectory:true}});
-     };
-     list.append(h('div',{class:'activity-v2-card activity-blood-directory',role:'listitem',data:{category:'献血车专项',region:'nanjing'},'aria-current':String(blood.some(row=>row.id===selected))},
-      h('button',{type:'button',class:'activity-blood-directory__main',on:{click:()=>openActivity(active)}},h('strong',{text:'市血液献血车'}),h('span',{class:'t-caption',text:`${blood.length} 周排班 · 进入后选择周次`})),
-      h('div',{class:'activity-blood-directory__shortcuts'},
-       h('button',{type:'button',class:'activity-blood-directory__shortcut',on:{click:()=>openWeek(historyTarget,'checkins')}},h('strong',{text:'历史签到'})),
-       h('button',{type:'button',class:'activity-blood-directory__shortcut',on:{click:()=>openWeek(historyTarget,'hours')}},h('strong',{text:'历史时长'})))));
+    const groups=new Map([...workspaceCategories(''),'未分类'].map(name=>[name,[]]));
+    const schedules=new Map();
+    const blood=[];
+    const addCard=(name,card)=>{
+      if(!groups.has(name))groups.set(name,[]);
+      groups.get(name).push(h('li',{},card));
+    };
+    const cardHead=name=>h('span',{class:'activity-v2-card__head'},
+      h('strong',{title:name,text:name}),icon('chevronRight','ico ico--sm activity-v2-card__entry'));
+    const cardFacts=(row,detail)=>h('span',{class:'activity-v2-card__facts'},
+      h('span',{class:'activity-v2-badge',data:{stage:row.stage||''},text:row.stage==='报名中'&&occupancy.get(row.id)?'报名已满':row.statusLabel||row.stage||'未分类'}),
+      activityRegionTag(row),detail);
+    const cardButton=(row,{categoryName=row.category||'未分类',weeks=0,selectedCard=row.id===selected}={})=>{
+      const sessions=row.sessionCount??1;
+      return h('button',{type:'button',class:'activity-v2-card',
+        data:{...(!weeks?{record:row.id}:{}),region:row.region||'',category:categoryName,sessions:String(sessions)},
+        aria:{pressed:String(selectedCard)},on:{click:()=>openActivity(row)}},
+        cardHead(row.name),
+        cardFacts(row,weeks?h('span',{class:'activity-v2-card__count',text:`${weeks} 周排班`}):sessions>1?h('small',{class:'activity-v2-card__count',text:`${sessions} 个场次`}):null),
+        !weeks&&row.date?h('span',{class:'activity-v2-card__date',text:row.date}):null);
+    };
+    for(const row of rows){
+      if(config(row.event||{}).source?.kind==='generated_blood'){blood.push(row);continue;}
+      if(scheduledSession(row.event)){
+        const key=config(row.event).special.rootId;
+        if(!schedules.has(key))schedules.set(key,[]);
+        schedules.get(key).push(row);
+        continue;
+      }
+      addCard(row.category||'未分类',cardButton(row));
     }
-    if(!rows.length)list.append(emptyState({title:'没有符合条件的活动',description:recycling?'移入回收站的活动会出现在这里。':stageValue==='active'?'当前没有未结束活动，可切换到“全部”或“已结束”查看。':'调整筛选或新建活动。'}));
+    for(const group of schedules.values()){
+      const active=group.find(row=>row.id===selected)||weekRowContainingDate(group,shanghaiToday())||group[0];
+      const categoryName='排班专项';
+      addCard(categoryName,cardButton(active,{categoryName,weeks:group.length,selectedCard:group.some(row=>row.id===selected)}));
+    }
+    if(blood.length){
+      const active=blood.find(row=>row.id===selected)||weekRowContainingDate(blood,shanghaiToday())||blood[0];
+      const archived=records().filter(row=>config(row.event||{}).source?.kind==='generated_blood'&&(config(row.event||{}).bloodWeekArchive||row.stage==='已结束'));
+      const historyTarget=archived.find(row=>row.id===selected)||archived[0]||active;
+      const openWeek=task=>navigate(buildPath(context.path,{
+        ...Object.fromEntries(context.query),draft:null,event:historyTarget.id,history:'1',scheduleTask:task,rosterView:'list',
+      }),{state:{activityDirectory:true}});
+      addCard('献血车专项',h('div',{class:'activity-v2-card activity-blood-directory',
+        data:{category:'献血车专项',region:'nanjing'},'aria-current':String(blood.some(row=>row.id===selected))},
+        h('button',{type:'button',class:'activity-blood-directory__main',on:{click:()=>openActivity(active)}},
+          cardHead('市血液献血车'),cardFacts(active,h('span',{class:'activity-v2-card__count',text:`${blood.length} 周排班`}))),
+        h('div',{class:'activity-blood-directory__shortcuts'},
+          h('button',{type:'button',class:'activity-blood-directory__shortcut',text:'历史签到',on:{click:()=>openWeek('checkins')}}),
+          h('button',{type:'button',class:'activity-blood-directory__shortcut',text:'历史时长',on:{click:()=>openWeek('hours')}}))));
+    }
+    const sections=[];
+    let total=0;
+    for(const [name,cards] of groups){
+      if(!cards.length)continue;
+      total+=cards.length;
+      const headingId=`activity-category-${sections.length}`;
+      sections.push(h('section',{class:'activity-v2-group',data:{category:name},'aria-labelledby':headingId},
+        h('header',{class:'activity-v2-group__head'},
+          h('h3',{id:headingId,text:name}),h('span',{text:`${cards.length} 项`})),
+        h('ul',{role:'list','aria-labelledby':headingId},...cards)));
+    }
+    count.textContent=`${total} 项`;
+    const focusedCard=list.contains(document.activeElement)?document.activeElement:null;
+    const focusIndex=focusedCard?[...list.querySelectorAll('button')].indexOf(focusedCard):-1;
+    list.replaceChildren(...sections);
+    if(focusIndex>=0)list.querySelectorAll('button')[focusIndex]?.focus({preventScroll:true});
+    if(!total)list.append(emptyState({title:'没有符合条件的活动',description:recycling?'移入回收站的活动会出现在这里。':stageValue==='active'?'当前没有未结束活动，可切换到“全部”或“已结束”查看。':'请调整筛选条件。'}));
+    resetFilters.hidden=!search.control.value&&stageValue===defaultStage&&!region.control.value&&!category.control.value;
   }
   function renderDetail(){
     const sequence=++detailSequence;editor?.dispose();editor=null;pane.replaceChildren();const row=records().find(r=>r.id===selected);
@@ -199,7 +239,7 @@ export default async function activityWorkspacePage(context){
     patchQuery({draft:row?.draft?row.id:null,event:row?.event?row.id:null});
     if(!row){pane.append(emptyState({title:'选择活动开始管理'}));return;}
     const back=button({label:'返回活动列表',variant:'ghost',iconName:'chevronLeft',onClick:returnToDirectory});back.classList.add('activity-v2-back');
-    const heading=h('header',{class:'activity-v2-heading'},button({label:directoryCollapsed?'›':'‹',variant:'ghost',onClick:toggleDirectory}),back,h('h2',{},activityRegionTitle(row.name,row)),h('ol',{'aria-label':'活动阶段'},...WORKSPACE_STAGES.map(text=>h('li',{text,class:text===row.stage?'is-current':'','aria-current':text===row.stage?'step':null}))));pane.append(heading);const collapse=heading.querySelector('button');collapse.classList.add('activity-v2-collapse');collapse.setAttribute('aria-label',directoryCollapsed?'展开活动列表':'收起活动列表');collapse.setAttribute('aria-expanded',String(!directoryCollapsed));
+    const heading=h('header',{class:'activity-v2-heading'},button({label:directoryCollapsed?'›':'‹',variant:'ghost',onClick:toggleDirectory}),back,h('h2',{},activityRegionTitle(row.name,row)),h('ol',{'aria-label':'活动阶段'},...WORKSPACE_STAGES.map(text=>h('li',{text,data:{stage:text},class:text===row.stage?'is-current':'','aria-current':text===row.stage?'step':null}))));pane.append(heading);const collapse=heading.querySelector('button');collapse.classList.add('activity-v2-collapse');collapse.setAttribute('aria-label',directoryCollapsed?'展开活动列表':'收起活动列表');collapse.setAttribute('aria-expanded',String(!directoryCollapsed));
     if(row.event?.configurationError){
       pane.append(notice('活动配置不完整，暂不能编辑。请管理员从完整备份恢复主活动配置；已有报名记录未删除。',{tone:'warning'}));
       return;
@@ -312,7 +352,7 @@ export default async function activityWorkspacePage(context){
       const loadContent=async()=>(await request(`${base}/workspace-content`)).result;
       void Promise.all([request(`${base}/detail`),loadContent()]).then(([data,content])=>{
         if(disposed||sequence!==detailSequence)return;loading.remove();
-        editor=activityApprovalWorkspace({adminEditInformation:getSessionState().user?.role==='super_admin'?()=>editAdminActivityInformation(row.event,load):undefined,loadProjectPeopleOptions,event:data.events.find(e=>e._id===row.id),content,actionsNode:moreActions(row),loadContent,
+        editor=activityApprovalWorkspace({adminEditInformation:(getSessionState().user?.role==='super_admin'||row.stage==='已结束'&&row.event.approvalAccess?.canManageRegistration===true)?()=>editAdminActivityInformation(row.event,load):undefined,loadProjectPeopleOptions,event:data.events.find(e=>e._id===row.id),content,actionsNode:moreActions(row),loadContent,
           save:body=>request(`${base}/workspace-content`,{method:'PATCH',body}),
           mutate:(action,body)=>request(`${base}/${action}`,{method:'POST',body}),
           loadResponsibleOptions:async params=>(await request(`${root}/responsible-options?${new URLSearchParams(params)}`,{fresh:true})).options,
@@ -335,7 +375,7 @@ export default async function activityWorkspacePage(context){
         const base=`/api/volunteer/workflow/events/${encodeURIComponent(row.id)}`;
         const loadInformation=config(row.event).workspaceSubmission?async()=>(await request(`${base}/workspace-content`)).result:undefined;
         changed(data);
-        editor=activityRegistrationWorkspace({adminEditInformation:getSessionState().user?.role==='super_admin'?()=>editAdminActivityInformation(row.event,load):undefined,event:row.event,data,actionsNode:moreActions(row),reload,loadInformation,
+        editor=activityRegistrationWorkspace({adminEditInformation:(getSessionState().user?.role==='super_admin'||row.stage==='已结束'&&row.event.approvalAccess?.canManageRegistration===true)?()=>editAdminActivityInformation(row.event,load):undefined,event:row.event,data,actionsNode:moreActions(row),reload,loadInformation,
           decideLeave:(id,approved,reason)=>request(`/api/volunteer/workflow/registrations/${encodeURIComponent(id)}/${approved?'leave-approve':'leave-reject'}`,{method:'POST',body:{reason}}),
           editInformation:loadInformation?onSaved=>activityLiveInformation({loadProjectPeopleOptions,load:loadInformation,save:body=>request(`${base}/workspace-content`,{method:'PATCH',body}),loadResponsibleOptions:async params=>(await request(`${root}/responsible-options?${new URLSearchParams(params)}`,{fresh:true})).options,loadResponsibleProfile:async params=>(await request(`${root}/responsible-profile?${new URLSearchParams(params)}`,{fresh:true})).profile,onSaved}):undefined,
           // 一次取回整个项目全部场次的邮件状态，取代逐场次请求。
@@ -358,7 +398,7 @@ export default async function activityWorkspacePage(context){
       // auxiliary read only degrades the review pane, never the whole detail.
       void reload().then(data=>{
         if(disposed||sequence!==detailSequence)return;loading.remove();
-        editor=activityRunningWorkspace({adminEditInformation:getSessionState().user?.role==='super_admin'?()=>editAdminActivityInformation(row.event,load):undefined,event:data.events.find(event=>event._id===row.id)||row.event,data,actionsNode:moreActions(row),reload,loadReview,
+        editor=activityRunningWorkspace({adminEditInformation:(getSessionState().user?.role==='super_admin'||row.stage==='已结束'&&row.event.approvalAccess?.canManageRegistration===true)?()=>editAdminActivityInformation(row.event,load):undefined,event:data.events.find(event=>event._id===row.id)||row.event,data,actionsNode:moreActions(row),reload,loadReview,
           decideLeave:(id,approved,reason)=>request(`/api/volunteer/workflow/registrations/${encodeURIComponent(id)}/${approved?'leave-approve':'leave-reject'}`,{method:'POST',body:{reason}}),
           saveReview:body=>request(`${base}/running-review`,{method:'PATCH',body}),
           importFile:async body=>(await request(`${base}/running-import`,{method:'POST',body})).result,
@@ -384,7 +424,7 @@ export default async function activityWorkspacePage(context){
       const base=`/api/volunteer/workflow/events/${encodeURIComponent(row.id)}`,loadSheet=async options=>(await request(`${base}/final-hours`,options?.fresh?{fresh:true}:{})).result;
       void loadSheet().then(initial=>{
         if(disposed||sequence!==detailSequence)return;loading.remove();
-        editor=activityFinalHoursWorkspace({adminEditInformation:getSessionState().user?.role==='super_admin'?()=>editAdminActivityInformation(row.event,load):undefined,initial,load:loadSheet,actionsNode:moreActions(row),
+        editor=activityFinalHoursWorkspace({adminEditInformation:(getSessionState().user?.role==='super_admin'||row.stage==='已结束'&&row.event.approvalAccess?.canManageRegistration===true)?()=>editAdminActivityInformation(row.event,load):undefined,initial,load:loadSheet,actionsNode:moreActions(row),
           openPosting:getSessionState().user?.role==='super_admin'?()=>openHoursSync():null,
           postingAction:getSessionState().user?.role==='super_admin'?body=>request(`${base}/hours-posting`,{method:'POST',body}):null,
           save:body=>request(`${base}/final-hours`,{method:'PATCH',body}),exportFile:body=>request(`${base}/final-hours-export`,{method:'POST',body}),
@@ -493,7 +533,7 @@ export default async function activityWorkspacePage(context){
       });
     }
     if(generated)copyButton.hidden=true;
-    if(row.event&&['草稿','待审批','报名中'].includes(row.stage)){const contact=button({label:'通知信息编辑',onClick:()=>editRegistrationContact(row.id).catch(error=>reportError(error,'联系信息加载失败'))});return h('div',{class:'activity-contact-actions'},contact,details);}
+    if(row.event&&['草稿','待审批','报名中'].includes(row.stage)){const contact=button({label:'通知信息编辑',onClick:()=>editRegistrationContact(row.id).catch(error=>reportError(error,'联系信息加载失败'))});menu.append(contact);}
     return details;
   }
   // 模块间往返走 30 秒读缓存（写入会自动失效）；"刷新"按钮传 fresh:true 强制回源。
@@ -527,7 +567,7 @@ export default async function activityWorkspacePage(context){
     if(!draftPayload&&catalogResult.value.canManageActivities!==false)notices.push(notice('新版草稿服务暂不可用；全部历史活动仍可在当前工作区管理。',{tone:'warning'}));
     else if(capabilities?.rosterAvailable===false)notices.push(notice('新版地区负责人名单尚未配置：可以新建并保存草稿，暂不能提交审批；现有活动仍可正常管理。',{tone:'warning'}));
     message.replaceChildren(...notices);
-    for(const control of tools.querySelectorAll('button,a'))if(catalogResult.value.canManageActivities===false){if(control.tagName==='BUTTON')control.disabled=true;else{control.removeAttribute('href');control.setAttribute('aria-disabled','true');}}
+    if(catalogResult.value.canManageActivities===false&&roleSettings)roleSettings.disabled=true;
     createButton.disabled=!canCreate;
     createButton.title=canCreate?'':capabilities?.canCreate===false?'当前账号未配置可创建的中心权限':'新版草稿服务暂不可用';
     const priorSelection=selected;
@@ -603,7 +643,23 @@ export default async function activityWorkspacePage(context){
     modal=openModal({title:'新建活动',body:h('div',{class:'stack-3'},name,names,area,kind),dismissible:false,footer:[sourceButton,button({label:'取消',onClick:()=>{if(!busy)void modal.close();}}),createButton]});
     modal.setCloseGuard(()=>!busy);
   }
-  const directory=h('aside',{class:'activity-v2-directory','aria-label':'活动筛选与目录'},h('div',{class:'row-between'},h('h2',{text:recycling?'活动回收站':'活动列表'}),count),search,recycling?null:h('div',{class:'activity-status-scroll'},stage),h('div',{class:'activity-v2-filters'},region,category),list);
+  const resetFilters=button({label:'清除筛选',variant:'ghost',onClick:()=>{
+    clearTimeout(searchDebounce);
+    search.control.value='';
+    setStage(defaultStage);
+    region.control.value='';
+    category.control.value='';
+    syncCategories();
+    renderList();
+    search.control.focus();
+  }});
+  resetFilters.hidden=true;
+  const filterSection=h('section',{class:'activity-v2-directory-section','aria-label':'活动筛选'},
+    search,recycling?null:h('div',{class:'activity-v2-stage-filter'},h('span',{class:'activity-v2-filter-label',text:'阶段'}),stage),
+    h('div',{class:'activity-v2-filters'},region,category));
+  const directory=h('aside',{class:'activity-v2-directory','aria-label':'活动筛选与目录'},
+    h('div',{class:'activity-v2-directory-head'},h('h2',{text:recycling?'活动回收站':'活动列表'}),count,resetFilters),
+    filterSection,h('div',{class:'activity-v2-directory-results'},list));
   const directoryResizer=h('button',{class:'activity-v2-directory-resizer',type:'button',role:'separator',attrs:{'aria-label':'调整活动列表宽度','aria-orientation':'vertical','aria-valuemin':String(ACTIVITY_DIRECTORY_MIN_WIDTH),'aria-valuemax':String(ACTIVITY_DIRECTORY_MAX_WIDTH),'aria-valuenow':String(ACTIVITY_DIRECTORY_MIN_WIDTH),'aria-controls':'activity-directory'}});
   directory.id='activity-directory';
   const workspace=h('div',{class:'activity-v2-workspace'},directory,directoryResizer,pane);
@@ -611,9 +667,6 @@ export default async function activityWorkspacePage(context){
   const directoryWidth=bindActivityDirectoryWidth({workspace,directory,handle:directoryResizer,desktop});
   const createButton=button({label:'新建活动',variant:'primary',onClick:create});
   createButton.disabled=true;
-  const tools=h('details',{class:'activity-page-tools'},h('summary',{text:'管理工具'}),h('div',{},
-   button({label:'服务记录核对',href:'/console/volunteers',variant:'ghost'})));
-  tools.open=!mobile.matches;
   const roleSettings=getSessionState().user?.role==='super_admin'
     ?button({label:'权限配置',variant:'secondary',onClick:async()=>{if(await leave())await configureWorkspaceRoles(()=>load({fresh:true}));}})
     :null;
@@ -622,7 +675,7 @@ export default async function activityWorkspacePage(context){
   if(!recycling)void request('/api/volunteer/workflow/management-tools').then(({capabilities})=>{
     if(!disposed)statisticsLink.hidden=capabilities?.activityStatistics!==true;
   }).catch(()=>{});
-  const node=h('div',{class:'view wspad activity-v2 activity-workspace-redesign'},pageHead({title:'活动管理',actions:[button({label:recycling?'返回历史活动':'回收站',href:buildPath(context.path,{history:recycling?'1':'trash'}),variant:'secondary'}),...(recycling?[]:[tools,roleSettings,statisticsLink,createButton].filter(Boolean)),button({label:'刷新',onClick:async()=>{if(await leave())await load({fresh:true});}})]}),message,workspace);
+  const node=h('div',{class:'view wspad activity-v2 activity-workspace-redesign'},pageHead({title:'活动管理',actions:[button({label:recycling?'返回历史活动':'回收站',href:buildPath(context.path,{history:recycling?'1':'trash'}),variant:'secondary'}),...(recycling?[]:[roleSettings,statisticsLink,createButton].filter(Boolean)),button({label:'刷新',onClick:async()=>{if(await leave())await load({fresh:true});}})]}),message,workspace);
   if(mobile.matches&&directoryState){search.control.value=directoryState.search;setStage(directoryState.stage||defaultStage);region.control.value=directoryState.region;syncCategories();category.control.value=directoryState.category;}
   syncLayout();mobile.addEventListener('change',resizeLayout);
   list.append(...Array.from({length:3},()=>h('div',{class:'activity-v2-card activity-v2-card--skeleton','aria-hidden':'true'},h('strong',{class:'sk sk--line sk-w-70'}),h('span',{class:'sk sk--line sk-w-40'}))));

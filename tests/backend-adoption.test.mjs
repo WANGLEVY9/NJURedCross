@@ -11,7 +11,11 @@ import { validateAttendancePhoto } from '../lib/events/photo-validation.js';
 
 const source = (await readFile(new URL('../server.js', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 // 截取标记保持宽松：readJson 的签名后续可能继续增加可选参数。
-const section = source.slice(source.indexOf('async function readJson('), source.indexOf('function tableFrom('));
+const start = source.indexOf('async function readJson(');
+const end = source.indexOf('function tableFrom(');
+const section = source.slice(start, source.indexOf('function safeUploadName(', start))
+  + source.slice(source.indexOf('async function uploadSeaTableImage(', start), end);
+const safeUploadNameSource = source.slice(source.indexOf('function safeUploadName(', start), source.indexOf('const avatarService = ', start));
 function fixture() {
   let uploads = 0;
   const box = {
@@ -23,7 +27,7 @@ function fixture() {
     uploadSeaTableImageRequest: async () => { uploads++; return 'synthetic-upload'; },
   };
   vm.createContext(box);
-  vm.runInContext(section + ';globalThis.parse=readMaterialAction;globalThis.upload=uploadSeaTableImage;', box);
+  vm.runInContext(safeUploadNameSource + section + ';globalThis.parse=readMaterialAction;globalThis.upload=uploadSeaTableImage;', box);
   return { box, uploads: () => uploads };
 }
 async function request(form) {

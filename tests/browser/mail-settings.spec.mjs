@@ -1,10 +1,24 @@
 import {test,expect} from '@playwright/test';
 
+test('super-admin can edit and save the attendance reminder template',async({page},info)=>{
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ await page.goto('/console/admin');await page.getByRole('button',{name:'邮件模板与参与说明',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'邮件模板与参与说明',exact:true});
+ await modal.getByRole('combobox',{name:'邮件类型',exact:true}).click();await page.getByRole('option',{name:'签到提醒',exact:true}).click();
+ await expect(modal.getByRole('textbox',{name:'邮件主题',exact:true})).toHaveValue('活动签到-{活动名称}签到提醒');
+ await expect(modal.locator('.mail-template-preview')).toContainText('示例志愿者同学');
+ await modal.getByRole('textbox',{name:'邮件正文',exact:true}).fill('{姓名}同学，请及时完成签到。\n{报名信息}\n{报名网址}');
+ await expect(modal.locator('.mail-template-preview')).toContainText('示例志愿者同学，请及时完成签到。');
+ await page.screenshot({path:info.outputPath('attendance-reminder-template.png')});
+ await modal.getByRole('button',{name:'保存模板与说明',exact:true}).click();await expect(modal).toHaveCount(0);
+ const saved=await page.request.get('/api/console/mail-settings');expect(saved.ok()).toBe(true);expect((await saved.json()).settings.templates['attendance-reminder'].text).toContain('请及时完成签到');
+});
+
 test('super-admin edits a selected mail template and ordinary administrators cannot access settings',async({page},info)=>{
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  await page.goto('/console/admin');await page.getByRole('button',{name:'邮件模板与参与说明',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'邮件模板与参与说明',exact:true});await expect(modal).toBeVisible();await expect(modal.locator('.mail-template-preview')).toContainText('QQ群号：123456789（示例）');await expect(modal.locator('.mail-template-preview')).toContainText('注意事项（示例）');
- await modal.getByRole('combobox',{name:'邮件类型',exact:true}).click();await page.getByRole('option',{name:'活动参与提醒',exact:true}).click();
+ await modal.getByRole('combobox',{name:'邮件类型',exact:true}).click();await page.getByRole('option',{name:'明日活动提醒',exact:true}).click();
  await modal.getByRole('textbox',{name:'邮件正文',exact:true}).fill('亲爱的 {姓名}：明日请参加 {活动名称}。');
  await expect(modal.locator('.mail-template-preview')).toContainText('亲爱的 示例志愿者');
  const text=modal.getByRole('textbox',{name:'邮件正文',exact:true});await text.focus();await text.evaluate(node=>node.setSelectionRange(node.value.length,node.value.length));await modal.getByRole('button',{name:'报名信息',exact:true}).click();await expect(text).toHaveValue(/\{报名信息\}$/);await modal.getByRole('button',{name:'入群信息',exact:true}).click();await expect(text).toHaveValue(/\{报名信息\}\{入群信息\}$/);await expect(modal.getByRole('button',{name:'姓名',exact:true})).toHaveCount(0);
@@ -14,6 +28,16 @@ test('super-admin edits a selected mail template and ordinary administrators can
  const saved=await page.request.get('/api/console/mail-settings');expect(saved.ok()).toBe(true);expect((await saved.json()).settings.templates['participation-reminder'].text).toContain('明日请参加');
  await page.request.post('/api/auth/login',{data:{username:'synthetic-organizer'}});await page.goto('/console/admin');await expect(page.getByRole('button',{name:'邮件模板与参与说明',exact:true})).toHaveCount(0);
  expect((await page.request.get('/api/console/mail-settings')).status()).toBe(403);
+});
+
+test('tomorrow activity reminder opens its own template and highlight the reminder time',async({page})=>{
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ await page.goto('/console/admin');await page.getByRole('button',{name:'明日活动提醒',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'邮件模板与参与说明',exact:true});
+ await expect(modal.getByRole('combobox',{name:'邮件类型',exact:true})).toContainText('明日活动提醒');
+ await expect(modal.getByRole('textbox',{name:'邮件主题',exact:true})).toHaveValue('活动提醒-明日{活动名称}参与提醒');
+ await expect(modal.getByLabel('前一天提醒时间（北京时间）',{exact:true})).toHaveValue('18:00');
+ await expect(modal.getByLabel('前一天提醒时间（北京时间）',{exact:true}).locator('xpath=ancestor::div[contains(@class,"field")]')).toHaveClass(/is-emphasized/);
 });
 
 test('blood participation links open native split guides and recorded attendance shows the two evidence examples',async({page},info)=>{

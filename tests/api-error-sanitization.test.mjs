@@ -191,3 +191,33 @@ test('rate limits drop malformed retry hints instead of echoing them', () => {
     assert.equal('retryAfterSeconds' in result.payload, false, String(retryAfterSeconds));
   }
 });
+
+test('超时与排队保留可行动文案，只读请求仍用读语义', () => {
+  const timeout = apiFailure(Object.assign(new Error('操作等待超时；已执行的写入可能需要核对，请勿直接重复提交。'), {
+    statusCode: 503,
+    code: 'external_request_timeout',
+  }));
+  assert.equal(timeout.status, 503);
+  assert.equal(timeout.payload.code, 'external_request_timeout');
+  assert.equal(timeout.payload.message, '操作等待超时；已执行的写入可能需要核对，请勿直接重复提交。');
+
+  const queued = apiFailure(Object.assign(new Error('当前访问较多，本次请求没有开始处理，请稍后重试。'), {
+    statusCode: 503,
+    code: 'request_queue_full',
+  }));
+  assert.equal(queued.payload.message, '当前访问较多，本次请求没有开始处理，请稍后重试。');
+
+  // 写锁被拒时业务还没开始，不能提示「写入可能需要核对」，要说明可以放心重试。
+  for (const code of ['write_lock_busy', 'write_lock_timeout']) {
+    const locked = apiFailure(Object.assign(new Error('等待共享写锁超时，请稍后重试。'), { statusCode: 503, code }));
+    assert.ok(locked.payload.message.includes('没有开始处理'), code);
+    assert.equal(locked.payload.message.includes('核对'), false, code);
+  }
+
+  // 一次 GET 没有写入可核对，不能提示「已执行的写入可能需要核对」。
+  const read = apiFailure(Object.assign(new Error('操作等待超时；已执行的写入可能需要核对，请勿直接重复提交。'), {
+    statusCode: 503,
+    code: 'external_request_timeout',
+  }), { method: 'GET' });
+  assert.equal(read.payload.message, '服务暂时不可用，请稍后重试。');
+});

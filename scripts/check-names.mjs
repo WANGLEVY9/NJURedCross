@@ -9,6 +9,11 @@ const baseline = new Set(execFileSync('git', ['ls-tree', '-r', '--name-only', '-
   .split('\0').filter(Boolean));
 
 const roots = ['lib/', 'public/', 'scripts/', 'tests/', 'docs/', 'ops/', 'reports/'];
+// Explicit, documented exclusion: web/ follows Next.js/App Router conventions
+// (page.tsx, layout.tsx, PascalCase components) and is gated by its own required
+// checks (scripts/check-web.mjs: tsc --noEmit + web eslint + next build). The
+// native kebab-case convention deliberately does not apply there.
+const excludedRoots = ['web/'];
 const trackedSet = new Set(tracked);
 const extensions = new Set(['.js', '.mjs', '.cjs', '.py', '.sh', '.md']);
 
@@ -20,6 +25,7 @@ const errors = [];
 
 for (const name of tracked) {
   if (baseline.has(name)) continue;
+  if (excludedRoots.some(prefix => name.startsWith(prefix))) continue;
   if (!roots.some(prefix => name.startsWith(prefix)) || !extensions.has(extname(name))) continue;
   const basename = posix.basename(name);
   const stem = basename.slice(0, -extname(basename).length);

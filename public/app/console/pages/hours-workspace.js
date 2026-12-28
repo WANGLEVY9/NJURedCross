@@ -115,12 +115,12 @@ export function hoursWorkspace({ event, actor, superAdmin, state, onSaved, blood
         h('td', { 'data-label': '交通时长', class: 'service-duration-value', text: group.row.交通时长 ?? 0 }),
         h('td', { 'data-label': '志愿者工作内容', title:group.row.志愿者具体工作内容, text: group.row.志愿者具体工作内容 }),
         h('td', { 'data-label': '备注', text: group.row.备注 || '—' }),
-        h('td', { 'data-label': '状态' }, badge(statusText(entries), { tone: entries.every(approved) ? 'success' : 'warning' })),
+        h('td', { 'data-label': '状态' }, badge(statusText(entries), { tone: entries.every(approved) ? 'success' : 'error' })),
         h('td', { 'data-label': '操作' }, edit));
     });
     content.append(serviceRecords({ rows: visible.map(group => ({ id: group.ids[0], group, name: group.row.姓名,
       studentId: group.row.学号, context: group.ids.length > 1 ? `合并 ${group.ids.length} 次服务` : '',
-      status: statusText(groupEntries(group)), tone: groupEntries(group).every(approved) ? 'success' : 'warning',
+      status: statusText(groupEntries(group)), tone: groupEntries(group).every(approved) ? 'success' : 'error',
       hours: { serviceHours: group.row.服务时长, trainingHours: group.row.培训时长, travelHours: group.row.交通时长 },
       enabled: groupEntries(group).some(canEdit), action: groupEntries(group).some(canEdit) ? '编辑信息' : '查看明细' })),
       selected: state.selected, busy, open: row => editGroup(row.group),

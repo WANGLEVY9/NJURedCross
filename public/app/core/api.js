@@ -10,6 +10,55 @@ import { combineSignals } from './abort-signals.js';
 
 
 
+// Only a usable state finishes the handshake. EventSource keeps its own
+// reconnect policy. A slow stream can still deliver data after timing out.
+export function openEventStream(path, {
+  signal, timeoutMs = 8500, EventSourceImpl = globalThis.EventSource, onState,
+} = {}) {
+  signal?.throwIfAborted();
+  let source, timer, started;
+  const finish = (outcome, id) => {
+    if (started == null) return;
+    clearTimeout(timer);
+    const durationMs = performance.now() - started;
+    started = null;
+    // Only forward a server UUID. Never send arbitrary SSE IDs or frame data.
+    const requestId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : undefined;
+    reportTiming({ route: path, method: 'GET', status: outcome === 'success' || outcome === 'incomplete' ? 200 : 0,
+      requestId, durationMs, outcome });
+  };
+  const begin = () => {
+    started = performance.now();
+    timer = setTimeout(() => finish('timeout'), timeoutMs);
+  };
+  begin();
+  try {
+    source = new EventSourceImpl(path);
+    source.addEventListener('state', event => {
+      if (signal?.aborted) return;
+      let view;
+      try { view = JSON.parse(event.data); }
+      catch { finish('incomplete', event.lastEventId); return; }
+      const valid = view && typeof view === 'object' && !Array.isArray(view) && onState?.(view) !== false;
+      finish(valid ? 'success' : 'incomplete', event.lastEventId);
+    });
+    source.addEventListener('error', () => {
+      if (signal?.aborted) return;
+      finish('network');
+      if (source.readyState === 0) begin(); // CONNECTING: browser will retry.
+    });
+    signal?.addEventListener('abort', () => {
+      finish('aborted');
+      source.close();
+    }, { once: true });
+    return source;
+  } catch (error) {
+    finish('network');
+    source?.close();
+    throw error;
+  }
+}
+
 export class ApiError extends Error {
   constructor(message, { status = 0, detail = null, path = '', code = '' } = {}) {
     super(message || '请求失败');
@@ -69,6 +118,11 @@ export function getSessionState() {
   return { user: state.user, csrfToken: state.csrfToken, expiresAt: state.expiresAt, authenticated: Boolean(state.user) };
 }
 
+export function patchSessionUser(patch) {
+  if (!state.user) return;
+  setSession({ ok: true, authenticated: true, user: { ...state.user, ...patch }, csrfToken: state.csrfToken, expiresAt: state.expiresAt });
+}
+
 /**
  * Whether the signed-in account may open the operations console. The server is
  * the authority; this only lets the router send people to the right surface
@@ -80,6 +134,11 @@ export function hasConsoleAccess() {
 
 export function hasPermission(scope) {
   if (!scope) return true;
+  // 财务审核权由服务器按固定职责分配，独立于物资管理模块范围。
+  // 这里只用于决定管理端导航是否可见，真正的读写仍由 /api/reimbursements 单独校验。
+  if (scope === 'finance') {
+    return hasConsoleAccess() && Array.isArray(state.user?.financePermissions) && state.user.financePermissions.length > 0;
+  }
   return hasConsoleAccess() && Array.isArray(state.user?.permissions) && state.user.permissions.includes(scope);
 }
 
@@ -473,6 +532,7 @@ export const console_ = {
   },
 
   health: ({ summary = false } = {}) => request(summary ? '/api/health?summary=true' : '/api/health'),
+  updateAvatar: (form) => request('/api/auth/avatar', { method: 'POST', form }),
   // 服务端对总览有 15 秒缓存；显式刷新必须带查询参数才能绕过。
   notifications: (options = {}) => request(`/api/notifications/overview${options.fresh ? '?fresh=1' : ''}`, options),
   audit: (limit = 60) => request(`/api/audit/recent?limit=${encodeURIComponent(limit)}`),
@@ -501,23 +561,24 @@ export const console_ = {
     retrySync: (id) => request(`/api/materials/flows/${encodeURIComponent(id)}/retry-sync`, { method: 'POST', body: {} }),
     reviewFlow: (id, note) => request(`/api/materials/flows/${encodeURIComponent(id)}/review`, { method: 'PATCH', body: { note } }),
     capacity: () => request('/api/materials/capacity'),
-    archivePreview: (before) => request(`/api/materials/archive?before=${encodeURIComponent(before)}`),
-    archive: (before, confirm) => request(`/api/materials/archive?before=${encodeURIComponent(before)}`, { method: 'POST', body: { confirm } }),
-    restoreFlows: (flowIds) => request('/api/materials/archive/restore', { method: 'POST', body: { flowIds } }),
+    archivePreview: (before, options) => request(`/api/materials/archive?before=${encodeURIComponent(before)}`, options),
+    archive: (before, confirm, previewToken) => request(`/api/materials/archive?before=${encodeURIComponent(before)}`, { method: 'POST', retryCsrf: false, body: { confirm, previewToken } }),
+    restoreFlows: (flowIds) => request('/api/materials/archive/restore', { method: 'POST', retryCsrf: false, body: { flowIds } }),
   },
 
   venues: {
-    rooms: () => request('/api/venues'),
-    createRoom: (body) => request('/api/venues/rooms', { method: 'POST', body }),
-    updateRoom: (id, body) => request(`/api/venues/rooms/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
-    applications: (filters = {}) => {
+    rooms: (options) => request('/api/venues', options),
+    workspace: (options) => request('/api/venues?view=workspace', options),
+    createRoom: (body, { signal } = {}) => request('/api/venues/rooms', { signal, method: 'POST', body }),
+    updateRoom: (id, body, { signal } = {}) => request(`/api/venues/rooms/${encodeURIComponent(id)}`, { signal, method: 'PATCH', body }),
+    applications: (filters = {}, options) => {
       const query = new URLSearchParams();
       for (const [key, value] of Object.entries(filters)) if (value !== '' && value !== null && value !== undefined) query.set(key, String(value));
-      return request(`/api/venues/applications${query.toString() ? `?${query}` : ''}`);
+      return request(`/api/venues/applications${query.toString() ? `?${query}` : ''}`, options);
     },
-    review: (id, body) => request(`/api/venues/applications/${encodeURIComponent(id)}/review`, { method: 'POST', body }),
-    cancel: (id) => request(`/api/venues/applications/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} }),
-    calendar: () => request('/api/venues/calendar'),
+    review: (id, body, { signal } = {}) => request(`/api/venues/applications/${encodeURIComponent(id)}/review`, { signal, method: 'POST', body }),
+    cancel: (id, { signal } = {}) => request(`/api/venues/applications/${encodeURIComponent(id)}/cancel`, { signal, method: 'POST', body: {} }),
+    calendar: (options) => request('/api/venues/calendar', options),
   },
 
   events: {
@@ -714,10 +775,10 @@ export const publicApi = {
   materialLoans: () => request('/api/public/materials/loans'),
   materialReturn: form => request('/api/public/materials/returns', { method: 'POST', form }),
   materialReturnsMine: () => request('/api/public/materials/returns'),
-  venueRooms: () => request('/api/public/venues'),
-  venueMyApplications: () => request('/api/public/venues/my-applications'),
-  venueApply: (roomId, body) => request(`/api/public/venues/${encodeURIComponent(roomId)}/applications`, { method: 'POST', body }),
-  venueCancel: (id) => request(`/api/public/venues/applications/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} }),
+  venueRooms: (options) => request('/api/public/venues', options),
+  venueMyApplications: (options) => request('/api/public/venues/my-applications', options),
+  venueApply: (roomId, body, { signal } = {}) => request(`/api/public/venues/${encodeURIComponent(roomId)}/applications`, { signal, method: 'POST', body }),
+  venueCancel: (id, { signal } = {}) => request(`/api/public/venues/applications/${encodeURIComponent(id)}/cancel`, { signal, method: 'POST', body: {} }),
   reimbursements: () => request(getSessionState().user?.localPreview === true ? '/api/preview/reimbursements/mine' : '/api/reimbursements/mine'),
   reimbursementCreate: body => request(getSessionState().user?.localPreview === true ? '/api/preview/reimbursements' : '/api/reimbursements', { method: 'POST', body }),
 

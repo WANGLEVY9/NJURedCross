@@ -7,6 +7,7 @@
 | 层 | 内容 | 成本 | 是否阻断发布 |
 | --- | --- | --- | --- |
 | 静态与模块 | `check` / `check:links` / `lint` | 秒级 | 是 |
+| Next 兄弟应用（web/） | `check:web`：tsc --noEmit + web eslint + next build（standalone 契约） | 约 2–4 分钟 | 是（web/ 存在时；不存在则守卫步骤惰性放行） |
 | 行为契约（Node 单测） | `npm test`、`test:coverage`（HTTP 边界 行90/分支80/函数90） | 1–2 分钟 | 是 |
 | 发布安全 | 隔离目录 `npm ci` + 逐文件哈希 + 不可变缓存 + 编码能力 | 3–5 分钟 | 是 |
 | 浏览器端到端 | 桌面/移动 chromium × 3 分片 | 并行约 4–8 分钟 | 是 |
@@ -48,6 +49,17 @@
 - `.github/workflows/ci-notify.yml`：结果汇总（只加载可信 main 的通知代码）
 - `scripts/ci-select-specs.mjs`：PR 用例挑选（含 `tests/ci-spec-selection.test.mjs` 契约测试）
 - `scripts/run-browser-shard.mjs`：浏览器分片失败分类与证据落盘
+
+## 六、strangler 迁移（2026-12 起）
+
+原生 check/lint 按 `.js/.mjs` 过滤并**显式排除** `web/`（排除写在脚本里，不是静默
+跳过）；`web/` 由独立的 `web` job 覆盖（`scripts/check-web.mjs`），Quality gate 对
+其强制要求。anti-false-green 契约见 `tests/web-gates.test.mjs`。发布打包在 `web/`
+存在时构建 Next standalone 并以单一哈希校验成员入包；`Release safety` 会真正启动
+兄弟服务核验 `/_next/static` 资产。接收器/nginx/systemd 的 Owner 手工补丁见
+[发布接收器 strangler 迁移补丁](../scripts/receiver-migration.md)。公网冒烟通过
+Actions variable `NEXT_MIGRATED_PATHS` 声明已迁移路由：这些路径按 Next 契约断言，
+其余路径保留全部原生断言。
 - `scripts/ci-quality-report.mjs`：门禁摘要、失败用例汇总、发布回执
 - `scripts/check-browser-contracts.mjs`：内部滚动容器断言契约
 - `tests/ci-browser-runtime.test.mjs`、`tests/ci-quality-report.test.mjs`、`tests/check-browser-contracts.test.mjs`：流水线守卫

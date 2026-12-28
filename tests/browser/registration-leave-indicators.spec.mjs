@@ -29,7 +29,7 @@ test('position hints count pending leave independently of roster filters and lin
  const approved=page.getByRole('row').filter({hasText:'已批准同学'}),pending=page.getByRole('row').filter({hasText:'待审批同学'}),rejected=page.getByRole('row').filter({hasText:'已驳回同学'});
  await expect(rejected.locator('.activity-registration-decision')).not.toContainText('待判定');await expect(rejected.locator('.activity-registration-decision>.badge')).toHaveCount(1);await expect(page.getByRole('row').filter({hasText:'普通报名同学'}).locator('.activity-registration-pending')).toHaveText('待判定');
  await expect(approved.locator('.badge--success')).toHaveText('请假已批准');await expect(approved.locator('.activity-registration-leave-reason')).toHaveText('原因：需要参加考试，考试安排与本次活动时间冲突，希望申请请假。');
- await expect(pending.locator('.badge--warning')).toHaveText('请假待审批');await expect(rejected.locator('.badge--error')).toHaveText('请假已驳回');await expect(rejected.locator('.activity-registration-leave-reason')).toContainText('临时有事');
+ await expect(pending.locator('.badge--error')).toHaveText('请假待审批');await expect(rejected.locator('.activity-registration-decision>.badge')).toHaveText('请假已驳回');await expect(rejected.locator('.activity-registration-leave-reason')).toContainText('临时有事');
  const positions=await approved.evaluate(row=>{const status=row.querySelector('.badge').getBoundingClientRect(),reason=row.querySelector('.activity-registration-leave-reason').getBoundingClientRect();return {statusCenter:status.top+status.height/2,reasonCenter:reason.top+reason.height/2};});expect(Math.abs(positions.statusCenter-positions.reasonCenter)).toBeLessThan(1);
  const reason=approved.getByRole('button',{name:'查看已批准同学的完整请假原因',exact:true});
  const before=await approved.boundingBox();
@@ -54,5 +54,5 @@ test('review refresh clears only the resolved position hint, including the singl
  await mount(page,true);await expect(page.getByRole('tab',{name:'鼓楼服务岗，1 条请假待审批',exact:true})).toBeVisible();
  await page.getByRole('row').filter({hasText:'待审批同学'}).getByRole('button',{name:'不通过',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'驳回请假',exact:true});await modal.getByRole('textbox',{name:/处理说明/}).fill('合成处理说明');await modal.getByRole('button',{name:'确认驳回请假',exact:true}).click();
- await expect(page.getByRole('tablist',{name:'活动岗位'})).toBeHidden();await expect(page.locator('.activity-registration-leave-hint')).toBeHidden();await expect(page.getByRole('row').filter({hasText:'待审批同学'}).locator('.badge--error')).toHaveText('请假已驳回');await expect(page.getByRole('row').filter({hasText:'待审批同学'}).locator('.activity-registration-decision')).not.toContainText('待判定');
+ await expect(page.getByRole('tablist',{name:'活动岗位'})).toBeHidden();await expect(page.locator('.activity-registration-leave-hint')).toBeHidden();await expect(page.getByRole('row').filter({hasText:'待审批同学'}).locator('.activity-registration-decision>.badge')).toHaveText('请假已驳回');await expect(page.getByRole('row').filter({hasText:'待审批同学'}).locator('.activity-registration-decision')).not.toContainText('待判定');
 });

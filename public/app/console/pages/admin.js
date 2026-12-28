@@ -55,7 +55,10 @@ export default async function adminPage(context) {
           h('p', { class: 'admin-card__desc', text: '账号资料与本次会话的管理权限。' }))),
       h('div', { class: 'admin-profile' },
         h('div', { class: 'admin-profile__identity' },
-          h('span', { class: 'admin-profile__avatar', attrs: { 'aria-hidden': 'true' } }, icon('user', 'ico')),
+          h('span', { class: 'admin-profile__avatar', attrs: { 'aria-hidden': 'true' } },
+            user.avatarUrl
+              ? h('img', { src: user.avatarUrl, alt: '', width: 52, height: 52 })
+              : icon('user', 'ico')),
           h('div', { class: 'admin-profile__meta' },
             h('h3', { class: 'admin-profile__name', text: user.label || user.username || '管理员' }),
             h('div', { class: 'admin-profile__subs' },
@@ -109,6 +112,10 @@ export default async function adminPage(context) {
             iconName: 'mail', title: '邮件模板与参与说明',
             description: '统一维护各类邮件正文、提醒与参与须知。',
             action: () => openMailSettings().catch(error => reportError(error, '设置暂时无法加载')),
+          }), actionRow({
+            iconName: 'clock', title: '明日活动提醒',
+            description: '配置前一天自动提醒时间与活动参与邮件。',
+            action: () => openMailSettings('participation-reminder').catch(error => reportError(error, '设置暂时无法加载')),
           })],
         }));
         groups.push(actionGroup({

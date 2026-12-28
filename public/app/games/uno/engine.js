@@ -129,11 +129,13 @@ function takeCards(state, count) {
 
 /**
  * 开一局。首张翻出的牌取一张有色牌，功能牌效果不结算（简化口径）。
- * @param {{playerCount?: number, seed?: number, cardsPerPlayer?: number}} options
+ * @param {{playerCount?: number, seed?: number, cardsPerPlayer?: number, winCondition?: 'first'|'elimination', profile?: 'legacy'|'duel'}} options
  */
-export function createGame({ playerCount = 4, seed = Date.now(), cardsPerPlayer = 7, winCondition = 'first' } = {}) {
+export function createGame({ playerCount = 4, seed = Date.now(), cardsPerPlayer = 7, winCondition = 'first', profile } = {}) {
   // winCondition: 'first' = 有人先出完即结束；'elimination' = 一直玩到倒数第二位出完（最后留在手里的是输家）。
-  const names = ['你', '小南', '苏荷', '格格'];
+  // 无 profile 的平台牌局保留原有字段和座位名。仅显式选择的校园房规随下一局延续。
+  const campus = profile === 'legacy' || profile === 'duel';
+  const names = ['你', '小南', '苏荷', campus ? '红格格' : '格格'];
   const state = {
     players: Array.from({ length: playerCount }, (_, index) => ({
       id: `p${index}`,
@@ -155,6 +157,7 @@ export function createGame({ playerCount = 4, seed = Date.now(), cardsPerPlayer 
     loser: null,               // 淘汰制下最后留在手上的输家（席位索引）
     finishedOrder: [],         // 淘汰制下出完顺序（席位索引，越早出完越靠前）
     winCondition,
+    ...(campus ? { profile } : {}),
     pendingCardId: null,
     pendingChallenge: null,
     drewCard: null,            // 主动摸牌后那一张的 id；非空表示「摸到可出、可出掉或跳过」
@@ -237,10 +240,15 @@ export function canChallenge(state, playerIndex = state.turn) {
     && state.turn === playerIndex);
 }
 
+/** 结算和前端按钮共用同一罚抽数量，旧存档无 profile 时仍固定为 6。 */
+export function challengeCost(state) {
+  return state.profile === 'duel' ? Math.max(4, state.pendingDraw || 0) + 2 : 6;
+}
+
 /**
  * 质疑上一张 +4：只有被指向下家（pendingChallenge.target）能发起。
- *  - 质疑成立：出 +4 的人手里确有指定色牌，他自己罚抽当前罚牌堆（吃掉整叠），质疑者正常出牌。
- *  - 质疑失败：质疑者罚抽 6 张，回合推进。
+ *  - 质疑成立：出 +4 的人在出牌时持有与出牌前当前色相同的牌，他自己罚抽当前罚牌堆（吃掉整叠），质疑者正常出牌。
+ *  - 质疑失败：原规则罚抽 6 张，试验房规取整叠再加 2 张，回合推进。
  */
 export function challengeCard(state, challengerIndex) {
   if (state.phase !== 'playing' || !state.pendingChallenge) return reject(state, '现在不能质疑');
@@ -252,24 +260,27 @@ export function challengeCard(state, challengerIndex) {
   // 与服务端「+4 防滥用」同一口径：看出牌者是否握有【出牌前的当前色】牌。
   // 旧存档 / 测试手工构造的窗口可能没有 colorBefore，回退到 color 保持兼容。
   const checkColor = pc.colorBefore ?? pc.color;
-  const hadColor = cheater.hand.some((card) => card.color === checkColor);
+  const hadColor = pc.hadColorBefore ?? hasCurrentColorCard(cheater.hand, checkColor);
+  const label = checkColor ? COLOR_LABELS[checkColor] + '色牌' : '原色牌';
   next.pendingChallenge = null;
   if (hadColor) {
     const amount = next.pendingDraw > 0 ? next.pendingDraw : 4;
     const drawn = takeCards(next, amount);
     cheater.hand.push(...drawn);
+    if (drawn.length) cheater.saidUno = false;
     next.pendingDraw = 0;
     next.pendingDrawKind = null;
-    next.flash = `${cheater.name} 被质疑成功，自己罚抽 ${drawn.length} 张`;
-    say(next, `${cheater.name} 被质疑：手里有${COLOR_LABELS[pc.color]}色牌，罚抽 ${drawn.length} 张`);
+    next.flash = `质疑成功，${cheater.name} 罚抽 ${drawn.length} 张`;
+    say(next, `${next.flash}（出牌时有${label}）`);
   } else {
-    const drawn = takeCards(next, 6);
+    const drawn = takeCards(next, challengeCost(next));
     next.players[challengerIndex].hand.push(...drawn);
+    if (drawn.length) next.players[challengerIndex].saidUno = false;
     next.pendingDraw = 0;
     next.pendingDrawKind = null;
     next.turn = nextTurn(next);
-    next.flash = `质疑不成立，你罚抽 ${drawn.length} 张`;
-    say(next, `${next.players[challengerIndex].name} 质疑失败，罚抽 ${drawn.length} 张`);
+    next.flash = `质疑失败，${next.players[challengerIndex].name} 罚抽 ${drawn.length} 张`;
+    say(next, `${next.flash}（出牌时${cheater.name} 没有${label}）`);
   }
   return next;
 }
@@ -298,6 +309,8 @@ function commitPlay(next, playerIndex, card, chosenColor) {
   const colorBefore = next.currentColor; // +4 质疑按出牌前的当前色判定，与服务端防滥用同口径
   next.drewCard = null;          // 任何出牌都清掉「摸牌待决」标记
   const player = next.players[playerIndex];
+  // 先记录出牌时的情况，忘喊 UNO 罚摸的牌不参与本次质疑。
+  const hadColorBefore = card.kind === 'wild4' && hasCurrentColorCard(player.hand, colorBefore);
   player.hand = player.hand.filter((item) => item.id !== card.id);
   next.discardPile.push(card);
   next.currentColor = chosenColor || card.color;
@@ -374,7 +387,7 @@ function commitPlay(next, playerIndex, card, chosenColor) {
   // +4 质疑窗口：不自动弹窗，由被指向的下家手动点「质疑 +4」按钮（canChallenge 控制显示）。
   // 判定按出牌前的当前色，与服务端「有当前色牌不许出 +4」的防滥用校验同一口径，见 challengeCard。
   if (card.kind === 'wild4' && !wentOut) {
-    next.pendingChallenge = { by: playerIndex, target: next.turn, color: chosenColor, colorBefore };
+    next.pendingChallenge = { by: playerIndex, target: next.turn, color: chosenColor, colorBefore, hadColorBefore };
     say(next, `${next.players[next.turn].name} 可质疑这张 +4`);
   } else {
     next.pendingChallenge = null;
@@ -474,9 +487,10 @@ export function passTurn(state, playerIndex) {
 
 /** 开下一局，保留累计分数与胜负判定方式。 */
 export function nextRound(state, seed = state.rngState) {
-  const fresh = createGame({ playerCount: state.players.length, seed, winCondition: state.winCondition });
+  const fresh = createGame({ playerCount: state.players.length, seed, winCondition: state.winCondition, profile: state.profile });
   fresh.scores = state.scores.slice();
   fresh.round = state.round + 1;
+  fresh.log[0] = fresh.log[0].replace('第 1 局', '第 ' + fresh.round + ' 局');
   return fresh;
 }
 

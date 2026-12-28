@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import {createFinalHours,groupFinalHoursRows,storedFinalHoursRows} from '../lib/events/final-hours.js';
-import {runningSourceDigest} from '../lib/events/running-review.js';
+import {runningSourceDigest,currentSourceDigest,registrationEvidenceDigest} from '../lib/events/running-review.js';
 import {projectEvents} from '../public/app/shared/activity-projects.js';
 import {workflowApprovalHash,workflowEventApproved} from '../lib/events/workflow.js';
 import {createWorkspaceApprovalRouting} from '../lib/events/workspace-approval-routing.js';
@@ -62,6 +62,37 @@ test('changed participation, unverified owner address and all-failed hours canno
  const changed=fixture();changed.data.registrations[0]['报名状态']='已签到';await assert.rejects(changed.service.finalHours('p','chair'),{statusCode:409});
  const f=fixture(),sheet=await f.service.finalHours('p','chair');f.roster.rows[0].emailVerified=false;await assert.rejects(f.service.exportFinalHours('p',{token:sheet.token},'chair'),{statusCode:503});assert.equal(f.event['状态'],'进行中');
  await f.service.saveFinalHours('p',{token:sheet.token,items:[{id:'r',decision:'fail',reason:'未完成活动'}]},'chair');const failed=await f.service.finalHours('p','chair');await assert.rejects(f.service.exportFinalHours('p',{token:failed.token},'chair'),/没有审核通过/);assert.equal(f.event['状态'],'进行中');
+});
+/**
+ * 生产事故（2026-11-27「11.27 防艾展台」）：初审提交后负责人编辑了项目的父活动并
+ * 重新审批。父活动没有任何报名行，却把整体摘要换掉，终审直接 409 白屏。
+ * 口径修正后：整体摘要仍不一致时按人复核逐条证据，证据没变就继续审核并标出漂移；
+ * 真有人的参与或签到变了，点名拦下。
+ */
+test('editing the project container warns instead of blocking, but changed evidence is named',async()=>{
+ const f=fixture(),c=JSON.parse(f.event['报名页配置']);
+ c.ordinary={groupId:'container-demo'};c.bookingMode='grouped';c.positionPlan={groupId:'container-demo'};
+ f.event['报名页配置']=JSON.stringify(c);f.event['批准摘要']=workflowApprovalHash(f.event);
+ const session={...f.event,_id:'session',活动ID:'session-code',报名日期:'2030-01-01',报名页配置:JSON.stringify({...c,bookingMode:'unified',parentActivityId:'p-code'})};
+ session['批准摘要']=workflowApprovalHash(session);f.data.events.push(session);
+ const registration=f.data.registrations[0];registration['活动ID']='session-code';
+ // 在途项目是 v2 冻结值 + 逐人台账行：与生产现场一致。
+ f.data.ledger.push({_id:'running-row','幂等键':'RUNNING:r',报名行ID:'r',活动ID:'session-code',账号ID:'member',学号:'00123456',姓名:'合成甲',服务时长:2.5,培训时长:0.5,交通时长:1,状态:'待批准',备注:JSON.stringify({v:2,d:'pass',e:true}),来源摘要:registrationEvidenceDigest(session,registration,[],2)});
+ const config=JSON.parse(f.event['报名页配置']);
+ config.runningReview={status:'submitted',sourceDigest:runningSourceDigest(f.data.events,f.data.registrations,f.data.checkins,f.data.ledger),previewToken:'synthetic-proof',entryCount:1};
+ f.event['报名页配置']=JSON.stringify(config);
+ // 提交后父活动被编辑并重新审批：参与与签到依据没变。
+ Object.assign(f.event,{申请版本:'2',批准版本:'2'});f.event['批准摘要']=workflowApprovalHash(f.event);
+ const sheet=await f.service.finalHours('p','chair');
+ assert.equal(sheet.rows.length,1);
+ assert.ok(sheet.sourceDrift,'必须标出「来源与提交时不同」，不能静默');
+ // 重新提交后写的是 v3：容器再改连漂移都没有。
+ config.runningReview.sourceDigest=currentSourceDigest(f.data.events,f.data.registrations,f.data.checkins,f.data.ledger);
+ f.event['报名页配置']=JSON.stringify(config);
+ assert.equal((await f.service.finalHours('p','chair')).sourceDrift,undefined,'v3 口径下改容器不应产生漂移');
+ // 承载报名的班次重新审批＝依据真的变了：点名并指向重新打开初审。
+ session['申请版本']='3';session['批准版本']='3';session['批准摘要']=workflowApprovalHash(session);
+ await assert.rejects(f.service.finalHours('p','chair'),/参与或签到依据已改变：合成甲（00123456）/);
 });
 test('failed email preserves the frozen download and persistent outbox can retry',async()=>{
  const f=fixture(),sheet=await f.service.finalHours('p','chair');await f.service.exportFinalHours('p',{token:sheet.token},'chair');await f.service.deliverFinalHours('p','chair',async()=>({ok:false,transport:'none'}));assert.equal((await f.service.finalHours('p','director')).mailStatus,'failed');assert.ok((await f.service.downloadFinalHours('p','director')).buffer.length);

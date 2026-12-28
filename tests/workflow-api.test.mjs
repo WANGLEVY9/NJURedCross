@@ -332,3 +332,29 @@ test('workspace restoration uses trusted actor and enforces CSRF and origin',asy
  c.requireCsrf=()=>false;await workflowRoutes(req('POST',body),null,url,c);assert.equal(calls.length,2);c.requireCsrf=()=>true;
  const cross=req('POST',body);cross.headers.origin='https://other.test';assert.equal((await workflowRoutes(cross,null,url,c)).status,403);assert.equal(calls.length,2);
 });
+
+test('submitting or returning a whole sheet notifies the other side after the write',async()=>{
+ const c=ctx(),event={_id:'e',状态:'进行中',报名页配置:'{}'},calls=[];
+ c.requireConsoleAccess=()=>({role:'super_admin'});c.actor=()=>'current-actor';
+ c.approvalRouting={assertHoursReviewer:async()=>{}};
+ let submitted=0,returned=0;
+ c.getWorkflow=async()=>({hoursSubmissionStatus:async()=>({event,events:[event],current:{phase:'submitted'}}),submitHoursSheet:async()=>{submitted++;return {phase:'submitted'};},returnHoursSheet:async()=>{returned++;return {phase:'returned'};}});
+ c.notifyHoursSheet=(...args)=>calls.push(args);
+ const base='http://localhost/api/volunteer/workflow/events/e/';
+ const submit=await workflowRoutes(req('POST',{revision:0}),null,new URL(base+'submit-hours'),c);
+ const back=await workflowRoutes(req('POST',{revision:1,reason:'合成退回原因'}),null,new URL(base+'return-hours'),c);
+ assert.equal(submit.status,200);assert.equal(back.status,200);
+ assert.equal(submitted,1);assert.equal(returned,1);
+ assert.deepEqual(calls,[['submitted','e','current-actor'],['returned','e','current-actor','合成退回原因']]);
+});
+
+test('a broken notice channel cannot turn a committed hours action into a failure',async()=>{
+ const c=ctx(),event={_id:'e',状态:'进行中',报名页配置:'{}'};
+ c.requireConsoleAccess=()=>({role:'super_admin'});c.actor=()=>'current-actor';
+ c.approvalRouting={assertHoursReviewer:async()=>{}};
+ c.getWorkflow=async()=>({hoursSubmissionStatus:async()=>({event,events:[event],current:{phase:'submitted'}}),submitHoursSheet:async()=>({phase:'submitted'})});
+ c.notifyHoursSheet=()=>{throw new Error('合成通知故障');};
+ const result=await workflowRoutes(req('POST',{revision:0}),null,new URL('http://localhost/api/volunteer/workflow/events/e/submit-hours'),c);
+ assert.equal(result.status,200);
+ assert.deepEqual(result.body.result,{phase:'submitted'});
+});

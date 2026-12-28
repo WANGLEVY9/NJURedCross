@@ -1,0 +1,12 @@
+{
+  "name": "boai-jinling",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test \"tests/boai-*.test.mjs\""
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  }
+}

@@ -15,6 +15,24 @@ test('route vocabulary removes identifiers, query strings, filenames and arbitra
  assert.equal(telemetryRoute('https://secret.test/path'), '/:other');
  assert.equal(telemetryRoute('/'+'x'.repeat(2000)), '/:other');
 });
+test('every registered page and endpoint keeps its own route dimension',()=>{
+ for(const route of ['/materials/borrow','/materials/return','/materials/reimburse','/materials/inbound','/morning/plaza','/morning/invite-feedback','/games/climate','/console/materials/intake','/console/reimbursements/summary','/reset-password','/change-password'])
+  assert.equal(telemetryRoute(route),route);
+ for(const route of ['/api/auth/account','/api/public/materials/borrow-eligibility','/api/public/materials/loans','/api/public/materials/returns','/api/console/agent/history','/api/volunteer/workflow/blood-week/settings','/api/volunteer/workflow/hours-sync/acknowledge','/api/community/morning/invitations','/api/public/warmth/blessings/delivered'])
+  assert.equal(telemetryRoute(route),route);
+ assert.notEqual(telemetryRoute('/materials/borrow'),telemetryRoute('/materials/return'));
+ assert.notEqual(telemetryRoute('/api/public/materials/loans'),telemetryRoute('/api/public/materials/returns'));
+});
+test('widening the vocabulary still masks private identifiers in the same positions',()=>{
+ assert.equal(telemetryRoute('/materials/borrow/999990001'),'/materials/borrow/:id');
+ assert.equal(telemetryRoute('/api/public/materials/loans/999990001'),'/api/public/materials/loans/:id');
+ assert.equal(telemetryRoute('/api/auth/change-password/code/483920'),'/api/auth/change-password/code/:id');
+ assert.equal(telemetryRoute('/api/console/agent/history/5f1c2d9e-8b7a-4c3d-9e2f-1a2b3c4d5e6f'),'/api/console/agent/history/:id');
+ assert.equal(telemetryRoute('/api/volunteer/workflow/blood-week/settings/SECRET'),'/api/volunteer/workflow/blood-week/settings/:id');
+ assert.equal(telemetryRoute('/api/community/morning/invitations/SECRET?token=SECRET'),'/api/community/morning/invitations/:id');
+ // The SeaTable gateway's own version prefix is not a route of this application.
+ assert.equal(telemetryRoute('/api/v2/dtables/5f1c2d9e/columns/'),'/api/:id/:id/:id/:id');
+});
 test('concurrent requests correlate dependencies and finish once without logging secrets',async()=>{
  const logs=[];const o=createObserver({sink:r=>logs.push(r)});
  const run=async id=>{const res=response();await o.http({url:'/api/rows/'+id+'?token=SECRET',method:'GET',headers:{cookie:'SECRET','x-client-trace-id':'SECRET'}},res,async()=>{

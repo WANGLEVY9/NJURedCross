@@ -284,8 +284,9 @@ export default async function feedbackPage() {
   return {
     title: '问题反馈',
     crumb: '问题反馈',
-    node: h('div', { class: 'view wspad wspad--wide stack-6' },
+    node: h('div', { class: 'view wspad wspad--wide stack-6 console-operations-redesign newsroom-desk' },
       pageHead({
+        label: '用户来信 · 分类处理',
         title: '问题反馈',
         description: '集中查看活动平台用户提交的活动、物资、内建、宣传及其他问题。',
       }),

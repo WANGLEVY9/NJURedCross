@@ -69,6 +69,23 @@ function context(base, overrides = {}) {
     ...overrides,
   };
 }
+test('members read and update only their own feedback with CSRF, origin and version guards',async()=>{
+ const own={_id:'own-row',反馈ID:'FDB-own',分类:'活动',反馈内容:'原反馈',提交人标识:'ACC-own',来源:'活动平台成员',关联活动ID:'workflow:event',状态:'待解决'},foreign={...own,_id:'foreign-row',反馈ID:'FDB-foreign',提交人标识:'ACC-other'};
+ const base=syntheticBase({rows:[own,foreign]}),session={username:'member'};
+ const ctx=context(base,{getSession:()=>session,getAccount:()=>({accountId:'ACC-own',emailVerified:true})});
+ const url=new URL('http://localhost/api/public/feedback/mine');
+ const response=await feedbackRoutes({method:'GET'},null,url,ctx);
+ assert.deepEqual(response.body.feedbacks.map(item=>item.id),['FDB-own']);
+ const version=response.body.feedbacks[0].version,updateUrl=new URL(url+'/FDB-own');
+ const req={method:'PATCH',headers:{host:'localhost',origin:'http://localhost'},body:{content:'修改反馈',expectedVersion:version}};
+ await assert.rejects(feedbackRoutes(req,null,new URL(url+'/FDB-foreign'),ctx),{statusCode:404});
+ await assert.rejects(feedbackRoutes({...req,headers:{host:'localhost',origin:'https://foreign.invalid'}},null,updateUrl,ctx),{statusCode:403});
+ await feedbackRoutes(req,null,updateUrl,{...ctx,requireCsrf:()=>false});assert.equal(base.updates.length,0);
+ const updated=await feedbackRoutes(req,null,updateUrl,ctx);assert.equal(updated.body.feedback.content,'修改反馈');
+ await assert.rejects(feedbackRoutes(req,null,updateUrl,ctx),{statusCode:409});
+ assert.equal(foreign['反馈内容'],'原反馈');
+ await assert.rejects(feedbackRoutes({method:'GET'},null,url,{...ctx,getSession:()=>null}),{statusCode:401});
+});
 
 test('feedback categories and payload are validated at the public boundary', () => {
   assert.deepEqual(FEEDBACK_CATEGORIES, ['活动', '物资', '内建', '宣传', '其他']);
@@ -546,4 +563,46 @@ test('schema readiness requires every declared text column', async () => {
       return { tables: [{ name: FEEDBACK_TABLE, columns: [{ name: '反馈ID', type: 'text' }] }] };
     },
   }), false);
+});
+
+
+test('activity templates validate the selected activity, render readable answers and preserve the form on edit', async () => {
+  const base = syntheticBase();
+  const mail = [];
+  const ctx = context(base, {
+    getSession: () => ({username:'member'}),
+    getAccount: () => ({accountId:'ACC-member',emailVerified:true,email:'member@example.invalid'}),
+    resolveActivity: async id => ({id,name:'合成活动',feedbackTemplate:'ihl',recipients:[{email:'owner@example.invalid'}]}),
+    sendActivityMail: async message => {mail.push(message);return {ok:true};},
+  });
+  const url=new URL('http://localhost/api/public/feedback');
+  const payload={category:'活动',activityId:'workflow:one',template:'ihl',
+    answers:{memorable:'案例讨论',leastHelpful:'没有',learning:'三点所学',engagement:'能',suggestions:'增加互动'}};
+  const submit=body=>feedbackRoutes({method:'POST',body},null,url,ctx);
+  await assert.rejects(submit({...payload,template:'simple-rating',answers:{rating:5,suggestions:''}}),{statusCode:409});
+  await assert.rejects(submit({...payload,answers:{...payload.answers,unknown:'错误字段'}}),{statusCode:400});
+  assert.equal(base.appended.length,0);
+  assert.equal((await submit(payload)).status,201);
+  assert.match(mail[0].text,/案例讨论/);
+  assert.doesNotMatch(mail[0].text,/NJU-ACTIVITY-FEEDBACK/);
+  const mine=new URL(url+'/mine');
+  const {body:{feedbacks:[item]}}=await feedbackRoutes({method:'GET'},null,mine,ctx);
+  assert.equal(item.template,'ihl');
+  assert.deepEqual(item.answers,payload.answers);
+  assert.match(item.content,/案例讨论/);
+  const change=new URL(mine+'/'+item.id);
+  const update=body=>feedbackRoutes({method:'PATCH',body:{...body,expectedVersion:item.version}},null,change,ctx);
+  await assert.rejects(update({content:'覆盖原模板'}),{statusCode:400});
+  const edited=await update({template:item.template,answers:{...item.answers,suggestions:'补充实例'}});
+  assert.equal(edited.body.feedback.answers.suggestions,'补充实例');
+  await assert.rejects(update({template:item.template,answers:item.answers}),{statusCode:409});
+});
+
+test('ratings and short summaries require the expected fields', () => {
+  const input={category:'活动',activityId:'workflow:one'};
+  assert.deepEqual(normalizeFeedback({...input,template:'simple-rating',answers:{rating:5,suggestions:''}}).answers,{rating:5,suggestions:''});
+  assert.throws(()=>normalizeFeedback({...input,template:'simple-rating',answers:{rating:0,suggestions:''}}),/评分/);
+  const summary={experience:'现场引导',impressions:'流程清楚',learning:'团队协作',suggestions:'补充标识'};
+  assert.deepEqual(normalizeFeedback({...input,template:'short-summary',answers:summary}).answers,summary);
+  assert.throws(()=>normalizeFeedback({...input,template:'short-summary',answers:{...summary,learning:''}}),/收获/);
 });

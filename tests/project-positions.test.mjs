@@ -224,6 +224,17 @@ test('interrupted schedule and cancellation leave group closed and resume safely
  assert.ok(f.tables[WF.events].every(e=>workflowEventApproved(e)&&e['状态']==='可发布'&&!config(e).publishAt));
 });
 
+test('signup settings use parent end and reject invalid cutoff even while closing',async()=>{
+ const f=await fixture(),deadline='2030-10-30T15:00:00+08:00';
+ await f.w.configurePositions(f.parent._id,{...f.payload(),deadline},'owner');
+ await f.w.approve(f.parent._id,'reviewer');await f.w.publish(f.parent._id);
+ const child=f.tables[WF.events].find(e=>JSON.parse(e['报名页配置']||'{}').ordinary);
+ await f.w.ordinarySettings(child._id,{deadline,enabled:false},'owner');
+ await f.w.ordinarySettings(child._id,{deadline,enabled:true},'owner');
+ const before=structuredClone(f.tables);
+ for(const enabled of [false,true])for(const end of ['2030-10-30T18:00:00+08:00','2030-10-30T19:00:00+08:00'])await assert.rejects(f.w.ordinarySettings(child._id,{deadline:end,enabled},'owner'),{statusCode:400});
+ assert.deepEqual(f.tables,before);
+});
 async function fixture(options={},parentHours={},groupColumn=false){
  let seq=0,failAt=0;
  const tables=Object.fromEntries([...Object.values(WF),ORDINARY_GROUP_TABLE].map(t=>[t,[]]));

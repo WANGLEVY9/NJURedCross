@@ -36,7 +36,7 @@ function loadShellModule(surface) {
 
 function applySurface(surface) {
   document.documentElement.dataset.surface = surface;
-  document.documentElement.dataset.density = surface === 'console' ? prefs.get('density', 'comfortable') : 'comfortable';
+  document.documentElement.dataset.density = surface === 'console' ? prefs.get('density', 'compact') : 'comfortable';
   applyTheme(surface);
 }
 
@@ -157,6 +157,10 @@ defineRoutes([
   { path: '/morning/invite-feedback', handler: portalPage(() => import('./portal/pages/morning-invite-feedback.js')) },
   { path: '/games/uno', handler: portalPage(() => import('./portal/pages/uno.js')) },
   { path: '/games/climate', handler: portalPage(() => import('./portal/pages/climate.js')) },
+  { path: '/games/uno-campus', handler: portalPage(() => import('./portal/pages/game-uno-campus.js')) },
+  { path: '/games/boai', handler: portalPage(() => import('./portal/pages/game-boai.js')) },
+  { path: '/games/avalon', handler: portalPage(() => import('./portal/pages/game-avalon.js')) },
+  { path: '/games/mahjong', handler: portalPage(() => import('./portal/pages/mahjong.js')) },
   { path: '/console/community/morning', handler: consolePage(() => import('./console/pages/morning.js')), guard: requireConsoleScope('community') },
   { path: '/console/community/birthday', handler: consolePage(() => import('./console/pages/community.js')), guard: requireConsoleScope('community') },
   { path: '/community', handler: portalPage(() => import('./portal/pages/warmth.js')) },
@@ -337,7 +341,7 @@ function installGlobalKeys() {
   bindKey('/', () => openPalette(), { label: '搜索', group: '通用' });
   bindKey('mod+shift+d', () => {
     if (activeSurface !== 'console') return;
-    const next = prefs.get('density', 'comfortable') === 'compact' ? 'comfortable' : 'compact';
+    const next = prefs.get('density', 'compact') === 'compact' ? 'comfortable' : 'compact';
     prefs.set('density', next);
     document.documentElement.dataset.density = next;
     notify.info('已切换信息密度', next === 'compact' ? '紧凑模式：适合大批量数据核对。' : '标准模式：适合日常操作。');

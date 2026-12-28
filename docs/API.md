@@ -98,6 +98,8 @@
 | 方法与路径 | 用途 | 边界 |
 | --- | --- | --- |
 | `GET /api/auth/session` | 当前会话 | 匿名可读 |
+| `POST /api/auth/avatar` | 更新当前账号管理端头像（multipart：`avatar` 图片） | 会话、CSRF；JPG/PNG/WebP，≤2MB，服务端裁切与压缩 |
+| `GET /api/account-avatar/:key` | 读取私有账号头像 | 内容哈希公开不可枚举；头像不含姓名、学号或账号信息 |
 | `POST /api/auth/login`、`POST /api/auth/logout` | 登录与退出 | 退出要求会话与 CSRF |
 | `GET /api/auth/registration-config` | 注册可用性、密码策略、邮箱域名与需要教职工声明的规范化域名 | 匿名可读 |
 | `POST /api/auth/register`、`POST /api/auth/email-codes` | 注册与发码 | 校园邮箱、来源、验证码与限频 |
@@ -130,6 +132,8 @@
 | 下载前校验 | `HEAD /api/volunteer/workflow/events/:id/hours-export` | 同等活动管理权限与来源校验；无正文，不触发写入 |
 
 审批、发布、名单确认、签到核验、时长核对/批准/入账，以及停点、报名失败和请假审批均在管理子路由。参数与允许状态以 `workflow-api.js` 为准。尚未部署的目录、编辑或归档接口不在本轮线上基线契约中。
+
+停点 `POST /api/volunteer/workflow/events/:id/stop`  body `{reason, ids?}`：`ids` 缺省为当前班次，显式传入时必须是同周排班内的班次 ID（1–500、不重复）；回执 `{count, scope, ids, at, notified:{sent,failed,total,sessions}}`，通知只发往所选班次的已报名者。恢复 `POST .../resume-stop` body `{ids?}`，清除所选班次的平台停点决策。两者都要求地区管理权限（与整周报名开关同口径），底表岗位行不被改写。
 
 批量签到请求为 `{items:[{id:报名行ID,hours:{serviceHours,trainingHours,travelHours,work,expectedDigest}}]}`；修改现有明细时必须传 `expectedDigest`。批量审核使用 `{items:[{id:明细行ID,expectedDigest}]}`，退回使用 `{reason,expectedDigest}`。身份及角色均来自服务端会话。响应含 `succeeded`、`failed`、`results`，每个结果含 `id`、`ok` 及成功记录或受控错误说明；批准和导出不自动同步个人累计时长。
 

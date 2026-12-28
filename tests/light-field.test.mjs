@@ -29,6 +29,6 @@ test('shared refresh sheets are critical and card refresh keeps one radius syste
   assert.match(assets, /'\/styles\/brand-lockup\.css', '\/styles\/light-field\.css'/);
   assert.match(cards, /border-radius: 14px/);
   assert.match(cards, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(lockup, /font-weight: 650/);
+  assert.match(lockup, /@font-face \{[\s\S]*"NJU Wordmark"/);
   assert.doesNotMatch(lockup, /letter-spacing: 0\.18em/);
 });

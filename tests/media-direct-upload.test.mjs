@@ -21,7 +21,10 @@ test('上传类接口按体量放宽到 180 秒或 30 分钟，其余仍是 30 �
   assert.equal(LARGE_UPLOAD_REQUEST_BUDGET_MS, 30 * 60 * 1000);
   assert.equal(DEFAULT_REQUEST_BUDGET_MS, 30_000);
 
-  for (const path of ['/api/console/showcase/batch', '/api/public/attachments/ATT-1/upload-ticket', '/api/public/attachments/ATT-1/confirm']) {
+  for (const path of ['/api/console/showcase/batch', '/api/public/attachments/ATT-1/upload-ticket', '/api/public/attachments/ATT-1/confirm',
+    // 报销材料要落 Box 再合并 PDF，移动端跨境链路上 30 秒必然不够。
+    '/api/reimbursements/bundles', '/api/reimbursements', '/api/reimbursements/requests/BX-1/resubmit',
+    '/api/reimbursements/requests/BX-1/material-packets', '/api/reimbursements/summaries']) {
     assert.equal(requestBudgetMsFor('POST', path), UPLOAD_REQUEST_BUDGET_MS, `${path} 应放宽`);
   }
   for (const path of ['/api/public/media', '/api/public/attachments/ATT-1']) {
@@ -34,6 +37,10 @@ test('上传类接口按体量放宽到 180 秒或 30 分钟，其余仍是 30 �
     ['POST', '/api/public/media/batch-rename'],
     ['POST', '/api/public/attachments'],
     ['DELETE', '/api/public/media/PHO-1'],
+    // 报销的读路径与普通写接口保持 30 秒快速失败。
+    ['GET', '/api/reimbursements/mine'],
+    ['GET', '/api/reimbursements/finance'],
+    ['POST', '/api/reimbursements/requests/BX-1/review'],
   ]) {
     assert.equal(requestBudgetMsFor(method, path), DEFAULT_REQUEST_BUDGET_MS, `${method} ${path} 不应放宽`);
   }

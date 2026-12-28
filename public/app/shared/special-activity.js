@@ -10,6 +10,7 @@ export const SPECIAL_ACTIVITY_TYPES=Object.freeze([
 ]);
 export const DUTY_NAME='省红会组宣部值班';
 export const DUTY_CAPACITY=2;
+export const DUTY_CAPACITY_OPTIONS=Object.freeze([1,2]);
 /**
  * 广场值班卡「每班 N 人」里的 N。
  *

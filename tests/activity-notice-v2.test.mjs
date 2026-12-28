@@ -1,9 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {workspaceNotice,isWorkspaceNoticeAuto} from '../public/app/shared/activity-workspace.js';
+import {workspaceNotice,isWorkspaceNoticeAuto,syncWorkspaceNotice} from '../public/app/shared/activity-workspace.js';
 import {syncNoticeSchedule} from '../public/app/shared/activity-management.js';
 
 const draft=region=>({name:'合成通知回归',region,description:'活动介绍',bookingMode:'grouped',deadline:'2030-01-02T10:30',positions:[{id:'one',name:'引导',date:'2030-01-02',start:'09:00',end:'12:00',location:'合成地点',capacity:'2',work:'现场引导',serviceHours:'3'}]});
+test('scheduled auto notices remain recognized and refresh without losing the start line or overwriting custom text',()=>{
+ const d=draft('suzhou'),publishAt='2030-01-01T08:00';
+ for(const options of [{},{legacy:true},{previous:true}]){
+  const previous={...d,notice:syncNoticeSchedule(workspaceNotice(d,options),publishAt)};
+  assert.equal(isWorkspaceNoticeAuto(previous),true);
+  const next=syncWorkspaceNotice(previous,{...previous,description:'更新说明'},publishAt);
+  assert.match(next.notice,/更新说明/);assert.match(next.notice,/【报名开始】1月1日 08:00/);
+  const custom={...previous,notice:previous.notice+'\n人工补充'};
+  assert.equal(syncWorkspaceNotice(custom,{...custom,description:'更新说明'},publishAt).notice,custom.notice);
+ }
+});
 test('regional notices have one content heading, unnumbered single position and adjacent deadline',()=>{
  for(const region of ['nanjing','suzhou']){
   const d=draft(region),notice=workspaceNotice(d);

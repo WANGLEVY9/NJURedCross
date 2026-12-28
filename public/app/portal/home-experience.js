@@ -1,4 +1,5 @@
 import { h } from '../core/dom.js';
+import { button } from '../ui/primitives.js';
 import { lightField } from '../ui/light-field.js';
 import { publicApi } from '../core/api.js';
 import { activityPresentation } from './activity-presentation.js';
@@ -33,6 +34,10 @@ export async function createHome() {
   }
   renderStories(HOME_CONTENT.volunteers, HOME_CONTENT.footprints);
   const node = h('div', { class: 'view home-page home-redesign' }, lightField({ className: 'home-light-field' }), carousel.node, impact, cranes.node,
+    h('nav', { class: 'home-service-links', 'aria-label': '常用服务入口' },
+      button({ label: '我要投稿', href: '/submit', variant: 'primary', iconName: 'plus' }),
+      button({ label: '宣传广场', href: '/outreach', variant: 'secondary', iconName: 'megaphone' }),
+      button({ label: '活动广场', href: '/events', variant: 'secondary', iconName: 'calendar' })),
     h('div', { class: 'home-stories' },
       h('section', { class: 'home-volunteers', aria: { labelledby: 'home-volunteers-title' } }, h('h2', { id: 'home-volunteers-title', text: '志愿者风采' }), volunteers),
       h('section', { class: 'home-footprints', aria: { labelledby: 'home-footprints-title' } }, h('h2', { id: 'home-footprints-title', text: '红会足迹' }), footprints)));

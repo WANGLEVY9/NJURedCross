@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openMailSettings,applyMailTemplate,defaultMailSettings,eventMailVariables,publicParticipationGuide} from '../lib/mail/templates.js';
@@ -12,6 +12,25 @@ import {openDecisionMailStore} from '../lib/events/decision-mail-store.js';
 const event={_id:'event-one',活动ID:'activity-one',活动名称:'合成献血车服务',组织类别:'献血车专项',状态:'报名中',报名日期:'2030-10-23',报名时段:'11:00-15:00',地点:'新街口中央',报名页配置:JSON.stringify({blood:{start:'2030-10-23T11:00:00+08:00',end:'2030-10-23T15:00:00+08:00'}})};
 const registration={_id:'row-one',报名ID:'registration-one',活动ID:'activity-one',账号ID:'member-one',姓名:'合成同学',学号:'999990001',邮箱:'999990001@smail.nju.edu.cn',报名日期:'2030-10-23',报名时段:'11:00-15:00',岗位:'现场引导',报名状态:'已确认',是否报名成功:'true'};
 const origin='https://fixture.invalid',due=Date.parse('2030-10-22T18:00:00+08:00');
+
+test('attendance reminder is editable, persists, renders variables and upgrades older settings without replacing them',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'attendance-template-'));
+ try{
+  const path=join(dir,'settings.json'),legacy=defaultMailSettings();
+  delete legacy.templates['attendance-reminder'];legacy.version=4;legacy.templates.other.text='保留的自定义内容';
+  await writeFile(path,JSON.stringify(legacy));
+  const store=await openMailSettings(path),settings=store.read();
+  assert.equal(settings.version,4);assert.equal(settings.templates.other.text,'保留的自定义内容');
+  assert.match(settings.templates['attendance-reminder'].text,/尚未提交签到/);
+  const message={templateId:'attendance-reminder',templateVariables:{...eventMailVariables(event,registration),'报名网址':'https://njuredcross.cn/me'}};
+  const initial=applyMailTemplate(message);assert.match(initial.subject,/活动签到-合成献血车服务签到提醒/);assert.match(initial.text,/合成同学/);assert.match(initial.text,/https:\/\/njuredcross.cn\/me/);
+  settings.templates['attendance-reminder']={subject:'请签到：{活动名称}',text:'{姓名}，请补交签到。\n{报名信息}\n{报名网址}'};
+  await store.save(settings);
+  assert.match(applyMailTemplate(message).subject,/^请签到：/);assert.match(applyMailTemplate(message).text,/合成同学，请补交签到/);
+  assert.equal((await openMailSettings(path)).read().templates['attendance-reminder'].subject,'请签到：{活动名称}');
+  assert.equal(applyMailTemplate(initial).text,initial.text);
+ }finally{await openMailSettings(join(dir,'reset.json'));await rm(dir,{recursive:true,force:true});}
+});
 
 test('templates persist with version guards, protect verification codes and render safe plain-text data once',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'mail-template-'));
@@ -53,12 +72,18 @@ test('reminders use previous calendar day 18:00 Beijing time, skip cancelled/sto
  assert.equal(get(event,registration,due-1).length,0);assert.equal(get().length,1);
  assert.equal(get(event,registration,Date.parse('2030-10-23T11:00:00+08:00')).length,0);
  for(const r of [{...registration,报名状态:'待筛选'},{...registration,报名状态:'已请假'},{...registration,请假状态:'待审批'},{...registration,邮箱:'someone@example.test'}])assert.equal(get(event,r).length,0);
- assert.equal(get({...event,状态:'停点'}).length,0);
+ assert.equal(get({...event,状态:'停点'}).length,1,'关闭报名的停点班次仍提醒已确认参与者');
+ const closed={...event,状态:'进行中',报名页配置:JSON.stringify({...JSON.parse(event['报名页配置']),registrationPaused:true})};
+ assert.equal(get(closed).length,1,'截止或暂停报名后仍提醒已确认参与者');
+ assert.equal(get({...event,状态:'已结束'}).length,0);
+ assert.equal(get({...event,状态:'已归档',报名页配置:JSON.stringify({workspaceRemoval:{action:'archive'}})}).length,0);
+ assert.equal(get({...event,报名页配置:JSON.stringify({rosterReview:{phase:'publishing'}})}).length,0);
  const later={...event,报名页配置:JSON.stringify({blood:{start:'2030-10-24T11:00:00+08:00'}})};
  assert.equal(get(later).length,0);assert.notEqual(get()[0].idempotencyKey,get(later,registration,due+86400000)[0].idempotencyKey);
  assert.equal(get()[0].templateVariables['姓名'],'合成同学');
  const child={...event,报名页配置:JSON.stringify({bookingMode:'grouped',parentActivityId:'parent',ordinary:{start:'2030-10-23T11:00:00+08:00'}})};assert.equal(get(child).length,1);
  const midnight={...event,报名页配置:JSON.stringify({ordinary:{start:'2031-01-01T00:30:00+08:00'}})};assert.equal(get(midnight,registration,Date.parse('2030-12-31T18:00:00+08:00')).length,1);
+ assert.equal(participationReminderMessages([event],[registration],origin,due,()=>'preferred@example.test')[0].to,'preferred@example.test');
 });
 
 test('encrypted reminder queue freezes rendered text and skips leave/started records without duplicate sends',async()=>{
@@ -75,6 +100,9 @@ test('encrypted reminder queue freezes rendered text and skips leave/started rec
   const secondItem={...item,id:second._id};worker.enqueue([secondItem]);await worker.drain();assert.equal(count,1);
   data.registrations[0]={...second,请假状态:'已批准',报名状态:'已请假'};time+=40000;await worker.drain();assert.equal(count,1);
   const third={...registration,_id:'row-three',报名ID:'registration-three'};data={events:[event],registrations:[third]};worker.enqueue([{...item,id:third._id}]);time=Date.parse(item.requestAt);await worker.drain();assert.equal(count,1);
-  worker.close();store.close();store=await openDecisionMailStore(path,{secret});assert.equal(store.info().sent,1);
+ const paused={...event,状态:'进行中',报名页配置:JSON.stringify({...JSON.parse(event['报名页配置']),registrationPaused:true})};
+ const fourth={...registration,_id:'row-four',报名ID:'registration-four'};data={events:[paused],registrations:[fourth]};
+ worker.enqueue([{...item,id:fourth._id}]);time=due;await worker.drain();assert.equal(count,2);
+ worker.close();store.close();store=await openDecisionMailStore(path,{secret});assert.equal(store.info().sent,2);
  }finally{worker?.close();store?.close();await rm(dir,{recursive:true,force:true});}
 });

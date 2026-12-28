@@ -558,6 +558,15 @@ test('chair cannot move a booked job into another booked time slot',async t=>{
 });
 
 
+for(const published of [false,true])for(const options of [{},{legacy:true},{previous:true}])test(`saved notice variants synchronize through the save API (${published}, ${JSON.stringify(options)})`,async t=>{
+ const f=await fixture(t);await f.submissions.submit(f.row.id,f.body,'creator');const event=f.tables[WF.events][0];
+ const initial=await f.bridge.content(event._id);event['通知草稿']=workspaceNotice(initial.content,options);
+ if(published){await f.workflow.approve(event._id,'sz-chair','platform_admin',workflowApprovalHash(event));await f.workflow.publish(event._id,{actor:'sz-chair'});}
+ const before=await f.bridge.content(event._id);
+ await f.bridge.save(event._id,{expectedVersion:before.version,token:before.token,content:{...before.content,description:'自动同步的新说明'}},'sz-chair');
+ assert.match(event['通知草稿'],/自动同步的新说明/);
+});
+
 test('published generated notice follows information changes and editor deadline remains a local minute value',async t=>{
  const f=await fixture(t),generated={...content,notice:workspaceNotice(content)};await f.drafts.save(f.row.id,{expectedVersion:1,content:generated},'creator');const preview=await f.drafts.preview(f.row.id,{expectedVersion:2},'creator');await f.drafts.confirmPreview(f.row.id,{expectedVersion:2,digest:preview.digest},'creator');await f.submissions.submit(f.row.id,{expectedVersion:2,digest:preview.digest},'creator');
  const event=f.tables[WF.events][0];await f.workflow.approve(event._id,'sz-chair','platform_admin',workflowApprovalHash(event));await f.workflow.publish(event._id,{actor:'sz-chair'});

@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "file": "voice-zh.wav",
+    "entries": 72,
+    "keys": 64,
+    "hz": 24000,
+    "samples": 1617691,
+    "peak": 0.8123,
+    "sha256": "85e5b724258c3279a3a585572bfe97a1c05d5d22e71ffedbe2c7b17029ff8bb4"
+  },
+  "en": {
+    "file": "voice-en.wav",
+    "entries": 72,
+    "keys": 64,
+    "hz": 24000,
+    "samples": 1688856,
+    "peak": 0.7431,
+    "sha256": "f6f96f39303aa4e9559081269828fc574185824f30b86b38edcee440341f7c90"
+  }
+}

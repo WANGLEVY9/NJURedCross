@@ -50,6 +50,14 @@ test('pagination reads all pages and preserves array metadata', async () => {
   assert.ok(!JSON.stringify(rows).includes('readMeta'));
 });
 
+test('explicit cap reads a complete table beyond the legacy 5000 row limit', async () => {
+  const f = fixture(5_001);
+  const rows = await readPagedRows(f.client, 'synthetic', { requireComplete: true, maxRows: 20_000 });
+  assert.equal(rows.length, 5_001);
+  assert.equal(rows.readMeta.truncated, false);
+  assert.equal(rows.readMeta.maxRows, 20_000);
+});
+
 test('exactly reaching the cap is complete after an empty probe', async () => {
   const f = fixture(5);
   const rows = await readPagedRows(f.client, 'synthetic', {

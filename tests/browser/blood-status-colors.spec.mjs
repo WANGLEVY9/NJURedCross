@@ -15,10 +15,10 @@ test('blood board separates available, pending and waiting colors and retains le
   const waiting=bloodPhaseBoard({events:[events[0]],rows:[{id:'wait',activityId:'available',name:'合成签到',studentId:'999990003',registration:{报名状态:'已确认'}}],selected:new Set(),enabled:()=>false,label:r=>serviceStatus(null,false,r.registration,true),phase:'签到审核'});
   document.getElementById('main').replaceChildren(board,waiting);
  });
- const available=page.locator('.blood-schedule-status--available').first(),pending=page.locator('.blood-schedule-status--review').first(),waiting=page.locator('.blood-schedule-status--waiting').first();
+ const available=page.locator('.blood-schedule-status--available').first(),pending=page.locator('.blood-schedule-status--pending').first(),waiting=page.locator('.blood-schedule-status--waiting').first();
  await expect(available).toHaveText('可报名');await expect(waiting).toHaveText('待签到');
  const color=locator=>locator.evaluate(el=>getComputedStyle(el.closest('.blood-schedule-card')).backgroundColor);
- expect(await color(available)).toBe('rgb(221, 242, 228)');expect(await color(pending)).toBe('rgb(238, 242, 241)');expect(await color(waiting)).toBe('rgb(236, 227, 247)');
+ expect(await color(available)).toBe('rgb(221, 242, 228)');expect(await color(pending)).toBe('rgb(249, 222, 222)');expect(await color(waiting)).toBe('rgb(236, 227, 247)');
  await page.getByRole('region',{name:'献血车排班看板',exact:true}).screenshot({path:info.outputPath('blood-status-palette.png')});
  await page.getByRole('button',{name:'2026-11-02 弘阳广场 上午 报名成功',exact:true}).click();
  await page.getByRole('button',{name:'报名失败',exact:true}).click();expect(await page.evaluate(()=>window.__legacyRejected)).toBe(true);

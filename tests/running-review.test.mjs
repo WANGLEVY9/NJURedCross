@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFinalHours} from '../lib/events/final-hours.js';
-import {createRunningReview,runningLedgerEntries,isRunningLedgerRow,runningSourceDigest,recomputeSourceDigest,isV2SourceDigest,isWorkspaceHoursRow} from '../lib/events/running-review.js';
+import {createRunningReview,runningLedgerEntries,isRunningLedgerRow,runningSourceDigest,currentSourceDigest,recomputeSourceDigest,isV2SourceDigest,isWorkspaceHoursRow} from '../lib/events/running-review.js';
 import {workflowConfig} from '../lib/events/blood-roster.js';
 import {createHash} from 'node:crypto';
 import {parseRunningFile,matchRunningImport} from '../lib/events/running-import.js';
@@ -34,7 +34,7 @@ test('review state overflows preserve approval, initial reopening, final edits a
   const c=JSON.parse(f.event['报名页配置']);c.description='文'.repeat(9680-JSON.stringify(c).length);f.event['报名页配置']=JSON.stringify(c);f.event['批准摘要']=workflowApprovalHash(f.event);
   let state=await f.review.runningReview('parent','director');await f.review.saveRunningReview('parent',{token:state.token,items:[f.item]},'director');state=await f.review.runningReview('parent','director');let proof=await f.review.previewRunningReview('parent',{token:state.token,items:state.entries},'director');await f.review.submitRunningReview('parent',{token:proof.token,items:proof.items,previewToken:proof.previewToken},'director');
   assert.ok(JSON.parse(f.event['报名页配置']).runningReview.stateRef);assert.equal(workflowApprovalHash(f.event),f.event['批准摘要']);
-  const submitted=readHoursConfig(f.event,store).runningReview;assert.match(submitted.sourceDigest,/^v2:[0-9a-f]{64}$/);assert.equal(submitted.previewToken,proof.previewToken);
+  const submitted=readHoursConfig(f.event,store).runningReview;assert.match(submitted.sourceDigest,/^v3:[0-9a-f]{64}$/);assert.equal(submitted.previewToken,proof.previewToken);
   await f.review.reopenRunningReview('parent',{reason:'合成纸质名单核对'},'director');state=await f.review.runningReview('parent','director');assert.equal(state.canRecord,true);assert.equal(state.entries[0].decision,'pass');
   proof=await f.review.previewRunningReview('parent',{token:state.token,items:state.entries},'director');await f.review.submitRunningReview('parent',{token:proof.token,items:proof.items,previewToken:proof.previewToken},'director');
   const final=createFinalHours({...f.storage,stateStore:store,now:()=>123456});let sheet=await final.finalHours('parent','chair');await final.saveFinalHours('parent',{token:sheet.token,items:[{id:'one',serviceHours:4,remark:'保留合成终审修改'}]},'chair');
@@ -298,6 +298,31 @@ test('source digest ignores unrelated columns and transport ordering',()=>{
   reg[key]=saved;
  }
 });
+/**
+ * v3 口径：项目容器不参与来源摘要。
+ *
+ * 生产事故（2026-11-27「11.27 防艾展台」）：初审提交后负责人编辑了项目的父活动并
+ * 重新审批。父活动自己没有任何报名行，却把整份摘要换掉，终审一打开就 409，
+ * 对应的报名行与逐人证据其实一条都没变。
+ */
+test('the project container stays out of the current source digest',()=>{
+ const f=fixture(),c=JSON.parse(f.event['报名页配置']);
+ c.ordinary={groupId:'synthetic-container'};c.bookingMode='grouped';c.positionPlan={groupId:'synthetic-container'};
+ f.event['报名页配置']=JSON.stringify(c);f.event['批准摘要']=workflowApprovalHash(f.event);
+ const session={...f.event,_id:'session',活动ID:'session-code',报名页配置:JSON.stringify({...c,bookingMode:'unified',parentActivityId:'parent-code'})};
+ session['批准摘要']=workflowApprovalHash(session);f.data.events.push(session);
+ f.data.registrations[0]['活动ID']='session-code';
+ const digest=()=>currentSourceDigest(f.data.events,f.data.registrations,f.data.checkins,f.data.ledger);
+ const before=digest();
+ assert.match(before,/^v3:[0-9a-f]{64}$/);
+ // v2 的历史口径把容器算进去：这条断言保证存量冻结值仍能按它自己的口径重算。
+ const legacyBefore=runningSourceDigest(f.data.events,f.data.registrations,f.data.checkins,f.data.ledger);
+ Object.assign(f.event,{申请版本:'7'});f.event['批准摘要']=workflowApprovalHash(f.event);
+ assert.notEqual(runningSourceDigest(f.data.events,f.data.registrations,f.data.checkins,f.data.ledger),legacyBefore,'v2 仍按原口径把容器算进去');
+ assert.equal(digest(),before,'项目容器不得改变「参与与签到依据」');
+ session['申请版本']='2';session['批准摘要']=workflowApprovalHash(session);
+ assert.notEqual(digest(),before,'承载报名的班次重新审批仍属于参与依据');
+});
 test('legacy whole-row digests are still recomputed with their own recipe',()=>{
  const f=fixture(),{data}=f;
  const legacy=legacyDigest(data.events,data.registrations,data.checkins,data.ledger);
@@ -352,17 +377,21 @@ test('manual-hours rows stay out of the new source digest but never out of the l
  assert.equal(recomputeSourceDigest(legacy,data.events,data.registrations,data.checkins,data.ledger),legacy);
 });
 
-test('a manual-hours participant no longer blocks the final review',async()=>{
+test('a manual-hours participant never enters the first review and never blocks the final review',async()=>{
  const store=createActivityLifecycleStore(),f=fixture(store);
  try{
   Object.assign(f.event,{地点:'合成场地',工作内容:'合成服务',报名日期:'2030-01-01',报名时段:'09:00-11:00'});
   f.event['批准摘要']=workflowApprovalHash(f.event);
   Object.assign(f.roster.rows[0],{email:'synthetic@example.test',emailVerified:true});
-  f.data.registrations.push({_id:'manual-one',活动ID:'parent-code',账号ID:'manual:20300002',姓名:'合成补录',学号:'20300002',报名状态:'已确认',报名ID:'WMH-synthetic-request'});
-  let state=await f.review.runningReview('parent','director');
+  f.data.registrations.push({_id:'manual-one',活动ID:'parent-code',账号ID:'manual:20300002',姓名:'合成补录',学号:'20300002',报名状态:'已签到',报名ID:'WMH-synthetic-request'});
   const hours={serviceHours:2,trainingHours:0,travelHours:0,decision:'pass',reason:'',evidenceChecked:true};
-  await f.review.saveRunningReview('parent',{token:state.token,items:[{id:'one',...hours},{id:'manual-one',...hours}]},'director');
+  let state=await f.review.runningReview('parent','director');
+  // 补录行没有 RUNNING 台账行：留在初审名单里只会按岗位预设时长出现，把补录时填的
+  // 实际时长顶掉，模板与上传结果也会跟着回落到预设值。
+  await assert.rejects(f.review.saveRunningReview('parent',{token:state.token,items:[{id:'one',...hours},{id:'manual-one',...hours}]},'director'),{statusCode:409});
+  await f.review.saveRunningReview('parent',{token:state.token,items:[{id:'one',...hours}]},'director');
   state=await f.review.runningReview('parent','director');
+  assert.deepEqual(state.entries.map(entry=>entry.id),['one'],'补录行不进初审名单');
   const proof=await f.review.previewRunningReview('parent',{token:state.token,items:state.entries},'director');
   await f.review.submitRunningReview('parent',{token:proof.token,items:proof.items,previewToken:proof.previewToken},'director');
   // 补录依据随后被写入（签到行晚到），也不该推翻已经冻结的初审来源。
@@ -370,5 +399,21 @@ test('a manual-hours participant no longer blocks the final review',async()=>{
   const sheet=await createFinalHours({...f.storage,stateStore:store,now:()=>123456}).finalHours('parent','chair');
   assert.equal(sheet.status,'review');
   assert.equal(sheet.rows.length,1,'终审常规行只包含非补录参与者');
+ }finally{store.close();}
+});
+
+test('an uploaded first-review sheet cannot overwrite a supplemented person with preset hours',async()=>{
+ const store=createActivityLifecycleStore(),f=fixture(store);
+ try{
+  Object.assign(f.event,{地点:'合成场地',工作内容:'合成服务',报名日期:'2030-01-01',报名时段:'09:00-11:00'});
+  f.event['批准摘要']=workflowApprovalHash(f.event);
+  Object.assign(f.roster.rows[0],{email:'synthetic@example.test',emailVerified:true});
+  f.data.registrations.push({_id:'manual-one',活动ID:'parent-code',账号ID:'manual:20300002',姓名:'合成补录',学号:'20300002',报名状态:'已签到',报名ID:'WMH-synthetic-request'});
+  // 补录人员没有初审台账行，模板里也就没有他；上传只按初审名单匹配，
+  // 不会再因为「缺了补录这一行」被整份打回，也不会用岗位预设时长覆盖他。
+  const imported=await f.review.importRunningReview('parent',[{姓名:'合成甲',学号:'20300001',服务时长:3,培训时长:0,交通时长:0}],'director');
+  assert.deepEqual(imported.items.map(item=>item.id),['one'],'上传只匹配初审名单');
+  // 强行把补录人员写进上传文件也匹配不上：名单里根本没有他。
+  await assert.rejects(f.review.importRunningReview('parent',[{姓名:'合成甲',学号:'20300001',服务时长:3,培训时长:0,交通时长:0},{姓名:'合成补录',学号:'20300002',服务时长:3.5,培训时长:0,交通时长:0}],'director'),{code:'running_import_invalid'});
  }finally{store.close();}
 });

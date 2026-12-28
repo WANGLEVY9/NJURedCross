@@ -4,6 +4,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      diagnose:
+        description: 读取生产报销接口的最近失败行
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
   schedule:
     - cron: '17 21 * * *'
 permissions:
@@ -61,7 +67,9 @@ jobs:
   release-tests:
     name: Release safety
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 2026-12：web/ 存在时 package-release.py 会先构建 Next standalone 产物，
+    # 隔离核验还要启动兄弟服务验证 /_next/static 资产，留出构建余量。
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -247,9 +255,37 @@ jobs:
           name: http-coverage-evidence
           path: coverage-report.txt
           retention-days: 14
+  web:
+    name: Next app gates (web)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # strangler 迁移的 anti-false-green 门禁：原生 check/lint 按 .js/.mjs 过滤并
+    # 显式排除 web/，web/ 由本 job 独立覆盖（tsc --noEmit + web eslint + next build
+    # + standalone 发布契约）。web/ 不存在时守卫步骤直接放行（惰性）；一旦存在，
+    # 本 job 与其他原生门禁一样被 Quality gate 强制要求，失败即不部署。
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Detect the Next sibling app
+        id: detect
+        run: |
+          if [ -f web/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "web/ does not exist yet; Next gates are inert and native gates remain required."
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Next typecheck, lint and standalone build
+        if: steps.detect.outputs.present == 'true'
+        run: node scripts/check-web.mjs
   quality:
     name: Quality gate
-    needs: [verify, release-tests, browser, cross-browser, timezones, coverage]
+    needs: [verify, release-tests, browser, cross-browser, timezones, coverage, web]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -299,6 +335,21 @@ jobs:
       - name: Deepen deployment history for the release receipt
         if: steps.current.outputs.deploy == 'true'
         run: git fetch --deepen=50 origin main || true
+      # web/ 存在时，package-release.py 会构建 Next standalone 运行包；部署 job
+      # 原本只用 Python，这里按需补 Node（与 verify 矩阵一致的 Node 24）。
+      - name: Detect the Next sibling app for packaging
+        id: webapp
+        if: steps.current.outputs.deploy == 'true'
+        run: |
+          if [ -f web/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.current.outputs.deploy == 'true' && steps.webapp.outputs.present == 'true'
+        with:
+          node-version: 24
       - name: Prepare secure deployment and inspect current runtime
         if: steps.current.outputs.deploy == 'true'
         id: baseline
@@ -364,6 +415,11 @@ jobs:
       - name: Read-only public production smoke
         env:
           SMOKE_BASE_URL: https://njuredcross.cn
+          # strangler 迁移路由清单（仓库 Actions variable，Owner 在路由实际切换后
+          # 逐条加入，如 "/events,/materials"）。为空时 Next 冒烟完全惰性；非空时
+          # 这些路径按 Next 契约断言（/_next/static 资产 + nonce CSP），其余路径
+          # 仍按原生契约断言。见 scripts/smoke-public.mjs 与 scripts/receiver-migration.md。
+          SMOKE_NEXT_PATHS: ${{ vars.NEXT_MIGRATED_PATHS }}
         run: npm run smoke:public
       - name: Report smoke result
         if: always()
@@ -372,3 +428,45 @@ jobs:
             echo "### 公网只读冒烟（非阻塞）"
             echo "结果：${{ job.status }}。失败只告警，不影响已完成的发布；详见 production-deployment-receipt。"
           } >> "$GITHUB_STEP_SUMMARY"
+  diagnose:
+    name: Read production failure log
+    # 只在手动触发时运行：把生产 journald 里最近的报销接口失败行读回来。
+    # 仓库是公开的，因此只输出「时间 / 方法 / 路由 / 状态 / 错误类型」，
+    # 消息正文与任何像凭据的长串一律打码。
+    if: github.event_name == 'workflow_dispatch' && inputs.diagnose == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Prepare secure access
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_SSH_KEY" && test -n "$DEPLOY_HOST" && test -n "$DEPLOY_KNOWN_HOSTS"
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/njuredcross-deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+      - name: Read reimbursement failures
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "root@$DEPLOY_HOST" \
+            "journalctl -u njuredcross -u njuredcross.service --since '-7 days' --no-pager -o cat 2>/dev/null | grep -F '/api/reimbursements' | tail -n 200 || true" \
+            > /tmp/reimbursement-failures.txt
+          wc -l < /tmp/reimbursement-failures.txt
+          # 只保留 时间 / 方法 / 路由 / 状态 / 错误类型，其余打码。
+          sed -E 's/[A-Za-z0-9_+\/=-]{24,}/<masked>/g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+/<email>/g' /tmp/reimbursement-failures.txt \
+            | sed -E 's/^.*(API [A-Z]+ [^ ]+ -> [0-9]{3} [A-Za-z_]*).*$/\1/' | tail -n 120
+      - name: Read runtime health
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "root@$DEPLOY_HOST" \
+            "systemctl is-active njuredcross; date -u; uptime" || true

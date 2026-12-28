@@ -34,7 +34,24 @@ export function activityTagGroup(tag) {
   return ACTIVITY_TAG_GROUPS.find(group=>group.tags.includes(tag));
 }
 
+export const ACTIVITY_FEEDBACK_FORMS = Object.freeze({
+  'simple-rating': {label: '简单评价', fields: [['rating','评分'], ['suggestions','意见建议']]},
+  'short-summary': {label: '简短总结', fields: [
+    ['experience','服务经历'], ['impressions','感受'], ['learning','收获'], ['suggestions','建议'],
+  ]},
+  ihl: {label: 'IHL 专用表', fields: [
+    ['memorable','你印象最深的是哪一部分？为什么？'],
+    ['leastHelpful','你觉得意义不大的是哪一部分？为什么？'],
+    ['learning','你最大的收获是什么？请列出三点所学。'],
+    ['engagement','活动能否吸引同学的兴趣和参与？'],
+    ['suggestions','你有什么提高活动效果的建议？'],
+  ]},
+});
+
+export const ACTIVITY_FEEDBACK_CHOICES = Object.freeze(['simple-rating','short-summary']);
+export const ACTIVITY_FEEDBACK_ANSWER_LIMIT = 200;
+
 export function activityFeedbackTemplate(tag, configured) {
-  if (activityTagGroup(tag)?.name==='青年参与') return 'ihl';
-  return ['simple-rating','short-summary'].includes(configured) ? configured : null;
+  if (ACTIVITY_FEEDBACK_CHOICES.includes(configured)) return configured;
+  return activityTagGroup(tag)?.name==='青年参与' ? 'ihl' : null;
 }

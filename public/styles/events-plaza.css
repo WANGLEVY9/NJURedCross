@@ -1,105 +1,152 @@
 /* Activity plaza: shared by the live directory and the isolated design example. */
 /* Chinese typography is scoped to the plaza; licensed glyph shards load on demand. */
-.events-page, .outreach-page, .community-view, .materials-page {
+.events-page, .outreach-page, .community-view, .materials-page, .showcase-page, .morning-view {
  --plaza-paper:#fcf9f5;--plaza-red:#b50b30;--plaza-deep:#920825;--plaza-ink:#10243b;--plaza-muted:#657082;--plaza-line:#eee6df;
- --plaza-sans:var(--font-sans);--plaza-serif:var(--font-serif);
+ --plaza-sans:var(--font-role-ui);--plaza-serif:var(--font-role-editorial);
  font-family:var(--plaza-sans);
+}
+/* Only the four paper plazas paint the full-bleed background; morning and
+   showcase keep their own surfaces but inherit the same typography roles. */
+.events-page, .outreach-page, .community-view, .materials-page {
  color:var(--plaza-ink);background:var(--plaza-paper);--accent:var(--plaza-red);--accent-soft:#fbedeb;
  /* 英雄区满幅出血；放大或窄视口时在页面内裁剪，不产生横向滚动条。 */
  overflow-x:clip;
 }
 /* 页面主体至少占满一屏，避免空结果时页脚被内容高度顶起而留下大片空白。 */
 .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {max-width:1280px;margin:auto;padding:0 36px 40px;min-height:100%;display:grid;align-content:start;gap:24px;}
+/* The outlet reserves a full viewport so short pages keep the footer at the
+   bottom. Materials and outreach are a hero plus one row of cards, so the
+   reservation surfaces as a dead band above the footer; the events plaza
+   already opts out through `.event-browser--aligned`. */
+.portal__outlet:has(:is(.materials-page, .outreach-page)) { min-height: 0; }
 .events-page .btn--primary {background:var(--action-primary);color:white;border:0;border-radius:9px;box-shadow:0 3px 8px #990f2110;}
 .events-page .btn--primary:hover {background:var(--action-primary-hover);}
 .events-page :is(button,a):focus-visible {outline:3px solid var(--plaza-red);outline-offset:4px;}
-.events-hero {position:relative;isolation:isolate;min-height:440px;display:flex;align-items:center;margin:0 -36px;overflow:hidden;}
-.events-hero__copy {position:relative;z-index:2;padding:55px 50px;width:60%;pointer-events:none;}
+/* Copy and photograph sit in separate grid tracks, so the carousel arrows can be
+   pinned to the photograph's own edge and can never drift onto the copy. The
+   copy track is 40% so the photograph starts where the reading column's own
+   gutter ends instead of leaving a wide blank band in the middle of the hero.
+   The hero bleeds by exactly the frame's gutter, so that gutter is re-applied as
+   the hero's own inline-start padding: the headline then shares the reading
+   column's left edge instead of floating in from it. */
+.events-hero {position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);align-items:stretch;min-height:320px;margin:0 -36px;padding-inline-start:36px;overflow:hidden;}
+.events-hero__copy {grid-column:1;grid-row:1;position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;width:auto;min-width:0;padding:55px 50px 55px 0;pointer-events:none;}
 .events-hero__copy a {pointer-events:auto;}
-.events-hero__eyebrow {font-size:14px;color:var(--plaza-red);letter-spacing:.18em;margin:0 0 16px;}
-.events-hero h1 {font-family:var(--plaza-serif);font-weight:800;font-size:clamp(36px,4.7vw,58px);line-height:1.35;letter-spacing:-.04em;color:var(--plaza-deep);margin:0;text-wrap:balance;overflow-wrap:anywhere;}
-.events-hero__motto {font-family:var(--plaza-serif);font-size:25px;letter-spacing:.2em;color:var(--plaza-deep);margin:6px 0 20px;}
-.events-hero__description {white-space:pre-line;color:#4d5965;font-size:20px;line-height:1.6;margin:0 0 24px;}
-.events-hero__copy .btn {padding:12px 26px;font-size:17px;}
-.events-hero__art {position:absolute;inset:0 5% 0 48%;z-index:-2;background:var(--plaza-paper);}
-.events-hero__art>img {width:100%;height:100%;object-fit:cover;object-position:var(--hero-position,center);background:var(--plaza-paper);}
+.events-hero__eyebrow {font-size:13px;color:var(--plaza-red);letter-spacing:.18em;margin:0 0 10px;}
+.events-hero h1 {font-family:var(--plaza-serif);font-weight:800;font-size:clamp(32px,4.1vw,54px);line-height:1.24;letter-spacing:-.02em;color:var(--plaza-deep);margin:0;text-wrap:balance;overflow-wrap:anywhere;}
+.events-hero__motto {font-family:var(--plaza-serif);font-size:20px;letter-spacing:.2em;color:var(--plaza-deep);margin:6px 0 12px;}
+.events-hero__description {white-space:pre-line;color:#4d5965;font-size:16px;line-height:1.55;margin:0 0 16px;}
+.events-hero__copy .btn {padding:9px 22px;font-size:15px;}
+/* `inset` and `width` must be reset explicitly: components.css still positions the
+   photograph absolutely and narrows the copy to 60%, and both would survive the
+   switch to grid tracks. The image is taken out of flow so its 3:2 intrinsic ratio
+   cannot dictate the hero's height. `z-index: 0` lifts the photograph above the
+   decorative layers (light field, page art, hero scrim), which all sit at -1 and
+   used to be painted across the picture. */
+.events-hero__art {grid-column:2;grid-row:1;position:relative;inset:auto;z-index:0;overflow:hidden;background:var(--plaza-paper);}
+.events-hero__art>img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--hero-position,center);background:var(--plaza-paper);}
+/* Only the photograph's leading edge is feathered into the paper. The top and
+   bottom stay hard so nothing covers the picture's own frame. */
 .events-hero__art::after {
   content:'';
   position:absolute;
   inset:0;
   pointer-events:none;
-  background:
-    linear-gradient(90deg,var(--plaza-paper) 0%,color-mix(in srgb,var(--plaza-paper) 88%,transparent) .75%,transparent 3.5%,transparent 96.5%,color-mix(in srgb,var(--plaza-paper) 88%,transparent) 99.25%,var(--plaza-paper) 100%),
-    linear-gradient(0deg,var(--plaza-paper) 0%,color-mix(in srgb,var(--plaza-paper) 92%,transparent) .5%,transparent 2%,transparent 98%,color-mix(in srgb,var(--plaza-paper) 92%,transparent) 99.5%,var(--plaza-paper) 100%);
+  background:linear-gradient(90deg,var(--plaza-paper) 0%,color-mix(in srgb,var(--plaza-paper) 55%,transparent) 4%,transparent 11%);
 }
 .events-hero__missing {position:absolute;left:16px;bottom:16px;z-index:1;margin:0;padding:6px 10px;border-radius:8px;background:rgba(23,18,14,.62);color:#fff;font-size:13px;line-height:1.4;}
-/* Scrim only behind the copy column. The old 24%→62% ramp washed out most
-   of the photograph; stopping at 44% keeps the image readable while the
-   headline still sits on an opaque-enough surface. */
-.events-hero::after {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--plaza-paper) 0%,#fcf9f5e8 17%,#fcf9f566 29%,#fcf9f500 44%);pointer-events:none;}
 /* 照片就位前：暖纸渐变 + 会徽水印的品牌化占位，保持轮播结构完整。 */
 .events-hero__placeholder {height:100%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;overflow:hidden;
  background:radial-gradient(ellipse at 68% 22%,#fbe4d2 0%,#f5d6c1 42%,#eccdba 74%,#e3c3ae 100%);}
+/* The page-art ornament layer is anchored to the right half of its host, which in
+   the plaza hero is exactly where the photograph lives: its plane, ornaments and
+   axis all used to be drawn across the picture. The hero already carries its own
+   light field, so the layer is dropped here rather than re-anchored. */
+.events-hero > .page-art {display:none;}
 .events-hero__placeholder::before {content:'';position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(circle at 16% 84%,#ffffff59,transparent 40%),radial-gradient(circle at 86% 10%,#ffffff6b,transparent 36%),
   repeating-linear-gradient(45deg,#b50b300d 0 16px,transparent 16px 32px);}
 .events-hero__placeholder img {position:relative;z-index:1;width:92px;height:92px;border-radius:50%;box-shadow:0 12px 32px #92082526;}
 .events-hero__placeholder>span {position:relative;z-index:1;font-family:var(--plaza-serif);font-size:26px;letter-spacing:.2em;color:#8f4a33;}
 .events-hero__placeholder small {position:relative;z-index:1;font-size:11px;letter-spacing:.3em;color:#a26a52;}
-.events-hero__arrow {position:absolute;top:49%;border:0;width:42px;height:42px;border-radius:50%;background:#fffC;color:var(--plaza-deep);display:grid;place-items:center;cursor:pointer;z-index:3;}
-.events-hero__arrow--prev {left:44%;}.events-hero__arrow--next {right:10px;}
+.events-hero__arrow {position:relative;top:auto;left:auto;right:auto;bottom:auto;align-self:center;border:0;width:42px;height:42px;border-radius:50%;background:#fffC;color:var(--plaza-deep);display:grid;place-items:center;cursor:pointer;z-index:3;}
+.events-hero__arrow--prev {grid-column:2;grid-row:1;justify-self:start;left:auto;margin-left:20px;}
+.events-hero__arrow--next {grid-column:2;grid-row:1;justify-self:end;right:auto;margin-right:20px;}
 .events-hero__controls {position:absolute;bottom:18px;right:25px;display:flex;gap:16px;align-items:center;z-index:3;}
 .events-hero__pause {border:0;background:#fffc;border-radius:20px;padding:6px 12px;font:inherit;font-size:11px;color:#6a5148;cursor:pointer;}
 .events-hero__dots {display:flex;gap:10px;}.events-hero__dots button {border:0;border-radius:50%;width:12px;height:12px;padding:0;background:#d6bdb2;cursor:pointer;outline-offset:5px;}
 .events-hero__dots button[aria-current=true] {background:var(--plaza-red);}
 .events-categories {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;}
-.events-category {font:inherit;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;border:1px solid transparent;border-radius:13px;padding:16px 5px 13px;background:#faefeb;color:var(--plaza-ink);cursor:pointer;}
+.events-category {font:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;border:1px solid transparent;border-radius:13px;padding:12px 4px 10px;background:#faefeb;color:var(--plaza-ink);cursor:pointer;}
 .events-category[aria-pressed=true] {border-color:var(--plaza-red);background:#f9e5df;}
 @media(hover:hover) and (pointer:fine) {
  .events-category:hover {border-color:var(--plaza-red);background:#f9e5df;}
 }
-.events-category .activity-emblem {display:block;width:58px;height:58px;padding:4px;color:var(--plaza-red);stroke-width:2.6;}
+.events-category .activity-emblem {display:block;width:36px;height:36px;padding:2px;color:var(--plaza-red);stroke-width:2.6;}
 /* 类别说明与背景需达到 4.5:1，否则小字会被无障碍检查判为不可读。 */
 .events-category strong {font-size:15px;font-weight:600;}.events-category>span:last-child {font-size:12px;color:#6b665f;}
-.events-page .discovery-filters {display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:14px;border:1px solid var(--plaza-line);border-radius:12px;background:#fff8;}
+.events-page .discovery-filters {display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:12px;border:1px solid var(--plaza-line);border-radius:12px;background:#fff8;}
 .events-page .discovery-filters__search {flex:1 1 270px;}.events-page .discovery-filters__group {flex:0 1 auto;}
 .events-page .discovery-filters .field__label {font-size:11px;color:var(--plaza-muted);}
-.portal .events-page.event-browser--aligned .discovery-filters {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) repeat(2,minmax(0,1fr));align-items:center;gap:12px;padding:14px;}
+.portal .events-page.event-browser--aligned .discovery-filters {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1.25fr) minmax(0,1.2fr);align-items:center;gap:10px;padding:12px;}
 .events-page .discovery-filters__search {grid-column:auto;}
 .events-page .discovery-filters__kind>.field {margin:0;gap:0;}
 .events-page .discovery-filters :is(.discovery-campus,.active-filters) {grid-column:1/-1;}
 /* Two segmented groups both start with 「全部」; visible labels tell them apart
-   without adding extra controls (the groups keep their radio ARIA labels). */
-.portal .events-page .discovery-filters__group:is(.discovery-filters__region,.discovery-filters__status) {display:grid;gap:6px;align-content:center;}
+   without adding extra controls (the groups keep their radio ARIA labels).
+   The labels sit inline so the bar stays one row tall. */
+.portal .events-page .discovery-filters__group:is(.discovery-filters__region,.discovery-filters__status) {display:flex;align-items:center;gap:8px;}
 .portal .events-page .discovery-filters__region::before {content:'地区';}
 .portal .events-page .discovery-filters__status::before {content:'状态';}
-.portal .events-page .discovery-filters__group:is(.discovery-filters__region,.discovery-filters__status)::before {font-size:var(--fs-caption);color:var(--plaza-muted);letter-spacing:.04em;}
-@media(max-width:1100px) {.events-page .discovery-filters .filter-segments button {font-size:13px;padding-inline:3px;}}
-@media(max-width:1000px) {.portal .events-page.event-browser--aligned .discovery-filters {grid-template-columns:repeat(2,minmax(0,1fr));}}
-@media(max-width:640px) {.portal .events-page.event-browser--aligned .discovery-filters {grid-template-columns:minmax(0,1fr);}}
-.events-page .discovery-campus {flex-basis:100%;}.events-page .active-filters {flex-basis:100%;}
-.events-results-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;}
+.portal .events-page .discovery-filters__group:is(.discovery-filters__region,.discovery-filters__status)::before {font-size:var(--fs-caption);color:var(--plaza-muted);letter-spacing:.04em;white-space:nowrap;}
+.portal .events-page .discovery-filters__group:is(.discovery-filters__region,.discovery-filters__status) .filter-segments {flex:1;min-width:0;}
+/* Below the desktop grid the segmented groups need real width, so the bar
+   becomes two rows instead of squeezing five controls into one. Keyed to the
+   container, not the viewport: browser and text zoom shrink the content box
+   without changing the viewport width, and the labels must not be clipped. */
+@container (max-width:1199px) {
+ .portal .events-page.event-browser--aligned .discovery-filters {grid-template-columns:repeat(6,minmax(0,1fr));}
+ .events-page .discovery-filters__search {grid-column:span 3;}
+ .events-page .discovery-filters__kind {grid-column:span 2;}
+ .events-page .discovery-filters__campus {grid-column:span 1;}
+ .events-page .discovery-filters__region {grid-column:span 3;}
+ .events-page .discovery-filters__status {grid-column:span 3;}
+}
+@container (max-width:1100px) {.events-page .discovery-filters .filter-segments button {font-size:13px;padding-inline:3px;}}
+@container (max-width:660px) {
+ .portal .events-page.event-browser--aligned .discovery-filters {grid-template-columns:minmax(0,1fr);}
+ .events-page .discovery-filters :is(.discovery-filters__search,.discovery-filters__kind,.discovery-filters__campus,.discovery-filters__region,.discovery-filters__status) {grid-column:auto;}
+}
+.events-page .discovery-campus {flex-basis:100%;}
+/* Heading, live count and the applied-filter chips share one row: the chips
+   describe the results, so they belong with them rather than with the controls. */
+.events-results-head {display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}
+.events-results-heading {display:flex;align-items:baseline;gap:12px;min-width:0;}
 .events-results-heading h2 {font-family:var(--plaza-serif);font-size:24px;color:#352d29;margin:0;padding:0 0 8px;border-bottom:1px solid color-mix(in srgb,var(--plaza-red) 40%,transparent);line-height:1.2;}
-.events-page .events-results-heading+ [role=status] {margin-top:-14px;}
+.events-results-heading p {margin:0;}
+.events-results-head .active-filters {justify-content:flex-end;}
 .portal .events-page .event-list,.portal .events-page .discovery-results[data-layout] .event-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-.portal .events-page .discovery-results[data-layout] .event-list>.event-row {grid-column:auto;grid-template-columns:92px minmax(0,1fr);}
-.portal .events-page .event-row.event-row--category {display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:1fr auto;gap:6px 18px;padding:0 14px 10px 0;border:1px solid var(--plaza-line);border-radius:12px;background:#fff9;min-height:210px;box-shadow:none;align-items:start;}
+.portal .events-page .discovery-results[data-layout] .event-list>.event-row {grid-column:auto;grid-template-columns:68px minmax(0,1fr);}
+.portal .events-page .event-row.event-row--category {display:grid;grid-template-columns:68px minmax(0,1fr);grid-template-rows:1fr auto;gap:4px 14px;padding:0 14px 10px 0;border:1px solid var(--plaza-line);border-radius:12px;background:#fff9;min-height:0;box-shadow:none;align-items:start;}
 /* Category colour is a quiet identity cue only; strong colour is reserved for
    availability/status badges so the two meanings never compete. */
-.portal .events-page .event-row--category .event-row__date {grid-column:1;grid-row:1/-1;width:92px;height:calc(100% + 10px);padding:12px 4px;background:color-mix(in srgb,var(--category-label-bg,#eef0fb) 32%,var(--plaza-paper));color:var(--category-label-ink,#42579b);border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;}
-.portal .events-page.event-browser--aligned .event-row--category .event-row__date:not(:has(.activity-emblem)) {width:100%;max-width:none;min-height:0;padding:12px 4px;justify-self:stretch;align-content:start;justify-content:flex-start;}
-.portal .events-page .event-row__date b {font-family:Georgia,serif;font-size:42px;line-height:1.2;margin-top:10px;font-weight:700;}.portal .events-page .event-row__date>span:last-child {font-size:21px;}
-.portal .events-page .event-row__date .activity-emblem {width:72px;height:72px;margin:0;stroke-width:2.6;}
-.portal .events-page .event-row__body {grid-column:2;grid-row:1;padding-top:10px;min-width:0;position:relative;top:6px;}
-.portal .events-page .event-row--category .event-row__body h3 {font-family:var(--plaza-sans);font-size:23px;font-weight:700;line-height:1.25;margin:4px 0;color:var(--plaza-ink);-webkit-line-clamp:2;}
-.events-page .event-row__facts {display:grid;gap:8px;margin-top:4px;font-size:16px;color:var(--plaza-muted);}
-.events-page .event-row__facts .event__fact {display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:8px;font-size:16px;line-height:1.4;}
-.events-page .event-row__facts .ico {width:20px;height:20px;color:var(--plaza-red);flex-shrink:0;}.events-page .event-row__fact-label {display:none;}
-.events-page .event-row__facts .event__fact .ico {margin:1.2px 0 0;justify-self:center;}
+.portal .events-page .event-row--category .event-row__date {grid-column:1;grid-row:1/-1;width:68px;height:calc(100% + 10px);padding:10px 4px;background:color-mix(in srgb,var(--category-label-bg,#eef0fb) 32%,var(--plaza-paper));color:var(--category-label-ink,#42579b);border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;}
+.portal .events-page.event-browser--aligned .event-row--category .event-row__date:not(:has(.activity-emblem)) {width:100%;max-width:none;min-height:0;padding:10px 4px;justify-self:stretch;align-content:start;justify-content:flex-start;}
+.portal .events-page .event-row__date b {font-family:Georgia,serif;font-size:30px;line-height:1.2;margin-top:6px;font-weight:700;}.portal .events-page .event-row__date>span:last-child {font-size:15px;}
+.portal .events-page .event-row__date .activity-emblem {width:34px;height:34px;margin:0;stroke-width:2.6;}
+.portal .events-page .event-row__body {grid-column:2;grid-row:1;padding-top:8px;gap:6px;min-width:0;}
+.portal .events-page .event-row--category .event-row__body h3 {font-family:var(--plaza-sans);font-size:18px;font-weight:700;line-height:1.25;margin:2px 0;color:var(--plaza-ink);-webkit-line-clamp:2;}
+/* Reserve one badge row so titles and fact lists start on the same line across
+   every card, whatever the status label happens to be. */
+.portal .events-page .event-row--category .event-row__body .row-2 {min-height:24px;align-items:center;}
+.events-page .event-row__facts {display:grid;gap:5px;margin-top:4px;font-size:14px;color:var(--plaza-muted);}
+.events-page .event-row__facts .event__fact {display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:8px;font-size:14px;line-height:1.4;}
+.events-page .event-row__facts .ico {width:18px;height:18px;color:var(--plaza-red);flex-shrink:0;}.events-page .event-row__fact-label {display:none;}
+.events-page .event-row__facts .event__fact .ico {margin:1px 0 0;justify-self:center;}
 .event-row__summary {display:none;}.portal .events-page .event-row__summary {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;grid-column:2;grid-row:3;color:var(--plaza-muted);font-size:13px;line-height:1.7;margin:0;}
 .events-page .featured-event-description {display:none;}
-.portal .events-page .event-row--category .event-row__action {grid-column:2;grid-row:2;justify-self:end;margin:0;align-self:end;}.events-page .event-row__action .btn {font-size:15px;min-height:42px;padding:9px 16px;}
-.events-page .event-row__action .ico {width:20px;height:20px;}
+.portal .events-page .event-row--category .event-row__action {grid-column:2;grid-row:2;justify-self:end;margin:0;align-self:end;}.portal .events-page .event-row__action .btn {font-size:14px;min-height:36px;padding:7px 14px;border-radius:10px;}
+.events-page .event-row__action .ico {width:18px;height:18px;}
 /* 六个类别的日期条与徽章按参考稿分别着色；文字对比度均达到 4.5:1。 */
 .events-page :is(.event-row, .badge)[data-category='主席团专项'] {--category-label-bg:#f4e9fb;--category-label-ink:#6d3596;}
 .events-page :is(.event-row, .badge)[data-category='博爱中心'] {--category-label-bg:#fdeade;--category-label-ink:#9c4220;}
@@ -118,12 +165,12 @@
 body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;overflow:auto;}
 .plaza-example-header {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 4%;background:#fff9;}.plaza-example-brand {display:flex;align-items:center;gap:12px;color:#a10b27;font-family:var(--plaza-serif);font-size:22px;font-weight:700;text-decoration:none;}.plaza-example-brand img {border-radius:50%;width:46px;height:46px;}.plaza-example-brand small {display:block;font:10px Georgia,serif;letter-spacing:.04em;margin-top:5px;}.plaza-example-header nav {display:flex;gap:25px;font-size:14px;}.plaza-example-header nav a {text-decoration:none;color:#493a36;}.plaza-example-header nav a[aria-current] {color:#b50b30;border-bottom:2px solid;padding-bottom:10px;}.plaza-example-footer {padding:28px;text-align:center;color:#817775;font-size:12px;}
 .plaza-example .discovery-filters label {display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--plaza-muted);}.plaza-example :is(input,select) {font:inherit;padding:10px 12px;border:1px solid var(--plaza-line);border-radius:8px;background:white;color:var(--plaza-ink);min-width:0;}.plaza-example input {width:100%;}.plaza-example .example-search {flex:1;min-width:190px;}.plaza-example .example-layout {display:grid;gap:16px;}.plaza-example .event-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-@media(max-width:900px) {.events-categories {grid-template-columns:repeat(3,minmax(0,1fr));}.events-hero__copy {width:75%;padding-left:28px;}.events-hero__art {inset:0 4% 0 40%;}.events-hero__arrow--prev {left:auto;right:70px;top:auto;bottom:65px;}.events-hero__arrow--next {top:auto;bottom:65px;}.events-guide {align-items:flex-start;flex-direction:column;}.events-guide ol {width:100%;gap:12px;}.plaza-example-header nav {gap:14px;font-size:12px;}.plaza-example-header nav a:nth-child(n+4) {display:none;}}
-@media(max-width:640px) {.portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {padding:0 16px 24px;gap:18px;}.events-hero {margin:0 -16px;min-height:470px;align-items:flex-end;}.events-hero__art {inset:0 0 36% 0;}.events-hero__copy {padding:185px 24px 50px;width:100%;}.events-hero h1 {font-size:36px;}.events-hero__eyebrow {font-size:11px;margin-bottom:10px;}.events-hero__motto {font-size:20px;margin:5px 0 12px;}.events-hero__description {font-size:16px;margin-bottom:16px;}.events-hero__placeholder {justify-content:flex-start;padding-top:25px;gap:10px;}.events-hero__placeholder img {width:50px;height:50px;}.events-hero__placeholder>span {font-size:20px;}.events-hero__controls {bottom:14px;right:20px;}.events-hero__arrow {width:34px;height:34px;bottom:64px;}.events-categories {gap:8px;}.events-category {padding:12px 2px;}.events-category strong {font-size:13px;}.events-category>span:last-child {font-size:10px;}.events-category .activity-emblem {width:48px;height:48px;}.portal .events-page .discovery-results .event-list,.plaza-example .event-list {grid-template-columns:1fr;}.portal .events-page .event-row.event-row--category {grid-template-columns:72px minmax(0,1fr);gap:8px 12px;min-height:225px;}.portal .events-page .event-row--category .event-row__date {width:72px;}.portal .events-page .event-row__date .activity-emblem {width:50px;height:50px;}.portal .events-page .event-row--category .event-row__body h3 {font-size:17px;}.events-guide ol {grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}.plaza-example-header {padding:14px 16px;}.plaza-example-brand {font-size:17px;}.plaza-example-header nav {display:none;}}
+@media(max-width:900px) {.events-hero__copy {padding:24px 20px 24px 0;}.events-hero__controls {right:14px;bottom:12px;}.events-guide {align-items:flex-start;flex-direction:column;}.events-guide ol {width:100%;gap:12px;}.plaza-example-header nav {gap:14px;font-size:12px;}.plaza-example-header nav a:nth-child(n+4) {display:none;}}
+@media(max-width:640px) {.portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {padding:0 16px 24px;gap:16px;}.events-hero {margin:0 -16px;padding-inline-start:0;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:188px auto;}.events-hero__art {grid-column:1;grid-row:1;}.events-hero__art::after {background:none;}.events-hero__copy {grid-column:1;grid-row:2;padding:18px 20px 22px 16px;}.events-hero h1 {font-size:30px;}.events-hero__eyebrow {font-size:11px;margin-bottom:8px;}.events-hero__motto {font-size:18px;margin:4px 0 10px;}.events-hero__description {font-size:15px;margin-bottom:14px;}.events-hero__placeholder {justify-content:flex-start;padding-top:25px;gap:10px;}.events-hero__placeholder img {width:50px;height:50px;}.events-hero__placeholder>span {font-size:20px;}.events-hero__arrow {grid-column:1;grid-row:1;width:36px;height:36px;margin:0;}.events-hero__arrow--prev {justify-self:start;margin-left:10px;}.events-hero__arrow--next {justify-self:end;margin-right:10px;}.events-hero__controls {position:relative;bottom:auto;right:auto;grid-column:1;grid-row:1;align-self:end;justify-self:end;margin:0 10px 8px 0;}.events-categories {gap:8px;}.events-category {padding:10px 2px 8px;}.events-category strong {font-size:13px;}.events-category>span:last-child {font-size:10px;}.events-category .activity-emblem {width:40px;height:40px;}.portal .events-page .discovery-results .event-list,.plaza-example .event-list {grid-template-columns:1fr;}.portal .events-page .event-row.event-row--category {grid-template-columns:68px minmax(0,1fr);gap:4px 12px;}.portal .events-page .event-row--category .event-row__date {width:68px;}.portal .events-page .event-row--category .event-row__body h3 {font-size:17px;}.events-guide ol {grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}.plaza-example-header {padding:14px 16px;}.plaza-example-brand {font-size:17px;}.plaza-example-header nav {display:none;}}
 @media(prefers-reduced-motion:reduce) {.events-page * {scroll-behavior:auto!important;}}
 @media(max-width:640px) {
  .portal .events-page .event-list,.portal .events-page .discovery-results[data-layout] .event-list {grid-template-columns:minmax(0,1fr);}
- .portal .events-page .discovery-results[data-layout] .event-list>.event-row {grid-template-columns:72px minmax(0,1fr);}
+ .portal .events-page .discovery-results[data-layout] .event-list>.event-row {grid-template-columns:68px minmax(0,1fr);}
 }
 
 /* Reference typography: Chinese running script, Song title, and readable Hei UI. */
@@ -134,19 +181,23 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
 }
 .events-page {--plaza-sans:'NJU Heading','Microsoft YaHei','PingFang SC',sans-serif;--plaza-serif:'Events Serif','Noto Serif CJK SC','Songti SC','SimSun',serif;font-family:var(--plaza-sans);}
 .events-page :is(button,input,select,.field,.event__fact,.badge,.status-indicator,.event-row__meta,.event-row__summary) {font-family:var(--plaza-sans);}
+html[data-events-typography] :is(.outreach-page,.community-view,.materials-page,.showcase-page,.morning-view) {--plaza-sans:var(--font-role-ui);--plaza-serif:var(--font-role-editorial);}
+:is(.outreach-page,.community-view,.materials-page,.showcase-page,.morning-view) :is(h1,h2,h3,h4,h5,h6,.t-display,.t-h1,.t-h2,.t-h3,.t-title,.plaza-hero h1,.plaza-intro .t-h1,.morning-plaza-card__title h2,.morning-card-detail__title h1) {font-family:var(--plaza-serif);letter-spacing:0;text-wrap:balance;}
+:is(.outreach-page,.community-view,.materials-page,.showcase-page,.morning-view) :is(small,figcaption,.t-caption,.field__hint,.field__error,.help-text,.plaza-hero__eyebrow,.morning-plaza-card__letterhead,.morning-letter__masthead) {font-family:var(--font-role-annotation);}
+:is(.outreach-page,.community-view,.materials-page,.showcase-page,.morning-view) :is(.metric__value,.stat__value,.plaza-stat__value,.morning-plaza-card__date b) {font-family:var(--font-role-numeric);font-variant-numeric:tabular-nums;}
 .plaza-example-header .plaza-example-brand>span {
  font-family:'Events Running','STXingkai','KaiTi',cursive;font-size:27px;font-weight:400;line-height:1.15;letter-spacing:.02em;-webkit-text-stroke:.25px currentColor;
 }
 .plaza-example-brand small {font:9px/1.3 Georgia,'Times New Roman',serif;letter-spacing:0;-webkit-text-stroke:0;}
 .plaza-example-header nav,.plaza-example-login {font-family:'NJU Heading','Microsoft YaHei',sans-serif;}
 .plaza-example-login {font-weight:700;}
-.events-hero h1 {font-family:var(--plaza-serif);font-weight:750;font-size:clamp(34px,4.25vw,52px);line-height:1.3;letter-spacing:-.02em;}
+.events-hero h1 {font-family:var(--plaza-serif);font-weight:750;font-size:clamp(32px,4.1vw,54px);line-height:1.24;letter-spacing:-.02em;}
 .events-hero__motto {font-family:var(--plaza-serif);font-weight:600;letter-spacing:.16em;line-height:1.5;}
 .events-hero__eyebrow {font-weight:400;}
 .events-hero__description {font-family:var(--plaza-sans);font-weight:400;}
 .events-hero__copy .btn {font-weight:700;}
-.events-page .events-category strong {font-size:16px;font-weight:700;line-height:1.4;}
-.events-page .events-category>span:last-child {font-size:13px;font-weight:400;line-height:1.4;}
+.events-page .events-category strong {font-size:15px;font-weight:700;line-height:1.4;}
+.events-page .events-category>span:last-child {font-size:12px;font-weight:400;line-height:1.4;}
 .events-categories .events-category>strong,.events-categories .events-category>span:last-child {max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media(min-width:641px) and (max-width:1000px) {
  .events-categories {grid-template-columns:repeat(7,minmax(0,1fr));}
@@ -166,40 +217,63 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
  .events-categories .events-category {grid-column:span 4;}
  .events-categories .events-category:nth-child(-n+4) {grid-column:span 3;}
  .plaza-example-header .plaza-example-brand>span {font-size:19px;}
- .events-hero h1 {font-size:32px;}
  .events-page .events-category strong {font-size:clamp(10px,3vw,14px);line-height:19.6px;}
  .events-page .events-category>span:last-child {font-size:11px;}
- .portal .events-page .event-row__date .activity-emblem {width:60px;height:60px;}
- .portal .events-page .event-row--category .event-row__body h3 {font-size:21px;}
+ .portal .events-page .event-row--category .event-row__body h3 {font-size:17px;}
 }
 
-/* Wide-screen plaza composition: give the photography room to breathe while
-   keeping the reading and interaction areas on a shared, comfortable grid. */
+/* Wide-screen plaza composition. The frame becomes a full-width band and the
+   reading column is capped on the children, so the photograph can bleed to the
+   viewport edges without any viewport units: Chromium resolves `vw` against the
+   unzoomed viewport, so a `100vw` bleed is 1.25x too wide under 125% layout zoom
+   and the headline is clipped off the left edge. Percentages resolve against the
+   real box, so they stay correct at every zoom level. The cap matches the portal
+   header's own content width, keeping the nav and the reading edge aligned. */
 @media (min-width: 1200px) {
   .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {
-    max-width: 1520px;
+    max-width: none;
     padding-inline: 40px;
-    gap: 28px;
+    gap: 22px;
+  }
+  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame > :not(.plaza-hero) {
+    /* `width` is required: auto inline margins stop a grid item from stretching,
+       so without it the section would shrink to its own max-content width. */
+    width: 100%;
+    max-width: 1360px;
+    margin-inline: auto;
+  }
+  .portal:has(:is(.events-page, .outreach-page, .community-view, .materials-page)) .phead__inner {
+    max-width: 1440px;
+    padding-inline: 40px;
   }
   .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero {
-    width: 100vw;
-    margin-inline: calc(50% - 50vw);
-    min-height: 410px;
+    width: auto;
+    margin-inline: -40px;
+    /* Same left edge as the reading column: the frame's own gutter plus half of
+       whatever the band is wider than the capped column. */
+    padding-inline-start: max(40px, calc(40px + (100% - 1360px) / 2));
+    min-height: clamp(300px, 21vw, 340px);
   }
   .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__copy {
-    width: min(52%, 850px);
-    padding: 48px 36px 48px max(40px, calc((100vw - 1440px) / 2));
+    padding: 26px 28px 26px 0;
   }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__art {
-    inset-inline: 48% 5%;
-  }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero::after {
-    background: linear-gradient(90deg, var(--plaza-paper) 0%, var(--plaza-paper) 21%, #fcf9f5eF 32%, #fcf9f580 43%, transparent 57%);
-  }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__arrow--prev { left: 44%; }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__arrow--next { right: 10px; }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__controls { right: 18px; }
+  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__controls { right: 20px; }
   .portal :is(.outreach-page, .materials-page) .plaza-section__head { align-items: baseline; }
+  .portal .events-page .discovery-results[data-layout] .event-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Very wide displays earn one more card column and a wider reading frame. */
+@media (min-width: 1700px) {
+  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame > :not(.plaza-hero) {
+    max-width: 1600px;
+  }
+  .portal:has(:is(.events-page, .outreach-page, .community-view, .materials-page)) .phead__inner {
+    max-width: 1680px;
+  }
+  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero {
+    padding-inline-start: max(40px, calc(40px + (100% - 1600px) / 2));
+  }
+  .portal .events-page .discovery-results[data-layout] .event-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1500px) {
@@ -211,83 +285,19 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
   .portal .materials-page .square-card { min-height: 250px; padding: 24px; }
 }
 
-@media (min-width: 1200px) {
-  .portal:has(:is(.events-page, .outreach-page, .community-view, .materials-page)) .phead__inner {
-    max-width: 1520px;
-    padding-inline: 40px;
-  }
-}
-
-/* Keep carousel navigation away from the primary action buttons on phones. */
-@media (max-width: 640px) {
-  .portal .plaza-page .events-hero__arrow { top: 120px; bottom: auto; }
-  .portal .plaza-page .events-hero__arrow--prev { left: 16px; right: auto; }
-  .portal .plaza-page .events-hero__arrow--next { left: auto; right: 16px; }
-}
-
-/* A quieter wide-screen rhythm: retain a clear page edge and avoid enlarging
-   short labels merely because the display has more available space. */
-@media (min-width: 1200px) {
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .plaza-frame {
-    max-width: 1400px;
-    padding-inline: 40px;
-    gap: 26px;
-  }
-  .portal:has(:is(.events-page, .outreach-page, .community-view, .materials-page)) .phead__inner {
-    max-width: 1400px;
-    padding-inline: 40px;
-  }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero {
-    width: auto;
-    margin-inline: -16px;
-    min-height: 380px;
-    border-radius: 4px;
-  }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__copy {
-    width: 54%;
-    max-width: 720px;
-    padding: 38px 24px 38px 16px;
-  }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__art { inset-inline: 48% 5%; }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero::after {
-    background: linear-gradient(90deg, var(--plaza-paper) 0%, #fcf9f5f5 22%, #fcf9f5bc 35%, transparent 58%);
-  }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__arrow--prev { left: 44%; }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__arrow--next { right: 10px; }
-  .portal :is(.events-page, .outreach-page, .community-view, .materials-page) .events-hero__controls { right: 18px; }
-  .portal .events-page .events-categories { gap: 12px; }
-  .portal .events-page .events-category { padding-block: 13px 11px; }
-  .portal .events-page .events-category .activity-emblem { width: 50px; height: 50px; }
-}
-
-/* Keep the filter controls on one baseline and make the activity directory
-   easier to scan without shrinking its touch targets. */
-@media (min-width: 1200px) {
- .portal .events-page.event-browser--aligned .discovery-filters {align-items:end;}
- .portal .events-page .discovery-results[data-layout] .event-list {grid-template-columns:repeat(3,minmax(0,1fr));}
- .portal .events-page .discovery-results[data-layout] .event-list>.event-row,
- .portal .events-page .event-row.event-row--category {grid-template-columns:72px minmax(0,1fr);}
- .portal .events-page .event-row.event-row--category {min-height:190px;gap:4px 14px;}
- .portal .events-page .event-row--category .event-row__date {width:72px;}
- .portal .events-page .event-row__date b {font-size:34px;}
- .portal .events-page .event-row__date>span:last-child {font-size:17px;}
- .portal .events-page .event-row__date .activity-emblem {width:54px;height:54px;}
- .portal .events-page .event-row--category .event-row__body h3 {font-size:19px;}
- .portal .events-page .event-row__facts {gap:5px;}
- .portal .events-page .event-row__facts .event__fact {font-size:14px;}
- .portal .events-page .event-row__facts .event__fact .ico {margin-top:0;}
-}
-
 /* Keep plaza entry cards compact on desktop while retaining their distinct
-   layouts and readable content at narrower widths. */
+   layouts and readable content at narrower widths. The community page has
+   exactly four programmes, so three columns always left one card orphaned on a
+   second row; two columns give a clean 2x2 until the frame is wide enough for
+   all four to stand side by side. */
 @media (min-width: 1200px) {
- .portal .community-view .community-programs {grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;}
+ .portal .community-view .community-programs {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;}
  .portal .community-view .community-programs .program {padding:22px;gap:14px;}
  .portal .community-view .program__body {gap:10px;}
  .portal .community-view .program__body > p {line-height:1.65;}
  .portal .community-view .program__title {font-size:19px;}
  .portal .community-view .community-program {padding:22px;}
- .portal .community-view .community-program__copy {margin:38px 0 20px;}
+ .portal .community-view .community-program__copy {margin:38px 0 20px;position:relative;z-index:1;}
  .portal .community-view .community-program h2 {font-size:25px;margin-bottom:12px;}
  .portal .community-view .community-program__copy > p {font-size:16px;line-height:1.6;}
  .portal .community-view .community-program__copy .community-program__description {font-size:13px;line-height:1.65;margin-top:14px;}
@@ -297,6 +307,12 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
  .portal .outreach-page .outreach-channel {padding:22px;gap:14px;}
  .portal .materials-page .square-card {min-height:200px;padding:22px;gap:12px;}
  .portal .materials-page .square-card__icon {width:48px;height:48px;}
+}
+@media (min-width: 1500px) {
+ .portal .community-view .community-programs {grid-template-columns:repeat(4,minmax(0,1fr));}
+ /* A quarter-width card leaves no room beside the title for the paper ornament. */
+ .portal .community-view .community-art {width:78px;height:64px;top:46px;right:16px;}
+ .portal .community-view .community-program h2 {font-size:22px;}
 }
 
 /* Final cascade for plaza route bundle. */
@@ -319,4 +335,82 @@ body.portal:has(.plaza-example) {display:block;height:auto;min-height:100vh;over
   .events-hero__dots button { width: 32px; height: 32px; }
   .events-hero__arrow { width: 42px; height: 42px; }
   .events-hero__pause { min-height: 32px; }
+}
+
+/* 四个广场使用分栏主视觉，边界与下方阅读栏一致。 */
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {
+  grid-template-columns:minmax(0,35%) minmax(0,65%);
+  grid-template-rows:clamp(360px,34vw,520px) 50px;
+  min-height:0;
+  width:100%;
+  margin:0;
+  padding:0;
+  border:1px solid var(--plaza-line);
+  border-radius:12px;
+  background:#fff9;
+}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy {
+  grid-column:1;grid-row:1;padding:24px 34px 100px;background:var(--plaza-paper);
+}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer {
+  grid-column:1;grid-row:1;align-self:end;position:relative;z-index:2;padding:0 34px 28px;pointer-events:none;background:var(--plaza-paper);
+}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer a {pointer-events:auto;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__eyebrow {font-size:11px;margin-bottom:9px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed h1 {font-size:clamp(32px,3vw,44px);line-height:1.24;letter-spacing:0;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__motto {font-size:17px;margin:5px 0 10px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__description {font-size:14px;line-height:1.65;margin-bottom:14px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions {display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions .btn {display:inline-flex;align-items:center;gap:6px;padding:9px 16px;font-size:13px;border-radius:9px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions .ico {width:16px;height:16px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__me {display:inline-flex;align-items:center;gap:6px;color:#6b5c53;font-size:13px;font-weight:600;text-decoration:none;padding:8px 0;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__me:hover {color:var(--plaza-red);}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__art {grid-column:2;grid-row:1;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__art::after {background:none;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__light-field-layer {display:none;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption-bar {
+  grid-column:1/-1;grid-row:2;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:16px;
+  min-width:0;padding:0 12px 0 20px;border-top:1px solid var(--plaza-line);background:#fffdf9;
+}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption {display:flex;align-items:center;min-width:0;margin:0;font-size:12px;color:#62574f;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption-text {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__controls {position:static;display:flex;align-items:center;gap:3px;flex-shrink:0;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__arrow {width:34px;height:34px;min-height:34px;margin:0;border-radius:7px;background:transparent;color:#5e5148;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__arrow:hover {background:#f8eae7;color:var(--plaza-red);}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__counter {min-width:64px;text-align:center;font:12px/1 Georgia,serif;color:#594d45;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__control-divider {width:1px;height:16px;margin:0 6px;background:#ddd1c6;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__pause {min-height:34px;padding:6px 8px;border-radius:7px;background:transparent;color:#6b5c53;font-size:11px;}
+.portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__pause:hover {background:#f8eae7;color:var(--plaza-red);}
+@media (min-width:1200px) {
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {max-width:1360px;margin-inline:auto;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy {padding:24px 34px 100px;}
+}
+@media (min-width:1700px) {
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {max-width:1600px;}
+}
+@media (min-width:641px) and (max-width:900px) {
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {grid-template-columns:minmax(0,38%) minmax(0,62%);grid-template-rows:340px 50px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy {justify-content:flex-start;padding:24px 20px 108px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer {padding:0 20px 24px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed h1 {font-size:clamp(24px,3.6vw,28px);}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__description {font-size:13px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions {gap:10px;}
+}
+@media (max-width:640px) {
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 56px auto;margin:0;padding:0;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy {grid-column:1;grid-row:1;padding:19px 18px 17px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__eyebrow {font-size:10px;margin-bottom:8px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed h1 {font-size:29px;line-height:1.25;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__motto {font-size:15px;margin:5px 0 0;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__description {font-size:13px;margin:0 0 12px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__art {grid-column:1;grid-row:2;aspect-ratio:3/2;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__art>img {object-fit:contain;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption-bar {grid-column:1;grid-row:3;height:56px;padding:0 7px 0 12px;gap:6px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__caption {max-width:46%;font-size:10px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__arrow {width:40px;height:44px;min-height:44px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__counter {min-width:51px;font-size:11px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__control-divider {margin:0 2px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__pause {min-width:44px;min-height:44px;padding:6px;font-size:10px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__copy-footer {grid-column:1;grid-row:4;padding:15px 18px 18px;}
+  .portal :is(.events-page,.outreach-page,.community-view,.materials-page) .events-hero--framed .events-hero__actions {gap:14px;}
 }

@@ -1,7 +1,6 @@
 /* ==========================================================================
    console/pages/materials-capacity.js — read-only base capacity report (E9).
-   Row counts come from SeaTable read metadata totals; text volume is a
-   lower-bound estimate of the characters read. No writes happen here.
+   Only the relevant table names and aggregate counts are read.
    ========================================================================== */
 
 import { h } from '../../core/dom.js';
@@ -21,11 +20,11 @@ export default async function materialsCapacityPage() {
       const top5 = payload.top5 || [];
       const summary = metricRow([
         metric({ label: '数据表', value: payload.totalTables, unit: '张', animate: false }),
-        metric({ label: '总行数', value: payload.totalRows, unit: '行', animate: false }),
-        metric({ label: '文本体积', value: fmt.int(payload.totalChars), unit: '字符', animate: false }),
+        metric({ label: '已统计', value: payload.measuredTables, unit: '张', animate: false }),
+        metric({ label: '已统计行数', value: payload.totalRows == null ? '—' : fmt.int(payload.totalRows), unit: '行', animate: false }),
       ], { columns: 3 });
       const topPanel = h('section', { class: 'panel panel--raised stack-4' },
-        h('h2', { class: 't-h4', text: 'Top 5 大表' }),
+        h('h2', { class: 't-h4', text: '行数最多的 5 张表' }),
         top5.length
           ? h('div', { class: 'stack-2' }, ...top5.map((table, index) => h('div', { class: 'row-3 row-wrap' },
             h('span', { class: 't-caption t-faint', text: String(index + 1) }),
@@ -33,14 +32,12 @@ export default async function materialsCapacityPage() {
             h('span', { class: 'spacer' }),
             h('b', { class: 't-num', text: fmt.int(table.rows) }),
             h('span', { class: 't-caption', text: '行' }))))
-          : emptyState({ iconName: 'table', title: '暂无数据表', description: '当前 Base 没有可统计的数据表。' }));
+          : emptyState({ iconName: 'table', title: '暂无可用统计', description: '请核对业务表配置和读取权限。' }));
       const table = dataTable({
         columns: [
           { key: 'table', label: '数据表', strong: true },
           { key: 'rows', label: '行数', align: 'right', render: (row) => h('span', { text: row.rows == null ? '—' : fmt.int(row.rows) }) },
-          { key: 'chars', label: '文本体积', align: 'right', render: (row) => h('span', { text: row.chars == null ? '—' : fmt.int(row.chars) }) },
-          { key: 'state', label: '状态', sortable: false, render: (row) => row.readable === false ? badge('无法读取', { tone: 'error' }) : row.truncated ? badge('读取达上限', { tone: 'warning' }) : badge('完整', { tone: 'success' }) },
-          { key: 'maxRows', label: '读取上限', align: 'right', render: (row) => h('span', { text: row.maxRows == null ? '—' : fmt.int(row.maxRows) }) },
+          { key: 'state', label: '状态', sortable: false, render: (row) => row.readable ? badge('已统计', { tone: 'success' }) : badge('无法读取', { tone: 'warning' }) },
         ],
         rows: tables,
         getKey: (row) => row.table,
@@ -50,9 +47,9 @@ export default async function materialsCapacityPage() {
         initialSort: { key: 'rows', direction: 'desc' },
       });
       return [summary, topPanel, h('section', { class: 'panel panel--raised stack-4' },
-        h('h2', { class: 't-h4', text: '全部数据表' }),
+        h('h2', { class: 't-h4', text: '物资与场地数据表' }),
         table,
-        notice('行数取自 SeaTable 读取元数据的完整总数；文本体积为本次读取内容的字符量下界，不能视为精确存储体积。', { tone: 'neutral', title: '口径说明' }))];
+        notice('仅汇总成功读取的业务表。已归档流水仍占用原表行数，备份表单独统计。', { tone: 'neutral', title: '统计范围' }))];
     },
   });
 
@@ -64,7 +61,7 @@ export default async function materialsCapacityPage() {
       pageHead({
         label: '物资中心',
         title: '容量报表',
-        description: '只读展示各 SeaTable 数据表的行数与文本体积，用于底表容量治理。',
+        description: '查看物资与场地各表的记录数，了解流水和备份的增长情况。',
         actions: [reloadAction(region, '刷新报表')],
       }),
       region),

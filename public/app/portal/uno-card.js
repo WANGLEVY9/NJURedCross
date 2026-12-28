@@ -22,17 +22,9 @@ function ensureUnoEntryStyles() {
 }
 
 const UNO_MODULES = [
-  '/app/portal/pages/uno.js',
-  '/app/games/uno/engine.js',
-  '/app/games/uno/ai.js',
-  '/app/games/uno/client.js',
-  // v13 added these three static dependencies; without them an early click
-  // still pays for a second module waterfall after the preloaded ones.
-  '/app/games/uno/bgm.js',
-  '/app/games/uno/announce.js',
-  '/app/games/uno/hand-sort.js',
-  '/app/games/uno/voice.js',
-  '/styles/uno.css',
+  '/app/portal/pages/game-uno-campus.js',
+  '/app/portal/pages/game-frame.js',
+  '/styles/game-frame.css',
 ];
 let prefetched = false;
 let cachedCard = null;
@@ -66,17 +58,17 @@ export function buildUnoCard() {
   ensureUnoEntryStyles();
   if (cachedCard) return cachedCard;
   const card = h('article', { class: 'community-program community-program--uno', id: 'uno-entry' },
-    h('div', { class: 'community-program__top' }, h('span', { text: '一副手绘 · 一场小聚' }), icon('sparkle', 'ico')),
+    h('div', { class: 'community-program__top' }, h('span', { text: '3D 掷骰 · 双语报牌' }), icon('sparkle', 'ico')),
     h('div', { class: 'community-art community-art--uno', attrs: { 'aria-hidden': 'true' } },
       h('span', { class: 'community-art__paper' }), h('span', { class: 'community-art__seal' })),
     h('div', { class: 'community-program__copy' },
-      h('h2', { text: '南小红UNO' }),
-      h('p', { text: '休息时来一局。\n支持人机练习与联机房间，+2/+4 可叠加、+4 还能质疑。' }),
-      h('p', { class: 'community-program__description', text: '原创牌面，非官方、非商业的内部娱乐功能；联机房间数据仅在内存，服务器重启即清空。' })),
+      h('h2', { text: '南小红UNO · 校园牌桌' }),
+      h('p', { text: '休息时来一局。\n3D 掷骰定先手，中英双语报牌，支持人机练习与好友房联机。' }),
+      h('p', { class: 'community-program__description', text: '原创牌面与校园桌布，非官方、非商业的内部娱乐功能；联机房间数据仅在内存，服务器重启即清空。' })),
     h('div', { class: 'community-program__participation' },
       h('span', { class: 'community-program__status', text: '无需登录即可游玩' }),
       h('div', { class: 'community-program__actions' },
-        button({ label: '去玩一局', href: '/games/uno', variant: 'primary', iconAfter: 'arrowRight' }))),
+        button({ label: '去玩一局', href: '/games/uno-campus', variant: 'primary', iconAfter: 'arrowRight' }))),
     h('details', { class: 'community-program__privacy' },
       h('summary', { text: '玩法说明' }),
       h('p', { text: '标准 108 张牌；变色与加四随时可出，+2/+4 被罚时可继续叠加，+4 仅当手里没有当前色牌才能出且可被下家质疑。' }),

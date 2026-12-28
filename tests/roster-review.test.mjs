@@ -156,7 +156,7 @@ test('disabling a custom mail restores legacy default without changing approval'
  const f=await fixture(1);await f.w.saveSuccessMail(f.id,{subject:'自定义',text:'正文'},await f.token());
  await f.w.saveSuccessMail(f.id,null,await f.token());assert.ok(workflowEventApproved(f.event()));
  await f.stage(f.rows().map(r=>r._id));await f.finalize();let mail;
- await f.w.deliverRoster(f.id,{send:async m=>{mail=m;return {ok:true};}});assert.equal(mail.subject,'南大红会｜合成名单报名结果');
+ await f.w.deliverRoster(f.id,{send:async m=>{mail=m;return {ok:true};}});assert.equal(mail.subject,'活动报名-合成名单报名结果');
 });
 
 

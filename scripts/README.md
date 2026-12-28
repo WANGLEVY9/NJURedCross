@@ -8,6 +8,8 @@
 
 `check-project.mjs` 检查语法、导入、本地文档链接；`test-*.mjs` 使用合成夹具；`preview-site.mjs` 仅提供前端静态文件。基础设施测试位于 `tests/`。
 
+`check-web.mjs`（`npm run check:web`）是 Next 兄弟应用 `web/` 的独立门禁：tsc --noEmit、web 自己的 eslint、next build 与 standalone 发布契约；原生 check/lint 显式排除 `web/`，由 CI `web` job 强制本门禁。`web/` 不存在时惰性放行。发布打包（`package-release.py`）在 `web/` 存在时构建 standalone 运行包；接收器/nginx/systemd 的 Owner 手工补丁见[发布接收器 strangler 迁移补丁](receiver-migration.md)。
+
 `npm run preview:materials`（或 `preview:materials:api`）运行 `preview-materials-api.mjs`，只读加载物资 API 完整快照，再以隔离内存数据启动 `127.0.0.1:3122` 的本地可操作副本。远端适配器不传入业务服务，没有同步回远端的功能；读取失败不回退到合成数据。重启清空本地改动并重新读取。该模式使用模拟身份，不证明真实鉴权或生产业务验收完成。
 
 `preview-materials.mjs` 可通过 `npm run preview:materials:synthetic` 显式启动离线合成预览，不加载环境配置，不连接数据 API 或 SMTP，重启恢复夹具。它供自动回归与故障恢复验证使用，不能冒充真实物资记录。
