@@ -15,7 +15,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: verification-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Keep the latest initial push pending even if a scheduled run or an older retry arrives.
+  group: verification-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'push' && github.run_attempt > 1 && github.run_id || 'latest' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   # 布局/像素一致性用例的标记：它们单独跑在 visual job 里，不阻断部署。
@@ -318,21 +319,16 @@ jobs:
     concurrency:
       group: njuredcross-production
       cancel-in-progress: false
+      queue: max
     outputs:
-      deployed: ${{ steps.current.outputs.deploy }}
+      deployed: ${{ steps.final-check.outputs.deploy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
       - name: Skip superseded commits
         id: current
-        run: |
-          latest=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$latest" = "$GITHUB_SHA" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "A newer main commit will be deployed."
-          fi
+        run: node scripts/check-deploy-head.mjs
       - name: Deepen deployment history for the release receipt
         if: steps.current.outputs.deploy == 'true'
         run: git fetch --deepen=50 origin main || true
@@ -371,8 +367,12 @@ jobs:
       - name: Package verified runtime source
         if: steps.current.outputs.deploy == 'true'
         run: python3 scripts/package-release.py /tmp/njuredcross-release.tar.gz /tmp/njuredcross-baseline.json
-      - name: Deploy and verify production
+      - name: Recheck main after packaging
+        id: final-check
         if: steps.current.outputs.deploy == 'true'
+        run: node scripts/check-deploy-head.mjs
+      - name: Deploy and verify production
+        if: steps.final-check.outputs.deploy == 'true'
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -388,13 +388,13 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           ssh -i "$HOME/.ssh/njuredcross-deploy" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "root@$DEPLOY_HOST" < /tmp/njuredcross-release.tar.gz | tee /tmp/deployment-result.json
       - name: Report deployment verification layers
-        if: always() && steps.current.outputs.deploy == 'true'
+        if: always() && steps.final-check.outputs.deploy == 'true'
         run: |
           node scripts/ci-quality-report.mjs receipt \
             /tmp/deployment-result.json \
             "$(cat /tmp/njuredcross-baseline-commit.txt 2>/dev/null || true)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.current.outputs.deploy == 'true'
+        if: steps.final-check.outputs.deploy == 'true'
         with:
           name: production-deployment-receipt
           path: /tmp/deployment-result.json

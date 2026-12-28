@@ -113,7 +113,9 @@ ssh root@47.82.5.176 'install -m 0755 /tmp/receive-release.py /usr/local/sbin/nj
 
 ## main 自动部署
 
-Owner 可直接推送 main，其他开发者继续使用主题分支和 PR。main 的删除与强推规则适用于所有人。GitHub Actions 中只有 `ci.yml` 在 main 推送后自动发布。`Deploy main to production` 依赖 `Quality gate` 成功，并在打包前核对 main 最新提交。若已有更新提交，旧任务跳过发布。
+Owner 可直接推送 main，其他开发者继续使用主题分支和 PR。main 的删除与强推规则适用于所有人。GitHub Actions 中只有 `ci.yml` 在 main 推送后自动发布。`Deploy main to production` 依赖 `Quality gate` 成功，并在打包前和发送发布包前分别核对 main 最新提交。已过期的任务跳过发布。查询失败、分支缺失或结果格式异常会阻止发布并报告失败，此时先检查运行日志和仓库连接。
+
+首次推送的验证与定时检查、手动诊断、旧运行重试分别排队。同一 PR 仍会取消过期验证。自动和手动发布使用同一串行队列，防止后到的任务替换正在等待发布锁的任务。队列达到 GitHub 允许的上限时，需核对未入队任务并按当前版本重新验证。
 
 独立的 `deploy.yml` 仅保留 `workflow_dispatch` 人工入口。它与自动发布共用 `njuredcross-production` 并发组，但不会自动等待 `ci.yml`。维护者手动发布前应核对所选版本及其质量检查结果。排查重复发布时，请同时核对工作流名称、触发事件和提交编号。
 

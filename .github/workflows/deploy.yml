@@ -7,6 +7,7 @@ permissions:
 concurrency:
   group: njuredcross-production
   cancel-in-progress: false
+  queue: max
 jobs:
   deploy:
     name: Deploy main to production
