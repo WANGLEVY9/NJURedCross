@@ -1,0 +1,794 @@
+/* 气候哨兵 · 韧性社区 (`/games/climate`), ported from public/styles/climate.css
+   and the class contract of public/app/portal/pages/climate.js.
+
+   Owned by the climate implementer. The import in globals.css is landed by the
+   main agent. The page root is `.shell-container`, so the header and the body
+   share one cap and one gutter; framed surfaces, buttons, badges, fields and
+   tabs come from components/ui and keep their own focus/overlay behaviour.
+
+   Every colour is a theme token so all five portal palettes work. The only
+   non-token colours are the four rulebook faction colours, which data.ts writes
+   into `--cl-cat-color` through setCssVars (CSP: no inline style attribute).
+
+   Unlayered on purpose: only base.css uses @layer. */
+
+.portal__outlet:has(.cl-page) {
+  min-height: 0;
+}
+
+.cl-page {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  min-width: 0;
+  padding-block: 8px 48px;
+}
+
+/* Native caps the grimoire at 1180px inside a wider shell (climate.css:14,25). */
+.cl-brand,
+.cl-tabs-root,
+.cl-wrap {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.cl-wrap {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+/* ---- header ------------------------------------------------------------- */
+
+.cl-brand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: center;
+}
+.cl-header__logo {
+  width: 46px;
+  height: 56px;
+  object-fit: contain;
+  flex: none;
+}
+
+.cl-tabs-root {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.cl-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+/* The live region stays mounted so a toast is announced even when the previous
+   one is still on screen; it only takes up space while it has content. */
+.cl-toast-slot:not(:empty) {
+  display: block;
+}
+.cl-toast {
+  width: 100%;
+}
+
+/* ---- hero --------------------------------------------------------------- */
+
+.cl-hero {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s5) var(--s6);
+  border-radius: var(--r-xl);
+  background: linear-gradient(135deg, var(--accent-hover), var(--accent));
+  color: var(--text-on-accent);
+}
+.cl-hero :is(h2, p) {
+  margin: 0;
+}
+.cl-hero p {
+  max-width: 780px;
+  opacity: 0.92;
+}
+
+/* ---- setup -------------------------------------------------------------- */
+
+.cl-count-grid {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.cl-count {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 10px var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.cl-count strong {
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+}
+.cl-count span {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+.cl-count:hover {
+  border-color: var(--accent);
+}
+.cl-count.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+.cl-count.is-active span {
+  color: var(--text-on-accent);
+}
+
+.cl-script-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s3);
+}
+.cl-script {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.cl-script strong {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+}
+.cl-script__level {
+  color: var(--accent);
+  font-size: var(--fs-caption);
+}
+.cl-script p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-normal);
+}
+.cl-script:hover {
+  border-color: var(--accent);
+}
+.cl-script.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+
+.cl-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s5);
+  align-items: flex-end;
+}
+.cl-field {
+  max-width: 160px;
+}
+.cl-check {
+  padding-block: var(--s1);
+}
+
+.cl-note {
+  margin-top: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-md);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-normal);
+}
+.cl-note p {
+  margin: 3px 0;
+}
+.cl-note strong {
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+.cl-note ul {
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
+}
+
+.cl-start-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---- status strip ------------------------------------------------------- */
+
+.cl-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+}
+.cl-status__cell {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  padding-right: var(--s4);
+  border-right: 1px solid var(--border);
+}
+.cl-status__cell:last-child {
+  border-right: 0;
+}
+.cl-status__label {
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+}
+.cl-status__cell strong {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+}
+.cl-resilience {
+  display: flex;
+  gap: 3px;
+}
+.cl-res-pip {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--accent);
+  display: inline-block;
+}
+.cl-res-pip.is-on {
+  background: var(--accent);
+}
+
+/* ---- grimoire ----------------------------------------------------------- */
+
+.cl-grimoire-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--s4);
+  align-items: start;
+}
+.cl-grimoire-main,
+.cl-grimoire-side {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.cl-seat-ring {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--s3);
+}
+.cl-seat {
+  position: relative;
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  text-align: left;
+  min-width: 0;
+  padding: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.cl-seat:hover {
+  border-color: var(--accent);
+}
+.cl-seat.is-selected {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.cl-seat.is-left {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+.cl-seat.is-leader {
+  border-color: var(--error);
+}
+.cl-seat__no {
+  position: absolute;
+  top: var(--s1);
+  left: 6px;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+.cl-seat__icon {
+  width: 40px;
+  height: 48px;
+  object-fit: contain;
+  flex: none;
+  margin-top: var(--s2);
+}
+.cl-seat__body {
+  display: grid;
+  min-width: 0;
+}
+.cl-seat__name {
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cl-seat__role {
+  font-size: var(--fs-caption);
+  color: var(--accent);
+}
+.cl-seat__cat {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+.cl-seat__flags {
+  position: absolute;
+  right: 5px;
+  top: var(--s1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  justify-content: flex-end;
+}
+
+.cl-empty {
+  margin: 0;
+  padding: var(--s4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  text-align: center;
+  font-size: var(--fs-secondary);
+}
+
+.cl-detail {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+}
+.cl-detail__top {
+  display: flex;
+  gap: var(--s4);
+}
+.cl-detail__portrait {
+  width: 120px;
+  height: 172px;
+  object-fit: cover;
+  border-radius: var(--r-md);
+  background: var(--surface-muted);
+  flex: none;
+}
+.cl-detail__text {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+  min-width: 0;
+}
+.cl-detail__text h3 {
+  margin: 0;
+}
+.cl-detail__ability {
+  margin: 0;
+}
+.cl-detail__secret {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: var(--fs-caption);
+}
+.cl-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.cl-cat {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: var(--fs-caption);
+  color: var(--cl-cat-color, var(--text-muted));
+}
+.cl-cat__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--cl-cat-color, var(--text-muted));
+}
+
+/* ---- flow --------------------------------------------------------------- */
+
+.cl-flow {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.cl-day-actions,
+.cl-night-actions,
+.cl-vote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+}
+.cl-flow__foot {
+  margin-top: var(--s3);
+}
+.cl-warn {
+  margin: var(--s3) 0 0;
+  color: var(--error);
+  font-size: var(--fs-secondary);
+}
+
+.cl-sub {
+  margin-top: var(--s4);
+  padding-top: var(--s3);
+  border-top: 1px dashed var(--border);
+}
+.cl-sub__title {
+  margin: 0 0 var(--s1);
+}
+.cl-sub__hint {
+  margin: 0 0 var(--s2);
+}
+.cl-inline,
+.cl-nom__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+}
+.cl-nom__arrow {
+  color: var(--text-muted);
+}
+.cl-nom__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}
+
+/* Field roots are flex columns; inside a row they take the remaining width. */
+.cl-inline .cl-select,
+.cl-nom__form .cl-select,
+.cl-fn-act .cl-select,
+.cl-target .cl-select {
+  flex: 1 1 132px;
+  min-width: 132px;
+}
+
+.cl-vote-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--s2);
+}
+.cl-vote-row {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--fs-caption);
+}
+.cl-vote-row__name {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+.cl-vote-row .cl-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cl-vote-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: center;
+  margin-top: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--surface-muted);
+  font-size: var(--fs-secondary);
+}
+
+.cl-target {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  margin-bottom: var(--s3);
+}
+.cl-target__label {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.cl-fn-acts {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px dashed var(--border);
+}
+.cl-fn-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+}
+.cl-fn-act__label {
+  min-width: 84px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-bold);
+}
+.cl-fn-act__hint {
+  font-size: var(--fs-caption);
+}
+
+.cl-night-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: var(--s4);
+}
+.cl-night-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  align-content: start;
+  min-width: 0;
+}
+.cl-night-main .cl-target {
+  flex: 1 1 100%;
+}
+.cl-night-order,
+.cl-steps {
+  margin: 0;
+  padding-left: var(--s5);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-normal);
+}
+.cl-night-order li,
+.cl-steps li {
+  padding: 2px 0;
+}
+.cl-night-order li.is-now,
+.cl-steps li.is-now {
+  color: var(--accent);
+  font-weight: var(--fw-bold);
+}
+.cl-night-order li.is-done {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.cl-night-actions {
+  margin-top: var(--s4);
+}
+
+.cl-win {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  background: linear-gradient(135deg, var(--accent-hover), var(--accent));
+  color: var(--text-on-accent);
+}
+.cl-win :is(h3, p) {
+  margin: 0;
+}
+
+/* ---- log ---------------------------------------------------------------- */
+
+.cl-log {
+  display: grid;
+  gap: 3px;
+  max-height: 300px;
+  overflow: auto;
+}
+.cl-log__row {
+  display: flex;
+  gap: var(--s3);
+  padding: 3px 6px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-normal);
+}
+.cl-log__row:nth-child(odd) {
+  background: var(--surface-muted);
+}
+.cl-log__day {
+  flex: none;
+  width: 28px;
+  color: var(--text-muted);
+}
+.cl-log__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-log__row--win .cl-log__text {
+  color: var(--error);
+  font-weight: var(--fw-bold);
+}
+.cl-log__row--death .cl-log__text {
+  color: var(--error);
+}
+.cl-log__row--info .cl-log__text {
+  color: var(--accent);
+}
+
+/* ---- side cards --------------------------------------------------------- */
+
+.cl-side-card p {
+  margin: 5px 0;
+}
+.cl-side-card__intel {
+  color: var(--error);
+  font-weight: var(--fw-semibold);
+}
+
+/* ---- codex -------------------------------------------------------------- */
+
+.cl-role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--s3);
+}
+.cl-role {
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--cl-cat-color, var(--accent));
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+}
+.cl-role__icon {
+  width: 52px;
+  height: 66px;
+  object-fit: contain;
+  flex: none;
+}
+.cl-role__body {
+  min-width: 0;
+}
+.cl-role__head {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+}
+.cl-role__head h3 {
+  margin: 0;
+}
+.cl-role__cat {
+  margin: 2px 0 var(--s2);
+  color: var(--cl-cat-color, var(--text-muted));
+}
+.cl-role__ability {
+  margin: 0 0 var(--s2);
+}
+.cl-role__alias {
+  margin: 0 0 var(--s2);
+}
+.cl-role__slogan {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.cl-weather-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--s4);
+}
+.cl-weather {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+.cl-weather.is-extreme {
+  border-color: var(--error);
+}
+.cl-weather img {
+  width: 100%;
+  height: 150px;
+  object-fit: contain;
+  background: var(--surface-muted);
+}
+.cl-weather__body {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  padding: var(--s3) var(--s4);
+}
+.cl-weather__body :is(h3, p) {
+  margin: 0;
+}
+.cl-weather__repair {
+  color: var(--accent);
+}
+.cl-weather__science {
+  color: var(--text-muted);
+}
+
+.cl-bullets {
+  margin: 0;
+  padding-left: var(--s5);
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-normal);
+}
+.cl-bullets li {
+  margin: var(--s1) 0;
+}
+
+/* ---- keyboard focus ----------------------------------------------------- */
+
+.cl-count:focus-visible,
+.cl-script:focus-visible,
+.cl-seat:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+/* ---- responsive (native breakpoints 900 / 560) -------------------------- */
+
+@media (max-width: 900px) {
+  .cl-grimoire-grid,
+  .cl-night-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cl-count-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .cl-page {
+    padding-block: 4px 32px;
+  }
+  .cl-detail__top {
+    flex-direction: column;
+  }
+  .cl-detail__portrait {
+    width: 88px;
+    height: 120px;
+  }
+  .cl-seat-ring {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cl-status__cell {
+    border-right: 0;
+    padding-right: 6px;
+  }
+  .cl-form {
+    gap: var(--s3);
+  }
+  .cl-start-row {
+    justify-content: stretch;
+  }
+  .cl-start-row > * {
+    width: 100%;
+  }
+}

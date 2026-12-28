@@ -22,7 +22,16 @@ import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
 import showcaseAdminPage from './showcase.js';
 import { protectDrawerDraft } from '../../ui/drawer-draft.js';
+import { memberPicker, memberLookupHint } from '../../ui/member-picker.js';
 import { makeThumbnail } from '../../core/image-thumb.js';
+import { fileRuleFor } from '../../shared/upload-limits.js';
+
+/**
+ * 这一行是不是压缩包（影像库自 2026-12-01 起收压缩包）。
+ * 压缩包没有预览图可压，「缺图回填」对它毫无意义——放着不管会为了压一张
+ * 不存在的缩略图去把整个包拉一遍。
+ */
+const isArchiveRow = (photo) => fileRuleFor(photo?.mimeType, photo?.filename)?.kind === 'archive';
 
 const CHANNELS = [
   { value: 'site', label: '平台页面' },
@@ -87,13 +96,27 @@ function openReviewDrawer({
   let checklist = [];         // 21 项模板
   const checked = new Set();  // 勾选的检查项序号
   const opinions = [];        // 修改意见行 { position, problem, requirement }
+  let manualEditor = null;    // 初审登记的美编 { name, studentId, faculty, email }（2026-11-24）
 
   const noteField = field({ label: '审核意见', name: 'note', multiline: true, rows: 4, placeholder: '通过时可以留空；退回修改必须写明具体意见' });
-  const hintNode = h('p', { class: 't-caption' });
 
   /* ---- 审核链进度 ---- */
   const chainSlot = h('div', { class: 'stack-2' });
   const assigneeSlot = h('div', { class: 'stack-2' });
+  /* ---- 审核记录（退回意见 + 邮件投递溯源）---- */
+  const historySlot = h('div', { class: 'stack-3' });
+
+  /* ---- 美编登记（文字稿件初审「含美编招募」）----
+     制度把招募放在初审，但系统原先没有登记口，导致终审写不进「新媒体审核表」的
+     美编姓名/学号。这里让初审当场从名册检索并指定唯一一人。 */
+  const editorSlot = h('div', { class: 'stack-3' });
+  const editorError = h('p', { class: 'field__error', attrs: { role: 'alert', 'aria-live': 'polite' }, hidden: true });
+
+  /* ---- 预期发布时间（终审必填，写进新媒体审核表）---- */
+  const publishDateField = field({
+    label: '预期发布时间', name: 'expectedPublishDate', type: 'date', required: true,
+  });
+  publishDateField.hidden = true;
 
   /* ---- 审核清单（必填：勾 = 该项已确认合格）+ 修改意见（选填） ---- */
   const checklistSlot = h('div', { class: 'stack-3' });
@@ -113,23 +136,11 @@ function openReviewDrawer({
     onChange: (value) => setDecision(value),
   });
 
-  function reviewHint() {
-    if (decision === 'approve') {
-      const total = checklist.length;
-      return total
-        ? `通过前须逐项确认全部检查项（已确认 ${checked.size}/${total}）；末级通过后进入渠道排期，仍需人工确认才对外发布。`
-        : '通过前须逐项确认全部检查项；末级通过后进入渠道排期，仍需人工确认才对外发布。';
-    }
-    return '退回后投稿人会收到带检查清单的《审核意见》Word；同一级最多退回一次。';
-  }
-
   function setDecision(value) {
     decision = value;
     decisionControl.setValue(value);
-    hintNode.textContent = reviewHint();
     if (value === 'return') checklistError.hidden = true;
   }
-  hintNode.textContent = reviewHint();
 
   /* ---- 渲染：检查清单（必填，勾 = 该项已确认合格） ----
      视觉：分组面板 + 组内一行一项，勾选后「方框填实 + 行底色 accent-soft +
@@ -174,7 +185,6 @@ function openReviewDrawer({
         node.textContent = `${groupDone}/${items.length}`;
         node.dataset.complete = String(groupDone === items.length);
       }
-      hintNode.textContent = reviewHint();
     };
 
     checklistSlot.append(
@@ -182,7 +192,7 @@ function openReviewDrawer({
         h('div', { class: 'checklist__head' },
           h('div', { class: 'stack-1' },
             h('p', { class: 'checklist__title', text: '审核检查清单' }),
-            h('p', { class: 'checklist__sub', text: `勾选即代表该项已确认合格；共 ${checklist.length} 项，分 ${groups.size} 组。` })),
+            h('p', { class: 'checklist__sub', text: `共 ${checklist.length} 项 · ${groups.size} 组` })),
           counter),
         meter,
         h('div', { class: 'checklist__actions' },
@@ -233,7 +243,7 @@ function openReviewDrawer({
   /* ---- 渲染：修改意见行 ---- */
   function renderOpinions() {
     clear(opinionsSlot);
-    opinionsSlot.append(h('p', { class: 't-label', text: '修改意见（选填，逐条填写；会写入《审核意见》Word 的意见表）' }));
+    opinionsSlot.append(h('p', { class: 't-label', text: '修改意见（选填）' }));
     opinions.forEach((row, index) => {
       const pos = field({ label: '位置', name: `pos-${index}`, placeholder: '如：第 3 段 / 封面图', value: row.position });
       const problem = field({ label: '问题描述', name: `pb-${index}`, placeholder: '如：数据与活动记录不一致', value: row.problem });
@@ -257,6 +267,7 @@ function openReviewDrawer({
   /* ---- 渲染：审核链 + 责任人 ---- */
   function renderChain() {
     clear(chainSlot);
+    clear(historySlot);
     if (!chain) return;
     // 服务端 reviewChainView 返回 steps（含 done/returnRounds）；旧字段名 chain 仅作兜底。
     const nodes = Array.isArray(chain.steps) ? chain.steps : (Array.isArray(chain.chain) ? chain.chain : []);
@@ -276,6 +287,257 @@ function openReviewDrawer({
         ? notice('已完成全部审核，可以创建排期任务。', { tone: 'success', iconName: 'check' })
         : notice(`当前待「${chain.current?.name || '—'}」处理。`, { tone: 'info', iconName: 'info' }),
     );
+    syncStageControls();
+    renderHistory();
+  }
+
+  /* ---- 审核记录：每一轮意见的原文、投递结果与重发入口 ----
+     2026-11-25：投稿人反馈「没收到修改意见」时，审核人原先只能整篇再退一次
+     （制度不允许），或者翻聊天记录找原文。现在把轨迹里的意见、附件与投递状态
+     直接摊在抽屉里，并允许对同一轮意见重发，不改变审核状态与退回次数。 */
+  const DELIVERY_LABELS = {
+    sent: ['邮件已发送', 'success'],
+    partial: ['部分送达（缺投稿人邮箱）', 'warning'],
+    failed: ['发送失败（已进重试队列）', 'danger'],
+    not_configured: ['邮件服务未配置', 'neutral'],
+    no_submitter: ['投稿人未留邮箱', 'warning'],
+    no_category: ['未登记推文栏目', 'warning'],
+    no_liaison: ['栏目无对接人', 'warning'],
+    no_recipient: ['无可用收件人', 'warning'],
+    digest: ['走每日汇总', 'neutral'],
+  };
+
+  function deliveryBadge(status) {
+    const [label, tone] = DELIVERY_LABELS[status] || ['投递未记录', 'neutral'];
+    return badge(label, { tone });
+  }
+
+  function deliveryLine(delivery) {
+    if (!delivery || !delivery.status) {
+      return h('p', { class: 't-caption t-faint', text: '投递结果未记录。' });
+    }
+    const recipients = (Array.isArray(delivery.recipients) ? delivery.recipients : [])
+      .map((item) => item.to).filter(Boolean).join('、');
+    const failures = (Array.isArray(delivery.failures) ? delivery.failures : [])
+      .map((item) => item.reason || item.tag).filter(Boolean).join('；');
+    return h('div', { class: 'stack-1' },
+      h('div', { class: 'row-2 row-wrap' },
+        deliveryBadge(delivery.status),
+        h('span', { class: 't-caption t-faint', text: [delivery.at ? fmt.fullDateTime(delivery.at) : '', recipients].filter(Boolean).join(' · ') }),
+      ),
+      failures ? h('p', { class: 't-caption t-faint', text: `未送达：${failures}` }) : null,
+    );
+  }
+
+  function renderHistory() {
+    clear(historySlot);
+    const trail = Array.isArray(chain?.trail)
+      ? chain.trail.filter((entry) => entry && (entry.decision === 'return' || entry.decision === 'approve'))
+      : [];
+    if (!trail.length) {
+      historySlot.append(h('p', { class: 't-caption t-faint', text: '还没有审核记录。' }));
+      return;
+    }
+    historySlot.append(h('p', { class: 't-label', text: '审核记录（退回意见与邮件投递）' }));
+    const items = [...trail].reverse().map((entry) => {
+      const isReturn = entry.decision === 'return';
+      const delivery = entry.delivery && typeof entry.delivery === 'object' ? entry.delivery : null;
+      const resends = Array.isArray(delivery?.resends) ? delivery.resends : [];
+      const entryOpinions = Array.isArray(entry.opinions) ? entry.opinions : [];
+      const actions = h('div', { class: 'row-2 row-wrap' });
+      if (isReturn) {
+        actions.append(button({
+          label: '重发意见邮件', variant: 'secondary', size: 'sm', iconName: 'send',
+          title: '重发同一轮意见，不改变审核状态，也不占用新一轮退回次数',
+          onClick: () => resendOpinion(entry),
+        }));
+      }
+      actions.append(button({
+        label: '下载意见 Word', variant: 'ghost', size: 'sm', iconName: 'download',
+        onClick: () => downloadEntryOpinion(entry),
+      }));
+      return {
+        state: isReturn ? 'blocked' : 'done',
+        title: `第 ${entry.level} 级 · ${entry.name || '审核'}`,
+        badge: badge(isReturn ? '退回修改' : '通过', { tone: isReturn ? 'warning' : 'success' }),
+        at: entry.at,
+        extra: h('div', { class: 'stack-3' },
+          h('p', { class: 't-caption t-faint', text: `审核人：${entry.reviewerName || entry.reviewer || '—'}${Array.isArray(entry.checklist) && entry.checklist.length ? ` · 已确认 ${entry.checklist.length} 项` : ''}` }),
+          entry.note
+            ? h('div', { class: 'stack-2' }, ...String(entry.note).split('\n').map((line) => h('p', { class: 't-secondary', text: line || '\u00a0' })))
+            : null,
+          entryOpinions.length
+            ? h('ol', {}, ...entryOpinions.map((item) => h('li', {
+                text: `[${item.position || '未标注位置'}] ${item.problem || ''}${item.requirement ? ` → ${item.requirement}` : ''}`,
+              })))
+            : null,
+          isReturn ? deliveryLine(delivery) : null,
+          resends.length
+            ? h('div', { class: 'stack-1' }, ...resends.map((item) => h('p', {
+                class: 't-caption t-faint',
+                text: `第 ${item.attempt || '?'} 次重发 · ${fmt.fullDateTime(item.at)} · ${DELIVERY_LABELS[item.status]?.[0] || item.status || '未记录'}${item.by ? ` · ${item.by}` : ''}`,
+              })))
+            : null,
+          actions,
+        ),
+      };
+    });
+    historySlot.append(timeline(items));
+  }
+
+  async function resendOpinion(entry) {
+    try {
+      const payload = await consoleApi.outreach.resendOpinion(reviewFlow.contentId, { at: entry.at });
+      if (payload?.chain) chain = payload.chain;
+      renderChain();
+      const sent = payload?.deliveryStatus === 'sent';
+      if (sent) notify.success('退回意见已重发', payload?.message || '请查看审核记录中的投递结果。');
+      else notify.warning('重发未成功', payload?.message || '请查看审核记录中的投递结果。');
+    } catch (error) {
+      reportError(error, '重发意见失败');
+    }
+  }
+
+  async function downloadEntryOpinion(entry) {
+    const checkedIds = new Set((Array.isArray(entry.checklist) ? entry.checklist : []).map(String));
+    const payload = {
+      level: entry.level,
+      levelName: entry.name || '',
+      decision: entry.decision,
+      note: entry.note || '',
+      checklist: checklist.map((item) => ({ ...item, checked: checkedIds.has(String(item.id)) })),
+      opinions: Array.isArray(entry.opinions) ? entry.opinions : [],
+    };
+    try {
+      const { blob, disposition } = await consoleApi.outreach.opinion(reviewFlow.contentId, payload);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = opinionFilename(disposition, `审核意见-${entry.level}-${title}.docx`);
+      link.click();
+      URL.revokeObjectURL(link.href);
+      notify.success('审核意见已下载', '可直接回传给投稿人。');
+    } catch (error) {
+      reportError(error, '意见 Word 未生成');
+    }
+  }
+
+  /* ---- 阶段化控件：初审登记美编 / 终审填预期发布时间 ---- */
+  function syncStageControls() {
+    const isArticle = Boolean(chain && chain.kind === 'article');
+    const isInitial = isArticle && chain.current?.level === 1;
+    // 只有文字稿件才会在终审后写「新媒体审核表」，其他链不显示这个日期框。
+    const isFinal = isArticle && Boolean(chain.current && chain.current.level === chain.total);
+    publishDateField.hidden = !isFinal;
+    editorSlot.hidden = !isArticle;
+    editorError.hidden = true;
+    if (isArticle) renderEditorSlot(isInitial);
+  }
+
+  function renderEditorSlot(isInitial) {
+    clear(editorSlot);
+    if (!chain || chain.kind !== 'article') return;
+    if (!isInitial) {
+      // 终审/已完成的抽屉只回显初审登记结果；改登记回初审层级重做。
+      editorSlot.append(
+        h('p', { class: 't-label', text: '美编（初审登记）' }),
+        readonlyField({
+          label: '', name: 'manualEditor',
+          value: manualEditor?.name
+            ? `${manualEditor.name} · ${manualEditor.studentId || '学号未登记'}${manualEditor.faculty ? ` · ${manualEditor.faculty}` : ''}`
+            : '初审未登记美编。',
+        }),
+      );
+      return;
+    }
+
+    const queryField = field({
+      label: '美编登记（初审含美编招募）', name: 'editorQuery',
+      placeholder: '输入姓名或学号，如 汤艺暄 / 251880248',
+    });
+    const resultsNode = h('div', { class: 'stack-2' });
+    const selectedNode = h('div', { class: 'stack-2' });
+
+    function renderSelected() {
+      clear(selectedNode);
+      if (!manualEditor?.name) return;
+      selectedNode.append(notice(
+        `已选美编：${manualEditor.name} · ${manualEditor.studentId}${manualEditor.faculty ? ` · ${manualEditor.faculty}` : ''}`,
+        { tone: 'success', iconName: 'check' },
+      ));
+    }
+
+    function setEditor(member) {
+      manualEditor = {
+        name: member.name, studentId: member.studentId,
+        faculty: member.faculty || '', email: member.email || '',
+      };
+      renderSelected();
+    }
+
+    // 唯一命中：直接选中并收起候选区；同名候选则保留卡片并高亮，方便看清选的是哪一位、也能改选。
+    function pick(member) {
+      setEditor(member);
+      clear(resultsNode);
+    }
+
+    async function search() {
+      const query = queryField.control.value.trim();
+      queryField.setError(null);
+      clear(resultsNode);
+      if (!query) { queryField.setError('请输入姓名或学号'); return; }
+      manualEditor = null;
+      renderSelected();
+      resultsNode.append(h('p', { class: 't-caption t-faint', text: '检索中…' }));
+      try {
+        const payload = await consoleApi.outreach.members(query);
+        const members = Array.isArray(payload?.members) ? payload.members : [];
+        clear(resultsNode);
+        // 名册查无此人 ⇒ 明确告诉对接人「未注册」，而不是笼统的「没找到」：
+        // 新成员没入册时，无论怎么改写法都查不出来，必须先去补录名册。
+        const hint = memberLookupHint(query, payload);
+        if (hint) {
+          resultsNode.append(notice(hint.text, { tone: hint.tone, title: hint.title, iconName: 'alert' }));
+          return;
+        }
+        if (members.length === 1) { pick(members[0]); return; }
+        // 同名多人：横向可滑动卡片，按学号选人（竖排按钮在抽屉里会顶掉正文）。
+        resultsNode.append(memberPicker(members, { query, onPick: setEditor }));
+        if (payload?.truncated) {
+          resultsNode.append(h('p', {
+            class: 't-caption t-faint',
+            text: `结果较多，只显示前 ${members.length} 条；直接填完整学号可一步定位。`,
+          }));
+        }
+      } catch (error) {
+        clear(resultsNode);
+        resultsNode.append(notice(error?.message || '名册检索失败，请稍后重试。', { tone: 'warning' }));
+      }
+    }
+
+    queryField.control.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      search();
+    });
+
+    editorSlot.append(
+      h('p', { class: 't-label', text: '美编登记（初审含美编招募）' }),
+      queryField,
+      h('div', { class: 'row-wrap row-2' },
+        button({ label: '查找成员', variant: 'secondary', size: 'sm', iconName: 'search', onClick: search }),
+        button({
+          label: '清除', variant: 'ghost', size: 'sm', iconName: 'x',
+          onClick: () => {
+            queryField.control.value = '';
+            manualEditor = null;
+            clear(resultsNode);
+            renderSelected();
+          },
+        })),
+      resultsNode,
+      selectedNode,
+    );
+    renderSelected();
   }
 
   async function loadAssignees(category) {
@@ -311,8 +573,8 @@ function openReviewDrawer({
     categorySlot.append(readonlyField({ label: '当前投稿栏目', name: 'category', value: value || '未配置' }));
   }
   renderCategory(reviewFlow?.category);
-  if (reviewFlow) decisions.append(chainSlot, categorySlot, assigneeSlot);
-  decisions.append(reviewFormBlock, h('div', { class: 'field' }, h('p', { class: 'field__label', text: '最终决策' }), decisionControl, hintNode), noteField);
+  if (reviewFlow) decisions.append(chainSlot, historySlot, categorySlot, assigneeSlot, editorSlot, editorError, publishDateField);
+  decisions.append(reviewFormBlock, h('div', { class: 'field' }, h('p', { class: 'field__label', text: '最终决策' }), decisionControl), noteField);
   const body = h('div', { class: 'review-workspace' }, preview, decisions);
 
   const submitButton = button({ label: '提交审核结果', variant: 'primary', iconName: 'check', onClick: () => submit() });
@@ -393,6 +655,27 @@ function openReviewDrawer({
       checklistError.replaceChildren(h('span', { text: '审核链或检查清单尚未就绪，请刷新或联系管理员配置。' }));
       return;
     }
+    // 2026-11-24：初审（文字稿件）通过前必须登记美编，终审通过前必须填预期发布时间。
+    // 服务端同口径再校验一次，这里只是为了不让用户白等一次请求。
+    if (reviewFlow && chain && decision === 'approve') {
+      const isArticleInitial = chain.kind === 'article' && chain.current?.level === 1;
+      if (isArticleInitial && !manualEditor?.studentId) {
+        editorError.hidden = false;
+        editorError.replaceChildren(
+          icon('alert', 'ico ico--sm'),
+          h('span', { text: '请先检索并选中美编（初审含美编招募），再提交通过。' }),
+        );
+        shake(editorSlot);
+        return;
+      }
+      const isFinal = chain.kind === 'article'
+        && Boolean(chain.current && chain.current.level === chain.total);
+      if (isFinal && !publishDateField.control.value) {
+        publishDateField.setError('终审通过前必须填写预期发布时间');
+        shake(publishDateField);
+        return;
+      }
+    }
     // 清单必填：通过（approve）时须逐项确认全部检查项（勾 = 该项已确认合格）。
     if (decision === 'approve' && reviewFlow && checklist.length) {
       const missing = checklist.filter((item) => !checked.has(item.id));
@@ -412,7 +695,7 @@ function openReviewDrawer({
       return;
     }
     if (decision === 'return' && chain && !chain.canReturn) {
-      noteField.setError('当前级别已经退回修改过一次，请先修改后重新提交');
+      noteField.setError('同一级已退回过一次，不能再次退回；可在下方「审核记录」里重发意见邮件。');
       shake(noteField);
       return;
     }
@@ -423,6 +706,8 @@ function openReviewDrawer({
           decision, note, expectedLevel: chain?.current?.level,
           checklists: checklist.filter((item) => checked.has(item.id)),
           opinions: opinions.filter((row) => row.position || row.problem || row.requirement),
+          manualEditor: manualEditor ? { name: manualEditor.name, studentId: manualEditor.studentId } : null,
+          expectedPublishDate: publishDateField.control.value || '',
         }),
       );
       draftProtection.release();
@@ -458,6 +743,8 @@ function openReviewDrawer({
     consoleApi.outreach.reviewChain(reviewFlow.contentId)
       .then((payload) => {
         chain = payload.chain;
+        // 初审登记过的美编回显（服务端优先取轨迹快照，老数据回落投稿表两列）。
+        manualEditor = chain?.manualEditor || null;
         reviewFlow.category = resolveReviewCategory(chain?.category, reviewFlow.category);
         // 未登记栏目要显式说出来：显示「未配置」会让审核人以为是表没配，
         // 实际是投稿时没选栏目（历史稿件），处理动作完全不同。
@@ -498,7 +785,7 @@ function submissionAttachmentsSection(submission) {
       return;
     }
     if (!payload.storageConfigured) {
-      slot.append(notice('对象存储未配置，下载链接暂不可用；文件名、校验与上传记录仍可核对。', { tone: 'warning' }));
+      slot.append(notice('对象存储未配置，下载链接暂不可用。', { tone: 'warning' }));
     }
     const list = h('div', { class: 'attach-list' });
     for (const record of records) {
@@ -565,20 +852,14 @@ function openScheduleDrawer(item, { onDone }) {
     ],
     value: publishForm,
     ariaLabel: '发布形式',
-    onChange: (value) => { publishForm = value; publishFormControl.setValue(value); hintNode.textContent = formHint(value); },
+    onChange: (value) => { publishForm = value; publishFormControl.setValue(value); },
   });
-  const hintNode = h('p', { class: 't-caption', text: formHint(publishForm) });
-  function formHint(value) {
-    return value === '小绿书'
-      ? '小绿书走「对接人初审 → 审核人终审」两级审核，篇幅短、以图文卡片为主。'
-      : '大推文走常规两级审核，正文与排版完整。发布形式会写入任务，便于统计。';
-  }
   const plannedField = field({ label: '计划发布时间', name: 'plannedAt', type: 'datetime-local', required: true });
   const noteField = field({ label: '发布备注', name: 'note', multiline: true, rows: 2, placeholder: '需要配图、需要负责人确认文案等' });
   const confirmManual = checkbox({
     name: 'manual',
     label: '我理解平台不会自动向外部渠道发送',
-    description: '排期只会创建一条「待人工发布」任务。实际发布仍由运营同学在对应渠道完成，并回到平台登记结果。',
+    description: '排期仅创建「待人工发布」任务，实际发布由人工完成。',
   });
 
   const submitButton = button({ label: '创建排期任务', variant: 'primary', iconName: 'clock', onClick: () => submit() });
@@ -589,7 +870,7 @@ function openScheduleDrawer(item, { onDone }) {
     description: `${item.type} · ${item.source}`,
     width: 480,
     body: [
-      h('div', { class: 'field' }, h('p', { class: 'field__label', text: '发布形式（必选）' }), publishFormControl, hintNode),
+      h('div', { class: 'field' }, h('p', { class: 'field__label', text: '发布形式（必选）' }), publishFormControl),
       h('div', { class: 'formgrid' }, channelField, plannedField),
       noteField,
       confirmManual,
@@ -645,7 +926,7 @@ function openScheduleDrawer(item, { onDone }) {
 function openResultDrawer(item, { onDone }) {
   let submitting = false;
   let status = 'published';
-  const linkField = field({ label: '发布链接', name: 'publishedLink', placeholder: 'https://…', hint: '记录对外可访问的地址，便于日后核对。' });
+  const linkField = field({ label: '发布链接', name: 'publishedLink', placeholder: 'https://…' });
   const reasonField = field({ label: '失败原因', name: 'failureReason', multiline: true, rows: 3, placeholder: '例如：公众号素材未通过审核、群公告被限流' });
   reasonField.hidden = true;
 
@@ -675,7 +956,6 @@ function openResultDrawer(item, { onDone }) {
       h('div', { class: 'field' }, h('p', { class: 'field__label', text: '发布结果' }), statusControl),
       linkField,
       reasonField,
-      notice('发布失败时，可重新登记发布结果。', { tone: 'warning' }),
     ],
     footer: [h('span', { class: 'spacer' }), button({ label: '取消', variant: 'ghost', onClick: () => drawer.close() }), submitButton],
   });
@@ -790,7 +1070,7 @@ export default async function outreachPage(context, shell) {
                     },
                   ]),
                 )
-              : notice('这条内容还没有审核记录。审核结果保存在服务端本地记录中，与 SeaTable 原始内容隔离。', { tone: 'info' }),
+              : notice('还没有审核记录。', { tone: 'info' }),
             item.publication
               ? h(
                   'div',
@@ -810,7 +1090,7 @@ export default async function outreachPage(context, shell) {
           ].filter(Boolean),
           footer: [
             isLegacySource(item)
-              ? notice('此条目来自历史来源（策划案 / 纪念品大赛），未纳入 v3 多级审核，因此不提供审核入口。', { tone: 'info', iconName: 'info' })
+              ? notice('历史来源条目，暂不支持在线审核。', { tone: 'info', iconName: 'info' })
               : button({
                   label: item.review ? '重新审核' : '开始审核',
                   variant: 'primary',
@@ -830,9 +1110,10 @@ export default async function outreachPage(context, shell) {
                       // 栏目由审核链接管（chain.category 才是「推文类别」）；item.type 只是内容类型，
                       // 传进来会被当成栏目去查对接人，责任人必然「未配置」。
                       reviewFlow: { contentId: item.id, kind: item.kind },
-                      onSubmit: async ({ decision, note, checklists, opinions, expectedLevel }) => {
+                      onSubmit: async ({ decision, note, checklists, opinions, expectedLevel, manualEditor, expectedPublishDate }) => {
                         const result = await consoleApi.outreach.reviewStep(item.id, {
                           decision, note, expectedLevel,
+                          manualEditor, expectedPublishDate,
                           opinions: opinions?.map((row) => ({ position: row.position, problem: row.problem, requirement: row.requirement, fixed: false })) || [],
                           checklist: checklists?.map((row) => ({ id: row.id, category: row.category, item: row.item, standard: row.standard, checked: true })) || [],
                         });
@@ -879,7 +1160,7 @@ export default async function outreachPage(context, shell) {
         } else {
           notify.warning(
             '当前看板未找到对应内容',
-            '记录可能已变化，或你暂时没有查看权限。',
+            '记录可能已变化。',
           );
         }
       }
@@ -906,7 +1187,7 @@ export default async function outreachPage(context, shell) {
           }));
           return;
         }
-        const board = h('div', { class: 'board board--adaptive' });
+        const board = h('div', { class: 'board board--adaptive desk-board' });
         for (const column of BOARD_COLUMNS) {
           const items = rows.filter(column.match);
           if (!items.length) continue; // Counts above retain every empty stage.
@@ -928,9 +1209,20 @@ export default async function outreachPage(context, shell) {
           ],
           { columns: 4 },
         ),
-        notice(`来源：${payload.sources.join('、')}。审核与排期记录保存在服务端本地，等正式宣传表结构确认后再迁移。`, { tone: 'neutral', iconName: 'info' }),
+        h('ol', { class: 'desk-pipeline', aria: { label: '宣传流水线各阶段计数' } },
+          ...BOARD_COLUMNS.map(column => h('li', null,
+            h('b', { text: column.label }),
+            h('span', { text: `${payload.campaigns.filter(column.match).length} 条` })))),
         payload.campaigns.length
-          ? workspace
+          ? h('div', { class: 'desk-split' },
+            h('div', { class: 'desk-main' }, workspace),
+            h('aside', { class: 'desk-side', aria: { label: '阶段分布' } },
+              h('section', null,
+                h('h2', { text: '阶段分布' }),
+                h('ul', { class: 'desk-side__counts' },
+                  ...BOARD_COLUMNS.map(column => h('li', null,
+                    h('span', { text: column.label }),
+                    h('b', { text: String(payload.campaigns.filter(column.match).length) })))))))
           : emptyState({
               iconName: 'megaphone',
               title: '还没有可审核的内容资产',
@@ -967,12 +1259,14 @@ export default async function outreachPage(context, shell) {
             category: row.articleCategory || row.category,
           },
           onSubmit: async ({
-            decision, note, checklists, opinions, expectedLevel,
+            decision, note, checklists, opinions, expectedLevel, manualEditor, expectedPublishDate,
           }) => {
             const result = await consoleApi.outreach.reviewStep(row.id, {
               decision,
               note,
               expectedLevel,
+              manualEditor,
+              expectedPublishDate,
               opinions: opinions?.map((entry) => ({
                 position: entry.position,
                 problem: entry.problem,
@@ -1010,7 +1304,7 @@ export default async function outreachPage(context, shell) {
           openPublicReview(target);
         } else {
           targetNotice = notice(
-            '当前投稿列表中没有找到这条记录。记录可能已变化，或你暂时没有查看权限。',
+            '没有找到这条投稿记录。',
             { tone: 'info', iconName: 'info' },
           );
         }
@@ -1503,6 +1797,8 @@ export default async function outreachPage(context, shell) {
   function queueThumbBackfill(photo) {
     const id = photo?.id;
     if (!id || thumbBackfilled.has(id) || thumbBackfillQueue.has(id)) return;
+    // 压缩包不排队：没有画面可压，排进去只会把整个包拉一遍。
+    if (isArchiveRow(photo)) return;
     thumbBackfillQueue.set(id, photo);
     drainThumbBackfill();
   }
@@ -1555,6 +1851,11 @@ export default async function outreachPage(context, shell) {
 
   /** 列表里的小图（44×33）与抽屉里的大图共用同一套「缺图回填」逻辑。 */
   function mediaThumb(photo, { large = false } = {}) {
+    const sizeClass = `media-thumb${large ? ' media-thumb--lg' : ''}`;
+    // 压缩包直接给占位图标：没有缩略图可看，也不去拉原包。
+    if (isArchiveRow(photo)) {
+      return h('span', { class: `${sizeClass} is-missing` }, icon('box', 'ico'));
+    }
     // 本次会话若已下过这张原图，后续渲染（抽屉、翻页回来）直接用它，不用再等一轮 404。
     const pendingPreview = thumbObjectUrls.get(photo.id);
     const img = h('img', {
@@ -1567,7 +1868,7 @@ export default async function outreachPage(context, shell) {
         'data-thumb-id': photo.id,
       },
     });
-    const holder = h('span', { class: `media-thumb${large ? ' media-thumb--lg' : ''}` }, img, icon('image', 'ico'));
+    const holder = h('span', { class: sizeClass }, img, icon('image', 'ico'));
     img.addEventListener('load', () => holder.classList.remove('is-missing'));
     img.addEventListener('error', () => {
       // 已经挂着本地预览还报错，说明不是缺图，别再排一次回填。
@@ -1588,11 +1889,11 @@ export default async function outreachPage(context, shell) {
         notify.warning('原图打开失败', error?.message || '请稍后重试。');
       }
     };
-    const openButton = button({ label: '查看原图', variant: 'ghost', size: 'sm', iconAfter: 'external', onClick: () => openOriginal(openButton) });
+    const openButton = button({ label: isArchiveRow(photo) ? '下载压缩包' : '查看原图', variant: 'ghost', size: 'sm', iconAfter: 'external', onClick: () => openOriginal(openButton) });
     return h('figure', { class: 'media-preview' },
       mediaThumb(photo, { large: true }),
       h('figcaption', { class: 'media-preview__bar' },
-        h('span', { class: 't-caption t-faint', text: '预览为压缩图，确认光影与构图建议看原图。' }),
+        h('span', { class: 't-caption t-faint', text: isArchiveRow(photo) ? '压缩包不支持在线预览，请下载后解压查看。' : '预览为压缩图，确认光影与构图建议看原图。' }),
         openButton));
   }
 
@@ -1769,10 +2070,11 @@ export default async function outreachPage(context, shell) {
 
   const node = h(
     'div',
-    { class: 'view wspad wspad--wide operations-module operations-outreach' },
+    { class: 'view wspad wspad--wide operations-module operations-outreach console-operations-redesign newsroom-desk' },
     pageHead({
-            title: '审核内容，安排发布',
-      description: '征集、审核、排期与发布结果登记在一条流水线上。外部渠道仍由人工确认发布，平台负责记录与追溯。',
+      label: '内容流水线 · 审核与排期',
+      title: '审核内容，安排发布',
+      description: '征集、审核、排期与发布结果登记在一条流水线上。',
       actions: [button({ label: '公众端投稿页', variant: 'ghost', iconAfter: 'external', href: '/submit', data: { native: 'true' } })],
     }),
     bodySlot,

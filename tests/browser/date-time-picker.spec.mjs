@@ -1,7 +1,8 @@
+import {openComponentPage} from './component-page.mjs';
 import { test, expect } from '@playwright/test';
 
 async function mount(page, options = {}) {
-  await page.goto('/login');
+  await openComponentPage(page);
   await page.evaluate(async options => {
     const { field } = await import('/app/ui/primitives.js');
     const { enhanceDateTimeField } = await import('/app/ui/date-time-picker.js');

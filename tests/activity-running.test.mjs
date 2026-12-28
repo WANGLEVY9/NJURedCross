@@ -8,6 +8,12 @@ test('running roster separates positions, excludes rejected and approved leave, 
  assert.equal(runningPositions(data).length,2);
  assert.deepEqual(runningParticipants(data,'a').map(item=>item.registration._id),['1','5']);
 });
+test('supplemented people stay out of the first-review roster so presets never replace their recorded hours',()=>{
+ // 生产事故：补录人员进了初审名单，没有 RUNNING 台账行，界面只能回落岗位预设时长，
+ // 操作人填的 4 小时在初审表、模板和上传结果里都变成 3.5。
+ const data={events:[job('a')],registrations:[person('1','a'),{...person('m','a','已签到'),报名ID:'WMH-11111111-1111-1111-1111-111111111111-abcdef'}],ledger:[]};
+ assert.deepEqual(runningParticipants(data,'a').map(item=>item.registration._id),['1']);
+});
 test('ambiguous source aliases cannot expose a person in either position',()=>{
  const data={events:[job('a',{sourceActivityIds:['source']}),job('b',{sourceActivityIds:['source']})],registrations:[person('1','source')],ledger:[]};
  assert.deepEqual(runningParticipants(data,'a'),[]);

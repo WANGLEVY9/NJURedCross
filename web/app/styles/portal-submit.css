@@ -1,0 +1,367 @@
+/* Portal 内容投稿 (`/submit`), ported from public/app/portal/pages/submit.js and
+   its native sheets: portal.css:441-455 (.formpage), :646-712 (steps, type cards,
+   picker, dock, identity card), :759 (.chip-row), components.css:1520-1536
+   (.steps), :1556-1567 (.receipt), :1585-1589 (.view entrance), admin.css:352-362
+   (.wscols).
+
+   Owned by the submit implementer. Unlayered on purpose: shell.css is emitted as
+   a separate <link> after globals.css, so a page sheet inside @layer would lose
+   to it. Nothing here redeclares .spacer, .ico or .shell-container.
+
+   The picker selectors (.dropzone*, .filelist*) are shared vocabulary with the
+   影像库 slice, so every one of them is scoped under .submit-page: the two sheets
+   can then be imported in any order without leaking geometry across pages.
+   .formpage is likewise renamed .submit-page, .chip-row -> .submit-chip-row,
+   .wscols -> .submit-archive-cols, .steps* -> .submit-steps__*,
+   .receipt* -> .submit-receipt*.
+
+   Every colour is a theme token, so all five portal palettes work. */
+
+/* Native lifts the outlet's full-viewport reservation for short pages; a form
+   plus a dock would otherwise leave a dead band above the footer. */
+.portal__outlet:has(.submit-page) {
+  min-height: 0;
+}
+
+/* ---- page frame (native .formpage) -------------------------------------- */
+
+.submit-page {
+  display: grid;
+  align-content: start;
+  gap: var(--s8);
+  width: 100%;
+  max-width: 920px;
+  min-width: 0;
+  margin-inline: auto;
+  /* The horizontal gutter belongs to .shell-container, as on every migrated
+     page; native's outlet had none, so only the block padding is ported. */
+  padding-block: var(--s10) var(--s20);
+  animation: submit-view-in var(--dur-3) var(--ease-out);
+}
+
+@keyframes submit-view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The licensed heading face and the annotation caption role are borrowed from
+   the neighbouring migrated pages so the portal family reads in one voice. */
+.submit-page :is(h1, h2, h3, h4, h5, h6, .t-h1, .t-h2, .t-h3) {
+  font-family: var(--font-brand-serif);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.submit-page :is(small, figcaption, .t-caption) {
+  font-family: var(--font-role-annotation);
+}
+.submit-page .t-h1,
+.submit-page .t-h3 {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+/* Native `.t-prose` (public/styles/base.css:235-239) has no web counterpart;
+   the reading role is re-established from the same three tokens. */
+.submit-prose {
+  max-width: var(--prose-max, 68ch);
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-relaxed, 1.75);
+  color: var(--text-secondary);
+}
+
+/* shell.css defines .ico (15px) and .ico--sm (13px) but not --lg. */
+.submit-page .ico--lg { width: 18px; height: 18px; }
+
+/* ---- step bar (native .steps) ------------------------------------------- */
+
+.submit-steps { padding-block: var(--s2) var(--s5); }
+.submit-steps__bar { display: flex; align-items: center; gap: var(--s2); }
+.submit-steps__item { display: flex; align-items: center; gap: var(--s2); }
+.submit-steps__dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-full);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  transition: background var(--dur-2) var(--ease-spring), border-color var(--dur-2) var(--ease-spring), color var(--dur-2) var(--ease-spring);
+}
+.submit-steps__item[data-state='active'] .submit-steps__dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+.submit-steps__item[data-state='done'] .submit-steps__dot {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+  color: var(--success);
+}
+.submit-steps__name { font-size: var(--fs-caption); color: var(--text-muted); }
+.submit-steps__item[data-state='active'] .submit-steps__name { color: var(--text-primary); }
+.submit-steps__link { width: 20px; height: 1px; background: var(--border-strong); }
+
+/* ---- step 1: the two tracks --------------------------------------------- */
+
+.typegrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.typecard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+.typecard:focus-within { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.typecard__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.typecard__body { display: grid; gap: var(--s1); min-width: 0; }
+.typecard__label { font-size: var(--fs-title); font-weight: var(--fw-semibold); color: var(--text-primary); }
+.typecard__hint { font-size: var(--fs-caption); color: var(--text-muted); }
+.typecard__tag { flex: none; margin-left: auto; }
+.typecard--selected { border-color: var(--accent); box-shadow: var(--e2); }
+.typecard--selected .typecard__icon { background: var(--accent); color: var(--text-on-accent); }
+.typecard--selected .typecard__label { color: var(--accent); }
+
+/* ---- step 2: identity card, column chips, archive columns ---------------- */
+
+/* Read-only identity: a neutral grey block with a hairline and a top inner
+   highlight, never the warm paper tone that reads as a fillable input. */
+.identity-card {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--surface) 45%, var(--bg-readonly, #eef0f3)) 0%,
+    var(--bg-readonly, #eef0f3) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 55%, transparent);
+}
+.identity-card__row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
+.identity-card__row > .t-body { font-weight: var(--fw-semibold); }
+
+.submit-chip-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* Native .wscols default columns (1.6fr 1fr), folded to one on narrow screens. */
+.submit-archive-cols {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: var(--s8);
+  align-items: start;
+  min-width: 0;
+}
+
+/* A bound pen name is read-only; it must not look fillable. */
+.submit-page [data-slot='field'] input[readonly] {
+  background: var(--bg-readonly);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+/* ---- step 3: picker + file list ----------------------------------------- */
+
+.submit-page .dropzone {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s8) var(--s5);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text-muted);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.submit-page .dropzone__title { font-size: var(--fs-body); font-weight: var(--fw-medium); color: var(--text-primary); }
+.submit-page .dropzone__hint { font-size: var(--fs-caption); }
+.submit-page .dropzone:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.submit-page .dropzone--drag,
+.submit-page .dropzone:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.submit-page .dropzone--drag .dropzone__title,
+.submit-page .dropzone:hover .dropzone__title { color: var(--accent); }
+
+.submit-page .filelist { display: grid; gap: var(--s2); }
+.submit-page .filelist__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.submit-page .filelist__row[data-status='error'] {
+  border-color: color-mix(in srgb, var(--error) 45%, transparent);
+  background: var(--error-soft);
+}
+.submit-page .filelist__row[data-status='pending'] { border-style: dashed; }
+.submit-page .filelist__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.submit-page .filelist__row[data-status='error'] .filelist__icon {
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--error);
+}
+.submit-page .filelist__meta { display: grid; gap: var(--s1); flex: 1; min-width: 0; }
+.submit-page .filelist__name {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.submit-page .filelist__sub { font-size: var(--fs-caption); color: var(--text-muted); }
+.submit-page .filelist__sub--error { color: var(--error); }
+.submit-page .filelist__bar { height: 4px; border-radius: var(--r-full); background: var(--bg-sunken); overflow: hidden; }
+/* --w is written through CSSOM (useCssVars): the CSP forbids style attributes. */
+.submit-page .filelist__fill {
+  width: var(--w, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--dur-3) var(--ease-out);
+}
+
+/* ---- sticky dock --------------------------------------------------------- */
+
+.submit-dock {
+  position: sticky;
+  bottom: var(--s4);
+  z-index: var(--z-dock);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--e3);
+}
+.submit-dock__summary { display: flex; align-items: center; gap: var(--s3); flex: 1; min-width: 0; }
+.submit-dock__chip {
+  flex: none;
+  padding: 3px var(--s3);
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+}
+.submit-dock__title {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.submit-dock__actions { display: flex; gap: var(--s3); flex: none; }
+
+/* ---- receipt + copyable id ---------------------------------------------- */
+
+.submit-receipt {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s5);
+  border: 1px solid color-mix(in srgb, var(--success) 26%, transparent);
+  border-radius: var(--r-lg);
+  background: var(--success-soft);
+}
+.submit-receipt__rows { display: grid; gap: var(--s2); margin: 0; }
+.submit-receipt__row { display: flex; gap: var(--s4); font-size: var(--fs-secondary); }
+.submit-receipt__row dt { flex: none; width: 88px; color: var(--text-muted); }
+.submit-receipt__row dd { margin: 0; font-family: var(--font-mono); word-break: break-all; }
+
+.submit-copy-code {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+.submit-copy-code:hover { border-color: var(--border-strong); }
+.submit-copy-code:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.submit-copy-code .ico { color: var(--text-faint); }
+
+/* ---- page-owned toast stack (native core/toast.js) ----------------------- */
+
+.submit-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - var(--s8)));
+  pointer-events: none;
+}
+.submit-feedback__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: 100%;
+  pointer-events: auto;
+  animation: submit-toast-in var(--dur-3) var(--ease-out);
+}
+.submit-feedback__item > [data-slot='notice'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e3);
+}
+
+@keyframes submit-toast-in {
+  from { opacity: 0; transform: translateX(18px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- narrow screens (native portal.css:684-689, :710) -------------------- */
+
+@media (max-width: 1240px) {
+  .submit-archive-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .typegrid { grid-template-columns: minmax(0, 1fr); }
+  .submit-dock { bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .submit-dock__actions { width: 100%; }
+  .submit-dock__actions > [data-slot='button'] { flex: 1; }
+  .submit-feedback { right: var(--s3); bottom: var(--s3); width: calc(100vw - var(--s6)); }
+}
+@media (max-width: 540px) {
+  .identity-card__row { flex-direction: column; gap: var(--s1); }
+}

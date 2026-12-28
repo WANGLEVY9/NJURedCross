@@ -1,0 +1,585 @@
+/* Console 终审财务工作台 (bare `/console/reimbursements`), ported from
+   public/app/console/pages/reimbursement-finance.js.
+
+   Owned by the finance implementer. The import in globals.css is pre-wired.
+   Selectors are namespaced `.rb-finance`. Every colour is a theme token so all
+   five console palettes work. Not wrapped in @layer. */
+
+.rb-finance {
+  min-width: 0;
+}
+
+/* ---- Tab strip (native reimbursement-finance-nav.js:3-7) ---------------- */
+
+.rb-finance .rb-finance__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--border);
+}
+
+.rb-finance .rb-finance__tab {
+  padding: var(--s2) var(--s3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__tab:hover {
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+
+.rb-finance .rb-finance__tab[data-active='true'] {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.rb-finance .rb-finance__tab:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Filters and toolbar ------------------------------------------------ */
+
+.rb-finance .rb-finance__panel {
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__filters > * {
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__toolbar {
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  /* Stable height so the refresh busy state never shifts the table below. */
+  min-height: 2.25rem;
+}
+
+.rb-finance .rb-finance__totals {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-finance .rb-finance__actions {
+  align-items: center;
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+
+.rb-finance .rb-finance__selectall {
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+}
+
+.rb-finance .rb-finance__pick {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.rb-finance .rb-finance__pick:disabled {
+  cursor: not-allowed;
+}
+
+/* ---- Item / payment grid (native financeTable scroll wrapper) ----------- */
+
+.rb-finance .rb-finance__table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+}
+
+.rb-finance .rb-finance__table-scroll:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: -3px;
+}
+
+/* Fixed layout + per-column widths: money, date and operations never jitter
+   when a poll swaps row content. Auto columns (活动/支出项目) share the rest.
+   Scoped to the items/payments grid (data-view) — the payment and funding
+   drawers reuse .rb-finance__table for small summary tables and must keep the
+   original auto layout and 52rem floor. */
+.rb-finance .rb-finance__table {
+  width: 100%;
+  min-width: 52rem;
+  border-collapse: collapse;
+  font-size: var(--fs-secondary);
+}
+
+.rb-finance .rb-finance__table[data-view] {
+  min-width: 66rem;
+  table-layout: fixed;
+}
+
+.rb-finance .rb-finance__table th,
+.rb-finance .rb-finance__table td {
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.rb-finance .rb-finance__table thead th {
+  background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface-raised));
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* Row hover micro-tint. The selected rule comes after so a picked row keeps
+   its accent fill even under the pointer (equal specificity, source order). */
+.rb-finance .rb-finance__table tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
+}
+
+.rb-finance .rb-finance__table tbody tr[data-selected='true'] td {
+  background: var(--surface-accent-soft);
+}
+
+.rb-finance .rb-finance__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rb-finance .rb-finance__group th {
+  padding: var(--s2) var(--s3);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-sunken);
+  text-align: left;
+}
+
+.rb-finance .rb-finance__group-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__group-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__group-count {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__pick-col {
+  width: 2.75rem;
+  text-align: center;
+}
+
+.rb-finance .rb-finance__money-col {
+  width: 7rem;
+  text-align: right;
+}
+
+.rb-finance .rb-finance__money {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__category-col {
+  width: 5.5rem;
+}
+
+.rb-finance .rb-finance__status-col {
+  width: 7.5rem;
+}
+
+.rb-finance .rb-finance__status {
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__person-col {
+  width: 5.5rem;
+}
+
+.rb-finance .rb-finance__date-col {
+  width: 6rem;
+}
+
+.rb-finance .rb-finance__date {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Operations: right-aligned, fixed width, single line. The next-step button
+   leads, secondary actions follow, overflow lives in the ObjectMenu trigger. */
+.rb-finance .rb-finance__ops-col {
+  width: 15rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__table[data-view='payments'] .rb-finance__ops-col {
+  width: 12rem;
+}
+
+.rb-finance .rb-finance__ops {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.rb-finance .rb-finance__ops > [data-slot='button'] {
+  flex: none;
+}
+
+/* Long activity/expense/applicant text: one line, ellipsis, title carries the
+   full value. Inside the fixed grid 100% resolves against the column. */
+.rb-finance .rb-finance__clamp {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-finance .rb-finance__grid {
+  min-width: 0;
+}
+
+/* DataTable grids (活动终审 / 报销单记录): same hover language as the item
+   grid; the frozen component keeps its own selected/hover classes. */
+.rb-finance .rb-finance__grid tr[data-row-key] > td {
+  transition: background-color 150ms ease-out;
+}
+
+.rb-finance .rb-finance__grid tr[data-row-key]:hover > td {
+  background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
+}
+
+.rb-finance .rb-finance__grid tr[data-selected='true'] > td {
+  background: var(--surface-accent-soft);
+}
+
+.rb-finance .rb-finance__grid .rb-finance__ops-cell {
+  width: 14rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Auto-layout grid: the clamp needs a definite cap, not a percentage. */
+.rb-finance .rb-finance__grid .rb-finance__clamp {
+  max-width: 20rem;
+}
+
+.rb-finance .rb-finance__batch-actions {
+  align-items: center;
+}
+
+/* ---- Activity records --------------------------------------------------- */
+
+.rb-finance .rb-finance__batches {
+  min-width: 14rem;
+}
+
+.rb-finance .rb-finance__batches > summary {
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.rb-finance .rb-finance__batch-list {
+  min-width: 0;
+  padding-top: var(--s2);
+}
+
+/* ---- Materials and request source --------------------------------------- */
+
+.rb-finance .rb-finance__source {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__files {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rb-finance .rb-finance__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__file-name {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  overflow-wrap: anywhere;
+}
+
+.rb-finance .rb-finance__history {
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__history > summary {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+
+.rb-finance .rb-finance__preview {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__preview-image {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.rb-finance.rb-finance-preview .rb-finance__preview-image {
+  max-height: 70vh;
+  object-fit: contain;
+}
+
+/* ---- Write surfaces ----------------------------------------------------- */
+
+.rb-finance .rb-finance__editor {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__expense {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.rb-finance .rb-finance__formgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__formgrid > * {
+  min-width: 0;
+}
+
+.rb-finance .rb-finance__allocation {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+
+@media (max-width: 720px) {
+  .rb-finance .rb-finance__filters,
+  .rb-finance .rb-finance__formgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rb-finance .rb-finance__toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .rb-finance .rb-finance__table th,
+  .rb-finance .rb-finance__table td {
+    padding: var(--s2);
+  }
+}
+/* ---- 2026-12-22 audit: long status labels and phone cards ------------------
+   Desktop: a long status such as「非南京大学抬头 · 按实际情况另行报销」was
+   forced onto one line inside the 7.5rem status column and painted over the
+   applicant and date cells. Let the badge wrap inside its column instead. */
+.rb-finance .rb-finance__table[data-view] .rb-finance__status-col {
+  width: 9rem;
+}
+.rb-finance .rb-finance__table[data-view] td.rb-finance__status {
+  white-space: normal;
+  overflow: hidden;
+}
+.rb-finance .rb-finance__table[data-view] td.rb-finance__status [data-slot='badge'] {
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: left;
+  padding-block: 2px;
+}
+
+/* Phones: the 66rem fixed grid hid 申请金额、状态 and 操作 behind a horizontal
+   scroll. Project each expense line as a compact card: pick · 支出项目 · 金额 on
+   the first line, activity below, then status / applicant / date chips and the
+   action footer. */
+@media (max-width: 720px) {
+  .rb-finance .rb-finance__table-scroll {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .rb-finance .rb-finance__table[data-view] {
+    display: block;
+    min-width: 0;
+    table-layout: auto;
+  }
+  .rb-finance .rb-finance__table[data-view] thead {
+    display: none;
+  }
+  .rb-finance .rb-finance__table[data-view] tbody {
+    display: grid;
+    gap: 8px;
+  }
+  .rb-finance .rb-finance__table[data-view] tr.rb-finance__group,
+  .rb-finance .rb-finance__table[data-view] tr.rb-finance__group > th {
+    display: block;
+  }
+  .rb-finance .rb-finance__table[data-view] tr.rb-finance__group > th {
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+  }
+  .rb-finance .rb-finance__table[data-view] tbody tr[data-finance-item] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface-raised);
+    box-shadow: var(--e1);
+  }
+  .rb-finance .rb-finance__table[data-view] tbody tr[data-finance-item] > td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+  .rb-finance .rb-finance__table[data-view] tbody tr[data-selected='true'] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--surface-accent-soft) 60%, var(--surface-raised));
+  }
+  .rb-finance .rb-finance__table[data-view] td.rb-finance__pick-col {
+    order: 0;
+    flex: none;
+  }
+  .rb-finance .rb-finance__table[data-view] td[data-label='支出项目'] {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: var(--fw-semibold);
+    color: var(--text-primary);
+  }
+  .rb-finance .rb-finance__table[data-view] td:is([data-label='申请金额'], [data-label='实际应付']) {
+    order: 2;
+    flex: none;
+    font-size: 15px;
+    font-weight: var(--fw-semibold);
+    color: var(--text-primary);
+  }
+  .rb-finance .rb-finance__table[data-view] td:is([data-label='活动名称'], [data-label='活动']) {
+    order: 3;
+    flex: 1 0 100%;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+  .rb-finance .rb-finance__table[data-view] td.rb-finance__status {
+    order: 4;
+    flex: none;
+    max-width: 100%;
+  }
+  .rb-finance .rb-finance__table[data-view] td:is([data-label='申请人'], [data-label='活动类别'], [data-label='活动日期'], [data-label='原申请金额'], [data-label='核定金额']) {
+    order: 5;
+    flex: none;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .rb-finance .rb-finance__table[data-view] td:is([data-label='申请人'], [data-label='活动日期'], [data-label='原申请金额'], [data-label='核定金额'])::before {
+    content: attr(data-label) ' ';
+    color: var(--text-faint);
+  }
+  .rb-finance .rb-finance__table[data-view] td .rb-finance__clamp {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .rb-finance .rb-finance__table[data-view] td.rb-finance__ops-col {
+    order: 9;
+    flex: 1 0 100%;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    white-space: normal;
+  }
+  .rb-finance .rb-finance__table[data-view] .rb-finance__ops {
+    flex-wrap: wrap;
+  }
+  /* Filters: two columns instead of one tall stack of five full-width selects. */
+  .rb-finance .rb-finance__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}

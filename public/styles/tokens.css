@@ -256,6 +256,21 @@
   --control-h: 32px;
 }
 
+/* Console default: a slightly finer reading scale without browser zoom.
+   Portal keeps the normal fluid type scale. */
+[data-surface="console"][data-density="compact"] {
+  --fs-display: clamp(2.25rem, 1.35vw + 1.65rem, 3.25rem);
+  --fs-h1: clamp(1.55rem, 0.8vw + 1.15rem, 2rem);
+  --fs-h2: clamp(1.15rem, 0.55vw + 0.9rem, 1.45rem);
+  --fs-h3: clamp(0.98rem, 0.3vw + 0.82rem, 1.15rem);
+  --fs-title: clamp(0.875rem, 0.15vw + 0.8rem, 0.98rem);
+  --fs-body: 0.875rem;
+  --fs-secondary: 0.8125rem;
+  --fs-caption: 0.75rem;
+  --fs-label: 0.75rem;
+  --fs-data: 0.8125rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-instant: 1ms;
@@ -270,22 +285,31 @@
 
 @media(max-width:700px) { [data-surface] { --field-h: 48px; --control-h: 44px; } }
 
-/* One category palette for the public plaza and the administrator directory. */
-:is(.portal .event-browser--aligned .event-row,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='主席团专项'] {--category-label-bg:#f0e4f6;--category-label-ink:#79558b;}
-:is(.portal .event-browser--aligned .event-row,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='博爱中心'] {--category-label-bg:#ffd6a4;--category-label-ink:#87551f;}
-:is(.portal .event-browser--aligned .event-row,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='生命中心'] {--category-label-bg:#ddf2e4;--category-label-ink:#39704c;}
-:is(.portal .event-browser--aligned .event-row,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='综事中心'] {--category-label-bg:#cdf1f9;--category-label-ink:#2d6978;}
-:is(.portal .event-browser--aligned .event-row,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='一加助残专项'] {--category-label-bg:#e6e9fa;--category-label-ink:#505c95;}
-:is(.portal .event-browser--aligned .event-row,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='献血车专项'] {--category-label-bg:#fee5e4;--category-label-ink:#a34846;}
-:is(.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='排班专项'] {--category-label-bg:#f9f1c0;--category-label-ink:#806515;}
+/* One category palette for the public plaza, calendar and administrator directory.
+   The plaza's current values are the authority for the console cards. */
+:is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='主席团专项'] {--category-label-bg:#f4e9fb;--category-label-ink:#6d3596;}
+:is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='博爱中心'] {--category-label-bg:#fdeade;--category-label-ink:#9c4220;}
+:is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='生命中心'] {--category-label-bg:#e2f2e6;--category-label-ink:#276b44;}
+:is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='综事中心'] {--category-label-bg:#e6eefb;--category-label-ink:#35599f;}
+:is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='一加助残专项'] {--category-label-bg:#e4f3e8;--category-label-ink:#276b44;}
+:is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='献血车专项'] {--category-label-bg:#fde8e6;--category-label-ink:#a82330;}
+:is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='排班类'],
+:is(.events-page .event-row,.activity-v2-group,.activity-v2-card,.activity-calendar-card,.activity-calendar-legend__item)[data-category='排班专项'] {--category-label-bg:#f9f1c0;--category-label-ink:#806515;}
 
-/* Chinese roles use installed families: PingFang/Songti/Kaiti on macOS,
-   Microsoft YaHei/SimSun/KaiTi on Windows and Noto on Linux. Latin resolves
-   to locally installed Times New Roman; no WebFont request is made. */
+/* Editorial typography roles. Latin resolves to locally installed Times New
+   Roman, Chinese uses installed Songti/PingFang/Kaiti across macOS, Windows
+   and Linux; no new WebFont request is introduced by this role layer. */
 :root {
- --font-display-editorial:var(--font-sans); --font-heading:var(--font-sans);
- --font-ui:var(--font-serif); --font-reading:var(--font-serif);
- --font-numeric:var(--font-serif);
+  --font-role-ui: "Times New Roman", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+  --font-role-editorial: "Times New Roman", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+  --font-role-annotation: "Times New Roman", "Kaiti SC", "KaiTi", "STKaiti", "Noto Serif CJK SC", serif;
+  --font-role-numeric: "Times New Roman", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display-editorial: var(--font-role-editorial);
+  --font-heading: var(--font-role-editorial);
+  --font-ui: var(--font-role-ui);
+  --font-reading: var(--font-role-editorial);
+  --font-numeric: var(--font-role-numeric);
+  --font-annotation: "Times New Roman", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif;
 }
 /* Type scale now lives in :root as fluid clamp() values. Only the roomier
    desktop line-height remains, at the contract desktop breakpoint. */

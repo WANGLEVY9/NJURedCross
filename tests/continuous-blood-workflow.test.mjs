@@ -193,3 +193,52 @@ test('responsible person can attest missing blood checkin with a reason, preserv
  const note=check.核验说明;check.核验说明='伪造说明';await assert.rejects(f.w.exportDraft(event._id),/核实记录|证据|改变|一致/);check.核验说明=note;
  assert.equal((await f.w.exportDraft(event._id)).rows.length,1);
 });
+
+test('an unhandled leave is approved a day after the week ends, and archiving is never blocked by it',async()=>{
+ const f=fixture(),event=(await f.w.publicRead()).events[0];
+ const leaving=await f.w.register(event._id,f.account(1)),serving=await f.w.register(event._id,f.account(2));
+ await f.w.confirm(leaving._id);await f.w.confirm(serving._id);
+ await f.w.requestLeave(leaving.报名ID,f.account(1),'临时有课程');
+ const row=()=>f.tables[WF.registrations].find(item=>item._id===leaving._id);
+ assert.equal(row().请假状态,'待审批');
+ f.setTime('2026-10-12T12:00:00+08:00');
+ await f.w.submitAttendance(serving.报名ID,f.account(2),'20000000-0000-4000-8000-000000000000');
+ await f.w.attendanceBatch(event._id,[{id:serving._id,hours:{serviceHours:2,trainingHours:0,travelHours:0,work:'现场志愿服务'}}],'recorder');
+ const entry=f.tables[WF.ledger][0];
+ assert.equal((await f.w.approveBatch(event._id,[{id:entry._id,expectedDigest:entry.核对摘要}],'reviewer','platform_admin')).succeeded,1);
+ // 班次 11~15 点：次日 14 点还不到一天，不能替负责人做决定。
+ f.setTime('2026-10-13T14:00:00+08:00');
+ await assert.rejects(f.w.archiveBloodWeek(event._id,'reviewer'),/请假待审批/);
+ assert.equal((await f.w.autoApproveOverdueLeaves()).approved,0);
+ assert.equal(row().请假状态,'待审批');
+ // 次日 16 点（结束满 25 小时）按「默认通过」结算，归档随之放行。
+ f.setTime('2026-10-13T16:00:00+08:00');
+ const outcome=await f.w.autoApproveOverdueLeaves();
+ assert.equal(outcome.approved,1);assert.equal(outcome.normalized,0);
+ assert.equal(row().请假状态,'已批准');assert.equal(row().报名状态,'已请假');
+ assert.match(row().处理说明,/活动结束超过一天/);
+ assert.equal((await f.w.archiveBloodWeek(event._id,'reviewer')).archived,true);
+});
+
+test('a leave already recorded as taken is completed without waiting for the grace period',async()=>{
+ const f=fixture(),event=(await f.w.publicRead()).events[0];
+ const registration=await f.w.register(event._id,f.account(1));await f.w.confirm(registration._id);
+ const row=f.tables[WF.registrations].find(item=>item._id===registration._id);
+ // 表里手改造成的组合：报名已记为请假，审批却还挂着。当前代码不可能产生，但会让整周永远归档不了。
+ row.报名状态='已请假';row.请假状态='待审批';row.处理说明='';
+ const outcome=await f.w.autoApproveOverdueLeaves();
+ assert.equal(outcome.normalized,1);assert.equal(outcome.approved,0);
+ assert.equal(row.请假状态,'已批准');assert.match(row.处理说明,/状态补齐/);
+});
+
+test('a pending leave that already has attendance evidence waits for a human',async()=>{
+ const f=fixture(),event=(await f.w.publicRead()).events[0];
+ const registration=await f.w.register(event._id,f.account(1));await f.w.confirm(registration._id);
+ f.setTime('2026-10-12T12:00:00+08:00');
+ await f.w.submitAttendance(registration.报名ID,f.account(1),'10000000-0000-4000-8000-000000000000');
+ const row=f.tables[WF.registrations].find(item=>item._id===registration._id);
+ row.请假状态='待审批';
+ f.setTime('2026-10-14T12:00:00+08:00');
+ const outcome=await f.w.autoApproveOverdueLeaves();
+ assert.equal(outcome.approved,0);assert.equal(row.请假状态,'待审批');
+});

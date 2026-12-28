@@ -1,0 +1,864 @@
+/* Warmth side of 内建广场 (`/community`, `/warmth`). Owned by the community
+   implementer; the import in globals.css is pre-wired so page work never touches
+   the shared stylesheet. Shared surface tokens, framed hero geometry and the
+   focus ring live in plaza.css — do not redeclare them here. */
+
+/* §12 Q19: the two game entries keep a single source of truth. Native injects
+   these through a runtime <link data-uno-entry-style> / <link
+   data-climate-entry-style>, which `style-src 'self'` forbids; a build-time
+   @import resolves the same file with no runtime URL. Depth verified from
+   web/app/styles/ → repo root → public/styles/. */
+@import '../../../public/styles/uno-entry.css';
+@import '../../../public/styles/climate-entry.css';
+
+/* ==========================================================================
+   1. Page root — one frame for both branches (§12 Q7)
+   Native splits the geometry: birthday wraps the hero in `.plaza-frame` and
+   keeps `.community-page` as a sibling; legacy merges the two classes. Both are
+   replaced by the shared `.shell-container` cap + gutter, so the hero and every
+   section below share one content box and their edges align to 0px.
+   The root grid gap reproduces the native frame's `padding-bottom: 40px`
+   (events-plaza.css:16 / :232-240 keep 40px at every width; only `gap` between
+   frame children changes, and the frame has a single child here).
+   ========================================================================== */
+.community-view {
+  display: grid;
+  align-content: start;
+  gap: 40px;
+}
+
+/* warmth.css:42 minus width / max-width / margin — `.shell-container` owns the
+   cap and the gutter now, so only the vertical rhythm survives. */
+.community-page { padding: 48px 0 64px; }
+/* Native legacy merges `.plaza-frame` into `.community-page`, so its sections are
+   grid items separated by the frame's gap (events-plaza.css:16 → 24px, 22px at
+   ≥1200, 16px at ≤640). §12 Q7 removes the second frame but keeps that internal
+   rhythm; the birthday branch drives its own spacing with margins and padding,
+   exactly as native does. `:has()` detects the tile branch without a new class. */
+.community-page:has(> .community-programs > .program) { display: grid; align-content: start; gap: 24px; }
+
+/* Typography roles (events-plaza.css:185-187), same convention as outreach.css.
+   `.t-h2` / `.t-h3` live in a Tailwind layer; these page rules are unlayered and
+   therefore win, exactly as the native unlayered cascade does. */
+.community-view :is(h2, h3, h4, h5, h6, .t-h2, .t-h3) {
+  font-family: var(--plaza-serif);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.community-view :is(small, figcaption, .t-caption, .field__hint, .field__error, .help-text) {
+  font-family: var(--font-role-annotation);
+}
+.community-view :is(button, input, select, [data-slot='field'], [data-slot='badge'], [data-slot='status']) {
+  font-family: var(--plaza-sans);
+}
+/* shell.css defines `.ico` (15px) and `.ico--sm` (13px) but not `--lg`. */
+.community-view .ico--lg { width: 18px; height: 18px; }
+
+/* §12 Q8: the participation gate is `aria-disabled`, never `disabled`, so the
+   shared Button's `[disabled]` / `[data-busy]` visuals do not cover it. */
+.community-view [data-slot='button'][aria-disabled='true']:not([data-busy='true']) {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+/* ==========================================================================
+   2. Report banner + letter panel — warmth.css segment 1 (:2-11, :23)
+   blessing.css deliberately disclaims these selectors, so they are page-owned.
+   The 2px focus rings at warmth.css:7 and :66 are NOT ported: plaza.css:45
+   already gives every button / a / summary a 3px `--plaza-red` ring at offset
+   4px, and §10.5 forbids any 2px residue.
+   ========================================================================== */
+.warmth-report-banner { background: var(--warning-soft); }
+.warmth-report-banner[data-tone='success'] { background: var(--success-soft); }
+.warmth-report-banner[data-tone='neutral'] { background: var(--surface-raised); }
+.warmth-report-banner__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.warmth-report-banner__item:hover { background: var(--surface); }
+.warmth-report-banner__row { display: flex; align-items: center; gap: var(--s2); }
+.warmth-report-banner__row .warmth-report-banner__item { flex: 1; min-width: 0; }
+.warmth-letter-panel__intro { max-inline-size: 70ch; }
+.warmth-letter-panel__hint { color: var(--text-secondary); }
+.warmth-letter-panel :is(p, h2, h3) { min-width: 0; overflow-wrap: anywhere; line-break: strict; }
+.community-page > .warmth-report-banner { margin-top: 24px; }
+
+/* ==========================================================================
+   3. Programme cards — warmth.css:44-88
+   ========================================================================== */
+.community-eyebrow {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin: 0 0 20px;
+}
+
+/* components.css:130 is the first-paint baseline (2 equal columns, 24px gap);
+   warmth.css:49 is the deferred route rule and wins the tie on source order.
+   Both are kept in that order so the skeleton never jumps geometry. */
+.community-programs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.community-programs { grid-template-columns: 1.12fr 1fr; }
+/* portal-discovery.css:180 — in native the legacy grid sits inside `.plaza-frame`
+   and gets a 20px gap; the birthday grid does not. `:has()` keeps that difference
+   without reintroducing the second frame. */
+.community-programs:has(> .program) { gap: 20px; }
+
+.community-program {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 34px 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  color: var(--hero-ink);
+  background: var(--art-paper);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.community-program--morning {
+  color: var(--canvas-raised);
+  background: var(--art-accent);
+  border-color: var(--art-accent);
+}
+.community-program__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  position: relative;
+  z-index: 1;
+}
+.community-program__copy { position: relative; z-index: 1; margin: 62px 0 32px; }
+.community-program h2 {
+  margin: 0 0 18px;
+  font-size: clamp(28px, 2.4vw, 38px);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.community-program__copy > p {
+  font-size: 20px;
+  line-height: 1.7;
+  white-space: pre-line;
+  margin: 0;
+  max-inline-size: 25em;
+}
+.community-program__description { font-size: 14px; line-height: 1.8; margin-top: 22px; max-inline-size: 29em; }
+.community-program__participation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 24px;
+  margin-top: auto;
+  border-top: 1px solid var(--border-soft);
+  position: relative;
+  z-index: 1;
+}
+.community-program--morning .community-program__participation {
+  border-color: color-mix(in srgb, var(--canvas-raised) 40%, transparent);
+}
+.community-program__status { font-size: 13px; font-weight: 600; }
+.community-program__participation [data-slot='button'] { min-height: 46px; }
+.community-program__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+/* warmth.css:62-63 — the morning card inverts its primary action. The shared
+   Button emits a cva utility class, so the hook is `.bg-action-primary`
+   (same convention as events.css), not a `data-variant` attribute. */
+.community-program--morning .bg-action-primary {
+  background: var(--canvas-raised);
+  border-color: var(--canvas-raised);
+  color: var(--art-accent);
+}
+.community-program--morning .bg-action-primary:hover {
+  background: var(--canvas-muted);
+  border-color: var(--canvas-muted);
+}
+.community-program__privacy { position: relative; z-index: 1; margin-top: 20px; font-size: 13px; line-height: 1.8; }
+.community-program__privacy summary { cursor: pointer; width: fit-content; padding: 4px 0; }
+.community-program__privacy p { margin: 12px 0; }
+/* Native base.css:48-52 removes list markers globally and Tailwind preflight does
+   the same, so the indent is the only decoration — do not re-add discs. */
+.community-program__privacy ul { padding-left: 20px; }
+
+/* ---- paper covers & ornaments ----
+   Each programme carries a small pure-CSS paper illustration (no raster assets,
+   so it themes with --art-paper / --hero-ink). In the art cards it is a corner
+   ornament; in the legacy tiles it is centred inside a `.program__cover` band.
+   Layer order is explicit because ::before/::after interleave with the spans. */
+.community-art {
+  pointer-events: none;
+  position: absolute;
+  right: 26px;
+  top: 64px;
+  width: 132px;
+  height: 108px;
+  opacity: 0.9;
+}
+/* birthday — envelope with a peeking letter, wax seal and postmark */
+.community-art--birthday {
+  transform: rotate(-7deg);
+  border: 1px solid #c9a08f;
+  background: linear-gradient(160deg, #fdf6ec, #f4e6d4);
+  border-radius: 3px;
+  box-shadow: 0 12px 26px -16px rgba(90, 50, 40, 0.55);
+}
+.community-art--birthday .community-art__paper {
+  position: absolute;
+  z-index: 0;
+  left: 12%;
+  right: 12%;
+  top: -16%;
+  height: 62%;
+  background: #fffdf8;
+  border: 1px solid #e6d5c2;
+  border-radius: 2px;
+  box-shadow: 0 2px 6px -3px rgba(90, 50, 40, 0.4);
+}
+.community-art--birthday .community-art__paper::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 26%;
+  height: 2px;
+  background: #e3d0bc;
+  box-shadow: 0 8px 0 #e3d0bc, 0 16px 0 #ecdcc9;
+}
+.community-art--birthday::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(180deg, #f0dcc8, #e7cfb8);
+  clip-path: polygon(0 0, 100% 0, 50% 62%);
+}
+.community-art--birthday .community-art__seal {
+  position: absolute;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  left: calc(50% - 13px);
+  top: 56%;
+  background: radial-gradient(circle at 35% 30%, #c86a72, #a03a48 70%);
+  box-shadow: 0 2px 5px -2px rgba(90, 20, 30, 0.6), inset 0 0 0 2px rgba(255, 255, 255, 0.18);
+}
+.community-art--birthday::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  right: 8%;
+  top: 10%;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(120, 80, 70, 0.5);
+}
+/* morning — a sun rising over a horizon on warm paper, two soft clouds */
+.community-art--morning {
+  border: 1px solid #cdb488;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #fdeed6 0%, #f8e4c4 58%, #f0dab6 100%);
+  box-shadow: 0 12px 26px -16px rgba(120, 90, 40, 0.5);
+  overflow: hidden;
+}
+.community-art--morning::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -34%;
+  width: 74%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #f8cf7a, #e8a94e 72%);
+}
+.community-art--morning::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26%;
+  height: 1.5px;
+  background: rgba(150, 110, 60, 0.55);
+  box-shadow: 0 5px 0 -1px rgba(150, 110, 60, 0.28);
+}
+.community-art--morning .community-art__seal {
+  position: absolute;
+  left: 12%;
+  top: 14%;
+  width: 22px;
+  height: 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 14px 6px 0 -2px rgba(255, 255, 255, 0.55);
+}
+/* uno — a fan of three cards behind the red deck (overrides uno-entry.css) */
+.community-art--uno {
+  transform: rotate(6deg);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.community-art--uno::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 8% 16%;
+  border-radius: 8px;
+  background: #f6c445;
+  border: 1.5px solid #d9a520;
+  transform: rotate(7deg) translate(6px, 2px);
+  opacity: 0.9;
+}
+.community-art--uno::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 8% 16%;
+  border-radius: 8px;
+  background: #2f8f5b;
+  border: 1.5px solid #226b43;
+  transform: rotate(16deg) translate(12px, 6px);
+  opacity: 0.8;
+}
+.community-art--uno .community-art__paper {
+  position: absolute;
+  z-index: 1;
+  inset: 8% 16%;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #fff, #fdeef0);
+  border: 1.5px solid #d8283f;
+  box-shadow: 0 10px 22px -14px rgba(160, 30, 50, 0.5);
+  transform: rotate(-6deg);
+}
+.community-art--uno .community-art__seal {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 30px;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  border-radius: 50%;
+  background: #d8283f;
+  box-shadow: inset 0 0 0 2px #fff, 0 3px 8px -3px rgba(160, 30, 50, 0.6);
+}
+/* 艾瓦隆行动：蓝银配色，结构与 UNO 卡一致。 */
+.community-art--avalon { transform: rotate(6deg); border: 0; background: transparent; box-shadow: none; }
+.community-art--avalon::before {
+  content: ''; position: absolute; z-index: 0; inset: 8% 16%; border-radius: 8px;
+  background: #3b6ea5; border: 1.5px solid #2b5480; transform: rotate(7deg) translate(6px, 2px); opacity: 0.9;
+}
+.community-art--avalon::after {
+  content: ''; position: absolute; z-index: 0; inset: 8% 16%; border-radius: 8px;
+  background: #7a8aa0; border: 1.5px solid #5d6b80; transform: rotate(16deg) translate(12px, 6px); opacity: 0.8;
+}
+.community-art--avalon .community-art__paper {
+  position: absolute; z-index: 1; inset: 8% 16%; border-radius: 8px;
+  background: linear-gradient(160deg, #fff, #eef2f6); border: 1.5px solid #2b5480;
+  box-shadow: 0 10px 22px -14px rgba(30, 60, 110, 0.5); transform: rotate(-6deg);
+}
+.community-art--avalon .community-art__seal {
+  position: absolute; z-index: 2; left: 50%; top: 50%; width: 46px; height: 30px;
+  transform: translate(-50%, -50%) rotate(-8deg); border-radius: 50%;
+  background: #2b5480; box-shadow: inset 0 0 0 2px #fff, 0 3px 8px -3px rgba(30, 60, 110, 0.6);
+}
+/* climate — the logo framed in a green paper badge (overrides climate-entry.css) */
+.community-art--climate {
+  display: grid;
+  place-items: center;
+  border: 1px solid #bcd6c4;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(47, 143, 91, 0.05) 3px 4px),
+    radial-gradient(circle at 50% 38%, #eef6f0, #d8e8dd);
+  box-shadow: 0 12px 26px -16px rgba(32, 81, 58, 0.45);
+}
+.community-art--climate img { width: 62px; height: 80px; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(32, 81, 58, 0.22)); }
+/* Owner red line: a 404 on the climate logo must not remove the card or leave a
+   broken-image glyph. The <img> is hidden and a labelled block takes its place;
+   the copy, status and action are untouched. */
+.community-art--climate[data-failed='true'] img { display: none; }
+.community-art__missing {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 84px;
+  border: 1px dashed color-mix(in srgb, var(--hero-ink) 35%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--art-paper) 70%, transparent);
+  color: var(--hero-ink);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+/* uno — composed table scene to match the birthday/morning paper quality:
+   a felt mat under the fanned deck, corner pips on the top card. Explicit
+   z-order because the mat must sit behind the fan, not over it. */
+.community-art--uno .community-art__mat {
+  position: absolute;
+  z-index: 0;
+  inset: -6% -8%;
+  transform: rotate(-3deg);
+  border-radius: 10px;
+  border: 1px solid #226b43;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.1), transparent 60%),
+    linear-gradient(160deg, #2f8f5b, #226b43);
+  box-shadow: 0 14px 28px -16px rgba(20, 60, 40, 0.6), inset 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+.community-art--uno::before { z-index: 1; }
+.community-art--uno::after { z-index: 1; }
+.community-art--uno .community-art__paper {
+  z-index: 2;
+  box-shadow: 0 10px 22px -14px rgba(160, 30, 50, 0.5), inset 0 0 0 3px rgba(216, 40, 63, 0.08);
+}
+.community-art--uno .community-art__pip {
+  position: absolute;
+  z-index: 3;
+  left: 24%;
+  top: 16%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d8283f;
+  box-shadow: 50px 46px 0 #d8283f;
+  transform: rotate(-6deg);
+}
+.community-art--uno .community-art__seal { z-index: 4; }
+
+/* climate — a sky/sea paper scene framing the logo as an emblem on a badge,
+   instead of a bare logo on a flat tint. */
+.community-art--climate { overflow: hidden; }
+.community-art--climate::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  width: 70px;
+  height: 88px;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  background: linear-gradient(170deg, #fffdf8, #eef4ee);
+  border: 1px solid #bcd6c4;
+  border-radius: 6px;
+  box-shadow: 0 8px 18px -12px rgba(32, 81, 58, 0.5);
+}
+.community-art--climate::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  right: 10%;
+  top: 10%;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6d878, #e8a94e 72%);
+}
+.community-art--climate .community-art__sky {
+  position: absolute;
+  z-index: 0;
+  left: 10%;
+  top: 14%;
+  width: 26px;
+  height: 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 16px 6px 0 -2px rgba(255, 255, 255, 0.6);
+}
+.community-art--climate .community-art__horizon {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  bottom: 16%;
+  height: 2px;
+  background: rgba(47, 143, 91, 0.5);
+  box-shadow: 0 5px 0 -1px rgba(47, 143, 91, 0.25);
+}
+.community-art--climate img { position: relative; z-index: 1; }
+
+/* ==========================================================================
+   4. Mail desk, mailboxes, care footer — warmth.css:76-87
+   ========================================================================== */
+.community-maildesk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 40px;
+  padding: 36px 0 20px;
+  margin-top: 12px;
+}
+.community-maildesk h2 { margin: 8px 0 0; font-size: 26px; }
+.community-maildesk .community-eyebrow { margin: 0; }
+.community-maildesk > p { line-height: 1.8; color: var(--text-secondary); align-self: end; margin: 0; }
+.community-maildesk__rules { grid-column: 1 / -1; color: var(--text-secondary); font-size: 14px; line-height: 1.8; }
+.community-maildesk summary { cursor: pointer; width: fit-content; }
+.community-mailboxes { display: grid; gap: 16px; }
+.community-care {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-top: 1px solid var(--border);
+  margin-top: 40px;
+  padding-top: 26px;
+}
+.community-care > .ico { color: var(--accent); flex-shrink: 0; }
+.community-care > div { flex: 1; }
+.community-care h2 { font-size: 16px; margin: 0 0 8px; }
+.community-care p { font-size: 13px; color: var(--text-secondary); line-height: 1.8; margin: 0; max-inline-size: 70em; }
+
+/* ==========================================================================
+   5. Legacy branch — `.program` tiles, disclosure, bullets, timeline
+   Effective native cascade: cube.css:70 → portal-discovery.css:181 (the legacy
+   grid is inside `.plaza-frame`) → events-plaza.css:294 at ≥1200.
+   ========================================================================== */
+.community-view .program {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hero-ink) 2.5%, transparent) 3px 4px),
+    linear-gradient(165deg, color-mix(in srgb, var(--art-paper) 88%, #fff), var(--art-paper));
+  box-shadow: 0 14px 34px -26px color-mix(in srgb, var(--hero-ink) 55%, transparent);
+  min-width: 0;
+  overflow: hidden;
+}
+/* The paper cover band: a framed illustration header, not a plain icon chip. */
+.community-view .program__cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 150px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hero-ink) 3%, transparent) 3px 4px),
+    linear-gradient(160deg, color-mix(in srgb, var(--canvas-raised) 92%, #fff), var(--art-paper));
+  overflow: hidden;
+}
+.community-view .program__cover .community-art--birthday,
+.community-view .program__cover .community-art--morning,
+.community-view .program__cover .community-art--uno,
+.community-view .program__cover .community-art--climate {
+  position: relative;
+  inset: auto;
+  width: 220px;
+  height: 118px;
+  opacity: 1;
+}
+/* The game entries keep the corner-ornament copy margin only while the art
+   floats; once it sits in a cover band the reserved space is reclaimed. */
+.community-view .community-program--uno,
+.community-view .community-program--climate {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hero-ink) 2.5%, transparent) 3px 4px),
+    linear-gradient(165deg, color-mix(in srgb, var(--art-paper) 88%, #fff), var(--art-paper));
+}
+.community-view .community-program--uno .community-program__copy,
+.community-view .community-program--climate .community-program__copy { margin: 18px 0 22px; }
+.community-view .program .t-h3 { font-size: 21px; margin: 0; }
+.community-view .program__body { display: grid; gap: 14px; width: 100%; min-width: 0; }
+.community-view .program__body > p { line-height: 1.85; margin: 0; }
+/* portal-discovery.css:186 + cube.css:145 — the action is pinned to the tile
+   floor and spans the full width, wrapping instead of truncating. */
+.community-view .program > [data-slot='button'] {
+  position: static;
+  margin-top: auto;
+  width: 100%;
+  min-height: 46px;
+  white-space: normal;
+}
+.community-view .program-details { margin-top: 6px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.community-view .program-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.community-view .program-details summary::-webkit-details-marker { display: none; }
+.community-view .program-details summary .ico { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.community-view .program-details[open] summary .ico { transform: rotate(180deg); }
+.community-view .warmth__facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 4px 0 20px;
+  margin-top: var(--s1);
+  border-top: 1px solid var(--border);
+}
+.community-view .bullets { display: grid; gap: var(--s2); }
+.community-view .bullets li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
+  line-height: var(--lh-normal);
+}
+/* cube.css:212 wins over portal.css:467 inside `.community-page`. */
+.community-view .bullets .ico { width: 18px; height: 18px; flex-shrink: 0; margin-top: 3px; color: var(--success); }
+
+/* components.css:717-725 — the guide header is typography-led, no container. */
+.community-view .section-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s4);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+.community-view .section-head__text { display: grid; gap: 2px; min-width: 0; }
+
+/* components.css:891-925 */
+.community-view .timeline { display: grid; gap: 0; }
+.community-view .timeline__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: var(--s4);
+  padding-bottom: var(--s5);
+}
+.community-view .timeline__item:last-child { padding-bottom: 0; }
+.community-view .timeline__item::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 18px;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+.community-view .timeline__item:last-child::before { display: none; }
+.community-view .timeline__node {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  z-index: 1;
+}
+.community-view .timeline__node .ico { width: 10px; height: 10px; stroke-width: 2.2; }
+.community-view .timeline__item[data-state='done'] .timeline__node {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 34%, transparent);
+  color: var(--success);
+}
+.community-view .timeline__item[data-state='active'] .timeline__node {
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+  color: var(--accent);
+}
+.community-view .timeline__item[data-state='blocked'] .timeline__node {
+  background: var(--error-soft);
+  border-color: color-mix(in srgb, var(--error) 34%, transparent);
+  color: var(--error);
+}
+.community-view .timeline__body { display: grid; gap: 3px; padding-top: 1px; min-width: 0; }
+
+/* ==========================================================================
+   6. First paint — skeleton lines and the stagger entrance
+   components.css:134-138 + warmth.css:115-120. `.community-loading-line` uses
+   `currentColor` so it inherits the card's ink and stays legible on the dark
+   morning card; the sr-only role="status" text is the forced-colors fallback.
+   ========================================================================== */
+.community-loading-line { display: block; background: color-mix(in srgb, currentColor 13%, transparent); border-radius: 6px; }
+.community-loading-line--status { width: 76px; height: 13px; }
+.community-loading-line--button { width: 132px; height: 46px; border-radius: 9px; }
+.community-loading-line--privacy { width: 110px; height: 13px; margin: 4px 0; }
+.community-programs--loading .community-program__actions { min-height: 46px; }
+
+/* components.css:1592 + motion.js:191. Native's stagger() writes `--i` per child
+   from JS; under the nonce CSP the index is expressed as nth-child instead, so
+   no inline style and no CSSOM write is needed. Scoped to this grid so the
+   generic native class name cannot leak into another page's stylesheet. */
+.community-programs.stagger > * { animation: community-stagger-in var(--dur-4) var(--ease-out) backwards; }
+.community-programs.stagger > :nth-child(1) { animation-delay: 0ms; }
+.community-programs.stagger > :nth-child(2) { animation-delay: 34ms; }
+.community-programs.stagger > :nth-child(3) { animation-delay: 68ms; }
+.community-programs.stagger > :nth-child(4) { animation-delay: 102ms; }
+/* uno-entry.css exempts the stable UNO node; re-asserted at higher specificity
+   because the @import lands earlier in this file. */
+.community-programs.stagger > .community-program--uno { animation: none; }
+@keyframes community-stagger-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ==========================================================================
+   7. Page-local affordances with no shared primitive
+   ========================================================================== */
+/* primitives.js:872 copyableCode — a bare row-2 button, no chrome. */
+.community-copy-code {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  max-inline-size: 100%;
+}
+.community-copy-code:hover { background: var(--surface); }
+.community-copy-code code { font-size: var(--fs-secondary); overflow-wrap: anywhere; }
+.community-copy-code .ico { color: var(--text-faint); }
+
+/* toast.js / components.css:1305-1331 — web has no toast primitive, so the page
+   renders one fixed role="status" region with the same geometry and layer. */
+.community-feedback {
+  position: fixed;
+  right: var(--s5);
+  bottom: var(--s5);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: min(420px, calc(100vw - var(--s6, 32px)));
+  animation: community-toast-in var(--dur-3) var(--ease-out);
+}
+.community-feedback > [data-slot='notice'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e3, 0 12px 32px -16px rgba(16, 36, 59, 0.32));
+}
+@keyframes community-toast-in {
+  from { opacity: 0; transform: translateX(18px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ==========================================================================
+   8. Responsive cascade
+   ========================================================================== */
+/* warmth.css:89-93 — the ornament only leans on a precise pointer with motion
+   allowed, and never under the user's reduced-motion preference. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .community-art { transition: transform 220ms ease-out; }
+  html:not([data-motion='reduced']) .community-program--birthday:hover .community-art { transform: rotate(-6deg) translateY(-4px); }
+  html:not([data-motion='reduced']) .community-program--morning:hover .community-art { transform: translateY(-4px); }
+  html:not([data-motion='reduced']) .community-view .program:hover .program__cover .community-art--birthday { transform: rotate(-3deg) translateY(-3px); }
+  html:not([data-motion='reduced']) .community-view .program:hover .program__cover .community-art--morning { transform: translateY(-3px); }
+}
+
+/* events-plaza.css:293-306 — this is the rule that actually wins the native
+   desktop cascade (spec §6.4's table omits it; §7.1 documents it). Four cards,
+   2×2 equal columns, compact copy. */
+@media (min-width: 1200px) {
+  .community-page:has(> .community-programs > .program) { gap: 22px; }
+  .community-view .community-programs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  .community-view .community-programs .program { padding: 22px; gap: 14px; }
+  .community-view .program__cover { height: 132px; }
+  .community-view .program__cover .community-art--birthday,
+  .community-view .program__cover .community-art--morning,
+  .community-view .program__cover .community-art--uno,
+  .community-view .program__cover .community-art--climate { width: 190px; height: 104px; }
+  .community-view .program__body { gap: 10px; }
+  .community-view .program__body > p { line-height: 1.65; }
+  .community-view .community-program { padding: 22px; }
+  .community-view .community-program__copy { margin: 38px 0 20px; }
+  .community-view .community-program h2 { font-size: 25px; margin-bottom: 12px; }
+  .community-view .community-program__copy > p { font-size: 16px; line-height: 1.6; }
+  .community-view .community-program__description { font-size: 13px; line-height: 1.65; margin-top: 14px; }
+  .community-view .community-art { width: 116px; height: 95px; top: 50px; right: 20px; opacity: 0.9; }
+  .community-view .community-program__participation { padding-top: 16px; flex-wrap: wrap; }
+  .community-view .community-program__privacy { margin-top: 12px; }
+}
+
+/* events-plaza.css:311-316 — wide enough for all four entries side by side. */
+@media (min-width: 1500px) {
+  .community-view .community-programs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .community-view .community-art { width: 100px; height: 82px; top: 44px; right: 14px; opacity: 0.9; }
+  .community-view .program__cover { height: 120px; }
+  .community-view .program__cover .community-art--birthday,
+  .community-view .program__cover .community-art--morning,
+  .community-view .program__cover .community-art--uno,
+  .community-view .program__cover .community-art--climate { width: 170px; height: 94px; }
+  .community-view .community-program h2 { font-size: 22px; }
+}
+
+/* warmth.css:94-97 */
+@media (max-width: 1100px) {
+  .community-art { width: 100px; right: 20px; opacity: 0.8; }
+  .community-program { padding: 26px 24px 20px; }
+}
+
+/* §12 Q20 — the programme stacking breakpoint moves 720 → 768 so it aligns with
+   the `.shell-container` gutter breakpoint. components.css:139 already stacks at
+   768 for first paint; this makes the deferred route geometry agree. */
+@media (max-width: 768px) {
+  .community-programs { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+
+/* warmth.css:98-108 (the dead `.community-heading*` rules are not ported) and
+   the report banner's narrow-screen row from warmth.css:23. */
+@media (max-width: 720px) {
+  .community-page { padding-top: 28px; }
+  .community-maildesk { grid-template-columns: 1fr; gap: 24px; }
+  .community-program__copy { margin-top: 42px; }
+  .community-care { align-items: flex-start; flex-wrap: wrap; }
+  .community-care > div { flex-basis: 80%; }
+  .community-program__participation { flex-wrap: wrap; }
+  .community-program__actions { width: 100%; justify-content: flex-start; }
+  .warmth-report-banner__row { align-items: stretch; flex-direction: column; }
+}
+
+/* events-plaza.css:169 — the frame's bottom padding drops to 24px on phones. */
+@media (max-width: 640px) {
+  .community-view { gap: 24px; }
+  .community-page:has(> .community-programs > .program) { gap: 16px; }
+}
+
+/* mobile.css:6 — the dock reserves 66px + safe-area at the bottom of `.portal`,
+   so the toast has to clear it. */
+@media (max-width: 960px) {
+  .community-feedback { bottom: calc(var(--mobile-dock-h, 66px) + var(--s4, 16px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-programs.stagger > * { animation: none; }
+  .community-feedback { animation: none; }
+  .community-art { transition: none; }
+  .community-view .program-details summary .ico { transition: none; }
+}
+
+/* forced-colors: the skeleton bars are pure decoration and would vanish; the
+   sr-only role="status" text carries the state, so nothing is lost (§10.5). */
+@media (forced-colors: active) {
+  .community-loading-line { background: CanvasText; opacity: 0.25; }
+  .community-art { display: none; }
+}

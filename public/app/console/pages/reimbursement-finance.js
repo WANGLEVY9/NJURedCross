@@ -1,7 +1,6 @@
 import { h } from '../../core/dom.js';
 import { button, field, notice, pageHead } from '../../ui/primitives.js';
 import { openDrawer } from '../../ui/overlay.js';
-import { materialServices } from '../../shared/material-services.js';
 import { reimbursementsApi as api, reimbursementAmount } from '../../shared/reimbursements-api.js';
 import { bundleDetails, requestInfo } from '../../shared/reimbursement-details.js';
 import { watchMaterialChanges, announceMaterialChange } from '../../shared/materials-sync.js';
@@ -50,11 +49,40 @@ export default async function financePage({ view: initialView, workflow } = {}) 
       const { request } = await api.requestDetails(id); if (disposed) return;
       const details = bundleDetails(request.bundle, { request, originalsFirst: true, withPreview: true });
       const drawer = openDrawer({ title: `条目来源 · ${request.code}`, width: 1050, body: [requestInfo(request), details],
-        footer: payload.permissions.edit && request.status === 'final_pending' ? [button({ label: '修改申请信息', variant: 'primary', onClick: () => {
-          const editing = editFinanceRequest(request, { onDone: async () => { await drawer.close(); await changed(); } }); drawers.add(editing);
-        } })] : [],
+        footer: payload.permissions.edit && request.status === 'final_pending' ? [
+          button({ label: '退回初审', variant: 'secondary', onClick: () => returnRequest(request) }),
+          h('span', { class: 'spacer' }),
+          button({ label: '修改申请信息', variant: 'primary', onClick: () => {
+            const editing = editFinanceRequest(request, { onDone: async () => { await drawer.close(); await changed(); } }); drawers.add(editing);
+          } })] : [],
         onClose: () => { details.dispose?.(); drawers.delete(drawer); } }); drawers.add(drawer);
     } catch (error) { status.replaceChildren(notice(error.message, { tone: 'error' })); }
+  }
+  /** 活动级终审不能逐笔通过，但「退回初审」在逐笔粒度上是必需的：材料不合格时无需先凑齐整批汇总。 */
+  function returnRequest(request) {
+    const feedback = h('div', { aria: { live: 'polite' } });
+    const note = field({ label: '退回原因', name: 'financeFinalReturnNote', multiline: true, rows: 3, maxlength: 1000,
+      hint: '必填。退回后由初审人联系申请人补充材料，本环节不生成终审材料。' });
+    const submit = button({ label: '确认退回初审', variant: 'primary', onClick: send });
+    const draft = payload.batches.find(batch => batch.status === 'draft'
+      && (batch.selections || []).some(selection => selection.requestId === request.id));
+    let busy = false;
+    const drawer = openDrawer({ title: `退回初审 · ${request.code}`, width: 720, body: [h('div', { class: 'stack-4' },
+      notice(`将整笔申请退回初审：${request.name} · ${reimbursementAmount(request.amountCents)} · ${request.expenseItems?.length || 1} 项支出。`, { tone: 'warning' }),
+      draft ? notice(`该申请已进入草稿 ${draft.code}，退回后这批材料需重新生成。`, { tone: 'neutral' }) : null,
+      note, feedback)], footer: [submit], onClose: () => drawers.delete(drawer) });
+    drawers.add(drawer);
+    async function send() {
+      if (busy) return;
+      const value = note.control.value.trim();
+      if (!value) { note.setError('请填写退回原因'); note.control.focus(); return; }
+      busy = true; submit.disabled = true; note.control.disabled = true; feedback.replaceChildren();
+      try {
+        await api.review(request.id, { action: 'final-return', revision: request.revision, stateVersion: request.stateVersion, note: value });
+        await drawer.close(); await changed();
+      } catch (error) { feedback.append(notice(error.message, { tone: 'error', title: '退回未完成' })); }
+      finally { busy = false; submit.disabled = false; note.control.disabled = false; }
+    }
   }
   function filtered() {
     const needle = search.control.value.trim().toLocaleLowerCase();
@@ -121,7 +149,12 @@ export default async function financePage({ view: initialView, workflow } = {}) 
         } }));
         if (active === 'payments' && row.canPay && payload.permissions.pay) operations.push(button({ label: '登记打款', size: 'sm', onClick: () => financePaymentDialog([row], payload.operator, { onDone: changed }) }));
         else if (active === 'payments' && archive && payload.permissions.pay) operations.push(button({ label: '到账登记', size: 'sm', variant: 'ghost', onClick: () => fundingDialog(archive, { onDone: changed }) }));
-        else if (row.canSummarize && payload.permissions.edit) operations.push(button({ label: '活动终审', size: 'sm', variant: 'ghost', href: `/console/reimbursements/summary?activity=${encodeURIComponent(row.activityId)}` }));
+        else if (row.canSummarize && payload.permissions.edit) operations.push(
+          button({ label: '退回初审', variant: 'ghost', size: 'sm', onClick: async () => {
+            try { const { request } = await api.requestDetails(row.requestId); if (disposed) return; returnRequest(request); }
+            catch (error) { status.replaceChildren(notice(error.message, { tone: 'error' })); }
+          } }),
+          button({ label: '活动终审', size: 'sm', variant: 'ghost', href: `/console/reimbursements/summary?activity=${encodeURIComponent(row.activityId)}` }));
         const values = active === 'payments' ? [row.activity, row.label, row.applicant, reimbursementAmount(row.amountCents), reimbursementAmount(row.approvedCents), reimbursementAmount(row.payableCents), row.statusLabel]
           : [row.activity, row.label, reimbursementAmount(row.amountCents), row.activityCategory, row.statusLabel, row.applicant, row.expenseDate || '—'];
         body.push(h('tr', { data: { financeItem: row.itemId, financeRequest: row.requestId } }, h('td', {}, pickBox([row], `选择${row.label}`)),
@@ -171,7 +204,7 @@ export default async function financePage({ view: initialView, workflow } = {}) 
   for (const entry of [category, activity, state, groupBy]) entry.control.addEventListener('change', () => { picked.clear(); render(); });
   search.control.addEventListener('input', () => { picked.clear(); render(); });
   groupBy.hidden = active === 'activities' || active === 'records';
-  const node = h('div', { class: 'view wspad wspad--wide finance-workspace' }, materialServices('finance', { console: true }),
+  const node = h('div', { class: 'view wspad wspad--wide finance-workspace finance-operations-surface console-operations-redesign' },
     pageHead({ label: '财务报销', title: '终审财务工作台', description: '按活动查看支出条目，整理报销材料并跟进到账与打款。', actions: [workflow?.permissions?.includes('initial') ? button({ label: '初审材料审核', variant: 'secondary', href: '/console/reimbursements?view=initial' }) : null, button({ label: 'Excel 总表与明细导出', variant: 'secondary', href: '/console/reimbursements/ledger' })] }),
     financeNavigation(active), h('section', { class: 'panel' }, h('div', { class: 'panel__body stack-4' },
       h('div', { class: 'finance-filters' }, category, activity, state, search, groupBy),

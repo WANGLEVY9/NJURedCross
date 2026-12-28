@@ -20,6 +20,7 @@
 
 import { h, icon, clear } from '../../core/dom.js';
 import { publicApi, mediaUpload, mediaUploadDirect, ApiError } from '../../core/api.js';
+import { fileRuleFor, uploadTimeoutFor, RELAY_UPLOAD_MAX_BYTES as RELAY_MAX } from '../../shared/upload-limits.js';
 import { button, field, notice, badge, iconButton } from '../../ui/primitives.js';
 import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
@@ -28,11 +29,32 @@ import { makeThumbnail } from '../../core/image-thumb.js';
 import { isRetryableUploadError, isMetadataOnlyFailure, uploadRetryDelay, UPLOAD_AUTO_RETRIES } from '../../core/upload-retry.js';
 import { getSessionState } from '../../core/api.js';
 import { confirmAction, requestText } from '../../ui/overlay.js';
+import { openPhotoPreview } from '../photo-preview.js';
 
 const MAX_BATCH = 12;
-/** 一张一个请求：每张远低于网关 20MB/60s 的限制，失败也能只重试那一张。 */
+/** 一张一个请求：直传大图也不占服务器体量限制，失败只重试那一张。 */
 const UPLOAD_CONCURRENCY = 3;
-const IMAGE_MAX = 20 * 1024 * 1024;
+const IMAGE_MAX = fileRuleFor('image/jpeg').maxSize;
+const ARCHIVE_MAX = fileRuleFor('application/zip').maxSize;
+/**
+ * 影像库收两类文件：图片与压缩包（2026-12-01 用户提出）。
+ *
+ * 摄影志愿者从相机导出的整批素材常常就是一个 zip；逐张挑着传既慢又容易漏。
+ * 类型判定与服务端共用 upload-limits.js：MIME 优先，浏览器给不出类型时按扩展名。
+ */
+const MEDIA_KINDS = new Set(['image', 'archive']);
+function mediaKind(file) {
+  const rule = fileRuleFor(file?.type, file?.name);
+  return rule && MEDIA_KINDS.has(rule.kind) ? rule.kind : '';
+}
+function isArchiveFile(file) {
+  return mediaKind(file) === 'archive';
+}
+/** 已落表的行：没有 file 对象，只能看 MIME 与扩展名。 */
+function isArchivePhoto(photo) {
+  const rule = fileRuleFor(photo?.mimeType, photo?.filename);
+  return rule?.kind === 'archive';
+}
 const DEFAULT_PICK_RULES = { min: 3, max: 5, statuses: { none: '未申请', pending: '已申请待确认', picked: '已精选', rejected: '已驳回' } };
 const DEFAULT_DELETE_RULES = { statuses: { none: '未申请', pending: '待审核', approved: '已通过', rejected: '已驳回' }, requiresReview: true };
 
@@ -57,7 +79,8 @@ function filenameFromDisposition(disposition, fallback) {
   return plain ? plain[1] : fallback;
 }
 
-export default async function photosPage() {
+export default function photosPage() {
+  let disposed = false, photoPreview;
   const user = getSessionState()?.user || {};
   const state = {
     centers: [],
@@ -76,13 +99,13 @@ export default async function photosPage() {
     // 两者分开是因为浏览器只在字节发完时才会跳 100%，不分开就会长时间停在
     // 「上传中 100%」，用户以为卡死。
     uploadPhase: 'upload',
-    config: { storageConfigured: false, maxPhotosPerBatch: MAX_BATCH, centers: [], acceptedHint: '图片（单张 ≤20MB）' },
+    config: { storageConfigured: false, maxPhotosPerBatch: MAX_BATCH, centers: [], acceptedHint: '图片（单张 ≤100MB）或压缩包（单个 ≤500MB）' },
   };
 
   const headerSlot = h('div', { class: 'stack-3' });
   const controlsSlot = h('div', { class: 'stack-4' });
   const gridSlot = h('div', { class: 'stack-4' });
-  const lightboxSlot = h('div');
+  const batchSlot = h('div');
 
   /* --- upload controls --------------------------------------------------- */
 
@@ -103,15 +126,15 @@ export default async function photosPage() {
   activitySelect.control.disabled = true;
   const photographerHint = h('p', { class: 'field__hint', text: `摄影师：${user.realName || '（账号未绑定实名，需先补全）'}（自动绑定账号实名，不可修改）` });
 
-  const fileInput = h('input', { class: 'sr-only', attrs: { type: 'file', multiple: '', accept: 'image/*' } });
+  const fileInput = h('input', { class: 'sr-only', attrs: { type: 'file', multiple: '', accept: 'image/*,.zip,.7z,.rar,.tar,.gz,.tgz' } });
   const dropzone = h('button', {
     class: 'dropzone',
     attrs: { type: 'button' },
     on: { click: () => fileInput.click() },
   },
   icon('camera', 'ico ico--lg'),
-  h('span', { class: 'dropzone__title', text: '点击选择照片，或把照片拖到这里' }),
-  h('span', { class: 'dropzone__hint', text: `仅图片，单张 ≤20MB，一次最多 ${MAX_BATCH} 张` }));
+  h('span', { class: 'dropzone__title', text: '点击选择照片或压缩包，或拖到这里' }),
+  h('span', { class: 'dropzone__hint', text: `图片单张 ≤${Math.floor(IMAGE_MAX / 1024 / 1024)}MB、压缩包 ≤${Math.floor(ARCHIVE_MAX / 1024 / 1024)}MB，一次最多 ${MAX_BATCH} 项` }));
   const uploadBar = h('div', { class: 'filelist__bar', attrs: { hidden: '' } }, h('div', { class: 'filelist__fill' }));
   const uploadHint = h('p', { class: 't-caption t-faint', attrs: { hidden: '' } });
 
@@ -138,6 +161,7 @@ export default async function photosPage() {
   async function loadActivities(center = '') {
     try {
       const payload = await publicApi.mediaActivities({ center });
+      if (disposed) return;
       state.activities = payload.activities || [];
       state.centers = payload.centers?.length ? payload.centers : state.centers;
       if (payload.config?.centers?.length) state.centers = payload.config.centers;
@@ -179,6 +203,7 @@ export default async function photosPage() {
   async function loadPhotos() {
     try {
       const payload = await publicApi.myPhotos({ showPicked: state.showPicked });
+      if (disposed) return false;
       state.photos = payload.photos || [];
       state.folders = payload.folders || [];
       if (payload.pickRules) state.pickRules = { ...DEFAULT_PICK_RULES, ...payload.pickRules };
@@ -191,16 +216,19 @@ export default async function photosPage() {
       // 若展开的文件夹已被清空（照片全删），回到总览。
       if (state.openFolderKey && !state.folders.some((f) => f.key === state.openFolderKey)) state.openFolderKey = '';
       renderControls();
-      renderGrid();
+      return true;
     } catch (error) {
       if (redirectIfAuthError(error)) return;
       reportError(error, '照片列表加载失败');
+      if (!disposed) gridSlot.replaceChildren(notice('照片列表加载失败，请重试。', { tone: 'error' }), button({ label: '重试', iconName: 'refresh', onClick: refresh }));
+      return false;
     }
   }
 
   async function loadMyPicks() {
     try {
       const payload = await publicApi.myPicks();
+      if (disposed) return;
       // 服务端把分状态计数放在 stats 里；顶层兜底也算一遍，防止字段变动。
       const picks = payload.picks || [];
       const count = (status) => picks.filter((p) => p.pickStatus === status).length;
@@ -218,8 +246,15 @@ export default async function photosPage() {
   }
 
   async function refresh() {
-    await Promise.all([loadPhotos(), loadMyPicks()]);
-    renderGrid();
+    gridSlot.setAttribute('aria-busy', 'true');
+    const picks = loadMyPicks();
+    const loaded = await loadPhotos();
+    if (!disposed) {
+      if (loaded) renderGrid();
+      gridSlot.removeAttribute('aria-busy');
+    }
+    await picks;
+    if (!disposed && loaded && !state.openFolderKey) renderGrid();
   }
 
   async function uploadFiles(fileList) {
@@ -245,19 +280,21 @@ export default async function photosPage() {
     }
     if (state.uploading) return;
     const files = Array.from(fileList || []).filter((file) => {
-      if (!file.type.startsWith('image/')) {
-        notify.warning('已跳过一个文件', `${file.name}：影像库只收图片。`);
+      const kind = mediaKind(file);
+      if (!kind) {
+        notify.warning('已跳过一个文件', `${file.name}：影像库只收图片或压缩包（ZIP/7Z/RAR/TAR/GZ）。`);
         return false;
       }
-      if (file.size > IMAGE_MAX) {
-        notify.warning('已跳过一个文件', `${file.name}：超过单张 20MB 上限。`);
+      const limit = kind === 'archive' ? ARCHIVE_MAX : IMAGE_MAX;
+      if (file.size > limit) {
+        notify.warning('已跳过一个文件', `${file.name}：超过 ${kind === 'archive' ? '压缩包 500MB' : '单张图片 100MB'} 上限。`);
         return false;
       }
       return true;
     });
     if (!files.length) return;
     if (files.length > MAX_BATCH) {
-      notify.warning('一次最多上传 ' + MAX_BATCH + ' 张', '超出部分请分批上传。');
+      notify.warning('一次最多上传 ' + MAX_BATCH + ' 项', '超出部分请分批上传。');
       files.length = MAX_BATCH;
     }
     state.uploading = true;
@@ -276,8 +313,8 @@ export default async function photosPage() {
       state.uploadProgress = Math.min(100, Math.round((sum / files.length) * 100));
       state.uploadPhase = state.uploadProgress >= 90 && done < files.length ? 'archive' : 'upload';
       renderUploadState();
-      const retryNote = retryingCount ? ` · 正在重试 ${retryingCount} 张` : '';
-      uploadHint.textContent = `${phaseLabel()} · ${done}/${files.length} 张${retryNote} · 归档到「${center} / ${activity}」`;
+      const retryNote = retryingCount ? ` · 正在重试 ${retryingCount} 项` : '';
+      uploadHint.textContent = `${phaseLabel()} · ${done}/${files.length} 项${retryNote} · 归档到「${center} / ${activity}」`;
     };
     paintProgress(0);
     const created = [];
@@ -292,7 +329,8 @@ export default async function photosPage() {
           cursor += 1;
           const file = files[index];
           // 缩略图只在本机压一次，重试时复用，不再重复解码。
-          const thumbnail = await makeThumbnail(file).catch(() => null);
+          // 压缩包没有可解码的画面，直接跳过（否则白白解码一个 500MB 的 zip）。
+          const thumbnail = isArchiveFile(file) ? null : await makeThumbnail(file).catch(() => null);
           let lastError = null;
           let done = false;
           let autoRetried = false;
@@ -349,10 +387,13 @@ export default async function photosPage() {
       uploadHint.setAttribute('hidden', '');
     }
     if (created.length) {
-      notify.success(`已上传 ${created.length} 张`, `已归档到「${activity}-${center}/${activity}-照片」文件夹。`);
+      const archives = created.filter(isArchivePhoto).length;
+      const photos = created.length - archives;
+      const parts = [photos ? `${photos} 张照片` : '', archives ? `${archives} 个压缩包` : ''].filter(Boolean).join(' + ');
+      notify.success(`已上传 ${parts}`, `已归档到「${activity}-${center}/${activity}-照片」文件夹。`);
       // 上传后直接展开对应文件夹。
       state.openFolderKey = [center, activity].join('\u0001');
-      await loadPhotos();
+      await refresh();
     }
     if (failed.length) {
       const detail = failed.slice(0, 3).map((item) => `${item.filename}：${item.reason}`).join('；');
@@ -360,13 +401,13 @@ export default async function photosPage() {
       // 已经自动重试过的，要说清楚「不是没管」，用户才知道要不要手动再点。
       const autoTried = failed.every((item) => item.autoRetried);
       notify.warning(
-        `还有 ${failed.length} 张未上传`,
-        `${detail}${failed.length > 3 ? ' 等' : ''}。${autoTried ? `已自动重试 ${UPLOAD_AUTO_RETRIES} 次仍未成功，` : ''}已成功的照片不会重传。`,
+        `还有 ${failed.length} 项未上传`,
+        `${detail}${failed.length > 3 ? ' 等' : ''}。${autoTried ? `已自动重试 ${UPLOAD_AUTO_RETRIES} 次仍未成功，` : ''}已成功的文件不会重传。`,
         {
           // 失败原因看完再决定，别让提示自己消失。
           duration: null,
           action: retryable.length
-            ? { label: `重试这 ${retryable.length} 张`, onClick: () => uploadFiles(retryable.map((item) => item.file)) }
+            ? { label: `重试这 ${retryable.length} 项`, onClick: () => uploadFiles(retryable.map((item) => item.file)) }
             : null,
         },
       );
@@ -387,11 +428,13 @@ export default async function photosPage() {
         activity,
         filename: file.name,
         size: file.size,
-        contentType: file.type || 'image/jpeg',
+        contentType: file.type || (isArchiveFile(file) ? 'application/zip' : 'image/jpeg'),
       });
       ticket = issued?.ticket || null;
     } catch (error) {
+      // 中转要穿过反向代理，128MB 以上的文件退回中转必然失败，直接如实抛给用户。
       if (!relayFallbackAllowed(error)) throw error;
+      if (file.size > RELAY_MAX) throw error;
     }
     if (!ticket) {
       // 兼容路径：服务端还没上线直传端点（或存储未配置）时仍走原来的中转。
@@ -409,6 +452,7 @@ export default async function photosPage() {
       uploadUrl: ticket.uploadUrl,
       parentDir: ticket.dir,
       file,
+      timeoutMs: uploadTimeoutFor(file.size),
       onProgress: (value) => onProgress(Math.min(90, Math.round(value * 0.9))),
     });
     if (thumbnail && ticket.thumbUploadUrl) {
@@ -444,7 +488,7 @@ export default async function photosPage() {
     if (code === 'media_ticket_expired') return '上传凭据过期，重试即可（会重新发票据）';
     // 超时与断连在浏览器里都是 status 0，靠 code 区分：超时说明「网太慢」，不是「没网」。
     if (code === 'timeout') return '上传超时，网络太慢（可重试这张）';
-    if (status === 413) return '这张太大，被网关拒绝（单张上限 20MB）';
+    if (status === 413) return '这个文件太大，被网关拒绝（图片上限 100MB、压缩包上限 500MB）';
     if (status === 504) return '服务器处理超时，可稍后单独重试这张';
     if (status === 503) return '数据表或云盘一时无响应，稍后重试这张';
     if (status === 500) return '服务端处理失败，可重试这张';
@@ -459,26 +503,14 @@ export default async function photosPage() {
     uploadHint.textContent = state.uploading ? `${phase} · 归档到「${centerSelect.control.value} / ${activitySelect.control.value.trim()}」` : '';
   }
 
-  async function openPhoto(photo) {
-    clear(lightboxSlot);
-    try {
-      const payload = await publicApi.mediaLink(photo.id);
-      lightboxSlot.append(h('div', {
-        class: 'photo-lightbox',
-        attrs: { role: 'dialog', 'aria-label': `查看 ${photo.filename}` },
-        on: { click: (event) => { if (event.target === event.currentTarget) clear(lightboxSlot); } },
-      },
-      h('div', { class: 'photo-lightbox__panel' },
-        h('img', { class: 'photo-lightbox__img', attrs: { src: payload.link, alt: photo.filename } }),
-        h('div', { class: 'photo-lightbox__bar' },
-          h('span', { class: 'photo-lightbox__name', text: `${photo.filename} · ${photo.center ? photo.center + ' / ' : ''}${photo.activity}` }),
-          h('span', { class: 'row-2' },
-            iconButton({ iconName: 'download', label: '下载', onClick: () => window.open(payload.link, '_blank', 'noopener') }),
-            iconButton({ iconName: 'close', label: '关闭', onClick: () => clear(lightboxSlot) }))))));
-    } catch (error) {
-      if (redirectIfAuthError(error)) return;
-      notify.warning('照片暂时无法查看', error?.message || '云盘链接获取失败。');
-    }
+  function openPhoto(photo, trigger) {
+    photoPreview?.close();
+    const thumbnail = trigger.querySelector('img');
+    photoPreview = openPhotoPreview({
+      photo,
+      thumbnail: thumbnail?.complete && thumbnail.naturalWidth ? thumbnail.currentSrc : '',
+      onDownload: () => downloadPhoto(photo),
+    });
   }
 
   async function toggleKeep(photo) {
@@ -486,7 +518,7 @@ export default async function photosPage() {
     try {
       await publicApi.mediaKeep(photo.id, next);
       photo.keepStatus = next;
-      await loadPhotos();
+      await refresh();
       notify.info(next === '留用' ? '已标记留用' : '已标记弃用', photo.filename);
     } catch (error) {
       if (redirectIfAuthError(error)) return;
@@ -496,10 +528,11 @@ export default async function photosPage() {
 
   /* --- 选择（精选 / 批量下载） ------------------------------------------- */
 
-  function toggleSelect(photo) {
+  function toggleSelect(photo, input) {
     if (state.selected.has(photo.id)) state.selected.delete(photo.id);
     else state.selected.add(photo.id);
-    renderGrid();
+    input.closest('.photocard').classList.toggle('photocard--selected', state.selected.has(photo.id));
+    batchSlot.replaceChildren(renderBatchBar());
   }
 
   function selectedPhotos() {
@@ -508,7 +541,8 @@ export default async function photosPage() {
 
   /** 精选申请：强制 3-5 张（与服务端 pickRules 一致，前端先拦一道给即时反馈）。 */
   async function requestPick() {
-    const chosen = selectedPhotos();
+    // 压缩包不在精选池里（服务端同样会拒），这里再挡一道，避免勾选状态被误算进 3-5 张。
+    const chosen = selectedPhotos().filter((photo) => !isArchivePhoto(photo));
     const { min, max } = state.pickRules;
     if (chosen.length < min || chosen.length > max) {
       notify.warning(`每批精选需勾选 ${min}-${max} 张`, `当前勾选 ${chosen.length} 张。请调整勾选后重试。`);
@@ -591,9 +625,12 @@ export default async function photosPage() {
       notify.info('请先打开一个文件夹', '批量更名在文件夹内进行：先点开一个文件夹，再执行批量更名。');
       return;
     }
-    const photos = folder.photos.map((p) => state.photos.find((s) => s.id === p.id)).filter(Boolean);
+    // 只给照片编号：压缩包跳过，否则「活动_003.zip」会和照片共用序号，看起来像缺图。
+    const photos = folder.photos
+      .map((p) => state.photos.find((s) => s.id === p.id))
+      .filter((photo) => photo && !isArchivePhoto(photo));
     if (!photos.length) {
-      notify.info('文件夹里没有照片', '请先上传照片再批量更名。');
+      notify.info('文件夹里没有照片', '压缩包不参与批量更名；请先上传照片再批量更名。');
       return;
     }
     if (!await confirmAction({ title: '批量更名', tone: 'danger', requirePhrase: '确认更名', description: `将「${folder.folderName}」中的 ${photos.length} 张照片改为「${folder.activity}_001」起的顺序编号。此操作不可撤销。` })) return;
@@ -601,7 +638,7 @@ export default async function photosPage() {
       const payload = await publicApi.mediaBatchRename(photos.map((photo) => photo.id));
       if (payload.renamed?.length) notify.success(`已更名 ${payload.renamed.length} 张`, `示例：${payload.renamed[0].oldName} → ${payload.renamed[0].newName}`);
       if (payload.failed?.length) notify.warning('部分未更名', payload.failed.map((item) => `${item.filename}：${item.reason}`).join('；'));
-      await loadPhotos();
+      await refresh();
     } catch (error) {
       if (redirectIfAuthError(error)) return;
       notify.warning('批量更名未完成', error?.message || '请稍后重试。');
@@ -648,12 +685,19 @@ export default async function photosPage() {
       h('span', { class: 'chip chip--static' }, h('span', { text: `已选 ${count} 张` })),
       button({ label: `提交精选申请（${min}-${max} 张）`, variant: pickReady ? 'primary' : 'secondary', iconName: 'star', onClick: requestPick }),
       button({ label: '批量下载（zip）', variant: 'secondary', iconName: 'download', onClick: downloadSelected }),
-      count ? button({ label: '清空选择', variant: 'ghost', iconName: 'close', onClick: () => { state.selected.clear(); renderGrid(); } }) : null,
+      count ? button({ label: '清空选择', variant: 'ghost', iconName: 'close', onClick: () => {
+        state.selected.clear();
+        gridSlot.querySelectorAll('.photocard--selected').forEach(card => {
+          card.classList.remove('photocard--selected');
+          card.querySelector('input[type="checkbox"]').checked = false;
+        });
+        batchSlot.replaceChildren(renderBatchBar());
+      } }) : null,
       h('span', { class: 'spacer' }),
       button({
         label: state.showPicked ? '隐藏已精选' : '显示已精选',
         variant: 'ghost', iconName: state.showPicked ? 'eyeOff' : 'eye',
-        onClick: () => { state.showPicked = !state.showPicked; loadPhotos(); },
+        onClick: () => { state.showPicked = !state.showPicked; refresh(); },
       }),
       h('span', { class: 't-caption t-faint', text: pickHint }));
   }
@@ -662,18 +706,19 @@ export default async function photosPage() {
   function renderFolderOverview() {
     const cards = state.folders.map((folder) => h('button', {
       class: 'mediafolder',
-      attrs: { type: 'button', 'aria-label': `打开文件夹 ${folder.folderName}，${folder.count} 张照片` },
+      // 文件夹里既有照片也可能有压缩包，所以计数统一叫「项」，不再写「张」。
+      attrs: { type: 'button', 'aria-label': `打开文件夹 ${folder.folderName}，共 ${folder.count} 项` },
       on: { click: () => { state.openFolderKey = folder.key; renderGrid(); } },
     },
     h('span', { class: 'mediafolder__icon' }, icon('box', 'ico ico--lg')),
     h('span', { class: 'mediafolder__body' },
       h('span', { class: 'mediafolder__name', text: folder.folderName }),
-      h('span', { class: 'mediafolder__meta t-caption t-faint', text: `${folder.center} · ${folder.count} 张${folder.keepCount ? ` · 留用 ${folder.keepCount}` : ''}` })),
+      h('span', { class: 'mediafolder__meta t-caption t-faint', text: `${folder.center} · ${folder.count} 项${folder.keepCount ? ` · 留用 ${folder.keepCount}` : ''}` })),
     icon('chevronRight', 'ico ico--sm')));
 
     gridSlot.append(
       h('div', { class: 'row-3 row-wrap' },
-        h('span', { class: 't-caption t-faint', text: `${state.folders.length} 个文件夹 · 共 ${state.photos.length} 张照片` }),
+        h('span', { class: 't-caption t-faint', text: `${state.folders.length} 个文件夹 · 共 ${state.photos.length} 项` }),
         h('span', { class: 'spacer' }),
         renderPickSummary()),
       h('div', { class: 'mediafolder-grid' }, cards));
@@ -684,13 +729,14 @@ export default async function photosPage() {
     const toolbar = h('div', { class: 'row-3 row-wrap' },
       button({ label: '返回文件夹', variant: 'ghost', iconName: 'chevronLeft', onClick: () => { state.openFolderKey = ''; state.selected.clear(); renderGrid(); } }),
       h('span', { class: 't-body', text: `${folder.center} / ${folder.folderName}` }),
-      h('span', { class: 'chip chip--static' }, h('span', { text: `${folder.count} 张` })),
+      h('span', { class: 'chip chip--static' }, h('span', { text: `${folder.count} 项` })),
       folder.keepCount ? h('span', { class: 'chip chip--static' }, h('span', { text: `留用 ${folder.keepCount}` })) : null,
       h('span', { class: 'spacer' }),
       button({ label: '批量自动更名', variant: 'secondary', iconName: 'edit', onClick: () => batchRename(folder) }));
 
     const cards = folder.photos.map((photo) => photoCard(photo));
-    gridSlot.append(toolbar, renderBatchBar(), h('div', { class: 'photogrid' }, cards));
+    batchSlot.replaceChildren(renderBatchBar());
+    gridSlot.append(toolbar, batchSlot, h('div', { class: 'photogrid' }, cards));
   }
 
   function photoCard(photo) {
@@ -700,38 +746,47 @@ export default async function photosPage() {
     });
     const isPicked = photo.pickStatus === '已精选';
     const deleteLocked = photo.deleteStatus === '待审核' || photo.deleteStatus === '已通过';
+    const archive = isArchivePhoto(photo);
     return h('figure', { class: 'photocard' + (state.selected.has(photo.id) ? ' photocard--selected' : '') },
-      h('label', { class: 'photocard__check', attrs: { title: '勾选用于精选申请 / 批量下载' } },
-        h('input', {
-          class: 'sr-only', attrs: { type: 'checkbox', 'aria-label': `选择 ${photo.filename}` },
-          on: { change: () => toggleSelect(photo) },
-          ...(state.selected.has(photo.id) ? { checked: '' } : {}),
-        }),
-        icon('check', 'ico ico--sm')),
+      // 压缩包不进精选池：精选是「挑照片进图片库」，勾选栏留空但保持对齐。
+      archive
+        ? h('span', { class: 'photocard__check photocard__check--static', attrs: { title: '压缩包不能申请精选' } }, icon('box', 'ico ico--sm'))
+        : h('label', { class: 'photocard__check', attrs: { title: '勾选用于精选申请 / 批量下载' } },
+          h('input', {
+            class: 'sr-only', attrs: { type: 'checkbox', 'aria-label': `选择 ${photo.filename}` },
+            on: { change: event => toggleSelect(photo, event.currentTarget) },
+            ...(state.selected.has(photo.id) ? { checked: '' } : {}),
+          }),
+          icon('check', 'ico ico--sm')),
       h('button', {
-        class: 'photocard__thumb',
-        attrs: { type: 'button', 'aria-label': `查看 ${photo.filename}` },
-        on: { click: () => openPhoto(photo) },
+        class: 'photocard__thumb' + (archive ? ' photocard__thumb--download' : ''),
+        attrs: { type: 'button', 'aria-label': archive ? `下载 ${photo.filename}` : `查看 ${photo.filename}` },
+        // 压缩包没有画面可看，点一下直接取下载链接。
+        on: { click: archive ? () => downloadPhoto(photo) : event => openPhoto(photo, event.currentTarget) },
       },
-      // 只拉几十 KB 的预览图，且进入视口才请求（loading=lazy）。
-      // 老照片没有缩略图时会 404，此时移掉 img，露出下面的占位图标。
-      h('img', {
-        class: 'photocard__img',
-        attrs: {
-          src: `/api/public/media/${encodeURIComponent(photo.id)}/thumb`,
-          alt: '',
-          loading: 'lazy',
-          decoding: 'async',
-        },
-        on: { error: (event) => { event.currentTarget.remove(); } },
-      }),
-      icon('image', 'ico ico--lg'), h('span', { class: 'sr-only', text: '查看大图' })),
+      archive
+        ? [icon('box', 'ico ico--lg'), h('span', { class: 'sr-only', text: '下载压缩包' })]
+        : [
+          // 只拉几十 KB 的预览图，且进入视口才请求（loading=lazy）。
+          // 老照片没有缩略图时会 404，此时移掉 img，露出下面的占位图标。
+          h('img', {
+            class: 'photocard__img',
+            attrs: {
+              src: `/api/public/media/${encodeURIComponent(photo.id)}/thumb`,
+              alt: '',
+              loading: 'lazy',
+              decoding: 'async',
+            },
+            on: { error: (event) => { event.currentTarget.remove(); } },
+          }),
+          icon('image', 'ico ico--lg'), h('span', { class: 'sr-only', text: '查看大图' }),
+        ]),
       h('figcaption', { class: 'photocard__body' },
         h('span', { class: 'photocard__name', attrs: { title: photo.filename }, text: photo.filename }),
-        h('span', { class: 'photocard__meta t-caption t-faint', text: `${fmt.bytes(photo.size)}` })),
+        h('span', { class: 'photocard__meta t-caption t-faint', text: `${archive ? '压缩包 · ' : ''}${fmt.bytes(photo.size)}` })),
       h('div', { class: 'photocard__actions' },
         keepBadge,
-        pickBadge(photo),
+        archive ? badge('压缩包', { tone: 'neutral', iconName: 'box' }) : pickBadge(photo),
         deleteBadge(photo),
         h('span', { class: 'row-2' },
           iconButton({ iconName: photo.keepStatus === '留用' ? 'close' : 'star', label: photo.keepStatus === '留用' ? '标记弃用' : '标记留用', onClick: () => toggleKeep(photo) }),
@@ -743,11 +798,12 @@ export default async function photosPage() {
   }
 
   function renderGrid() {
+    if (disposed) return;
     clear(gridSlot);
     if (!state.photos.length) {
       const hint = state.showPicked
-        ? '还没有上传过照片。先选归档中心、再选活动名称，把现场照片拖进上传区即可——照片会按「<部门>/<活动名>/<活动名>-照片/」在云盘分文件夹归档。'
-        : '还没有上传过照片（或照片都已被精选确认）——若想看精选后的照片，点右上角「显示已精选」。上传：先选归档中心、再选活动名称，把现场照片拖进上传区即可。';
+        ? '还没有上传过文件。先选归档中心、再选活动名称，把现场照片或整批素材压缩包拖进上传区即可——文件会按「<部门>/<活动名>/<活动名>-照片/」在云盘分文件夹归档。'
+        : '还没有上传过文件（或照片都已被精选确认）——若想看精选后的照片，点右上角「显示已精选」。上传：先选归档中心、再选活动名称，把现场照片或压缩包拖进上传区即可。';
       gridSlot.append(notice(hint, { tone: 'info', iconName: 'camera' }));
       return;
     }
@@ -783,15 +839,15 @@ export default async function photosPage() {
     h('a', { class: 't-caption t-muted row-2', href: '/outreach' }, icon('chevronLeft', 'ico ico--sm'), h('span', { text: '返回宣传广场' })),
     h('div', { class: 'row-3 row-wrap' }, h('p', { class: 't-label', text: '宣传广场 · 影像库' }), badge('云盘归档', { tone: 'accent', iconName: 'camera' })),
     h('h1', { class: 't-h1', text: '活动影像库' }),
-    h('p', { class: 't-prose', text: '先选归档中心、再选活动名称，就能上传现场照片：照片按「<部门>/<活动名>/<活动名>-照片/」在 NJU Box 分文件夹归档，文件不会丢。下方以文件夹形式汇总你的每次活动，点开即可查看该次照片。' }),
-    h('p', { class: 't-caption t-faint', text: '勾选 3-5 张可提交「精选申请」（确认后复制一份进精选库，主库原件保留）；删除需先「申请删除」并等管理员审核。' }),
+    h('p', { class: 't-prose', text: '先选归档中心、再选活动名称，就能上传现场照片或整批素材压缩包：文件按「<部门>/<活动名>/<活动名>-照片/」在 NJU Box 分文件夹归档，文件不会丢。下方以文件夹形式汇总你的每次活动，点开即可查看该次素材。' }),
+    h('p', { class: 't-caption t-faint', text: '压缩包（ZIP/7Z/RAR/TAR/GZ，单个 ≤500MB）整包归档、点一下即可下载，不参与精选。' }),
+    h('p', { class: 't-caption t-faint', text: '勾选 3-5 张照片可提交「精选申请」（确认后复制一份进精选库，主库原件保留）；删除需先「申请删除」并等管理员审核。' }),
   );
 
   const node = h('div', { class: 'view' },
     h('div', { class: 'formpage' },
       headerSlot,
-      isSignedIn() ? h('div', { class: 'stack-6' }, controlsSlot, gridSlot) : loginRequiredPanel({ what: '影像库', hint: '照片归档到你的账号下，换设备也能找回。' }),
-      lightboxSlot),
+      isSignedIn() ? h('div', { class: 'stack-6' }, controlsSlot, gridSlot) : loginRequiredPanel({ what: '影像库', hint: '照片归档到你的账号下，换设备也能找回。' })),
   );
 
   if (isSignedIn()) {
@@ -799,10 +855,11 @@ export default async function photosPage() {
     centerSelect.control.addEventListener('change', () => {
       loadActivities(centerSelect.control.value);
     });
-    await loadActivities();
-    await Promise.all([loadPhotos(), loadMyPicks()]);
-    renderGrid();
+    gridSlot.append(notice('正在加载照片列表…', { tone: 'neutral' }));
+    renderControls();
+    void loadActivities();
+    void refresh();
   }
 
-  return { title: '影像库', node };
+  return { title: '影像库', node, dispose: () => { disposed = true; photoPreview?.close(); } };
 }

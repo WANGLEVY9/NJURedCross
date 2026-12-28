@@ -72,3 +72,16 @@ test-results/
 __pycache__/
 /.write-state/agent-tasks.json
 /.write-state/agent-tasks.json.*.tmp
+
+# Next sibling app (web/) build outputs and generated files. The release
+# packager builds web/release/web-runtime.tar.gz on demand; it is never source.
+web/.next/
+web/.next-*/
+web/out/
+web/release/
+web/.turbo/
+web/next-env.d.ts
+
+# 发布期生成的游戏挂载与样式 bundle（boai 引擎/房间与 UNO 引擎同例，入库为 tracked 源码）
+public/games/
+public/styles/app*.css

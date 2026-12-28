@@ -1,0 +1,293 @@
+/* 08 controls share the ink and porcelain colours of the table.
+   Preserve the original hall, physical cards and opaque hand-off screen. */
+.av-page[data-scene] :is(.av-solid, .hall-key.major) {
+  color: #fffaf1;
+  background: #a03628;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px #061c153d;
+  text-shadow: none;
+  letter-spacing: 0.045em;
+}
+.av-page[data-scene] .av-solid {
+  font-family: var(--phone);
+  font-weight: 550;
+}
+.av-page[data-scene] .av-solid:after,
+.av-page[data-scene] .hall-key.major:before,
+.av-page[data-scene] .hall-kicker .stroke,
+.av-page[data-scene] .hall-deck:before {
+  display: none;
+}
+.av-page[data-scene] :is(.prep-box, .av-dialog:not([data-panel='zoom']) .sheet) {
+  background: #1e4034;
+  border: 1px solid #ecdfbd30;
+  box-shadow: 0 14px 36px #06191259;
+  border-radius: 12px;
+}
+.av-page[data-scene] :is(.av-row .av-pill, .av-pill, .entry-role).selected {
+  background: #f5e9cf;
+  color: #18372a;
+}
+.av-page[data-scene] .prep-box .size-list .av-pill {
+  font-family: 'Segoe UI', var(--phone);
+  font-weight: 500;
+  border-radius: 5px;
+}
+.av-page[data-scene] .prep-box .config-stops span {
+  font-family: 'Segoe UI', var(--phone);
+}
+.av-page[data-scene] .av-dialog :is(.av-solid, .av-dark, .av-quiet) {
+  text-shadow: none;
+}
+.av-page[data-scene='play'] .av-dialog::backdrop {
+  background: rgba(17, 25, 19, 0.61);
+  backdrop-filter: blur(4px);
+}
+.av-page[data-scene='play'].av-low .av-dialog::backdrop {
+  background: #081f18cb;
+  backdrop-filter: none;
+}
+.av-page[data-scene='play'] .av-dialog[data-secret]::backdrop {
+  background: radial-gradient(ellipse at 50% 42%, #254735 0%, #152f24 55%, #0e2018 100%);
+  backdrop-filter: none;
+}
+.av-page[data-scene='play'] .av-dialog .sheet {
+  color: #fff6e2;
+  --sub: #dfdaca;
+  --hair: #f5e4bd2b;
+  --line: #dabb8661;
+}
+.av-page[data-scene='play'] .sheet h2,
+.av-page[data-scene='play'] .sheet h3 {
+  font-family: var(--print);
+  letter-spacing: 0.04em;
+}
+.av-page[data-scene='play'] .av-dialog :is(.privacy-top, .vote-people, .award-name) {
+  color: #f1deba;
+  letter-spacing: 0.03em;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.av-page[data-scene='play']
+  .av-dialog
+  :is(
+    .av-person,
+    .shown-player,
+    .clue-row,
+    .log-entry,
+    .journal-round,
+    .opinion,
+    .side-story,
+    .proposition,
+    .av-table-wrap,
+    .roster,
+    .private-choice
+  ) {
+  border-radius: 5px;
+  border-color: #c2aa733e;
+  background: #102f244a;
+  color: var(--text);
+  box-shadow: none;
+}
+.av-page[data-scene='play'] .av-dialog :is(.av-person, .shown-player) {
+  background: #203b2f;
+  border: 1px solid #ceaa7259;
+}
+.av-page[data-scene='play'] .av-dialog .av-person.selected {
+  border-color: #f0d9a8;
+  background: #f0e3c7;
+  color: #15382b;
+  box-shadow: none;
+}
+.av-page[data-scene='play'] .av-dialog :is(.seat-no, .ally) {
+  color: #edd6a4;
+  background: #143326;
+  box-shadow: none;
+  border-color: #edd6a455;
+}
+.av-page[data-scene='play'] .av-dialog .selected .seat-no {
+  color: #fff7d5;
+}
+.av-page[data-scene='play'] .av-dialog .guard {
+  --camp: #f5d393;
+  --wash: #dec27d1a;
+}
+.av-page[data-scene='play'] .av-dialog .threat {
+  --camp: #ffad99;
+  --wash: #d863452b;
+}
+.av-page[data-scene='play'] .av-dialog :is(.your-card, .shown-player) .paper-face {
+  border-radius: 5%;
+}
+.av-page[data-scene='play'] .av-dialog[data-panel='ready'] .ready-back {
+  box-shadow: 0 6px 14px #0e160c96;
+  transform: rotate(-4deg);
+}
+.av-page[data-scene='play'] .av-dialog :is(.ticket, .ticket.selected) {
+  --vote: #1c644e;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e5e8d364;
+  border-radius: 8px;
+  background: #173629;
+  box-shadow: none;
+  color: #fff5e3;
+  font: 550 clamp(17px, 2.14dvh, 24px) / 1.23 var(--phone);
+  gap: 0.58em;
+  padding: 0.92em 0.44em;
+  min-height: clamp(120px, 18.2dvh, 186px);
+  letter-spacing: 0.06em;
+}
+.av-page[data-scene='play'] .av-dialog .ticket:last-child {
+  --vote: #a2362a;
+}
+.av-page[data-scene='play'] .av-dialog .ticket .ico {
+  width: clamp(42px, 6dvh, 62px);
+  height: auto;
+  stroke-width: 1.65;
+  color: #a6dac3;
+}
+.av-page[data-scene='play'] .av-dialog .ticket:last-child .ico {
+  color: #f5b29c;
+}
+.av-page[data-scene='play'] .av-dialog .ticket.selected {
+  transform: none;
+  background: var(--china);
+  color: var(--vote);
+  border-color: transparent;
+}
+.av-page[data-scene='play'] .av-dialog .ticket.selected .ico {
+  color: inherit;
+}
+.av-page[data-scene='play'] .av-dialog .ticket.selected:after {
+  content: '';
+  position: absolute;
+  top: 0.66em;
+  right: 0.66em;
+  width: 0.5em;
+  height: 0.5em;
+  background: currentColor;
+  border-radius: 50%;
+}
+.av-page[data-scene='play'] .ticket:disabled {
+  filter: grayscale(0.55);
+  opacity: 0.48;
+}
+.av-page[data-scene='play'] .av-dialog .seal {
+  border-radius: 50%;
+  background: var(--china);
+  filter: none;
+}
+.av-page[data-scene='play'] .av-dialog .seal.success {
+  background: #d6e6cf;
+}
+.av-page[data-scene='play'] .av-dialog .seal.failure {
+  background: #f1d5c8;
+}
+.av-page[data-scene='play'] .av-dialog .seal.success:before,
+.av-page[data-scene='play'] .av-dialog .seal.failure:before {
+  content: '';
+  position: absolute;
+  inset: 23%;
+  background: #15543b;
+  clip-path: polygon(6% 54%, 15% 45%, 36% 65%, 85% 16%, 94% 25%, 36% 83%);
+}
+.av-page[data-scene='play'] .av-dialog .seal.failure:before {
+  background: #942d21;
+  clip-path: polygon(
+    10% 19%,
+    19% 10%,
+    50% 41%,
+    81% 10%,
+    90% 19%,
+    59% 50%,
+    90% 81%,
+    81% 90%,
+    50% 59%,
+    19% 90%,
+    10% 81%,
+    41% 50%
+  );
+}
+.av-page[data-scene='play'] .av-dialog .seal-n {
+  color: var(--pine);
+}
+.av-page[data-scene='play'] .coin-band,
+.av-page[data-scene='play'] .award-rays {
+  display: none;
+}
+.av-page[data-scene='play'] .av-dialog[data-panel='event'] .award-stage {
+  width: clamp(76px, 13dvh, 138px);
+  height: clamp(76px, 13dvh, 138px);
+}
+.av-page[data-scene='play'] .av-dialog[data-panel='event'] .sheet p {
+  text-wrap: balance;
+}
+.av-page[data-scene='play'] .av-dialog .av-solid:disabled {
+  opacity: 0.59;
+}
+.av-page[data-scene='play'] .av-dialog .av-quiet {
+  font-weight: 500;
+}
+.av-page[data-scene='play'] .av-dialog .attendance td,
+.av-page[data-scene='play'] .av-dialog .attendance th {
+  border-color: #ddc1884d;
+}
+.av-page[data-scene='play'] .av-toast {
+  background: #142d22ef;
+  border-color: #b7935c;
+  color: #f6e2b9;
+}
+.av-page[data-scene='play'] .av-dialog :is(.actions, .press-key) button {
+  max-width: 100%;
+}
+@media (max-height: 600px) {
+  /* Match the specificity of both the idle and the selected ticket. A short
+    screen must fit the complete seal row without moving when a vote is staged. */
+  .av-page[data-scene='play'] .av-dialog[data-panel='ballot'] .ticket {
+    min-height: clamp(78px, 25dvh, 112px);
+    padding: 0.61em 0.34em;
+    font-size: 15px;
+    gap: 0.24em;
+  }
+  .av-page[data-scene='play'] .av-dialog .ticket .ico {
+    width: clamp(28px, 9.2dvh, 44px);
+  }
+  .av-page[data-scene='play'] .av-dialog[data-panel='ballot'] .sheet {
+    gap: clamp(6px, 2.2dvh, 10px);
+  }
+  .av-page[data-scene='play'] .av-dialog[data-panel='ballot'] .actions .av-btn {
+    min-height: 40px;
+    min-width: min(29vw, 144px);
+  }
+  .av-page[data-scene='play'] .av-dialog[data-panel='ballot'] h2 {
+    font-size: 19px;
+  }
+}
+@media (max-width: 445px) {
+  .av-page[data-scene='play'] .av-dialog .ticket {
+    min-height: 112px;
+    padding: 0.78em 0.41em;
+    font-size: 16px;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 512px) {
+  .av-page[data-scene='play'] .av-dialog[data-panel='settings'] .sheet:has([data-do='project']) {
+    gap: 8px;
+    padding-block: 10px;
+  }
+  .av-page[data-scene='play'] .av-dialog[data-panel='settings'] .settings-list:has([data-do='project']) {
+    row-gap: 8px;
+  }
+  .av-page[data-scene='play']
+    .av-dialog[data-panel='settings']
+    .settings-list:has([data-do='project'])
+    [data-do='exit'] {
+    grid-column: 1/-1;
+  }
+}
