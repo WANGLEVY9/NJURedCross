@@ -2,15 +2,22 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import os
+import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 from importlib.util import module_from_spec, spec_from_file_location
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = spec_from_file_location("main_sync", ROOT / "scripts/main_sync.py")
 MAIN_SYNC = module_from_spec(SPEC)
 SPEC.loader.exec_module(MAIN_SYNC)
+
+BUILD_SPEC = spec_from_file_location("sync_build", ROOT / "ops/server/sync-build.py")
+SYNC_BUILD = module_from_spec(BUILD_SPEC)
+BUILD_SPEC.loader.exec_module(SYNC_BUILD)
 
 
 class RuntimeWhitelistTests(unittest.TestCase):
@@ -94,6 +101,63 @@ class ArchiveTests(unittest.TestCase):
                 MAIN_SYNC.deploy(str(receiver), release, 10),
                 {"deployedCommit": "c" * 40},
             )
+
+
+class SyncBuildTests(unittest.TestCase):
+    def test_build_collects_relative_runtime_files_for_absolute_root(self):
+        original_cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = (Path(temporary) / "source").resolve()
+            root.mkdir()
+            (root / "server.js").write_text("console.log('ok');\n")
+            (root / "package.json").write_text("{}\n")
+            (root / "package-lock.json").write_text("{}\n")
+            (root / "lib").mkdir()
+            (root / "lib" / "mod.js").write_text("export {};\n")
+            (root / "public" / "app" / "shared").mkdir(parents=True)
+            (root / "public" / "app" / "shared" / "helper.js").write_text("export const x = 1;\n")
+            (root / "public" / "styles").mkdir(parents=True)
+            (root / "public" / "styles" / "base.css").write_text("body{}\n")
+            (root / "public" / "games").mkdir(parents=True)
+            (root / "public" / "app" / "games" / "boai").mkdir(parents=True)
+            (root / "web").mkdir()
+            (root / "web" / "package-lock.json").write_text("{}\n")
+            dest = Path(temporary) / "release.tar.gz"
+            try:
+                with (
+                    mock.patch.object(SYNC_BUILD.package_release, "emit_style_bundles", return_value=[]),
+                    mock.patch.object(SYNC_BUILD.package_release, "build_web_runtime", return_value=None),
+                    mock.patch.object(SYNC_BUILD, "_reuse_deployed_blob", return_value=None),
+                    mock.patch.object(subprocess, "run"),
+                ):
+                    manifest = SYNC_BUILD.build(root, "d" * 40, dest)
+            finally:
+                os.chdir(original_cwd)
+            self.assertEqual(
+                set(manifest["files"]),
+                {
+                    "server.js",
+                    "package.json",
+                    "package-lock.json",
+                    "lib/mod.js",
+                    "public/app/shared/helper.js",
+                    "public/styles/base.css",
+                },
+            )
+            with tarfile.open(dest, "r:gz") as archive:
+                names = {member.name for member in archive.getmembers()}
+            self.assertEqual(names, set(manifest["files"]) | {"manifest.json"})
+
+    def test_web_inputs_hash_tracks_shared_native_modules(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "public" / "app" / "shared").mkdir(parents=True)
+            helper = root / "public" / "app" / "shared" / "util.js"
+            helper.write_text("export const v = 1;\n")
+            first = SYNC_BUILD.web_inputs_hash(root)
+            helper.write_text("export const v = 2;\n")
+            second = SYNC_BUILD.web_inputs_hash(root)
+            self.assertNotEqual(first, second)
 
 
 if __name__ == "__main__":

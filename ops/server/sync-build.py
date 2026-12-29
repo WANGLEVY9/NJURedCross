@@ -46,7 +46,13 @@ def sha256_bytes(value: bytes) -> str:
 
 def web_inputs_hash(root: Path) -> str:
     digest = hashlib.sha256()
-    for base in ("web", "packages/shared", "public/styles"):
+    for base in (
+        "web",
+        "packages/shared",
+        "public/styles",
+        "public/app/shared",
+        "public/app/games/mahjong",
+    ):
         directory = root / base
         if not directory.is_dir():
             continue
@@ -58,15 +64,33 @@ def web_inputs_hash(root: Path) -> str:
                 continue
             digest.update(relative.encode())
             digest.update(path.read_bytes())
-    for lock in ("web/package-lock.json", "package-lock.json"):
-        path = root / lock
+    for single in (
+        "web/package-lock.json",
+        "package-lock.json",
+        "public/app/console/navigation.js",
+        "public/app/core/format.js",
+    ):
+        path = root / single
         if path.is_file():
-            digest.update(lock.encode())
+            digest.update(single.encode())
             digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
-def _reuse_deployed_blob(root: Path, commit: str, cache_key: str):
+def _prune_web_cache(cache_dir: Path, keep: int = 2) -> None:
+    blobs = sorted(
+        (p for p in cache_dir.glob("*.tar.gz") if p.is_file()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    for stale in blobs[keep:]:
+        try:
+            stale.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _reuse_deployed_blob(root: Path, commit: str, cache_key: str, cache_dir: Path):
     """Reuse the running web blob when web inputs are unchanged since deployment.
 
     Avoids a costly Next rebuild on the 2 GiB ECS for native-only commits.
@@ -76,16 +100,23 @@ def _reuse_deployed_blob(root: Path, commit: str, cache_key: str):
     deployed = main_sync.read_json(RELEASE_STATE, {}).get("commit")
     if not deployed or deployed == commit:
         return None
-    with tempfile.TemporaryDirectory(prefix="njuredcross-webcmp-") as temporary:
-        source = Path(temporary) / "deployed.tar.gz"
-        extracted = Path(temporary) / "deployed"
-        try:
-            main_sync.download_source("WANGLEVY9/NJURedCross", deployed, source, 60)
-            main_sync.extract_full_source(source, extracted)
-        except (main_sync.SyncError, OSError):
-            return None
-        if web_inputs_hash(extracted) != cache_key:
-            return None
+    meta_path = cache_dir / "deployed-hash.json"
+    meta = main_sync.read_json(meta_path, {}) if meta_path.is_file() else {}
+    deployed_hash = meta.get("hash") if meta.get("commit") == deployed else None
+    if not deployed_hash:
+        with tempfile.TemporaryDirectory(prefix="njuredcross-webcmp-") as temporary:
+            source = Path(temporary) / "deployed.tar.gz"
+            extracted = Path(temporary) / "deployed"
+            try:
+                main_sync.download_source("WANGLEVY9/NJURedCross", deployed, source, 60)
+                main_sync.extract_full_source(source, extracted)
+            except (main_sync.SyncError, OSError):
+                return None
+            deployed_hash = web_inputs_hash(extracted)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        main_sync.write_json_atomic(meta_path, {"commit": deployed, "hash": deployed_hash})
+    if deployed_hash != cache_key:
+        return None
     blob = root / WEB_RUNTIME_MEMBER
     blob.parent.mkdir(parents=True, exist_ok=True)
     blob.write_bytes(RUN_WEB_BLOB.read_bytes())
@@ -93,15 +124,20 @@ def _reuse_deployed_blob(root: Path, commit: str, cache_key: str):
 
 
 def build(root: Path, commit: str, destination: Path) -> dict:
+    root = root.resolve()
     os.chdir(root)
     env = dict(os.environ, NEXT_TELEMETRY_DISABLED="1")
     # Bound Next/Node heap so a 2 GiB box swaps instead of OOM-killing the build.
     env.setdefault("NODE_OPTIONS", "--max-old-space-size=480")
     env.setdefault("UV_THREADPOOL_SIZE", "2")
     files: dict[str, str] = {}
-    for name in sorted(p.as_posix() for p in root.rglob("*") if p.is_file()):
+    for name in sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()):
         if package_release.runtime_path(name):
             files[name] = sha256_bytes((root / name).read_bytes())
+    required = {"server.js", "package.json", "package-lock.json"}
+    missing = required - set(files)
+    if missing:
+        raise RuntimeError(f"运行文件不完整: {', '.join(sorted(missing))}")
     for bundle in package_release.emit_style_bundles("public"):
         name = bundle.as_posix()
         files[name] = sha256_bytes(bundle.read_bytes())
@@ -124,7 +160,7 @@ def build(root: Path, commit: str, destination: Path) -> dict:
         blob.write_bytes(cached.read_bytes())
         web_runtime = blob
     else:
-        web_runtime = _reuse_deployed_blob(root, commit, cache_key)
+        web_runtime = _reuse_deployed_blob(root, commit, cache_key, cache_dir)
         if web_runtime is None:
             web_runtime = package_release.build_web_runtime()
         if web_runtime is not None:
@@ -132,12 +168,14 @@ def build(root: Path, commit: str, destination: Path) -> dict:
             pending = cached.with_name(cached.name + ".pending")
             pending.write_bytes(web_runtime.read_bytes())
             os.replace(pending, cached)
+            main_sync.write_json_atomic(cache_dir / "deployed-hash.json", {"commit": commit, "hash": cache_key})
+            _prune_web_cache(cache_dir, keep=2)
     if web_runtime is not None:
         files[WEB_RUNTIME_MEMBER] = sha256_bytes(web_runtime.read_bytes())
     manifest = {"commit": commit, "files": files}
     with tarfile.open(destination, "w:gz") as archive:
         for name in sorted(files):
-            archive.add(name, arcname=name, recursive=False)
+            archive.add(root / name, arcname=name, recursive=False)
         payload = json.dumps(manifest, sort_keys=True).encode()
         entry = tarfile.TarInfo("manifest.json")
         entry.size = len(payload)

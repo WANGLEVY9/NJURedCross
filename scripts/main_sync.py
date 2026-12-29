@@ -35,7 +35,7 @@ DEFAULT_LOCK = "/var/lib/njuredcross-deploy/sync.lock"
 DEFAULT_QUALITY_CHECK = "Quality gate"
 MAX_SOURCE_BYTES = 512 * 1024 * 1024
 MAX_RELEASE_BYTES = 32 * 1024 * 1024
-MAX_MEMBERS = 5000
+MAX_MEMBERS = 10000
 MAX_RELEASE_FILES = 1000
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
