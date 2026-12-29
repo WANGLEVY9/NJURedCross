@@ -16,7 +16,8 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { getSessionState, onSessionChange, refreshSession, type SessionState } from '@/lib/api';
+import { getSessionState, onSessionChange, type SessionState } from '@/lib/api';
+import { readPortalRouteSession } from '@/components/portal/route-session';
 import { isMigrated, leaveTo } from '@/lib/navigation';
 import { timeBrowserPhase } from '@/lib/telemetry';
 import { SkeletonBlock, SkeletonMetrics } from '@/components/ui/skeleton';
@@ -31,7 +32,7 @@ let sessionResolution: Promise<SessionState | null> | null = null;
  */
 async function ensureSession(): Promise<SessionState | null> {
   if (!getSessionState().authenticated) {
-    sessionResolution ||= refreshSession()
+    sessionResolution ||= readPortalRouteSession()
       .catch(() => null)
       .finally(() => {
         sessionResolution = null;

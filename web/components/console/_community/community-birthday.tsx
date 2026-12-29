@@ -150,7 +150,7 @@ export function CommunityBirthday() {
   }, []);
 
   return (
-    <div className="stack-6">
+    <div className="care-workspace stack-6">
       <PageHead
         label="成员关怀 · 两条项目线"
         title="内建管理"
@@ -164,7 +164,7 @@ export function CommunityBirthday() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="care-view-tools flex min-w-0 flex-wrap items-center gap-3">
         <Segmented items={[...BIRTHDAY_TABS]} value={tab} ariaLabel="温暖连接视图" role="radiogroup" onChange={switchTab} />
         <span className="flex-1" />
         <ReloadAction reload={active.reload} />

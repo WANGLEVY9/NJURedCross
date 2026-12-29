@@ -1,0 +1,124 @@
+/* Keep the public site's paper, ink and navigation accents in the default
+   workspace. Tables, permissions and density still belong to the console. */
+html[data-surface=console][data-theme=porcelain] {
+  --bg-base:#f7f7f4;
+  --bg-sunken:#eff2f4;
+  --surface:#fffefa;
+  --surface-raised:#fff;
+  --surface-muted:#f4f6f7;
+  --text-primary:#192e49;
+  --text-secondary:#3e526b;
+  --text-muted:#53627a;
+  --text-faint:#5f6f82;
+  --accent:#be1d39;
+  --accent-soft:#ffeded;
+  --accent-ring:#ab2542;
+  --border:#d6dde2;
+  --border-strong:#abbac9;
+  --border-hover:#7589a1;
+}
+.console-skip {
+  position:fixed; inset:10px auto auto 10px; z-index:100; transform:translateY(-180%);
+  font-weight:700; padding:10px 16px; border-radius:12px; background:var(--surface-raised);
+  color:var(--text-primary); border:2px solid currentColor;
+}
+.console-skip:focus { transform:none; }
+.console-root .wsmain:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.console-root .nav__item { border-radius:10px; }
+.console-root .nav__item[aria-current=page] { font-weight:740; color:var(--accent-hover); }
+.console-root .nav__item[aria-current=page]::before { width:3px; height:19px; }
+.console-root :is(.nav__item,.topbar button,.ops-task,.console-gate a,.console-gate button):focus-visible {
+  outline:2px solid var(--accent); outline-offset:-3px;
+}
+.console-root .nav :is(.nav__group,.nav__workspace-text small) { font-weight:650; }
+.console-root .topbar :is(.omni,[data-slot=button],.who) { border-radius:10px; }
+.console-root .topbar .crumbs__current { font-weight:700; }
+.console-root .topbar .who__avatar { border-radius:50%; overflow:hidden; }
+.console-root :is(.auth-head,.ops-overview,.wspad) :is(h1.t-h1,h2.t-h3) {
+  font-family:var(--font-role-ui); font-weight:760; letter-spacing:.006em; line-height:1.34;
+}
+.console-root .ops-overview .ops-board { column-gap:18px; }
+.console-root .ops-overview .ops-bar {
+  grid-template-columns:minmax(4.5em,auto) minmax(42px,1fr) 3ch;
+  gap:8px; font-size:13px; min-width:0; align-items:center;
+}
+.console-root .ops-overview .ops-bar__label { font-family:var(--font-role-ui); font-size:13px; overflow-wrap:anywhere; }
+.console-root .ops-overview .ops-bar__track { background:var(--bg-sunken); }
+.console-root .ops-overview .ops-bar__value { font-weight:730; }
+.console-root .ops-overview :is(.ops-bar,.ops-task) { --section-ink:var(--accent); }
+[data-theme=porcelain] .console-root .ops-overview [data-board=events] { --section-ink:#23659c; }
+[data-theme=porcelain] .console-root .ops-overview [data-board=materials] { --section-ink:#147660; }
+[data-theme=porcelain] .console-root .ops-overview [data-board=outreach] { --section-ink:#a56812; }
+[data-theme=porcelain] .console-root .ops-overview [data-board=community] { --section-ink:#7751a9; }
+.console-root .ops-overview :is(.ops-bar__fill,.ops-task__rail) { background:var(--section-ink); }
+.console-root .ops-overview .ops-task { border-radius:12px; }
+.console-root .ops-overview .ops-task:hover {
+  background:color-mix(in srgb,var(--section-ink) 5%,var(--surface-raised)); border-color:var(--section-ink);
+}
+.console-root .ops-overview .ops-task__count,.console-root .ops-overview .ops-task__go { color:var(--section-ink); }
+.console-root .ops-overview .ops-desk__side > section { border-radius:16px; }
+.console-root .ops-overview .ops-desk__side > section:first-child {
+  background:color-mix(in srgb,var(--accent) 4%,var(--surface)); border-color:var(--border);
+}
+.console-root .console-gate .auth-page { max-width:990px; gap:24px; }
+.console-root .console-gate .auth-head {
+  background:linear-gradient(124deg,var(--surface),color-mix(in srgb,var(--accent) 7%,var(--surface)));
+  padding:24px 28px; border-radius:19px; border:1px solid var(--border);
+  border-bottom:3px solid var(--text-primary);
+}
+.console-root .console-gate .auth-head__label { color:var(--accent); font-weight:700; }
+.console-root .console-gate .auth-head__title { font-size:clamp(26px,2.25vw,34px); }
+.console-root .console-gate [data-slot=panel] { border-radius:18px; }
+.console-root .console-gate [data-slot=field-control] { min-height:44px; border-radius:11px; }
+.console-root .console-gate .auth-form .bg-action-primary { min-height:46px; border-radius:12px; font-weight:690; }
+.console-root .console-gate .auth-dl__row { gap:8px; }
+@media(min-width:980px) {
+  .console-root .console-gate .auth-page { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start; }
+  .console-root .console-gate :is(.auth-head,.auth-signature) { grid-column:1/-1; }
+}
+@media(min-width:961px) and (max-width:1260px) {
+  .console-root .ops-overview .ops-board { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:760px) {
+  .console-root .console-gate .auth-head { padding:16px 18px; }
+  .console-root .console-gate .auth-page { gap:18px; }
+  .console-root .console-gate [data-slot=field-control] { font-size:16px; }
+  .console-root .nav__item { min-height:44px; }
+}
+@media(forced-colors:active) {
+  .console-root .ops-overview :is(.ops-task__rail,.ops-bar__fill) { background:Highlight; }
+}
+.console-root .activity-calendar-card__meta { opacity:1; color:var(--text-primary); }
+
+/* Once the toolbar spans more than one row, use each radio's own checked
+   state. The shared sliding thumb only tracks horizontal movement. */
+.console-root .care-workspace {
+  container: care-workspace / inline-size;
+  min-inline-size:0;
+  grid-template-columns:minmax(0,1fr);
+}
+@container care-workspace (max-width: 680px) {
+  .care-workspace [data-slot=segmented][role=radiogroup] {
+    display:grid;
+    width:100%;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .care-workspace [data-slot=segmented][role=radiogroup] [data-slot=segmented-thumb] { display:none; }
+  .care-workspace [role=radio] { min-height:44px; height:auto; padding:6px 3px; white-space:normal; }
+  .care-workspace [role=radio][aria-checked=true] {
+    background:var(--surface-raised);
+    box-shadow:var(--shadow-e1);
+    font-weight:700;
+  }
+  .care-workspace [data-slot=table-toolbar] [role=radio]:last-of-type:nth-of-type(odd) {
+    grid-column:1/-1;
+  }
+}
+@container care-workspace (min-width: 259px) and (max-width: 680px) {
+  .care-workspace .care-view-tools [data-slot=segmented][role=radiogroup] {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+@media(forced-colors:active) {
+  .care-workspace [role=radio][aria-checked=true] { outline:2px solid Highlight; outline-offset:-3px; }
+}

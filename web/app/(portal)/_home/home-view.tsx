@@ -11,6 +11,8 @@ import { HomeCranes } from './home-cranes';
 import { HomeImpact } from './home-impact';
 import { HomeStories } from './home-stories';
 import { deriveHomeModel, flattenShowcase, type ShowcaseItem, type ShowcasePayload } from './showcase';
+import { HomeAlbum } from './home-album';
+import { FindActivity } from './find-activity';
 import { HomeLead } from './home-lead';
 
 export function HomeView() {
@@ -43,6 +45,10 @@ export function HomeView() {
       <HomeLead />
       <div className="home-journal shell-container">
         <HomeImpact />
+        <section className="spotlight-photos" aria-label="找到活动与志愿现场">
+          <FindActivity />
+          <HomeAlbum />
+        </section>
         <HomeStories photos={model.photos} stories={model.stories}>
           <section className="home-news" aria-labelledby="home-news-title">
             <div className="home-desk__heading">

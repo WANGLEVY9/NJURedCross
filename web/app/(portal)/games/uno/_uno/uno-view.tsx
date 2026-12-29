@@ -535,9 +535,9 @@ export function UnoView() {
             >
               {fullscreenActive ? '退出全屏' : '全屏'}
             </Button>
-            <Button size="sm" className="uno-btn uno-btn--small uno-viewctl__btn" aria-label="缩小页面" title="缩小牌桌" onClick={() => changeScale(uiScale - SCALE_STEP)}>A−</Button>
+            <Button size="sm" className="uno-btn uno-btn--small uno-viewctl__btn" aria-label="A− 缩小页面" title="缩小牌桌" onClick={() => changeScale(uiScale - SCALE_STEP)}>A−</Button>
             <span className="uno-viewctl__label">{`${Math.round(uiScale * 100)}%`}</span>
-            <Button size="sm" className="uno-btn uno-btn--small uno-viewctl__btn" aria-label="放大页面" title="放大牌桌" onClick={() => changeScale(uiScale + SCALE_STEP)}>A+</Button>
+            <Button size="sm" className="uno-btn uno-btn--small uno-viewctl__btn" aria-label="A+ 放大页面" title="放大牌桌" onClick={() => changeScale(uiScale + SCALE_STEP)}>A+</Button>
           </div>
         </div>
       </header>
@@ -587,7 +587,7 @@ export function UnoView() {
             size="sm"
             className={cn('uno-btn uno-btn--small uno-float-toggle', floatingChatOn && 'is-on')}
             aria-pressed={floatingChatOn}
-            aria-label="切换牌桌聊天气泡与弹幕"
+            title="切换牌桌聊天气泡与弹幕"
             onClick={toggleFloating}
           >
             {floatingChatOn ? '牌桌弹幕 · 开' : '牌桌弹幕 · 关'}

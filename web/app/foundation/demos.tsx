@@ -176,7 +176,7 @@ export function MetricDemo() {
           筛选芯片
         </Chip>
       </div>
-      <p className="t-caption t-muted">{`stageStatus('running') → ${JSON.stringify(stageStatus('running'))}`}</p>
+      <p className="t-caption t-muted [overflow-wrap:anywhere]">{`stageStatus('running') → ${JSON.stringify(stageStatus('running'))}`}</p>
     </div>
   );
 }

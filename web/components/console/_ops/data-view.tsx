@@ -201,7 +201,7 @@ export function DataView() {
                       />
                     </div>
                   </div>
-                  <div className="dc-split__list" role="listbox" aria-label="已接入的数据表">
+                  <div className="dc-split__list" role={visible.length ? 'listbox' : 'region'} aria-label="已接入的数据表">
                     {visible.length ? (
                       visible.map((item) => (
                         <DataListRow key={item.name} table={item} selected={item.name === selected} onSelect={() => setSelected(item.name)} />

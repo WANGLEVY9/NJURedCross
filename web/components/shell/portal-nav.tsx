@@ -183,7 +183,12 @@ export function PortalAuth({ session, onFeedback }: { session: SessionState; onF
           <Lock aria-hidden className="size-4" />
           <span>管理平台</span>
         </ShellLink>
-      ) : null}
+      ) : (
+        <ShellLink href="/me?view=records" className={cn(ghost)} data-account="true" data-records-link="true">
+          <User aria-hidden className="size-4" />
+          <span>参与记录</span>
+        </ShellLink>
+      )}
     </span>
   );
 }

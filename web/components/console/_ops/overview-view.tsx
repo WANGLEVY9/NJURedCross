@@ -61,7 +61,6 @@ function BoardTask({ group, onGo }: { group: TodoGroup; onGo: (href: string) => 
       type="button"
       className="ops-task"
       data-board={group.key}
-      aria-label={`${group.label} ${group.count} 项待处理，前往处理`}
       onClick={() => {
         if (href) onGo(href);
       }}
@@ -93,7 +92,7 @@ function BoardBar({ group, max }: { group: TodoGroup; max: number }) {
   const percent = Math.round((group.count / max) * 100);
   const fill = useCssVars<HTMLSpanElement>({ '--ops-bar-fill': `${percent}%` });
   return (
-    <div className="ops-bar" role="group" aria-label={`${group.label} ${group.count} 项，占最多板块 ${percent}%`}>
+    <div className="ops-bar" data-board={group.key} role="group" aria-label={`${group.label} ${group.count} 项，占最多板块 ${percent}%`}>
       <span className="ops-bar__label t-caption">{group.label}</span>
       <span
         className="ops-bar__track"
@@ -315,7 +314,7 @@ export function OverviewView() {
                     value={total}
                     unit="项"
                     tone={total ? 'warning' : ''}
-                    hint="按板块聚合在下方"
+                    hint="查看下方各板块的待办"
                   />
                   <SummaryMetric label="活动待处理" value={activityCount} unit="项" tone={activityCount ? 'warning' : ''} hint="审批、草稿与时长核对" />
                   <SummaryMetric label="物资待处理" value={materialsCount} unit="项" tone={materialsCount ? 'error' : ''} hint="逾期、审批与库存预警" />
@@ -359,7 +358,7 @@ export function OverviewView() {
           <section>
             <h2 className="t-h3 text-ink">今日值班</h2>
             <p className="t-secondary t-muted">
-              总览先看待办，再看活动与库存。所有数字来自当前账号可读取的业务数据，刷新后会同步更新。
+              这里只显示你有权限处理的事项。刷新可查看最新进度。
             </p>
           </section>
           {canSettings ? (
@@ -381,7 +380,7 @@ function PageHeadBlock({ onRefresh, onNotifications }: { onRefresh: () => Promis
   return (
     <PageHead
       title="运营总览"
-      description="先看现在要处理什么，再看业务是否健康。"
+      description="集中查看待办、活动进度和库存提醒。"
       actions={
         <>
           <Button variant="secondary" icon={RefreshIcon} onClick={onRefresh}>

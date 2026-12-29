@@ -4,14 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { missingProfileFields } from '@njuredcross/shared/profile-completeness';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
-import { getSessionState, onSessionChange, request } from '@/lib/api';
+import { getSessionState, onSessionChange } from '@/lib/api';
+import { getAccountProfile, peekAccountProfile, type AccountPayload } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { ShellLink } from './shell-link';
-
-interface AccountPayload {
-  account?: Record<string, unknown>;
-  profileMapping?: { readonly?: Record<string, unknown> };
-}
 
 type Reminder = { kind: 'missing'; missing: string[] } | { kind: 'failed' } | null;
 
@@ -22,7 +18,7 @@ export function ProfileReminder() {
   const [reminder, setReminder] = useState<Reminder>(null);
   const sequence = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (updated?: AccountPayload | null) => {
     const ticket = ++sequence.current;
     if (!getSessionState().authenticated) {
       setReminder(null);
@@ -30,7 +26,9 @@ export function ProfileReminder() {
     }
     setReminder(null);
     try {
-      const payload = await request<AccountPayload>('/api/auth/account');
+      // Reuse an editor's just-published snapshot. Normal visits, focus and
+      // manual retries still request a live profile for the current account.
+      const payload = updated ?? await getAccountProfile({ fresh: true, announce: false });
       // A newer refresh or a signed-out session makes this response stale.
       if (ticket !== sequence.current || !getSessionState().authenticated) return;
       const readonly = payload.profileMapping?.readonly;
@@ -47,7 +45,7 @@ export function ProfileReminder() {
     const offSession = onSessionChange(() => void refresh());
     void refresh();
 
-    const onUpdated = () => void refresh();
+    const onUpdated = () => void refresh(peekAccountProfile());
     let refreshedAt = 0;
     const refreshNow = () => {
       if (document.hidden) return;

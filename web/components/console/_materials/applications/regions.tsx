@@ -144,7 +144,6 @@ export function TasksRegion({ snapshot, reload, navigate }: MaterialsRegionProps
                       }
                       action={<ChevronRightIcon aria-hidden className="size-4 t-faint" />}
                       onClick={() => inspect(application)}
-                      ariaLabel={`${application.purpose} · ${application.applicant}`}
                     />
                   );
                 })}

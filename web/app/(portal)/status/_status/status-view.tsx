@@ -50,6 +50,7 @@ import { shake } from '@/lib/motion';
 import { timeBrowserPhase } from '@/lib/telemetry';
 import { lookupRegistration, type RegistrationLookup } from './lookup-data';
 import { StatusDefinitionList } from './definition-list';
+import { Letterhead } from '@/components/portal/service-letterhead';
 import { StatusTimeline } from './status-timeline';
 
 const ChevronLeftIcon = shellIcon('chevronLeft');
@@ -168,6 +169,7 @@ export function StatusView() {
   const emailRef = useRef<FieldHandle>(null);
   const busyRef = useRef(false);
   const focusedRef = useRef(false);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -196,6 +198,14 @@ export function StatusView() {
     }
     setResult((current) => current ?? { kind: 'idle' });
   }, [ready, authenticated]);
+
+  useEffect(() => {
+    if (!result || result.kind === 'loading' || result.kind === 'idle') return;
+    // Keep focus with a visitor who already moved outside this form.
+    if (document.activeElement !== document.body && !document.activeElement?.closest('.status-form')) return;
+    resultRef.current?.focus({ preventScroll: true });
+    resultRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [result]);
 
   // status.js:206 — one rAF focus on the email field when ?code= arrived.
   useEffect(() => {
@@ -238,7 +248,8 @@ export function StatusView() {
     setResult({ kind: 'loading' });
     try {
       const registration = await lookupRegistration(code, email);
-      setResult({ kind: 'found', registration });
+      const unchanged = (codeField?.value ?? '').trim() === code && (emailField?.value ?? '').trim() === email;
+      setResult(unchanged ? { kind: 'found', registration } : { kind: 'idle' });
     } catch (error) {
       // status.js:150 — a 401 leaves for /login; native clears the slot first.
       if (redirectIfAuthError(error as ErrorLike)) {
@@ -271,7 +282,8 @@ export function StatusView() {
   return (
     <div className="view status-page shell-container">
       <div className="status-formpage">
-        <header className="status-head">
+        <header className="status-head letter-title">
+          <Letterhead service="/status" />
           <ShellLink className="status-back t-caption t-muted" href="/">
             <ChevronLeftIcon aria-hidden className="ico ico--sm" />
             <span>返回首页</span>
@@ -283,7 +295,7 @@ export function StatusView() {
             </Badge>
           </div>
           <h1 className="t-h1 status-head__title">查询我的报名与候补进度</h1>
-          <p className="status-prose">输入报名编号查询进度。借用和投稿结果会通过邮箱通知。</p>
+          <p className="status-prose">{authenticated ? '输入报名编号，查看确认状态、候补顺序和签到记录。' : '请先登录，再查询报名状态、候补顺序和签到记录。'}</p>
         </header>
 
         {!ready ? (
@@ -300,8 +312,9 @@ export function StatusView() {
                   matching the two native keydown listeners (status.js:171-176). */}
               <div
                 className="status-formgrid"
+                onInput={() => { if (!busy) setResult({ kind: 'idle' }); }}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') void lookup();
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) void lookup();
                 }}
               >
                 <Field
@@ -312,7 +325,7 @@ export function StatusView() {
                   placeholder="REG-XXXXXXXX-XXXXXX"
                   defaultValue={initialCode}
                   icon={TargetIcon}
-                  hint="报名成功时显示的编号，也在确认邮件里。"
+                  hint="可在报名凭证或确认邮件中找到。"
                 />
                 <Field
                   ref={emailRef}
@@ -321,10 +334,11 @@ export function StatusView() {
                   type="email"
                   placeholder="your_id@smail.nju.edu.cn"
                   icon={MailIcon}
-                  hint="本账号提交的报名只需编号；查询他人代提交的记录时才需要填写当时的邮箱。"
+                  hint="仅在他人代报时填写报名所用的邮箱。"
                 />
               </div>
               <div className="status-form__actions">
+                <ShellLink className="status-records" href="/me?view=records">找不到编号？查看我的报名 <ArrowRightIcon aria-hidden /></ShellLink>
                 <Button variant="primary" icon={SearchIcon} loading={busy} onClick={() => void lookup()}>
                   查询状态
                 </Button>
@@ -333,25 +347,18 @@ export function StatusView() {
           </Panel>
         )}
 
-        {authenticated ? (
-          <div className="stack-5">
+        {authenticated && result && result.kind !== 'idle' ? (
+          <div ref={resultRef} className="stack-5 status-outcome" role="region" aria-label="查询结果" tabIndex={-1}>
             {result?.kind === 'loading' ? (
               <div role="status" aria-label="正在查询报名记录">
                 <SkeletonBlock className="status-skeleton" />
               </div>
             ) : null}
-            {result?.kind === 'idle' ? (
-              <EmptyState
-                icon={SearchIcon}
-                title="输入报名编号开始查询"
-                description="填写报名编号；代报名记录请同时填写报名邮箱。"
-              />
-            ) : null}
             {result?.kind === 'notfound' ? (
               <EmptyState
                 icon={HelpIcon}
                 title="没有找到匹配的记录"
-                description="请检查报名编号是否完整（区分前缀 REG-），以及邮箱是否与报名时一致。如果仍然查不到，可能这条报名并未成功提交。"
+                description="请核对含 REG- 前缀的完整编号。由他人代报时，请同时填写报名时使用的邮箱。"
                 actions={
                   <ButtonLink href="/events" variant="primary" icon={CalendarIcon}>
                     重新报名

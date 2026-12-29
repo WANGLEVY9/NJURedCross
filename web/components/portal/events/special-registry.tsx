@@ -561,7 +561,7 @@ export function SpecialRegistryView({ event, onFeedback }: { event: DetailEvent;
           <Panel>
             <div className="stack-3">
               <p className="t-label">已经登记？</p>
-              <p className="t-caption">用报名编号和邮箱即可查询确认状态、候补顺序与签到记录。</p>
+              <p className="t-caption">登录后用编号查询进度。由他人代报时，还需填写报名邮箱。</p>
               <ButtonLink href="/status" variant="secondary" block>
                 查询我的状态
               </ButtonLink>

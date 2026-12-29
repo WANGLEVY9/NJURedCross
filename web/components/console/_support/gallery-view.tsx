@@ -128,15 +128,16 @@ function GalleryPhoto({ slide }: { slide: PlazaSlideSource }) {
     <button
       type="button"
       className="gallery-photo"
-      aria-label={`查看大图：${slide.alt}`}
+      aria-label={level === 'failed' ? undefined : `查看大图：${slide.alt}`}
       data-image-state={level === 'failed' ? 'failed' : undefined}
-      onClick={open}
+      onClick={level === 'failed' ? () => setLevel('variant') : open}
     >
       <span className="gallery-photo__print">
         {level === 'failed' ? (
           <span className="gallery-photo__missing">
             <ImageIcon aria-hidden className="gallery-photo__missing-icon" />
             影像待更新
+            <span className="t-secondary underline underline-offset-4">重新加载</span>
           </span>
         ) : (
           <ManagedImage
@@ -147,9 +148,11 @@ function GalleryPhoto({ slide }: { slide: PlazaSlideSource }) {
             onFailure={() => setLevel('failed')}
           />
         )}
-        <span className="gallery-photo__zoom" aria-hidden>
-          <SearchIcon className="gallery-photo__zoom-icon" />
-        </span>
+        {level !== 'failed' ? (
+          <span className="gallery-photo__zoom" aria-hidden>
+            <SearchIcon className="gallery-photo__zoom-icon" />
+          </span>
+        ) : null}
       </span>
       <span className="gallery-photo__label">{slide.alt}</span>
     </button>

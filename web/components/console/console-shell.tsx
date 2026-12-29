@@ -358,6 +358,7 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
   return (
     <ConsoleChromeProvider value={chrome}>
       <div className="console-root">
+        <a className="console-skip" href="#main">跳到工作区</a>
         <div className="console" data-nav={collapsed ? 'collapsed' : 'expanded'} data-drawer={mobileOpen && mobile ? 'open' : 'closed'}>
           {mobileOpen && mobile ? <button type="button" className="nav-backdrop" tabIndex={-1} aria-label="关闭导航" onClick={closeMobile} /> : null}
           <ConsoleNav
@@ -400,10 +401,10 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
                 <span className="crumbs__current">{crumb ?? section?.label ?? '总览'}</span>
               </nav>
               <span className="flex-1" />
-              <button className="omni" type="button" aria-label="搜索页面、对象与操作" onClick={() => setPaletteOpen(true)}>
+              <button className="omni" type="button" aria-labelledby="console-omni-label console-omni-keys" aria-keyshortcuts="Control+k Meta+k" onClick={() => setPaletteOpen(true)}>
                 <SearchIcon aria-hidden className="ico ico--sm" />
-                <span>搜索页面、对象与操作</span>
-                <span className="omni__hint">
+                <span id="console-omni-label">搜索页面、对象与操作</span>
+                <span className="omni__hint" id="console-omni-keys">
                   <span className="kbd">{mod}</span>
                   <span className="kbd">K</span>
                 </span>
@@ -414,11 +415,12 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
                 icon={SidebarIcon}
                 variant="secondary"
                 className="topbar__density"
-                keys={[mod, '⇧', 'D']}
+                aria-keyshortcuts="Control+Shift+d Meta+Shift+d"
+                title={'切换信息密度（' + mod + ' ⇧ D）'}
                 onClick={toggleDensity}
               />
               <span className="topbar__notify">
-                <IconButton label="通知中心" icon={BellIcon} variant="secondary" keys={[mod, 'I']} onClick={() => setNotificationsOpen(true)} />
+                <IconButton label="通知中心" icon={BellIcon} variant="secondary" aria-keyshortcuts="Control+i Meta+i" title={'通知中心（' + mod + ' I）'} onClick={() => setNotificationsOpen(true)} />
                 {highTodos ? <span className="icon-btn__dot" /> : null}
               </span>
               <IconButton label="外观主题" icon={PaletteIcon} variant="secondary" className="theme-trigger" onClick={() => setThemeOpen(true)} />
@@ -426,7 +428,7 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
               <ConsoleAccount onOpenPalette={() => setPaletteOpen(true)} />
             </header>
             <div className="wsbody" data-inspector={inspector && !narrowInspector ? 'open' : 'closed'}>
-              <div className="wsmain" id="main" role="main" ref={outletRef}>
+              <div className="wsmain" id="main" role="main" tabIndex={-1} ref={outletRef}>
                 {/* Keyed so the topbar refresh rebuilds the page module exactly
                     as native `refreshCurrent()` re-invokes it. */}
                 <div className="wsview" key={`${pathname}:${refreshToken}`}>

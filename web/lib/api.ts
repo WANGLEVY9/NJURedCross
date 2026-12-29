@@ -9,7 +9,7 @@
  *   - a per-request `X-Client-Trace-ID` uuid joins browser spans to server spans,
  *   - the session-bound CSRF token is attached to mutating verbs and refreshed
  *     once when the server rejects a stale token,
- *   - a 401 clears the session unless a session-bound read has become obsolete,
+ *   - a 401 clears the session that issued the request,
  *   - every request reports a timing record through lib/telemetry.ts,
  *   - GET reads carry native's 12s budget, 6s inactivity timer and one retry on a
  *     transient failure, so a hung read becomes a 408 instead of a forever skeleton.
@@ -88,6 +88,8 @@ export interface SessionState {
 
 const state: SessionState = { authenticated: false, user: null, csrfToken: null, expiresAt: null };
 const listeners = new Set<(session: SessionState) => void>();
+// A login, logout or replacement cookie invalidates responses still in flight.
+// A routine read of the same session must not mask a current 401.
 let sessionRevision = 0;
 
 export function getSessionState(): SessionState {
@@ -100,11 +102,10 @@ export function getSessionRevision(): number {
 }
 
 export function setSession(payload: { user?: SessionUser | null; csrfToken?: string | null; expiresAt?: string | null } | null): void {
-  if (state.user?.username !== payload?.user?.username || state.csrfToken !== (payload?.csrfToken || null)
-      || state.authenticated !== Boolean(payload?.user)) {
-    sessionRevision++;
-    publicReads.clear();
-  }
+  const changed = state.user?.username !== payload?.user?.username || state.csrfToken !== (payload?.csrfToken || null)
+    || state.authenticated !== Boolean(payload?.user);
+  if (changed) publicReads.clear();
+  if (changed || !payload?.user) sessionRevision += 1;
   state.csrfToken = payload?.csrfToken || null;
   state.user = payload?.user || null;
   state.expiresAt = payload?.expiresAt || null;
@@ -199,6 +200,8 @@ async function executeRequest<T>(path: string, options: RequestOptions & { clien
     (init.headers as Record<string, string>)['X-CSRF-Token'] = state.csrfToken;
   }
 
+  const revision = sessionRevision;
+  const username = state.user?.username;
   let response: Response;
   try {
     response = await fetch(path, init);
@@ -214,9 +217,9 @@ async function executeRequest<T>(path: string, options: RequestOptions & { clien
     options.retryCsrf !== false &&
     method !== 'GET' &&
     ((await response.clone().json().catch(() => null)) as { code?: string } | null)?.code === 'csrf_failed';
-  if (csrfRejected) {
+  if (csrfRejected && revision === sessionRevision) {
     const refreshed = await refreshSession().catch(() => null);
-    if (refreshed?.authenticated) {
+    if (refreshed?.authenticated && refreshed.user?.username === username) {
       // Re-enters the telemetry layer, not the deadline layer: native does the
       // same, so a CSRF refresh never restarts the read budget.
       return performRequest<T>(path, { method, body, form, headers, signal, retryCsrf: false });
@@ -224,7 +227,7 @@ async function executeRequest<T>(path: string, options: RequestOptions & { clien
   }
   if (response.status === 401) {
     assertReadSession(options);
-    setSession(null);
+    if (revision === sessionRevision) setSession(null);
   }
   return parse<T>(response, path, onProgress);
 }
@@ -378,6 +381,8 @@ async function executeBlob(
     (init.headers as Record<string, string>)['X-CSRF-Token'] = state.csrfToken;
   }
 
+  const revision = sessionRevision;
+  const username = state.user?.username;
   let response: Response;
   try {
     response = await fetch(path, init);
@@ -388,12 +393,12 @@ async function executeBlob(
   }
   if (response.status === 403 && retryCsrf) {
     const payload = (await response.clone().json().catch(() => null)) as { code?: string } | null;
-    if (payload?.code === 'csrf_failed') {
+    if (payload?.code === 'csrf_failed' && revision === sessionRevision) {
       const refreshed = await refreshSession().catch(() => null);
-      if (refreshed?.authenticated) return requestBlob(path, { method, body, headers, retryCsrf: false, signal });
+      if (refreshed?.authenticated && refreshed.user?.username === username) return requestBlob(path, { method, body, headers, retryCsrf: false, signal });
     }
   }
-  if (response.status === 401) setSession(null);
+  if (response.status === 401 && revision === sessionRevision) setSession(null);
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { message?: string; code?: string } | null;
     throw new ApiError(payload?.message || `请求失败（${response.status}）`, {
@@ -455,7 +460,9 @@ export async function requestBlob(path: string, options: RequestOptions = {}): P
 
 /** Re-reads the session cookie; also the CSRF refresh path. */
 export async function refreshSession(): Promise<SessionState> {
+  const revision = sessionRevision;
   const payload = await request<{ authenticated?: boolean; user?: SessionUser; csrfToken?: string; expiresAt?: string }>('/api/auth/session');
+  if (revision !== sessionRevision) return getSessionState();
   if (payload.authenticated) setSession(payload);
   else setSession(null);
   return getSessionState();

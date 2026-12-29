@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     default: '南京大学红十字会',
     template: '%s · 南京大学红十字会',
   },
-  description: '南京大学红十字会志愿服务平台 · 前端现代化基座',
+  description: '南京大学红十字会校园公益服务平台，提供活动报名、志愿服务记录、物资借还、作品投稿和同伴活动。',
   applicationName: 'NJU Red Cross',
   // Same mark as the native shell (public/index.html); /assets/* stays native.
   icons: { icon: [{ url: '/assets/mark.svg', type: 'image/svg+xml' }] },

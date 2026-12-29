@@ -129,7 +129,7 @@ export function BloodCalendar({
   const pointItems = useMemo(
     () => [
       { value: '', label: scheduled ? '全部岗位' : '全部点位' },
-      ...points.map((value) => ({ value, label: value, compactLabel: value.replace(/^(新街口|仙林|浦口)/, '$1\n') })),
+      ...points.map((value) => ({ value, label: value })),
     ],
     [points, scheduled],
   );
