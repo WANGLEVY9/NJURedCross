@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ClimateView } from './_climate/climate-view';
+import '../../../styles/games-climate.css';
 
 export const dynamic = 'force-dynamic';
 

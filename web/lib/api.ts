@@ -9,18 +9,16 @@
  *   - a per-request `X-Client-Trace-ID` uuid joins browser spans to server spans,
  *   - the session-bound CSRF token is attached to mutating verbs and refreshed
  *     once when the server rejects a stale token,
- *   - a 401 clears the session,
+ *   - a 401 clears the session unless a session-bound read has become obsolete,
  *   - every request reports a timing record through lib/telemetry.ts,
  *   - GET reads carry native's 12s budget, 6s inactivity timer and one retry on a
  *     transient failure, so a hung read becomes a 408 instead of a forever skeleton.
  *
- * Not yet ported from native's outer `request()`: the in-tab read caches and the
- * in-flight GET dedupe. Every web read therefore goes to the network, which is
- * always fresh but makes hover warming a wasted round trip. Adding the caches
- * changes freshness semantics for every route at once, so it is a separate,
- * deliberate decision rather than a side effect of this layer.
+ * Only an exact list of anonymous, read-only projections is coalesced.
+ * Custom requests, private reads, uploads and writes always use the transport.
  */
 import { combineSignals } from '@njuredcross/shared/abort-signals';
+import { publicReads } from './public-reads';
 import { reportTiming, type ClientOutcome } from './telemetry';
 
 export interface ApiErrorDetail {
@@ -90,12 +88,23 @@ export interface SessionState {
 
 const state: SessionState = { authenticated: false, user: null, csrfToken: null, expiresAt: null };
 const listeners = new Set<(session: SessionState) => void>();
+let sessionRevision = 0;
 
 export function getSessionState(): SessionState {
   return { ...state, user: state.user ? { ...state.user } : null };
 }
 
+/** Local generation for private reads, including A → B → A account switches. */
+export function getSessionRevision(): number {
+  return sessionRevision;
+}
+
 export function setSession(payload: { user?: SessionUser | null; csrfToken?: string | null; expiresAt?: string | null } | null): void {
+  if (state.user?.username !== payload?.user?.username || state.csrfToken !== (payload?.csrfToken || null)
+      || state.authenticated !== Boolean(payload?.user)) {
+    sessionRevision++;
+    publicReads.clear();
+  }
   state.csrfToken = payload?.csrfToken || null;
   state.user = payload?.user || null;
   state.expiresAt = payload?.expiresAt || null;
@@ -109,6 +118,10 @@ export function onSessionChange(listener: (session: SessionState) => void): () =
 }
 
 export interface RequestOptions {
+  /** Keep a group of private GETs and their retries in the initiating session. Never sent to the server. */
+  readSession?: number;
+  /** Skip both the previous public snapshot and any older in-flight request. */
+  fresh?: boolean;
   method?: string;
   body?: unknown;
   form?: FormData;
@@ -162,6 +175,12 @@ async function parse<T>(response: Response, path: string, onProgress?: () => voi
   return response as unknown as T;
 }
 
+function assertReadSession(options: RequestOptions) {
+  if (options.readSession !== undefined && options.readSession !== sessionRevision) {
+    throw new ApiError('登录状态已更改，请重新查看。', { status: 401, code: 'session_changed' });
+  }
+}
+
 async function executeRequest<T>(path: string, options: RequestOptions & { clientTrace?: string }, onResponse?: (response: Response) => void): Promise<T> {
   const { method = 'GET', body, form, headers = {}, signal, onProgress, clientTrace } = options;
   const init: RequestInit = {
@@ -203,7 +222,10 @@ async function executeRequest<T>(path: string, options: RequestOptions & { clien
       return performRequest<T>(path, { method, body, form, headers, signal, retryCsrf: false });
     }
   }
-  if (response.status === 401) setSession(null);
+  if (response.status === 401) {
+    assertReadSession(options);
+    setSession(null);
+  }
   return parse<T>(response, path, onProgress);
 }
 
@@ -272,6 +294,7 @@ async function timedRead<T>(path: string, options: RequestOptions): Promise<T> {
     // The `attempt` guard below is what bounds this to two tries; on the second
     // pass every failure rethrows, so the loop has no normal exit.
     for (let attempt = 0; ; attempt += 1) {
+      assertReadSession(options);
       const attemptController = new AbortController();
       let attemptTimer: ReturnType<typeof setTimeout> | undefined;
       const progress = () => {
@@ -289,6 +312,7 @@ async function timedRead<T>(path: string, options: RequestOptions): Promise<T> {
           signal: combineSignals([signal, attemptController.signal]),
         });
         signal.throwIfAborted();
+        assertReadSession(options);
         return result;
       } catch (error) {
         const transient = error instanceof ApiError && [0, 502, 504].includes(error.status);
@@ -312,8 +336,20 @@ async function timedRead<T>(path: string, options: RequestOptions): Promise<T> {
  * abort a submission the server already accepted, and a retry would repeat it.
  */
 export async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
-  if ((options.method || 'GET') !== 'GET') return performRequest<T>(path, options);
-  return timedRead<T>(path, options);
+  const method = options.method || 'GET';
+  if (method === 'HEAD') return performRequest<T>(path, options);
+  if (method !== 'GET') {
+    publicReads.clear();
+    try {
+      return await performRequest<T>(path, options);
+    } finally {
+      publicReads.clear();
+    }
+  }
+  if (options.readSession !== undefined || options.headers || options.signal || options.onProgress || options.form || options.body !== undefined) {
+    return timedRead<T>(path, options);
+  }
+  return publicReads.get(path, () => timedRead<T>(path, options), options.fresh);
 }
 
 export interface BlobPayload {

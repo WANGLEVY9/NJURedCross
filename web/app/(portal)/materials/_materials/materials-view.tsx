@@ -33,6 +33,8 @@ const FLOW_STEPS = [
   { title: '归还核销', description: '按时归还并核对数量，报销审核入账。' },
 ] as const;
 
+const ALBUM = [...MATERIALS_SLIDES.slice(2), ...MATERIALS_SLIDES.slice(0, 2)];
+
 export function MaterialsView() {
   // Derived synchronously so the cards are in the very first paint — they never
   // wait on a session or a fetch, and a missing photograph cannot hide them.
@@ -58,7 +60,8 @@ export function MaterialsView() {
   return (
     <div className="view materials-page plaza-page plaza-surface shell-container">
       <PlazaHero
-        slides={MATERIALS_SLIDES}
+        edition="materials"
+        slides={ALBUM}
         eyebrow="NJU RED CROSS · 物资广场"
         ariaLabel="物资广场精选"
         title="每一件物资，都服务一场公益"

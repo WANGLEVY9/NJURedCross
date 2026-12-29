@@ -28,9 +28,10 @@ const PORTAL_PREFETCH = {
   '/': ['/api/public/overview'],
   '/events': ['/api/public/events'],
   '/outreach': ['/api/public/showcase'],
-  '/community': ['/api/community/overview'],
-  '/materials': ['/api/public/materials/catalog'],
-  '/me': ['/api/portal/workflow/me', '/api/auth/account'],
+  '/community': ['/api/public/warmth/capabilities'],
+  // The native member header can join this authenticated request while it
+  // is in flight. Never warm account details or private letters on hover.
+  '/me': ['/api/portal/workflow/me'],
 };
 const PORTAL_MODULES = {
   '/events': () => import('./pages/events.js'),
@@ -39,6 +40,8 @@ const PORTAL_MODULES = {
   '/me': () => import('./pages/me.js'),
 };
 function warmPortal(path) {
+  const network = globalThis.navigator?.connection;
+  if (network?.saveData || network?.effectiveType?.endsWith('2g')) return;
   PORTAL_MODULES[path]?.().catch(() => {});
   for (const target of PORTAL_PREFETCH[path] || []) prefetchRead(target);
 }
@@ -58,7 +61,7 @@ export function createShell() {
 
   const dock = h('nav', { class: 'mobile-dock', aria: { label: '广场导航' } },
     ...NAV.map((item) => h('a', {
-      class: 'mobile-dock__item', href: item.path, aria: { label: item.label },
+      class: 'mobile-dock__item', href: item.path, aria: { label: item.label.includes(item.shortLabel) ? item.label : item.shortLabel + ' · ' + item.label },
       on: { pointerenter: () => warmPortal(item.path), focus: () => warmPortal(item.path) },
     }, icon(item.iconName, 'ico'), h('span', { text: item.shortLabel }))));
 

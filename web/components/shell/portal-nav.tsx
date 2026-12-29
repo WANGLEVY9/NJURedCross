@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { SessionState } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { DUR, EASE, prefersReducedMotion } from '@/lib/motion';
 import { PORTAL_HEADER_LINKS, isNavActive } from '@/lib/navigation';
+import { CommandPalette } from './command-palette';
 import { shellIcon } from './icons';
 import { ShellLink } from './shell-link';
 import { warmRoute } from './warm';
@@ -14,7 +15,7 @@ const Quote = shellIcon('quote');
 const Lock = shellIcon('lock');
 const User = shellIcon('user');
 
-const DESKTOP_NAV = '(min-width: 1181px)';
+const DESKTOP_NAV = '(min-width: 961px)';
 
 export function PortalNav({
   pathname,
@@ -37,7 +38,7 @@ export function PortalNav({
 
   // The active marker is one shared bar that springs between tabs instead of
   // each link re-drawing its own underline, so switching reads as one motion.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const nav = navRef.current;
     const glider = gliderRef.current;
     if (!nav || !glider) return;
@@ -57,7 +58,14 @@ export function PortalNav({
       const padRight = parseFloat(style.paddingRight) || 0;
       const left = active.offsetLeft + padLeft;
       const width = Math.max(0, active.offsetWidth - padLeft - padRight);
-      const previous = settledRef.current;
+      // Continue from the visible position when a user switches tabs mid-animation.
+      const running = glider.getAnimations();
+      let previous = settledRef.current;
+      if (running.length && previous) {
+        const live = glider.getBoundingClientRect();
+        previous = { left: live.left - nav.getBoundingClientRect().left, width: live.width };
+      }
+      for (const animation of running) animation.cancel();
       glider.style.left = `${left}px`;
       glider.style.width = `${width}px`;
       glider.style.opacity = '1';
@@ -85,7 +93,14 @@ export function PortalNav({
     place(true);
     const onResize = () => place(false);
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    let disposed = false;
+    void document.fonts?.ready.then(() => {
+      if (!disposed && !glider.getAnimations().length) place(false);
+    });
+    return () => {
+      disposed = true;
+      window.removeEventListener('resize', onResize);
+    };
   }, [pathname, open, consoleAccess]);
 
   return (
@@ -114,6 +129,7 @@ export function PortalNav({
           </ShellLink>
         );
       })}
+      <CommandPalette session={session} onLaunch={onNavigate} />
       <button
         type="button"
         className="pnav__link pnav__utility"

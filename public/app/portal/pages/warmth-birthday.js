@@ -15,10 +15,6 @@ import { button, field, checkbox, notice, receipt, badge, segmented, runWithLoad
 import { notify, reportError } from '../../core/toast.js';
 import { isSignedIn, loginHref, redirectIfAuthError } from '../auth-gate.js';
 import { openBlessingDrawer } from '../blessing-drawer.js';
-import { buildUnoCard } from '../uno-card.js';
-import { buildClimateCard } from '../climate-card.js';
-import { buildMahjongCard } from '../mahjong-card.js';
-import { buildAvalonCard } from '../avalon-card.js';
 import { buildWrittenBlessingsPanel, buildReceivedBlessingsPanel, openReceivedBlessingDetail } from '../warmth-panels.js';
 import { BIRTHDAY_CAMPUS_OPTIONS as CAMPUS_OPTIONS, BIRTHDAY_MONTH_OPTIONS as MONTH_OPTIONS, birthdayDayOptions as dayOptions, bindBirthdayMonthDay, BIRTHDAY_CALENDAR_OPTIONS, BIRTHDAY_CALENDAR_HINT, birthdayLabel } from '../warmth-options.js';
 
@@ -315,7 +311,7 @@ export default async function warmthPage() {
           h('p', { text: program.summary }),
           h('p', { text: `会用到的信息：${program.collects.join('；')}。` }),
           h('ul', null, ...program.never.map((item) => h('li', { text: item })))));
-    }), buildUnoCard(), buildClimateCard(), buildMahjongCard(), buildAvalonCard());
+    }));
   }
 
   function buildBlessingEntry() {
@@ -427,8 +423,11 @@ export default async function warmthPage() {
     label: 'NJU RED CROSS · 内建广场',
     ariaLabel: '内建广场精选',
     slides: COMMUNITY_SLIDES,
-    copy: { title: '把温暖，留在彼此的日常', motto: '生日 · 问候 · 同伴', description: '生日里的一封信，日常里的一声问候。\n在这里，让善意有来有往。' },
-    actions: [button({ label: '我的温暖连接', href: '/me?view=warmth', variant: 'primary', iconName: 'inbox' })],
+    copy: { title: '把温暖，留在彼此的日常', motto: '桌游 · 生日 · 问候', description: '生日里的一封信，日常里的一声问候。\n在这里，让善意有来有往。' },
+    actions: [
+      button({ label: '一起玩桌游', href: '#games', variant: 'primary', iconName: 'sparkle' }),
+      button({ label: '我的温暖连接', href: '/me?view=warmth', variant: 'secondary', iconName: 'inbox' }),
+    ],
   });
   const node = h('div', { class: 'view plaza-page community-view' },
     h('div', { class: 'plaza-frame' }, communityHero.node),
@@ -440,5 +439,5 @@ export default async function warmthPage() {
         button({ label: '前往会员中心', href: '/me?view=warmth', variant: 'ghost', iconAfter: 'arrowRight' }))));
   // Programme copy is immediately usable; private records hydrate independently.
   if (sessionState.authenticated) void refresh();
-  return { title: '内建广场', node, dispose: () => { disposed = true; refreshToken++; } };
+  return { title: '内建广场', node, dispose: () => { disposed = true; refreshToken++; communityHero.dispose(); } };
 }

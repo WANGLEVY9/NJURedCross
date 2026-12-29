@@ -92,6 +92,7 @@ const state = {
   expiresAt: null,
 };
 
+const MEMBER_WORKFLOW = '/api/portal/workflow/me';
 const listeners = new Set();
 let sessionVersion = 0;
 let profileVersion = 0;
@@ -103,6 +104,7 @@ function clearProfileCache() {
   profileVersion++;
   profileCache = null;
   profilePending = null;
+  inflightGets.delete(MEMBER_WORKFLOW);
 }
 
 export function onSessionChange(listener) {
@@ -216,6 +218,7 @@ const writeTags=path=>{
 };
 function invalidateManagementReads(){managementReads.clear();activityCatalogReads.clear();for(const key of inflightGets.keys())if(isManagementProjection(key)||isNotificationProjection(key)||isOutreachOverview(key))inflightGets.delete(key);}
 function invalidateWriteReads(tags){
+ if (!tags.length || tags.includes('events')) inflightGets.delete(MEMBER_WORKFLOW);
  if(!tags.length){invalidatePublicReads();invalidateManagementReads();return;}
  publicReads.invalidate(tags);
  managementReads.invalidate(tags);
@@ -226,6 +229,16 @@ function invalidateWriteReads(tags){
  for(const key of inflightGets.keys())if(tags.length&&isPublicProjection(key))inflightGets.delete(key);
 }
 async function timedRead(path,options){
+ if (path === MEMBER_WORKFLOW) {
+  // Pin the entire read, including retries, to the initiating account.
+  const version = profileVersion;
+  const assertCurrent = () => {
+   if (version !== profileVersion) {
+    throw new ApiError('登录状态已变更，请重新打开会员中心。', { status: 409, path, code: 'profile_obsolete' });
+   }
+  };
+  options = { ...options, assertCurrent };
+ }
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(new DOMException('Read deadline exceeded','TimeoutError')),12_000);
  try{
@@ -267,7 +280,10 @@ export async function request(path, options = {}) {
   if(isNotificationProjection(path)&&getSessionState().authenticated)return managementReads.get(path,()=>timedRead(path,options),{fresh:options.fresh});
   const existing = inflightGets.get(path);
   if (existing) return existing;
-  const promise = timedRead(path, options).finally(() => inflightGets.delete(path));
+  const promise = timedRead(path, options).finally(() => {
+    // A write or session change may have detached this read and started another.
+    if (inflightGets.get(path) === promise) inflightGets.delete(path);
+  });
   inflightGets.set(path, promise);
   return promise;
 }
@@ -303,7 +319,8 @@ async function performRequest(path, options = {}) {
   finally{reportTiming({route:path,method:options.method||'GET',status,requestId,clientTrace,headersMs,durationMs:performance.now()-start,outcome:outcome==='success'&&status>=400?'http':outcome});}
 }
 
-async function executeRequest(path, { method = 'GET', body, form, headers = {}, signal, retryCsrf = true, onResponse, onProgress } = {}) {
+async function executeRequest(path, { method = 'GET', body, form, headers = {}, signal, retryCsrf = true, onResponse, onProgress, assertCurrent } = {}) {
+  assertCurrent?.();
   const init = { method, headers: { Accept: 'application/json', ...headers }, credentials: 'same-origin', signal };
   if (form) {
     init.body = form;
@@ -324,6 +341,8 @@ async function executeRequest(path, { method = 'GET', body, form, headers = {}, 
   }
 
   onResponse?.(response);
+  // An obsolete 401 must not sign out the next account.
+  assertCurrent?.();
   const csrfRejected = response.status === 403 && retryCsrf && method !== 'GET'
     && (await response.clone().json().catch(() => null))?.code === 'csrf_failed';
   if (csrfRejected) {
@@ -335,7 +354,9 @@ async function executeRequest(path, { method = 'GET', body, form, headers = {}, 
   if (response.status === 401) {
     setSession(null);
   }
-  return parse(response, path, onProgress);
+  const data = await parse(response, path, onProgress);
+  assertCurrent?.();
+  return data;
 }
 
 /**

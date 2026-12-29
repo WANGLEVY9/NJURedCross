@@ -3,14 +3,6 @@
    the shared stylesheet. Shared surface tokens, framed hero geometry and the
    focus ring live in plaza.css — do not redeclare them here. */
 
-/* §12 Q19: the two game entries keep a single source of truth. Native injects
-   these through a runtime <link data-uno-entry-style> / <link
-   data-climate-entry-style>, which `style-src 'self'` forbids; a build-time
-   @import resolves the same file with no runtime URL. Depth verified from
-   web/app/styles/ → repo root → public/styles/. */
-@import '../../../public/styles/uno-entry.css';
-@import '../../../public/styles/climate-entry.css';
-
 /* ==========================================================================
    1. Page root — one frame for both branches (§12 Q7)
    Native splits the geometry: birthday wraps the hero in `.plaza-frame` and
@@ -309,193 +301,6 @@
   background: rgba(255, 255, 255, 0.75);
   box-shadow: 14px 6px 0 -2px rgba(255, 255, 255, 0.55);
 }
-/* uno — a fan of three cards behind the red deck (overrides uno-entry.css) */
-.community-art--uno {
-  transform: rotate(6deg);
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.community-art--uno::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: 8% 16%;
-  border-radius: 8px;
-  background: #f6c445;
-  border: 1.5px solid #d9a520;
-  transform: rotate(7deg) translate(6px, 2px);
-  opacity: 0.9;
-}
-.community-art--uno::after {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: 8% 16%;
-  border-radius: 8px;
-  background: #2f8f5b;
-  border: 1.5px solid #226b43;
-  transform: rotate(16deg) translate(12px, 6px);
-  opacity: 0.8;
-}
-.community-art--uno .community-art__paper {
-  position: absolute;
-  z-index: 1;
-  inset: 8% 16%;
-  border-radius: 8px;
-  background: linear-gradient(160deg, #fff, #fdeef0);
-  border: 1.5px solid #d8283f;
-  box-shadow: 0 10px 22px -14px rgba(160, 30, 50, 0.5);
-  transform: rotate(-6deg);
-}
-.community-art--uno .community-art__seal {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: 50%;
-  width: 46px;
-  height: 30px;
-  transform: translate(-50%, -50%) rotate(-8deg);
-  border-radius: 50%;
-  background: #d8283f;
-  box-shadow: inset 0 0 0 2px #fff, 0 3px 8px -3px rgba(160, 30, 50, 0.6);
-}
-/* 艾瓦隆行动：蓝银配色，结构与 UNO 卡一致。 */
-.community-art--avalon { transform: rotate(6deg); border: 0; background: transparent; box-shadow: none; }
-.community-art--avalon::before {
-  content: ''; position: absolute; z-index: 0; inset: 8% 16%; border-radius: 8px;
-  background: #3b6ea5; border: 1.5px solid #2b5480; transform: rotate(7deg) translate(6px, 2px); opacity: 0.9;
-}
-.community-art--avalon::after {
-  content: ''; position: absolute; z-index: 0; inset: 8% 16%; border-radius: 8px;
-  background: #7a8aa0; border: 1.5px solid #5d6b80; transform: rotate(16deg) translate(12px, 6px); opacity: 0.8;
-}
-.community-art--avalon .community-art__paper {
-  position: absolute; z-index: 1; inset: 8% 16%; border-radius: 8px;
-  background: linear-gradient(160deg, #fff, #eef2f6); border: 1.5px solid #2b5480;
-  box-shadow: 0 10px 22px -14px rgba(30, 60, 110, 0.5); transform: rotate(-6deg);
-}
-.community-art--avalon .community-art__seal {
-  position: absolute; z-index: 2; left: 50%; top: 50%; width: 46px; height: 30px;
-  transform: translate(-50%, -50%) rotate(-8deg); border-radius: 50%;
-  background: #2b5480; box-shadow: inset 0 0 0 2px #fff, 0 3px 8px -3px rgba(30, 60, 110, 0.6);
-}
-/* climate — the logo framed in a green paper badge (overrides climate-entry.css) */
-.community-art--climate {
-  display: grid;
-  place-items: center;
-  border: 1px solid #bcd6c4;
-  border-radius: 6px;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 3px, rgba(47, 143, 91, 0.05) 3px 4px),
-    radial-gradient(circle at 50% 38%, #eef6f0, #d8e8dd);
-  box-shadow: 0 12px 26px -16px rgba(32, 81, 58, 0.45);
-}
-.community-art--climate img { width: 62px; height: 80px; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(32, 81, 58, 0.22)); }
-/* Owner red line: a 404 on the climate logo must not remove the card or leave a
-   broken-image glyph. The <img> is hidden and a labelled block takes its place;
-   the copy, status and action are untouched. */
-.community-art--climate[data-failed='true'] img { display: none; }
-.community-art__missing {
-  display: grid;
-  place-items: center;
-  width: 66px;
-  height: 84px;
-  border: 1px dashed color-mix(in srgb, var(--hero-ink) 35%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--art-paper) 70%, transparent);
-  color: var(--hero-ink);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  text-align: center;
-}
-
-/* uno — composed table scene to match the birthday/morning paper quality:
-   a felt mat under the fanned deck, corner pips on the top card. Explicit
-   z-order because the mat must sit behind the fan, not over it. */
-.community-art--uno .community-art__mat {
-  position: absolute;
-  z-index: 0;
-  inset: -6% -8%;
-  transform: rotate(-3deg);
-  border-radius: 10px;
-  border: 1px solid #226b43;
-  background:
-    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.1), transparent 60%),
-    linear-gradient(160deg, #2f8f5b, #226b43);
-  box-shadow: 0 14px 28px -16px rgba(20, 60, 40, 0.6), inset 0 0 0 3px rgba(255, 255, 255, 0.08);
-}
-.community-art--uno::before { z-index: 1; }
-.community-art--uno::after { z-index: 1; }
-.community-art--uno .community-art__paper {
-  z-index: 2;
-  box-shadow: 0 10px 22px -14px rgba(160, 30, 50, 0.5), inset 0 0 0 3px rgba(216, 40, 63, 0.08);
-}
-.community-art--uno .community-art__pip {
-  position: absolute;
-  z-index: 3;
-  left: 24%;
-  top: 16%;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #d8283f;
-  box-shadow: 50px 46px 0 #d8283f;
-  transform: rotate(-6deg);
-}
-.community-art--uno .community-art__seal { z-index: 4; }
-
-/* climate — a sky/sea paper scene framing the logo as an emblem on a badge,
-   instead of a bare logo on a flat tint. */
-.community-art--climate { overflow: hidden; }
-.community-art--climate::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  left: 50%;
-  top: 50%;
-  width: 70px;
-  height: 88px;
-  transform: translate(-50%, -50%) rotate(-2deg);
-  background: linear-gradient(170deg, #fffdf8, #eef4ee);
-  border: 1px solid #bcd6c4;
-  border-radius: 6px;
-  box-shadow: 0 8px 18px -12px rgba(32, 81, 58, 0.5);
-}
-.community-art--climate::after {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  right: 10%;
-  top: 10%;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #f6d878, #e8a94e 72%);
-}
-.community-art--climate .community-art__sky {
-  position: absolute;
-  z-index: 0;
-  left: 10%;
-  top: 14%;
-  width: 26px;
-  height: 12px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 16px 6px 0 -2px rgba(255, 255, 255, 0.6);
-}
-.community-art--climate .community-art__horizon {
-  position: absolute;
-  z-index: 0;
-  left: 0;
-  right: 0;
-  bottom: 16%;
-  height: 2px;
-  background: rgba(47, 143, 91, 0.5);
-  box-shadow: 0 5px 0 -1px rgba(47, 143, 91, 0.25);
-}
-.community-art--climate img { position: relative; z-index: 1; }
-
 /* ==========================================================================
    4. Mail desk, mailboxes, care footer — warmth.css:76-87
    ========================================================================== */
@@ -560,25 +365,13 @@
   overflow: hidden;
 }
 .community-view .program__cover .community-art--birthday,
-.community-view .program__cover .community-art--morning,
-.community-view .program__cover .community-art--uno,
-.community-view .program__cover .community-art--climate {
+.community-view .program__cover .community-art--morning {
   position: relative;
   inset: auto;
   width: 220px;
   height: 118px;
   opacity: 1;
 }
-/* The game entries keep the corner-ornament copy margin only while the art
-   floats; once it sits in a cover band the reserved space is reclaimed. */
-.community-view .community-program--uno,
-.community-view .community-program--climate {
-  background:
-    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hero-ink) 2.5%, transparent) 3px 4px),
-    linear-gradient(165deg, color-mix(in srgb, var(--art-paper) 88%, #fff), var(--art-paper));
-}
-.community-view .community-program--uno .community-program__copy,
-.community-view .community-program--climate .community-program__copy { margin: 18px 0 22px; }
 .community-view .program .t-h3 { font-size: 21px; margin: 0; }
 .community-view .program__body { display: grid; gap: 14px; width: 100%; min-width: 0; }
 .community-view .program__body > p { line-height: 1.85; margin: 0; }
@@ -709,9 +502,6 @@
 .community-programs.stagger > :nth-child(2) { animation-delay: 34ms; }
 .community-programs.stagger > :nth-child(3) { animation-delay: 68ms; }
 .community-programs.stagger > :nth-child(4) { animation-delay: 102ms; }
-/* uno-entry.css exempts the stable UNO node; re-asserted at higher specificity
-   because the @import lands earlier in this file. */
-.community-programs.stagger > .community-program--uno { animation: none; }
 @keyframes community-stagger-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -784,9 +574,7 @@
   .community-view .community-programs .program { padding: 22px; gap: 14px; }
   .community-view .program__cover { height: 132px; }
   .community-view .program__cover .community-art--birthday,
-  .community-view .program__cover .community-art--morning,
-  .community-view .program__cover .community-art--uno,
-  .community-view .program__cover .community-art--climate { width: 190px; height: 104px; }
+  .community-view .program__cover .community-art--morning { width: 190px; height: 104px; }
   .community-view .program__body { gap: 10px; }
   .community-view .program__body > p { line-height: 1.65; }
   .community-view .community-program { padding: 22px; }
@@ -805,9 +593,7 @@
   .community-view .community-art { width: 100px; height: 82px; top: 44px; right: 14px; opacity: 0.9; }
   .community-view .program__cover { height: 120px; }
   .community-view .program__cover .community-art--birthday,
-  .community-view .program__cover .community-art--morning,
-  .community-view .program__cover .community-art--uno,
-  .community-view .program__cover .community-art--climate { width: 170px; height: 94px; }
+  .community-view .program__cover .community-art--morning { width: 170px; height: 94px; }
   .community-view .community-program h2 { font-size: 22px; }
 }
 

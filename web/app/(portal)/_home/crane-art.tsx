@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { Mail } from 'lucide-react';
 
 export interface CraneMessage {
   id?: string;
@@ -22,53 +22,51 @@ export function CraneArt() {
   );
 }
 
-export function Crane({ index, message }: { index: number; message: CraneMessage }) {
-  const [expanded, setExpanded] = useState(false);
-  const [open, setOpen] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const noteId = `crane-note-${index}`;
+type CraneProps = {
+  index: number;
+  message: CraneMessage;
+  active: boolean;
+  onPreview: () => void;
+  onDismiss: () => void;
+};
 
+/** The note has a fixed reading area so fingers never cover the message.
+ * Keep a keyboard selection when the hover pointer moves away. */
+export function Crane({ index, message, active, onPreview, onDismiss }: CraneProps) {
+  const noteId = `crane-note-${index}`;
   return (
-    <div
-      ref={wrapperRef}
-      className={`home-crane home-crane--${index}${open ? ' is-open' : ''}`}
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => {
-        // Leaving with the pointer must not collapse a note the keyboard still holds.
-        if (!wrapperRef.current?.contains(document.activeElement) && !open) setExpanded(false);
-      }}
-    >
+    <div className={`home-crane home-crane--${index}${active ? ' is-open' : ''}`}>
       <button
-        ref={triggerRef}
         type="button"
         className="home-crane__trigger"
         aria-label={`展开${message.author || '志愿者'}的寄语`}
-        aria-expanded={expanded}
+        aria-expanded={active}
         aria-controls={noteId}
         aria-describedby={noteId}
-        onClick={() => {
-          setExpanded(true);
-          setOpen(true);
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') onPreview(); }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse' && document.activeElement !== e.currentTarget) onDismiss();
         }}
-        onFocus={() => setExpanded(true)}
-        onBlur={() => {
-          setOpen(false);
-          setExpanded(false);
-        }}
+        onClick={onPreview}
+        onFocus={onPreview}
+        onBlur={onDismiss}
         onKeyDown={(event) => {
-          if (event.key !== 'Escape') return;
-          setOpen(false);
-          setExpanded(false);
-          triggerRef.current?.blur();
+          if (event.key === 'Escape') {
+            onDismiss();
+            return;
+          }
+          if (active && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+            const note = document.getElementById(noteId);
+            if (note && note.scrollHeight > note.clientHeight) {
+              event.preventDefault();
+              note.scrollBy({ top: event.key === 'ArrowUp' ? -48 : 48 });
+            }
+          }
         }}
       >
         <CraneArt />
+        <span aria-hidden="true" className="home-crane__mail"><Mail /></span>
       </button>
-      <span id={noteId} className="home-crane__note">
-        <span>{message.content}</span>
-        <small>{`—— ${message.author || '一位南大志愿者'}`}</small>
-      </span>
     </div>
   );
 }

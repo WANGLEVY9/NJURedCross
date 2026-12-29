@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import '../styles/console.css';
 import '@/components/shell/shell.css';
 
 /**

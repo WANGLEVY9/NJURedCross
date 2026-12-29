@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { refreshSession, request, getSessionState, getAccountProfile, updateAccountProfile, peekAccountProfile, logout, login, consoleApi } from '../public/app/core/api.js';
+import { refreshSession, request, prefetchRead, getSessionState, getAccountProfile, updateAccountProfile, peekAccountProfile, logout, login, consoleApi } from '../public/app/core/api.js';
 
 test('upstream outage/permission denial retain session; only CSRF rejection retries; 401 clears session', async t => {
   const original = globalThis.fetch;
@@ -95,6 +95,102 @@ test('a late startup session response cannot overwrite a newer login or logout',
  const obsolete=refreshSession();
  await logout();finish();await obsolete;
  assert.equal(getSessionState().authenticated,false);
+});
+
+test('member warmup is authenticated, in flight only and isolated from a late 401', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const path = '/api/portal/workflow/me';
+  const reads = [];
+  let username = null;
+  globalThis.fetch = async target => {
+    if (target === '/api/auth/session') return Response.json({
+      ok: true, authenticated: !!username, csrfToken: username, user: username && { username },
+    });
+    assert.equal(target, path);
+    const deferred = Promise.withResolvers();
+    reads.push(deferred);
+    return deferred.promise;
+  };
+  await refreshSession();
+  prefetchRead(path);
+  assert.equal(reads.length, 0);
+  username = 'synthetic-first';
+  await refreshSession();
+  prefetchRead(path);
+  const old = assert.rejects(request(path), { code: 'profile_obsolete' });
+  assert.equal(reads.length, 1);
+  username = 'synthetic-second';
+  await refreshSession();
+  const current = request(path);
+  assert.equal(reads.length, 2);
+  reads[0].resolve(Response.json({ ok: false }, { status: 401 }));
+  await old;
+  assert.equal(getSessionState().user.username, username);
+  const joined = request(path);
+  assert.equal(reads.length, 2);
+  reads[1].resolve(Response.json({ ok: true, current: true }));
+  assert.deepEqual(await current, await joined);
+  const fresh = request(path);
+  assert.equal(reads.length, 3);
+  reads[2].resolve(Response.json({ ok: true }));
+  await fresh;
+});
+
+test('member records finishing after an account change cannot deliver a stale body or retry', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const path = '/api/portal/workflow/me';
+  let version = 0, reads = 0;
+  const started = Promise.withResolvers(), failure = Promise.withResolvers();
+  globalThis.fetch = async target => {
+    if (target === '/api/auth/session') return Response.json({
+      ok: true, authenticated: true, csrfToken: String(version++), user: { username: 'synthetic-member' },
+    });
+    assert.equal(target, path);
+    if (++reads > 1) return failure.promise;
+    const body = new ReadableStream({
+      pull(controller) { started.resolve(controller); },
+    }, { highWaterMark: 0 });
+    return new Response(body, { headers: { 'content-type': 'application/json' } });
+  };
+  await refreshSession();
+  const late = assert.rejects(request(path), { code: 'profile_obsolete' });
+  // Deliver the response headers in the old session, the body in the new one.
+  const controller = await started.promise;
+  await refreshSession();
+  controller.enqueue(new TextEncoder().encode('{"ok":true,"registrations":["obsolete"]}'));
+  controller.close();
+  await late;
+  const offline = assert.rejects(request(path), { code: 'profile_obsolete' });
+  await refreshSession();
+  failure.reject(new TypeError('network offline'));
+  await offline;
+  assert.equal(reads, 2);
+});
+
+test('a registration write detaches a pending member warmup without evicting newer reads', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const reads = [], path = '/api/portal/workflow/me';
+  globalThis.fetch = async (target, init) => {
+    if (init.method === 'POST') return Response.json({ ok: true });
+    assert.equal(target, path);
+    const deferred = Promise.withResolvers();
+    reads.push(deferred);
+    return deferred.promise;
+  };
+  const old = request(path);
+  await request('/api/portal/workflow/register', { method: 'POST', body: {} });
+  const updated = request(path);
+  assert.equal(reads.length, 2);
+  reads[0].resolve(Response.json({ ok: true, count: 0 }));
+  await old;
+  const joined = request(path);
+  assert.equal(reads.length, 2);
+  reads[1].resolve(Response.json({ ok: true, count: 1 }));
+  assert.equal((await updated).count, 1);
+  assert.equal((await joined).count, 1);
 });
 
 test('a profile read racing a save cannot replace the saved profile', async t => {

@@ -28,6 +28,7 @@
  *  - `shake` targets the field wrapper (`[data-slot="field"]`), the React
  *    equivalent of native shaking the whole field node.
  */
+import { Letterhead } from '@/components/portal/service-letterhead';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { todayISO } from '@njuredcross/shared/format';
@@ -283,7 +284,8 @@ export function BorrowView() {
     <div className="view msub-page shell-container" data-reduced={reduced ? 'true' : undefined}>
       <div className="msub-formpage">
         <MaterialServiceNav active="loan" />
-        <header className="msub-head stack-3">
+        <header className="msub-head stack-3 letter-title">
+          <Letterhead service="/materials/borrow" />
           <BackToPlaza />
           <div className="msub-head__eyebrow">
             <p className="t-label msub-head__label">物资广场 · 借用</p>

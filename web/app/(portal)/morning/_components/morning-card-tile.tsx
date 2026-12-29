@@ -39,9 +39,9 @@ export function MorningCardTile({ card, canInvite, onOpen }: MorningCardTileProp
     <a
       className="morning-plaza-card"
       href={`/morning/plaza/${encodeURIComponent(card.id)}`}
-      aria-label={`查看 ${card.nickname || '这位同学'} 的名片详情`}
       onClick={handleClick}
     >
+      <span className="sr-only">查看名片详情</span>
       <p className="morning-plaza-card__letterhead">早安晚安 · 同行信笺</p>
       <header className="morning-plaza-card__head">
         <div className="morning-plaza-card__identity">

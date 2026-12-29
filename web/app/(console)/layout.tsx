@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ConsoleShell } from '@/components/console/console-shell';
+import './console.css';
 
 /**
  * Console surface layout. The root layout already provides `ThemeProvider`

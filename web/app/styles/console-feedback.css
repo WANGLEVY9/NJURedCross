@@ -111,16 +111,6 @@
   color: var(--text-muted);
 }
 
-.feedback-item__content {
-  margin: 0;
-  max-width: 78ch;
-  font-size: var(--fs-body);
-  line-height: 1.8;
-  color: var(--text-primary);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .feedback-item__activity {
   display: flex;
   flex-wrap: wrap;

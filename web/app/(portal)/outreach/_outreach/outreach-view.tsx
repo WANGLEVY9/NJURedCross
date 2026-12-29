@@ -63,6 +63,7 @@ export function OutreachView() {
   return (
     <div className="view plaza-page outreach-page plaza-surface shell-container">
       <PlazaHero
+        edition="outreach"
         slides={OUTREACH_SLIDES}
         eyebrow="NJU RED CROSS · 宣传广场"
         ariaLabel="宣传广场精选"

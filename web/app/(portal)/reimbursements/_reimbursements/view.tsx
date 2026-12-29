@@ -20,6 +20,7 @@
  * so nothing here wraps a fetch. Only the first paint and the in-page jump to a
  * deep-linked request are timed.
  */
+import { Letterhead, ServiceBackLink } from '@/components/portal/service-letterhead';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Button, ButtonLink } from '@/components/ui/button';
@@ -230,7 +231,9 @@ export function ReimbursementsView() {
   return (
     <div className="view rb-page shell-container">
       <ServiceNav />
-      <header className="rb-head">
+      <header className="rb-head letter-title">
+        <Letterhead service="/materials/reimburse" />
+        <ServiceBackLink materials />
         <h1 className="t-h1 rb-head__title">财务报销</h1>
         <p className="rb-prose">{INTRO}</p>
       </header>

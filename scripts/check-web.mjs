@@ -7,7 +7,7 @@
  * wired into the CI `web` job, which the Quality gate requires. It runs:
  *   1. npm ci in web/ (reproducible install from web/package-lock.json)
  *   2. packages/shared parity tests (the contract both surfaces read)
- *   3. tsc --noEmit (typecheck, using web/'s own TypeScript)
+ *   3. next typegen, then tsc --noEmit (using web/'s own tools)
  *   4. npm run lint (web/'s own eslint config)
  *   5. npm run build (next build) and verifies the standalone release contract
  *
@@ -74,6 +74,10 @@ function run(command, args, label, cwd = web) {
 
 run('npm', ['ci', '--no-audit', '--no-fund'], 'npm ci (web)');
 run('npm', ['test'], 'packages/shared parity tests', resolve(root, 'packages', 'shared'));
+// A clean checkout has no next-env.d.ts yet. Generate the route and static
+// image types before the standalone type check, just as a local build does.
+const next = resolve(web, 'node_modules', '.bin', process.platform === 'win32' ? 'next.cmd' : 'next');
+run(next, ['typegen'], 'next typegen');
 const tsc = resolve(web, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
 run(tsc, ['--noEmit'], 'tsc --noEmit');
 run('npm', ['run', 'lint'], 'web eslint');

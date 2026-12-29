@@ -45,6 +45,8 @@ test('Next sibling gates are required, guarded and never silently skipped',async
  assert.ok(block.includes('cache-dependency-path: web/package-lock.json'),'web installs must be lockfile-pinned');
  assert.doesNotMatch(block,/continue-on-error/,'Next gates must never be non-blocking');
  const gate=await readFile(new URL('../scripts/check-web.mjs',import.meta.url),'utf8');
+ const generate=gate.indexOf("run(next, ['typegen']");
+ assert.ok(generate>=0&&generate<gate.indexOf("run(tsc, ['--noEmit']"),'clean checkouts need the Next image and route types before tsc');
  assert.ok(gate.includes('--noEmit'),'typecheck must not emit');
  assert.ok(gate.includes("standalone"),'gate must enforce the standalone release contract');
 });

@@ -20,6 +20,7 @@
  * its signed-out face, and the visitor keeps the intro instead of a full document
  * load. Same outcome, no navigation.
  */
+import { Letterhead } from '@/components/portal/service-letterhead';
 import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { requestText } from '@/components/ui/overlay';
@@ -156,7 +157,8 @@ export function TasksView() {
 
   return (
     <div className="view tasks-page shell-container" data-reduced={reduced ? 'true' : undefined}>
-      <header className="tasks-head">
+      <header className="tasks-head letter-title">
+        <Letterhead service="/tasks" />
         <ShellLink className="tasks-back t-caption" href="/outreach">
           <ChevronLeftIcon className="ico ico--sm" />
           <span>返回宣传广场</span>

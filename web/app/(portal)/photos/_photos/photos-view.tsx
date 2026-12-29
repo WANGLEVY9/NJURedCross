@@ -21,6 +21,7 @@
  * `binary` to the frozen transport. Nothing here wraps a request in
  * timeBrowserPhase and nothing adds a deadline to a read.
  */
+import { Letterhead } from '@/components/portal/service-letterhead';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -91,8 +92,8 @@ const BACK_LABEL = '返回宣传广场';
 const HEAD_LABEL = '宣传广场 · 影像库';
 const HEAD_BADGE = '云盘归档';
 const HEAD_TITLE = '活动影像库';
-const HEAD_PROSE =
-  '先选归档中心、再选活动名称，就能上传现场照片或整批素材压缩包：文件按「<部门>/<活动名>/<活动名>-照片/」在 NJU Box 分文件夹归档，文件不会丢。下方以文件夹形式汇总你的每次活动，点开即可查看该次素材。';
+const HEAD_PROSE = '按活动上传照片，或打开已有文件夹，查看、整理和下载影像。';
+const HEAD_PATH_NOTE = '先选归档中心，再选活动名称，即可上传照片或压缩包。文件按「部门 / 活动名 / 活动名-照片」归档到 NJU Box。';
 const HEAD_ARCHIVE_NOTE = '压缩包（ZIP/7Z/RAR/TAR/GZ，单个 ≤500MB）整包归档、点一下即可下载，不参与精选。';
 const HEAD_PICK_NOTE = '勾选 3-5 张照片可提交「精选申请」（确认后复制一份进精选库，主库原件保留）；删除需先「申请删除」并等管理员审核。';
 const LOGIN_WHAT = '影像库';
@@ -717,10 +718,9 @@ export function PhotosView() {
                 key={folder.key}
                 type="button"
                 className="mediafolder"
-                // 文件夹里既有照片也可能有压缩包，所以计数统一叫「项」，不再写「张」。
-                aria-label={`打开文件夹 ${folder.folderName}，共 ${folder.count} 项`}
                 onClick={() => enterFolder(folder)}
               >
+                <span className="sr-only">打开文件夹 </span>
                 <span className="mediafolder__icon">
                   <BoxIcon className="ico ico--lg" />
                 </span>
@@ -766,7 +766,7 @@ export function PhotosView() {
           onActivityChange={onActivityChange}
           onFiles={(files) => void uploadFiles(files)}
         />
-        <div className="stack-4 photos-library" data-slot="region" aria-busy={library.loading || undefined}>
+        <div id="photo-archive" tabIndex={-1} className="stack-4 photos-library" data-slot="region" aria-busy={library.loading || undefined}>
           {library.loading && !library.loaded ? (
             <>
               <SkeletonRows count={4} />
@@ -790,7 +790,8 @@ export function PhotosView() {
   return (
     <div className="view shell-container" data-slot="region" aria-busy={busy || undefined}>
       <div className="photos-page">
-        <header className="stack-3">
+        <header className="stack-3 letter-title">
+          <Letterhead service="/photos" />
           <ShellLink href={BACK_HREF} className="t-caption t-muted row-2">
             <ChevronLeftIcon className="ico ico--sm" />
             <span>{BACK_LABEL}</span>
@@ -803,8 +804,17 @@ export function PhotosView() {
           </div>
           <h1 className="t-h1">{HEAD_TITLE}</h1>
           <p className="photos-prose">{HEAD_PROSE}</p>
-          <p className="t-caption t-faint">{HEAD_ARCHIVE_NOTE}</p>
-          <p className="t-caption t-faint">{HEAD_PICK_NOTE}</p>
+          <div className="photo-actions">
+            {ready && !signedOut ? <a className="photo-jump" href="#photo-archive">我的文件夹 ↓</a> : null}
+            <details>
+              <summary>归档与精选说明</summary>
+              <div>
+                <p>{HEAD_PATH_NOTE}</p>
+                <p>{HEAD_ARCHIVE_NOTE}</p>
+                <p>{HEAD_PICK_NOTE}</p>
+              </div>
+            </details>
+          </div>
         </header>
         {body}
       </div>
