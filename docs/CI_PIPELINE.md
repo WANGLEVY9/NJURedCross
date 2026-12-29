@@ -1,5 +1,7 @@
 # 验证流水线设计（2026-10-30 起）
 
+> **运行状态（2026-12-29）**　主仓库已暂停 `ci.yml` 和 `deploy.yml`。服务器每 15 分钟检查 `main`，发现新提交后在服务器构建，成功后才发布。核对部署请查看[同步记录和发布清单](MAIN_SYNC_AUTOMATION.md)。下文描述工作流启用时的行为。
+
 目标：**覆盖要广，但主分支到部署的墙钟时间不随之变重**。做法是分层：能便宜验证的放单测与契约层，昂贵的端到端按风险分发，靠夜间全量兜住覆盖面。
 
 ## 一、分层
@@ -46,7 +48,7 @@
 ## 五、相关文件
 
 - `.github/workflows/ci.yml`：验证、门禁、部署、后置冒烟
-- `.github/workflows/ci-notify.yml`：结果汇总（只加载可信 main 的通知代码）
+- `Distribute deploy receipt` 仅在 `deploy.yml` 启用时随主线推送发送回执。服务器定时同步不触发这项通知，详见[运行通知说明](OPERATIONS.md)。
 - `scripts/ci-select-specs.mjs`：PR 用例挑选（含 `tests/ci-spec-selection.test.mjs` 契约测试）
 - `scripts/run-browser-shard.mjs`：浏览器分片失败分类与证据落盘
 
