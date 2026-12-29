@@ -7,7 +7,7 @@
    ========================================================================== */
 import {
   TILES_ALL, TILES_NUMBER, MODES, FAN_TUODAO, FAN_XUECAN, GANG_SETTLE,
-  tileSuit, isHonor, tileSortKey, PLAYER_COUNT, INITIAL_HAND,
+  tileSuit, isHonor, tileSortKey, SUIT_LABEL, PLAYER_COUNT, INITIAL_HAND,
 } from './data.js';
 
 export {
@@ -395,6 +395,21 @@ function canChiCombos(hand, tile) {
   return combos;
 }
 
+/** 仅给正在响应的本人列出可选顺子。兼容只有一种吃法的旧按钮。 */
+export function claimOptions(state, seat) {
+  if (state?.pending?.kind !== 'claim' || state.pending.actor !== seat) return [];
+  const tile = state.pending.tile;
+  return claimChoices(state, seat).flatMap(choice => {
+    if (choice !== 'chi') return [{ choice }];
+    const combos = canChiCombos(state.players[seat].hand, tile);
+    if (combos.length === 1) return [{ choice }];
+    return combos.map(parts => ({
+      choice, combo: parts.join(','),
+      sequence: sortHand([...parts, tile]).map(code => code[0]).join('') + SUIT_LABEL[tileSuit(tile)],
+    }));
+  });
+}
+
 function finishClaim(state) {
   const pending = state.pending;
   state.pending = null;
@@ -540,9 +555,14 @@ function applyClaimChoice(state, action) {
   }
 
   if (choice !== 'peng' && choice !== 'gang' && choice !== 'chi') return reject(state, '未知的响应方式。');
+  let picked;
   if (choice === 'chi') {
     if (!MODES[state.mode].canChi) return reject(state, '血战到底不能吃牌。');
     if (seat !== (pending.by + 1) % state.players.length) return reject(state, '只有下家可以吃牌。');
+    const combos = canChiCombos(player.hand, tile);
+    // 显式指定的顺子失效时不能改吃另一组。暂存响应前也要先验证。
+    picked = action.combo == null ? combos[0] : combos.find(parts => parts.join(',') === String(action.combo));
+    if (!picked) return reject(state, '这组牌无法吃，请重新选择。');
   }
   // MJ03：胡牌响应尚未收齐时点碰/杠/吃，只记意向（视作放弃胡），
   // 等所有胡牌响应结束后再按「碰杠 > 吃」优先级自动兑现。
@@ -574,9 +594,6 @@ function applyClaimChoice(state, action) {
     return ok(state);
   }
 
-  const combos = canChiCombos(player.hand, tile);
-  const picked = combos.find((combo) => combo.join('|') === String(action.combo || '').split(',').join('|')) || combos[0];
-  if (!picked) return reject(state, '这张牌无法吃。');
   for (const part of picked) player.hand.splice(player.hand.indexOf(part), 1);
   player.melds.push({ type: 'chi', tiles: sortHand([...picked, tile]), from: pending.by });
   player.hand = sortHand(player.hand);

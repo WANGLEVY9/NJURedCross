@@ -1,3 +1,4 @@
+import { gameStyles } from '../game-styles.js';
 /* ==========================================================================
    麻将 · 双模式 —— 内建广场游戏页
    手机优先：四方环形牌桌 + 13/14 张手牌横排 + 弹窗式响应与定缺。
@@ -5,7 +6,7 @@
    ========================================================================== */
 import { h } from '../../core/dom.js';
 import {
-  createGame, applyAction, canSelfDraw, tingTiles, claimChoices, gangChoices, aiAction,
+  createGame, applyAction, canSelfDraw, tingTiles, claimOptions, gangChoices, aiAction,
   MODES, FAN_TUODAO, FAN_XUECAN, PLAYER_COUNT,
 } from '../../games/mahjong/engine.js';
 import { tileLabel, tileSuit } from '../../games/mahjong/data.js';
@@ -243,6 +244,9 @@ export function loadMahjongPage() {
 
   async function enterRoom(join) {
     if (waiting || disposed) return;
+    if (join && !/^[A-HJ-NP-Z2-9]{4}$/.test(roomInput.trim())) { showToast('请填写四位房间码。', true); return; }
+    if (join && client.holdsSeat(roomInput)) { waiting = true; client.connect(); return; }
+    if (!client.confirmSwitch()) return;
     waiting = true;
     showToast('');
     try {
@@ -251,8 +255,8 @@ export function loadMahjongPage() {
       if (!disposed) client.connect();
     } catch (error) {
       waiting = false;
-      if (join && client.joined) showToast('你有未结束的牌局，请点「返回牌局」回桌。', true);
-      else showToast(error.message || (join ? '加入房间失败' : '创建房间失败'), true);
+      const message = error.message || (join ? '加入房间失败' : '创建房间失败');
+      showToast(message + (client.joined ? ' 原座位仍保留。' : ''), true);
     }
   }
 
@@ -260,12 +264,13 @@ export function loadMahjongPage() {
     if (waiting) return;
     waiting = true;
     const keepSeat = await client.leave();
+    if (disposed) return;
     waiting = false;
     online = null;
     localState = null;
     chatText = '';
     render();
-    showToast(keepSeat ? '已离席，重新进入页面可回到原座位。' : '已离开房间。');
+    showToast(keepSeat ? '已离席，点击「返回牌局」可回到原座位。' : '已离开房间。');
   }
 
   async function sendChat() {
@@ -280,28 +285,46 @@ export function loadMahjongPage() {
     } finally { sending = false; }
   }
 
-  function modeBar() {
-    const playing = Boolean(stateNow());
-    return h('div', { class: 'mj-modes' },
-      ...MODES && Object.values(MODES).map((m) => h('button', {
-        class: `mj-mode${mode === m.id ? ' is-active' : ''}`, type: 'button',
-        disabled: playing, attrs:{'aria-pressed':String(mode === m.id)}, data:{ mode:m.id },
-        on: playing ? {} : { click: () => {
-          if (waiting || m.id===mode) return;
+  function modePicker() {
+    const options = Object.values(MODES).map(m => {
+      const button = h('button', {
+        class:'mj-mode', type:'button', data:{ mode:m.id },
+        on:{ click:() => {
+          if (waiting || mode === m.id) return;
           sound.cue('switch',m.id==='tuodao'?-.23:.23);
           mode = m.id;
-          render();
-          root.querySelector('.mj-mode.is-active')?.focus({preventScroll:true});
+          root.dataset.mode = mode;
+          syncSelection();
+          button.focus({preventScroll:true});
         } },
       },
         h('span',{class:'mj-mode__art',attrs:{'aria-hidden':'true'}}),
         h('span',{class:'mj-mode__tick',attrs:{'aria-hidden':'true'}},icon('check')),
         h('span', { class: 'mj-mode__name', text: m.name }),
-        h('span', { class: 'mj-mode__sub', text: m.tileCount + ' 张 · ' + (m.canChi ? '可吃' : '定缺不可吃') }))));
+        h('span', { class: 'mj-mode__sub', text: m.tileCount + ' 张 · ' + (m.canChi ? '可吃' : '定缺不可吃') }));
+      const description = h('div', null,
+        h('p',{class:'mj-hint',text:m.desc}),
+        h('p',{class:'mj-hint mj-hint--muted',text:m.note}));
+      return { id:m.id, button, description };
+    });
+
+    // 保留大厅和摆件节点，避免每次切换都重新播放入场动画。
+    function syncSelection() {
+      for (const { id, button, description } of options) {
+        const selected = id === mode;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+        description.setAttribute('aria-hidden', String(!selected));
+      }
+    }
+    syncSelection();
+    return [
+      h('div',{class:'mj-modes'}, options.map(item => item.button)),
+      h('div',{class:'mj-intro',attrs:{'aria-live':'polite','aria-atomic':'true'}}, options.map(item => item.description)),
+    ];
   }
 
   function lobbyNode() {
-    const modeInfo = MODES[mode];
     const name = h('input',{
       class:'mj-input',attrs:{type:'text',maxlength:'16','aria-label':'你的昵称',placeholder:'如：南小红'},
       value:nickname,on:{input:e=>{ nickname=e.target.value; }},
@@ -320,10 +343,7 @@ export function loadMahjongPage() {
       h('div',{class:'mj-still-life',attrs:{'aria-hidden':'true'}}),
       h('section',{class:'mj-card mj-entry'},
         h('h2',{class:'mj-legend',text:'选择玩法'}),
-        modeBar(),
-        h('div',{class:'mj-intro',attrs:{'aria-live':'polite'}},
-          h('p',{class:'mj-hint',text:modeInfo.desc}),
-          h('p',{class:'mj-hint mj-hint--muted',text:modeInfo.note})),
+        modePicker(),
         h('label',{class:'mj-nick'},icon('brush'),h('span',{text:'你的昵称'}),name),
         h('div',{class:'mj-action-row mj-play'},
           h('button',{class:'mj-btn mj-btn--primary',type:'button',on:{click:startLocal}},'单机练习'),
@@ -355,7 +375,8 @@ export function loadMahjongPage() {
     if (!pending) {
       const canDraw = canAct() && !state.drew && state.phase === 'playing';
       const canSelfHu = canAct() && canSelfDraw(state, mySeat());
-      const gangTile = canAct() ? gangChoices(state, mySeat())[0] : null;
+      const kongs = canAct() ? gangChoices(state, mySeat()) : [];
+      const declareKong = tile => dispatch({ type:'gang', seat:mySeat(), tile });
       const ting = canAct() && state.drew && !canSelfHu ? tingTiles(state, mySeat()) : [];
       game.ting=ting;
       const own=state.players[mySeat()];
@@ -367,7 +388,10 @@ export function loadMahjongPage() {
         h('span',{class:'mj-turn-tip',text:tip}),
         h('button', { class: 'mj-btn mj-btn--primary', type: 'button', disabled: !canDraw, on: canDraw ? { click: () => dispatch({ type: 'draw', seat: mySeat() }) } : {} }, '摸牌'),
         h('button', { class: 'mj-btn mj-btn--primary', type: 'button', disabled: !canSelfHu, on: canSelfHu ? { click: () => dispatch({ type: 'hu', seat: mySeat() }) } : {} }, '自摸和牌'),
-        h('button', { class: 'mj-btn', type: 'button', disabled: !gangTile, on: gangTile ? { click: () => dispatch({ type: 'gang', seat: mySeat(), tile: gangTile }) } : {} }, '开杠'),
+        kongs.length > 1 ? h('select', { class:'mj-btn', aria:{label:'选择开杠的牌'},
+          on:{change:e=>{ const tile=e.target.value; e.target.value=''; if(tile)declareKong(tile); }} },
+          h('option',{value:'',disabled:true,selected:true},'选择开杠'),...kongs.map(tile=>h('option',{value:tile},tileLabel(tile))))
+          : h('button',{class:'mj-btn',type:'button',disabled:!kongs.length,on:kongs.length?{click:()=>declareKong(kongs[0])}:{}},'开杠'),
         h('span', { class: 'mj-ting', text: ting.length ? `打出可听\u3000${ting.map(tileLabel).join(' ')}` : '' }));
     }
 
@@ -389,10 +413,10 @@ export function loadMahjongPage() {
       const seat = mySeat();
       const names = { hu:'和牌', gang:'杠', peng:'碰', chi:'吃' };
       const tile = pending.tile;
-      const opts = claimChoices(state, seat).map(choice => h('button',{
-        class:'mj-option' + (choice === 'hu' ? ' mj-option--hu' : ''), type:'button', disabled:!isMe, data:{choice},
-        on:isMe ? {click:()=>dispatch({type:'claim',choice})} : {},
-      },names[choice]));
+      const opts = claimOptions(state, seat).map(({choice,combo,sequence}) => h('button',{
+        class:'mj-option' + (choice === 'hu' ? ' mj-option--hu' : ''), type:'button', data:{choice,combo},
+        on:{click:()=>dispatch({type:'claim',choice,combo})},
+      },sequence ? names[choice]+' '+sequence : names[choice]));
       return modal(h('div', { class: 'mj-modal mj-claim' },
         h('span', { class: 'mj-kicker', text: '响应出牌' }),
         face(tile,'decoration'),
@@ -651,6 +675,7 @@ export function loadMahjongPage() {
   };
 }
 
-export default function page() {
+export default async function page(context) {
+  if (!await gameStyles(context, 'mahjong')) return;
   return loadMahjongPage();
 }

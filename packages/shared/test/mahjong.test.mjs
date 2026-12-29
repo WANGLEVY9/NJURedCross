@@ -9,7 +9,7 @@ import { practice } from '../../../web/app/(portal)/games/mahjong/_mahjong/pract
 test('麻将共享入口原样转发引擎、牌面和牌河，网页与原生使用同一份规则', () => {
   const native = { ...engine, ...data, ...river };
   for (const [key, value] of Object.entries(shared)) assert.equal(value, native[key], key);
-  for (const key of ['canSelfDraw', 'gangChoices', 'claimChoices', 'applyAction', 'aiAction']) {
+  for (const key of ['canSelfDraw', 'gangChoices', 'claimChoices', 'claimOptions', 'applyAction', 'aiAction']) {
     assert.equal(shared[key], engine[key]);
   }
 });

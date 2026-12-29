@@ -113,3 +113,37 @@ test('开杠候选跳过缺门暗杠和旧副露补杠，仍能开其他花色�
   play(s, { type: 'gang', seat: 0, tile: '2p' });
   assert.equal(player.melds[1].type, 'angang');
 });
+
+test('同一张牌有三种吃法时，保留玩家指定的顺子，非法组合不能替用户选第一组', () => {
+  const s = position('tuodao', ['4m'], '2m 3m 5m 6m 1p 3p 5p 7p 9p 1s 3s 5s 7s'.split(' '));
+  play(s, { type:'discard', tile:'4m', seat:0 });
+  while (s.pending && s.pending.actor !== 1) play(s, { type:'claim', choice:'pass' });
+  const options = game.claimOptions(game.project(s, 1), 1);
+  assert.deepEqual(options.map(item => item.sequence), ['234万', '345万', '456万']);
+  assert.deepEqual(game.claimOptions(game.project(s, 2), 2), []);
+  rejectUnchanged(s, { type:'claim', choice:'chi', combo:'1m,2m' });
+  for (const option of options) {
+    const copy = structuredClone(s);
+    play(copy, { type:'claim', choice:option.choice, combo:option.combo });
+    assert.deepEqual(copy.players[1].melds.at(-1).tiles, [...option.combo.split(','), '4m'].sort());
+    assert.equal(copy.players[1].handCount, 11);
+    assert.equal(copy.turn, 1);
+  }
+});
+
+test('和牌优先阶段也不能暂存一组手上没有的顺子', () => {
+  const s = position('tuodao', ['1m'], ['2m', '3m', ...complete]);
+  play(s, { type:'discard', seat:0, tile:'1m' });
+  assert.equal(s.pending.stage, 'hu');
+  rejectUnchanged(s, { type:'claim', choice:'chi', combo:'3m,4m' });
+  play(s, { type:'claim', choice:'chi', combo:'2m,3m' });
+  assert.deepEqual(s.players[1].melds[0].tiles, ['1m','2m','3m']);
+});
+
+test('同一手有两种暗杠时，指定的牌开杠，另一组仍在手里', () => {
+  const s = position('tuodao', '1m 1m 1m 1m 7s 7s 7s 7s'.split(' '));
+  assert.deepEqual(game.gangChoices(game.project(s, 0), 0), ['1m', '7s']);
+  play(s, { type:'gang', seat:0, tile:'7s' });
+  assert.deepEqual(s.players[0].melds[0].tiles, Array(4).fill('7s'));
+  assert.equal(s.players[0].hand.filter(t => t === '1m').length, 4);
+});

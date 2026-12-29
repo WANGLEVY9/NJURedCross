@@ -220,3 +220,110 @@ test('房主刷新期间保留席位，大厅主动离席后凭证即失效，�
   assert.equal(joined.data.seat, room.host.seat);
   assert.equal((await get(`${path}/state?${creds(joined.data)}`)).data.hostSeat, room.guests[0].seat);
 });
+
+test('最后一人在大厅明确离席后立即关闭房间，连续开关房间不会耗尽名额', async () => {
+  for (let index = 0; index < 55; index++) {
+    const { data: host, status } = await post(PREFIX + 'rooms', { name: '同学' });
+    assert.equal(status, 200, '第 ' + (index + 1) + ' 次创建');
+    const path = PREFIX + 'rooms/' + host.roomId;
+    assert.equal((await post(path + '/leave', host)).data.keepSeat, false);
+    assert.equal((await post(path + '/join', { name: '后来者' })).status, 404);
+  }
+});
+
+test('大厅原房主主动离席时无人在线，第一位凭原座回来的玩家可以接管', async () => {
+  const room = await openRoom();
+  const path = PREFIX + 'rooms/' + room.id;
+  for (const guest of room.guests) await interruptStream(room, guest);
+  const version = (await get(path + '/state?' + creds(room.host))).data.version;
+  await post(path + '/leave', room.host);
+  const returning = room.guests[2];
+  const back = await get(path + '/state?' + creds(returning) + '&live=1&version=' + version);
+  assert.equal(back.data.hostSeat, returning.seat);
+  assert.equal(back.data.seats[returning.seat].isHost, true);
+  assert.equal((await post(path + '/join', { name: '新人' })).data.seat, room.host.seat);
+  assert.equal((await get(path + '/state?' + creds(returning))).data.hostSeat, returning.seat);
+});
+
+test('原座 live 轮询保持房间，过期或无效凭证不能让空闲房间复活', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const create = async () => (await post(PREFIX + 'rooms', { name:'临时房主' })).data;
+  const active = await create(), idle = await create();
+  const state = who => PREFIX + 'rooms/' + who.roomId + '/state?' + creds(who);
+  now += 7200000 - 1;
+  assert.equal((await get(state(active) + '&live=1')).status, 200);
+  assert.equal((await get(state({ ...idle, token:'invalid' }) + '&live=1')).status, 403);
+  assert.equal((await get(state(idle))).status, 200);
+  now += 1;
+  assert.equal((await get(state(idle) + '&live=1')).status, 404);
+  assert.equal((await get(state(active) + '&live=1')).status, 200);
+  now += 7199999;
+  assert.equal((await get(state(active))).status, 200);
+  now++;
+  assert.equal((await get(state(active))).status, 404);
+});
+
+test('满额时先回收确已过期的房间，活跃席位和容量上限保持有效', async t => {
+  // 前面有用虚拟时钟模拟断线和恢复的测试，跨过那些时钟后单独考察容量。
+  let now = Date.now() + 24 * 60 * 60 * 1000;
+  t.mock.method(Date, 'now', () => now);
+  const create = () => post(PREFIX + 'rooms', { name:'测试大厅' });
+  let active;
+  for (let i = 0; i < 48; i++) {
+    const result = await create();
+    assert.equal(result.status, 200);
+    active = result.data;
+  }
+  assert.equal((await create()).status, 429);
+  now += 7199999;
+  const path = PREFIX + 'rooms/' + active.roomId + '/state?' + creds(active) + '&live=1';
+  assert.equal((await get(path)).status, 200);
+  now++;
+  assert.equal((await create()).status, 200);
+  assert.equal((await get(path)).status, 200);
+});
+
+test('回包丢失时房间和座位只分配一次，聊天重发不重复，离席使入座回执失效', async () => {
+  const endpoint = base + '/api/games/mahjong/rooms';
+  async function send(path, body, expected = 200) {
+    const res = await fetch(endpoint + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(res.status, expected);
+    return res.json();
+  }
+  const recover = async (id, expected = 200) => {
+    const res = await fetch(endpoint, { headers: { 'X-Room-Admission': id } });
+    assert.equal(res.status, expected);
+    assert.match(res.headers.get('cache-control'), /no-store/);
+    return res.json();
+  };
+  const create = { deliveryId: '7f'.repeat(16), name: '同学', playerCount: 4 };
+  assert.deepEqual(await recover(create.deliveryId), { ok: true, found: false });
+  const [host, retry] = await Promise.all([send('', create), send('', create)]);
+  assert.deepEqual(host, retry);
+  assert.deepEqual(await recover(create.deliveryId), host);
+  await send('', { ...create, name: '改名' }, 409);
+  const joinPath = '/' + host.roomId + '/join';
+  const guest = { deliveryId: '8a'.repeat(16), name: '同学' };
+  const [person, copy] = await Promise.all([send(joinPath, guest), send(joinPath, guest)]);
+  assert.equal(person.seat, 1);
+  assert.deepEqual(person, copy);
+  assert.deepEqual(await recover(guest.deliveryId), person);
+  const other = await send(joinPath, { ...guest, deliveryId: '91'.repeat(16) });
+  assert.equal(other.seat, 2);
+  assert.notEqual(person.token, other.token);
+  const auth = { seat: person.seat, token: person.token };
+  const action = '/' + host.roomId + '/action';
+  const message = { ...auth, type: 'chat', text: '会合', deliveryId: 'ab'.repeat(16) };
+  await send(action, message);
+  await send(action, message);
+  await send(action, { ...message, text: '更改内容' }, 409);
+  await send(action, { ...message, deliveryId: 'invalid' }, 400);
+  const view = await (await fetch(endpoint + '/' + host.roomId + '/state?seat=0&token=' + host.token)).json();
+  assert.deepEqual(view.messages.map(m => m.text), ['会合']);
+  for (const id of [create.deliveryId, guest.deliveryId, message.deliveryId]) assert.ok(!JSON.stringify(view).includes(id));
+  await send('/' + host.roomId + '/leave', auth);
+  assert.deepEqual(await recover(guest.deliveryId), { ok: true, found: false });
+});

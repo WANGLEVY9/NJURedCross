@@ -1,4 +1,5 @@
 /* 同源房间。SSE 主通道，轮询兜底。房间版本和出牌序号分开，避免聊天打断选牌。 */
+import { roomRequest } from '../room-request.js';
 import { openEventStream, request } from '../../core/api.js';
 
 const STORE_KEY = 'nhrc-mahjong-room';
@@ -33,6 +34,12 @@ export class MahjongClient {
   }
 
   get joined() { return Boolean(this.session); }
+  holdsSeat(roomId) {
+    return Boolean(this.session && this.session.roomId === String(roomId || '').trim().toUpperCase());
+  }
+  confirmSwitch() {
+    return !this.session || window.confirm('进入新房间后将无法回到原来的座位，原桌可能需要重新开局。确认切换房间？');
+  }
   get query() {
     const { seat, token } = this.session;
     return 'seat=' + encodeURIComponent(seat) + '&token=' + encodeURIComponent(token);
@@ -41,10 +48,9 @@ export class MahjongClient {
   async request(path, body) {
     const controller = new AbortController();
     this.requests.add(controller);
-    const method = body === undefined ? 'GET' : 'POST';
     const timer = window.setTimeout(() => controller.abort(new DOMException('Room deadline exceeded', 'TimeoutError')), 8500);
     try {
-      const data = await request(PREFIX + path, { method, body, signal: controller.signal });
+      const data = await roomRequest(request, PREFIX + 'rooms', PREFIX + path, body, controller);
       if (!data?.ok) throw new Error('房间响应异常，请重试。');
       return data;
     } catch (error) {
@@ -58,10 +64,13 @@ export class MahjongClient {
     }
   }
 
+  // Only replace the saved seat after a successful reply. A full or expired
+  // destination must not strand the player on the previous table.
   async enter(path, body) {
     const generation = this.generation;
     const data = await this.request(path, body);
     if (this.closed || generation !== this.generation) return null;
+    this.disconnect();
     this.session = { roomId: data.roomId, seat: data.seat, token: data.token, name: body.name, mode: data.mode };
     this.view = null;
     saveSession(this.session);
@@ -177,6 +186,8 @@ export class MahjongClient {
       this.pollTimer = window.setTimeout(tick, streaming ? 10000 : 2400);
     };
     this.visibilityHandler = () => { if (!document.hidden) tick(); };
+    window.addEventListener?.('online', this.visibilityHandler);
+    window.addEventListener?.('pageshow', this.visibilityHandler);
     document.addEventListener('visibilitychange', this.visibilityHandler);
     tick();
   }
@@ -189,7 +200,11 @@ export class MahjongClient {
     this.stream = this.source = null;
     window.clearTimeout(this.pollTimer);
     this.pollTimer = null;
-    if (this.visibilityHandler) document.removeEventListener('visibilitychange', this.visibilityHandler);
+    if (this.visibilityHandler) {
+      window.removeEventListener?.('online', this.visibilityHandler);
+      window.removeEventListener?.('pageshow', this.visibilityHandler);
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+    }
     this.visibilityHandler = null;
   }
 
@@ -197,12 +212,17 @@ export class MahjongClient {
     let keepSeat = this.view?.phase === 'playing' || this.view?.phase === 'over';
     const session = this.session;
     this.disconnect();
+    const generation = this.generation;
     if (session) {
       try {
         const result = await this.request(roomPath(session) + 'leave', { seat: session.seat, token: session.token });
         keepSeat = result.keepSeat;
-      } catch { /* 不阻止离开，本地保留进行中牌局的回桌凭证。 */ }
+      } catch (error) {
+        if (error.status === 403 || error.status === 404) keepSeat = false;
+      }
     }
+    // 旧房间的迟到回复不能覆盖已建立的新连接或回桌状态。
+    if (generation !== this.generation || this.session !== session || this.closed) return false;
     this.view = null;
     if (!keepSeat) {
       this.session = null;

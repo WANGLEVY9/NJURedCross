@@ -30,16 +30,6 @@ function seatNode(seat, me) {
 function setText(node, value) {
   if (node.textContent !== value) node.textContent = value;
 }
-function setPose(tile, e) {
-  if (!tile || prefersStill()) return;
-  const b = tile.getBoundingClientRect();
-  const clamp = n => Math.max(-1,Math.min(1,n));
-  const u = clamp(2*(e.clientX-b.left)/b.width-1);
-  const v = clamp(2*(e.clientY-b.top)/b.height-1);
-  tile.style.setProperty('--mj-roll',(u*7.2).toFixed(1)+'deg');
-  tile.style.setProperty('--mj-pitch',(-5.5-v*4.4).toFixed(1)+'deg');
-  tile.style.setProperty('--mj-glint',(50+u*37).toFixed(0)+'%');
-}
 
 export function createTable({ me, modeName, audio, motion, discard, warn, busy }) {
   const seats = Array.from({length:4}, (_,i) => seatNode(i,me));
@@ -58,7 +48,7 @@ export function createTable({ me, modeName, audio, motion, discard, warn, busy }
   const hand = h('div',{class:'mj-hand'});
   const rack = h('div',{class:'mj-myhand'},header,hand);
   const node = h('div',{class:'mj-table'},felt,rack);
-  let prior = null, source = null, press = null, suppress = 0, pose = null, moveFrame = 0;
+  let prior = null, source = null, press = null, suppress = 0, hovered = null;
   let highlight = null;
   const target = e=>e.target.closest('.mj-hand button:not(:disabled)');
   // 只查找已经摆到桌面上的同牌，不推断未公开的手牌或牌墙。
@@ -79,32 +69,25 @@ export function createTable({ me, modeName, audio, motion, discard, warn, busy }
     if (press) press.tile.classList.remove('is-held');
     press=null;
   };
-  function dropPose() {
-    if (moveFrame) cancelAnimationFrame(moveFrame);
-    moveFrame = 0;
-    if (pose) {
-      trace(null);
-      pose.classList.remove('is-raised');
-      pose.style.removeProperty('--mj-roll');
-      pose.style.removeProperty('--mj-pitch');
-      pose.style.removeProperty('--mj-glint');
-    }
-    pose = null;
+  function clearHover() {
+    if (!hovered) return;
+    trace(null);
+    hovered.classList.remove('is-raised');
+    hovered = null;
   }
 
   hand.addEventListener('pointerover', e => {
     const tile=target(e);
-    if (!tile || e.pointerType === 'touch' || pose === tile || !tile.classList.contains('is-pickable')) return;
-    dropPose();
-    pose=tile;
+    if (!tile || e.pointerType === 'touch' || hovered === tile || !tile.classList.contains('is-pickable')) return;
+    clearHover();
+    hovered=tile;
     trace(tile.dataset.code);
-    pose.classList.add('is-raised');
-    setPose(tile,e);
+    tile.classList.add('is-raised');
     audio.cue('hover', (e.clientX/window.innerWidth-.5)*1.5);
   });
   hand.addEventListener('pointerout', e => {
     const tile=target(e);
-    if (pose && pose === tile && !tile.contains(e.relatedTarget)) dropPose();
+    if (hovered && hovered === tile && !tile.contains(e.relatedTarget)) clearHover();
   });
   hand.addEventListener('pointerdown', e => {
     const tile=target(e);
@@ -122,23 +105,19 @@ export function createTable({ me, modeName, audio, motion, discard, warn, busy }
       if (press.touch) trace(null);
       press.tile.classList.remove('is-held');
     }
-    if (pose && !moveFrame && e.pointerType!=='touch') {
-      const tile=pose;
-      moveFrame=requestAnimationFrame(()=>{moveFrame=0;if (pose===tile) setPose(tile,e);});
-    }
   },{ passive:true });
-  hand.addEventListener('pointercancel', () => { suppress=performance.now()+500;cancelPress();dropPose(); });
+  hand.addEventListener('pointercancel', () => { suppress=performance.now()+500;cancelPress();clearHover(); });
   hand.addEventListener('pointerup', () => {
     if (press?.moved || (press?.touch && performance.now()-press.t>440)) suppress=performance.now()+500;
     cancelPress();
   });
-  hand.addEventListener('pointerleave', () => { if (press) suppress=performance.now()+500; cancelPress();dropPose(); });
+  hand.addEventListener('pointerleave', () => { if (press) suppress=performance.now()+500; cancelPress();clearHover(); });
   hand.addEventListener('contextmenu',e=>{ if (press?.touch) e.preventDefault(); });
   hand.addEventListener('focusin',e=>{
     const tile=target(e);
     if (tile?.matches('.is-pickable:focus-visible')) trace(tile.dataset.code);
   });
-  hand.addEventListener('focusout',()=>{ if (!pose) trace(null); });
+  hand.addEventListener('focusout',()=>{ if (!hovered) trace(null); });
   hand.addEventListener('keydown', e=>{
     const current=target(e);
     if (!current || !['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
@@ -161,7 +140,7 @@ export function createTable({ me, modeName, audio, motion, discard, warn, busy }
     }
     if (!tile.classList.contains('is-pickable')) return;
     source = { code:tile.dataset.code, tile, rect:tile.querySelector('.mj-piece').getBoundingClientRect() };
-    dropPose();
+    clearHover();
     discard(tile.dataset.code);
   });
 
@@ -243,7 +222,7 @@ export function createTable({ me, modeName, audio, motion, discard, warn, busy }
     const buttons=player.hand.map(code=>available.get(code)?.shift() || face(code,'hand'));
     for (const remaining of available.values()) for (const el of remaining) el.remove();
     const newIndex=drawn ? player.hand.lastIndexOf(drawn) : -1;
-    if (played || !live) { dropPose();cancelPress(); }
+    if (played || !live) { clearHover();cancelPress(); }
     if (drawn || played || !live) highlight = null;
     if (newIndex>=0) highlight=buttons[newIndex];
     buttons.forEach((button,i) => {
@@ -368,7 +347,7 @@ export function createTable({ me, modeName, audio, motion, discard, warn, busy }
       row.style.setProperty('--river-drop',drop+'px');
     });
   }
-  return { node,felt,rack,hand,update,fitRivers,dispose(){ cancelPress(); dropPose();source=null; } };
+  return { node,felt,rack,hand,update,fitRivers,dispose(){ cancelPress(); clearHover();source=null; } };
 }
 
 // The native page and React table measure the same felt, rack and overlays.
