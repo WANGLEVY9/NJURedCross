@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { resetUnoRooms } from '../lib/games/uno-campus-room.js';
+import { telemetryRoute } from '../public/app/shared/telemetry-route.js';
 import { createRequestMiddleware } from '../lib/http/request-middleware.js';
 import { assertRequestBodySize, createRequestConcurrencyGate,
   DEFAULT_JSON_BODY_LIMIT_BYTES, DEFAULT_UPLOAD_BODY_LIMIT_BYTES } from '../lib/http/request-limits.js';
@@ -216,4 +218,60 @@ test('probe responses contain no dynamic credentials or request data', () => {
   const ready = readinessProbe({ checks: { ok: () => true }, now: () => 'now' });
   assert.equal(ready.status, 'ready');
   assert.deepEqual(Object.keys(ready.checks), ['ok']);
+});
+
+test('校园 UNO 挂载独立开房、掷骰和补位，旧牌桌仍交给原服务', async t => {
+  const limits = [];
+  let legacy = 0;
+  const { options, calls } = dependencyStubs({
+    enforcePublicLimit: (_req, key) => limits.push(key),
+    handleGame: (_req, res) => { legacy++; res.writeHead(204).end(); },
+  });
+  const { server, base } = await listen(createRequestMiddleware(options));
+  t.after(async () => { resetUnoRooms(); await close(server); });
+  const prefix = '/api/games/uno-campus/';
+  const post = async (path, body, origin = base) => {
+    const result = await request(base, prefix + 'rooms' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', origin }, body: JSON.stringify(body),
+    });
+    return { status: result.status, ...JSON.parse(result.text) };
+  };
+  assert.equal((await post('', {}, 'https://other.example.test')).status, 403);
+  const host = await post('', { name: '甲', portrait: 3 });
+  assert.equal(host.status, 200);
+  const room = '/' + host.roomId;
+  const act = (p, type, detail = {}) => post(room + '/action', { token: p.token, seat: p.seat, type, ...detail });
+  const join = name => post(room + '/join', { name });
+  const b = await join('乙');
+  assert.equal((await act(b, 'profile', { profile: 'duel' })).status, 409);
+  assert.equal((await act(host, 'profile', { profile: 'duel' })).view.profile, 'duel');
+  assert.equal((await act(host, 'starter', { starter: 'roll' })).view.starter, 'roll');
+  assert.equal((await act(b, 'leave')).status, 200);
+  const c = await join('丙');
+  assert.equal(b.seat, c.seat);
+  assert.equal((await act(b, 'leave')).status, 401);
+  const { view } = await act(host, 'start');
+  assert.equal(view.phase, 'playing');
+  assert.equal(view.seats[0].portrait, 3);
+  assert.equal(view.seats[1].name, '丙');
+  assert.ok(view.opening.duration > 0);
+  assert.equal(view.seq, 0);
+  assert.equal(view.selfHand.length, 7);
+  assert.equal(view.seats[1].hand, undefined);
+  const path = prefix + 'rooms' + room + '/state?' + new URLSearchParams({ seat: c.seat, token: c.token });
+  const state = JSON.parse((await request(base, path)).text);
+  assert.equal(state.seat, c.seat);
+  assert.equal(state.selfHand.length, 7);
+  assert.equal(state.opening.duration, view.opening.duration);
+  assert.equal(telemetryRoute(path), '/api/games/uno-campus/rooms/:id/state');
+  const qr = await request(base, prefix + 'invite.svg?room=' + host.roomId);
+  assert.equal(qr.status, 200);
+  assert.match(qr.headers.get('content-type'), /image\/svg/);
+  assert.match(qr.headers.get('cache-control'), /no-store/);
+  assert.equal((await request(base, prefix + 'invite.svg?room=BAD')).status, 400);
+  assert.ok(limits.length && limits.every(key => key === 'uno-campus-write'));
+  assert.equal(calls.api, 0);
+  assert.equal(legacy, 0);
+  assert.equal((await request(base, '/api/games/uno/rooms')).status, 204);
+  assert.equal(legacy, 1);
 });

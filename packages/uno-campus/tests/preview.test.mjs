@@ -131,7 +131,7 @@ test('房间事件超时中断后释放连接，日志不保留昵称、房间�
 
 test('只开放共享规则及请求依赖，HTTP 响应与仓库对应文件逐字节相同', async () => {
   for (const url of ['/shared/src/uno.js', '/public/app/games/uno/engine.js', '/public/app/games/uno/ai.js',
-    '/public/app/games/uno/hand-sort.js', '/public/app/core/api.js', '/public/app/core/telemetry.js',
+    '/public/app/games/uno/hand-sort.js', '/public/app/games/room-request.js', '/public/app/core/api.js', '/public/app/core/telemetry.js',
     '/public/app/shared/telemetry-route.js']) {
     const result = await request(url);
     assert.equal(result.status, 200);

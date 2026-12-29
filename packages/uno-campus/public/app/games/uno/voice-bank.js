@@ -30,6 +30,16 @@ function partialWave(bytes,size) {
   return true;
 }
 
+// The offline build contains only data URLs. A web table installs the platform transport at boot.
+let download;
+export function setVoiceTransport(request) { download=request; }
+async function readVoice(path,options) {
+  if(download)return download(path,options);
+  const response=await fetch(path,options);
+  if(!response.ok)throw new Error('audio');
+  return response.arrayBuffer();
+}
+
 export async function voiceBank(id,short,signal) {
   const file=files[voicePreset(id)];
   if(globalThis.UNO_AUDIO_PENDING)await globalThis.UNO_AUDIO_PENDING;
@@ -38,16 +48,10 @@ export async function voiceBank(id,short,signal) {
   const size=short&&!embedded&&introBytes(id);
   if(size) {
     try{
-      const response=await fetch(path,{signal,headers:{Range:'bytes=0-'+(size-1)}});
-      if(response.status===200)return response.arrayBuffer();
-      if(response.status===206) {
-        const bytes=await response.arrayBuffer();
-        if(partialWave(bytes,size))return bytes;
-      }
-    }catch(err){if(signal?.aborted)throw err;}
+      const bytes=await readVoice(path,{signal,headers:{Range:'bytes=0-'+(size-1)}});
+      if(bytes.byteLength>size||partialWave(bytes,size))return bytes;
+    }catch(err){if(signal?.aborted||err?.name==='TimeoutError')throw err;}
   }
   if(signal?.aborted)throw new Error('cancelled');
-  const response=await fetch(path,{signal});
-  if(!response.ok)throw new Error('audio');
-  return response.arrayBuffer();
+  return readVoice(path,{signal});
 }

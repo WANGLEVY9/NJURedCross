@@ -295,3 +295,28 @@ test('LF and Windows CRLF styles produce identical delivered CSS and version has
  const [lf,crlf]=await Promise.all([get(linux,STYLE_BUNDLE_PATH),get(windows,STYLE_BUNDLE_PATH)]);
  assert.equal(lf.status,200);assert.equal(crlf.status,200);assert.deepEqual(crlf.body,lf.body);assert.equal(crlf.headers.etag,lf.headers.etag);assert.doesNotMatch(crlf.body.toString(),/\r/);
 });
+
+test('校园 UNO 报牌只读取请求片段，范围越界、旧缓存及普通资源仍按各自协议响应', async t => {
+  const path = '/games/uno-campus/assets/uno/voice-zh.wav';
+  const other = '/assets/voice-zh.wav';
+  const documentPath = '/games/uno-campus/index.html';
+  const source = Buffer.from('0123456789');
+  const origin = await fixture(t, { extra: { [path]: source, [other]: source, [documentPath]: '<html></html>' } });
+  assert.match((await get(origin, documentPath)).headers['permissions-policy'], /microphone=\(self\)/);
+  assert.match((await get(origin, '/games/uno-campus')).headers['permissions-policy'], /microphone=\(\)/);
+  const prefix = await get(origin, path, { range: 'bytes=0-3' });
+  assert.equal(prefix.status, 206);
+  assert.equal(prefix.headers['content-type'], 'audio/wav');
+  assert.equal(prefix.headers['content-length'], '4');
+  assert.equal(prefix.headers['content-range'], 'bytes 0-3/10');
+  assert.equal(prefix.headers['accept-ranges'], 'bytes');
+  assert.deepEqual(prefix.body, source.subarray(0, 4));
+  for (const range of ['bytes=-3', 'bytes=7-', 'bytes=7-99']) {
+    assert.deepEqual((await get(origin, path, { range })).body, source.subarray(7));
+  }
+  const missed = await get(origin, path, { range: 'bytes=10-' });
+  assert.equal(missed.status, 416);
+  assert.equal(missed.headers['content-range'], 'bytes */10');
+  assert.deepEqual((await get(origin, path, { range: 'bytes=0-2', 'if-range': '"stale"' })).body, source);
+  assert.deepEqual((await get(origin, other, { range: 'bytes=0-2' })).body, source);
+});

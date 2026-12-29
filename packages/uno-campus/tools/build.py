@@ -26,7 +26,7 @@ def bundle():
         if key in visiting:raise RuntimeError(f'循环依赖：{path.name}')
         visiting.add(key)
         text=path.read_text('utf-8')
-        if path==facade:
+        if path==facade or (path.parent==local and path.name in ('dice.js','poses.js','gameplay.js')):
             deps=re.findall(forward,text)
             if not deps or any(line.strip() and not line.startswith('//') for line in re.sub(forward,'',text).splitlines()):
                 raise RuntimeError('共享 UNO 入口应只转发原生模块')

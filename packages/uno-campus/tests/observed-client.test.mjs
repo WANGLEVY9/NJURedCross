@@ -203,3 +203,36 @@ test('关闭服务端监控时仍能同步，构造连接失败仅记录网络�
   assert.ok(reports.every(r => r.requestId === undefined));
   privateFieldsAbsent(reports);
 });
+
+test('实时流首帧后卡住时用心跳里的版本补齐状态，版本一致不发额外请求', async t => {
+  const { calls } = capture(t, url => {
+    if (url.includes('/state?')) return response({ ok: true, roomId: auth.roomId, seat: 0, version: 8, seats: [] });
+    return response({ ok: true, version: 8 });
+  });
+  const updates = [];
+  const room = new Room(auth, v => updates.push(v.version), () => {}, assert.fail);
+  room.accept({ roomId: auth.roomId, version: 7 });
+  room.ready = true;
+  await room.send('ping');
+  assert.deepEqual(updates, [7, 8]);
+  assert.equal(room.ready, false);
+  assert.match(calls[1].url, /&version=7$/);
+  await room.send('ping');
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls.map(c => c.init.method), ['POST', 'GET', 'POST']);
+});
+
+test('入座回包中断后只读取一次回执，不把临时编号写入日志', async t => {
+  const { calls, reports } = capture(t, (_path, init) => init.method === 'POST'
+    ? new Response('{"ok":', { headers: { 'Content-Type': 'application/json' } })
+    : response({ ok: true, ...auth }));
+  assert.deepEqual(await joinRoom(actor, auth.roomId), auth);
+  assert.deepEqual(calls.map(c => c.init.method), ['POST', 'GET']);
+  const { deliveryId } = JSON.parse(calls[0].init.body);
+  assert.match(deliveryId, /^[a-f0-9]{32}$/);
+  assert.equal(calls[1].url, '/api/games/uno/rooms');
+  assert.equal(calls[1].init.headers['X-Room-Admission'], deliveryId);
+  assert.deepEqual(reports.map(r => r.outcome), ['incomplete', 'success']);
+  assert.ok(!JSON.stringify(reports).includes(deliveryId));
+  privateFieldsAbsent(reports);
+});
