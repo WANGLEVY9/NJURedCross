@@ -380,9 +380,11 @@ ssh -S /private/tmp/njuredcross-config.sock root@47.82.5.176 \
 
 ## CI/CD 检查与协作者通知
 
-`Project verification` 在 main 推送、PR、手动触发及北京时间每天 05:17 运行。
-开发分支先开 PR（可为 draft）以获得检查；避免同一提交同时由 push 和 PR 重复检查。
-Owner 可直接推送 main，但生产部署仍必须通过 `Quality gate`。
+自 2026-12-29 起，主仓库暂停了 `ci.yml` 和 `deploy.yml`。服务器每 15 分钟检查 `main`。要确认是否上线，请按[同步部署说明](MAIN_SYNC_AUTOMATION.md)查看 `sync-state.json` 的 `status`，并将 `latestCommit` 与 `release.json` 的 `commit` 对照。服务器同步不触发 GitHub 的部署回执，议题 #7 没有新消息时也可能已经上线。
+
+### 工作流启用时的检查
+
+`Project verification` 配置了 `main` 推送、PR、手动触发和北京时间每日 05:17 四种入口。
 
 - Node 22/24/26 × Linux/Windows：模块与文档链接、具名 ESM 导入、ESLint、权限/账号/业务回归及依赖审计。Node 26 已纳入正式门禁。
 - `Release safety`：发布/回滚测试，以及实际包的隔离依赖安装、图片/二维码/XLSX 编码、启动资源、CSP、缓存、路径和哈希验证。
@@ -394,13 +396,15 @@ Owner 可直接推送 main，但生产部署仍必须通过 `Quality gate`。
 - 浏览器失败截图、trace、JUnit 和 HTML 报告保留 7 天；覆盖率报告保留 14 天；部署回执保留 30 天。
 - 服务重启后允许短暂启动等待，接收器检查持续失败仍触发文件回滚，不覆盖生产 `.env`。
 
-推送到 `main` 时，自动部署流程中的 `Distribute deploy receipt` 将部署结果、提交编号和运行链接发到[CI/CD 状态议题](https://github.com/WANGLEVY9/NJURedCross/issues/7)。手动发布、定时验证和 PR 检查不向协作者广播。即使贡献者的来源分支也叫 `main`，PR 的结果仍在 Checks 中查看。分支失败提醒由 GitHub 按个人通知设置发送。
+### 工作流启用时的回执
+
+`deploy.yml` 启用后，推送到 `main` 时，`Distribute deploy receipt` 会将部署结果、提交编号和运行链接发到[CI/CD 状态议题](https://github.com/WANGLEVY9/NJURedCross/issues/7)。手动发布、定时验证和 PR 检查不向协作者广播。即使贡献者的来源分支也叫 `main`，PR 的结果仍在 Checks 中查看。分支失败提醒由 GitHub 按个人通知设置发送。
 
 `CI_STATUS_ISSUE` 指定状态议题编号，`CI_COLLABORATORS` 填写用逗号分隔的 GitHub 登录名。协作者变更时请同步更新名单。回执任务只在状态议题中提及去重后的名单，不读取 PR 产物或生产凭据。
 
-通知缺失时，先核对部署运行及回执任务，再查看仓库变量和议题写权限。相同运行编号、相同尝试次数的机器人回执只发一次。重新运行会增加尝试次数，可能再次通知接收人。
+排查回执缺失时，先确认 `deploy.yml` 在推送时是否启用，再核对部署运行、回执任务、仓库变量和议题写权限。相同运行编号、相同尝试次数的机器人回执只发一次。重新运行会增加尝试次数，可能再次通知接收人。
 
-其他开发者合入 main 前必须通过 `Quality gate`，并满足既有 PR 审核规则；Owner 的既有管理员豁免不变，main 禁止强推与删除。
+`main` 仍禁止强推和删除。当前合入规则见[仓库工作约定](../AGENTS.md)。
 
 
 ## 活动变更申请状态
