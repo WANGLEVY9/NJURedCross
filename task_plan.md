@@ -3160,3 +3160,19 @@ GitHub 对 issue 每条评论邮件作者，与 @ 无关；且 @ 会重新订阅
 main/部署通知由 deploy.yml 内联 notify job 广播（push main 写权限，已实证）；
 分支失败由 GitHub 原生 ci_activity 只邮件触发者（mazhiyuan），成功看 PR checks。
 彻底消除给 Owner 的「运行失败」邮件源。
+
+## 9. CI/CD 治理改造：暂停流水线 + 15 分钟服务器同步 + main 开放（2026-12-29）
+
+Owner 要求：暂停所有流水线、全员直推 main、每 15 分钟自动同步服务器；先解决同步器与
+Next 构建兼容/资源限制、验证部署回滚后再暂停；移除服务器微信 Bot（OpenClaw）只留 NJURedCross 依赖。
+- 同步器重做：scripts/main_sync.py 全量解包→ops/server/sync-build.py（镜像 package-release：
+  原生+样式 bundle+游戏挂载+Next standalone blob，commit=GitHub SHA）→接收器；--no-quality-gate；
+  timer 10→15 分钟；service NODE_OPTIONS=--max-old-space-size=1280 + idle 调度（2GiB）。
+- GitHub：ci.yml(373921830)/deploy.yml(462724915) disabled_manually；ruleset main-contributor-reviews
+  (24781520) disabled（开放直推）；main-protection(24697205) 保留禁强推/删除；全员 write。
+- #166（双重部署 gating）被新模型取代，评论+关闭。
+- 服务器勘察：OpenClaw 已无残留；swap /swapfile-wxbot 4G；node v22.23.4；ssh prod ForceCommand 现为
+  只读诊断（njuredcross-readonly-diagnostics.sh），远程 ssh 部署通道不可用→服务器本地同步直喂接收器；
+  云助手可行配方＝Monaco fill + checkbox force click + 结果页 Monaco Ctrl+End/PageUp 读。
+- 文档：AGENTS/OPERATIONS/MAIN_SYNC_AUTOMATION 改新模型（f89bd0c6）。
+- 待代理安装同步器并验证部署 f89bd0c6 + backup 回滚证据后闭环。
