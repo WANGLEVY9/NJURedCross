@@ -38,6 +38,7 @@ _sync_spec.loader.exec_module(main_sync)
 WEB_RUNTIME_MEMBER = package_release.WEB_RUNTIME_MEMBER
 RELEASE_STATE = Path("/var/lib/njuredcross-deploy/release.json")
 RUN_WEB_BLOB = Path("/opt/njuredcross/web/release/web-runtime.tar.gz")
+HASH_VERSION = 2
 
 
 def sha256_bytes(value: bytes) -> str:
@@ -102,19 +103,26 @@ def _reuse_deployed_blob(root: Path, commit: str, cache_key: str, cache_dir: Pat
         return None
     meta_path = cache_dir / "deployed-hash.json"
     meta = main_sync.read_json(meta_path, {}) if meta_path.is_file() else {}
-    deployed_hash = meta.get("hash") if meta.get("commit") == deployed else None
+    deployed_hash = (
+        meta.get("hash")
+        if meta.get("commit") == deployed and meta.get("version") == HASH_VERSION
+        else None
+    )
     if not deployed_hash:
         with tempfile.TemporaryDirectory(prefix="njuredcross-webcmp-") as temporary:
             source = Path(temporary) / "deployed.tar.gz"
             extracted = Path(temporary) / "deployed"
             try:
-                main_sync.download_source("WANGLEVY9/NJURedCross", deployed, source, 60)
+                main_sync.download_source("WANGLEVY9/NJURedCross", deployed, source, 90)
                 main_sync.extract_full_source(source, extracted)
             except (main_sync.SyncError, OSError):
                 return None
             deployed_hash = web_inputs_hash(extracted)
         cache_dir.mkdir(parents=True, exist_ok=True)
-        main_sync.write_json_atomic(meta_path, {"commit": deployed, "hash": deployed_hash})
+        main_sync.write_json_atomic(
+            meta_path,
+            {"commit": deployed, "version": HASH_VERSION, "hash": deployed_hash},
+        )
     if deployed_hash != cache_key:
         return None
     blob = root / WEB_RUNTIME_MEMBER
@@ -127,8 +135,8 @@ def build(root: Path, commit: str, destination: Path) -> dict:
     root = root.resolve()
     os.chdir(root)
     env = dict(os.environ, NEXT_TELEMETRY_DISABLED="1")
-    # Bound Next/Node heap so a 2 GiB box swaps instead of OOM-killing the build.
-    env.setdefault("NODE_OPTIONS", "--max-old-space-size=480")
+    # Bound Next/Node heap (tsc child needs >480 MB; 2 GiB RAM + 4 GiB swap handles 1280 MB).
+    env.setdefault("NODE_OPTIONS", "--max-old-space-size=1280")
     env.setdefault("UV_THREADPOOL_SIZE", "2")
     files: dict[str, str] = {}
     for name in sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()):
@@ -168,7 +176,10 @@ def build(root: Path, commit: str, destination: Path) -> dict:
             pending = cached.with_name(cached.name + ".pending")
             pending.write_bytes(web_runtime.read_bytes())
             os.replace(pending, cached)
-            main_sync.write_json_atomic(cache_dir / "deployed-hash.json", {"commit": commit, "hash": cache_key})
+            main_sync.write_json_atomic(
+                cache_dir / "deployed-hash.json",
+                {"commit": commit, "version": HASH_VERSION, "hash": cache_key},
+            )
             _prune_web_cache(cache_dir, keep=2)
     if web_runtime is not None:
         files[WEB_RUNTIME_MEMBER] = sha256_bytes(web_runtime.read_bytes())

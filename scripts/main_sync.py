@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -103,21 +104,28 @@ def exclusive_lock(path: Path):
 
 def remote_head(remote: str, branch: str, timeout: int) -> str:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    try:
-        result = subprocess.run(
-            ["git", "ls-remote", remote, f"refs/heads/{branch}"],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env=env,
-            check=True,
-        )
-    except (OSError, subprocess.SubprocessError) as error:
-        raise SyncError(f"无法读取 GitHub {branch}: {error}") from error
-    fields = result.stdout.strip().split()
-    if len(fields) < 1 or not SHA_RE.fullmatch(fields[0]):
-        raise SyncError(f"GitHub 返回了无效的 {branch} SHA")
-    return fields[0]
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            result = subprocess.run(
+                ["git", "ls-remote", remote, f"refs/heads/{branch}"],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                env=env,
+                check=True,
+            )
+            fields = result.stdout.strip().split()
+            if len(fields) < 1 or not SHA_RE.fullmatch(fields[0]):
+                raise SyncError(f"GitHub 返回了无效的 {branch} SHA")
+            return fields[0]
+        except SyncError:
+            raise
+        except (OSError, subprocess.SubprocessError) as error:
+            last_error = error
+            if attempt < 2:
+                time.sleep(2 * (attempt + 1))
+    raise SyncError(f"无法读取 GitHub {branch}: {last_error}") from last_error
 
 
 def fetch_json(url: str, timeout: int) -> dict:
@@ -158,22 +166,34 @@ def quality_gate_status(repository: str, sha: str, check_name: str, api_base: st
 
 
 def download_source(repository: str, sha: str, destination: Path, timeout: int) -> None:
-    request = Request(f"https://codeload.github.com/{repository}/tar.gz/{sha}", headers={"User-Agent": "njuredcross-main-sync"})
-    total = 0
-    try:
-        with urlopen(request, timeout=timeout) as response, destination.open("wb") as output:
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > MAX_SOURCE_BYTES:
-                    raise SyncError("GitHub 源码包超过大小限制")
-                output.write(chunk)
-    except HTTPError as error:
-        raise SyncError(f"下载 GitHub 源码失败: HTTP {error.code}") from error
-    except (OSError, URLError) as error:
-        raise SyncError(f"下载 GitHub 源码失败: {error}") from error
+    url = f"https://codeload.github.com/{repository}/tar.gz/{sha}"
+    last_error: Exception | None = None
+    for attempt in range(3):
+        request = Request(url, headers={"User-Agent": "njuredcross-main-sync"})
+        total = 0
+        try:
+            with urlopen(request, timeout=timeout) as response, destination.open("wb") as output:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_SOURCE_BYTES:
+                        raise SyncError("GitHub 源码包超过大小限制")
+                    output.write(chunk)
+            return
+        except SyncError:
+            raise
+        except HTTPError as error:
+            last_error = error
+            if error.code < 500 and error.code != 429:
+                raise SyncError(f"下载 GitHub 源码失败: HTTP {error.code}") from error
+        except (OSError, URLError) as error:
+            last_error = error
+        destination.unlink(missing_ok=True)
+        if attempt < 2:
+            time.sleep(3 * (attempt + 1))
+    raise SyncError(f"下载 GitHub 源码失败: {last_error}") from last_error
 
 
 def extract_runtime_source(source: Path, destination: Path) -> None:
@@ -361,7 +381,8 @@ def run_once(args: argparse.Namespace) -> int:
                 env={**os.environ, "PYTHONUNBUFFERED": "1"},
             )
             if result.returncode:
-                raise SyncError(f"服务器构建失败: {(result.stderr or result.stdout)[-1000:]}")
+                detail = ((result.stderr or "") + "\n" + (result.stdout or "")).strip()[-2500:]
+                raise SyncError(f"服务器构建失败: {detail}")
             built = json.loads(result.stdout.strip().splitlines()[-1])
             sync_state["runtimeFiles"] = built.get("files")
             if args.dry_run:
@@ -392,7 +413,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--release-state", default=os.environ.get("SYNC_RELEASE_STATE", DEFAULT_RELEASE_STATE))
     parser.add_argument("--sync-state", default=os.environ.get("SYNC_STATE_FILE", DEFAULT_SYNC_STATE))
     parser.add_argument("--lock", default=os.environ.get("SYNC_LOCK", DEFAULT_LOCK))
-    parser.add_argument("--http-timeout", type=int, default=int(os.environ.get("SYNC_HTTP_TIMEOUT", "30")))
+    parser.add_argument("--http-timeout", type=int, default=int(os.environ.get("SYNC_HTTP_TIMEOUT", "60")))
     parser.add_argument("--deploy-timeout", type=int, default=int(os.environ.get("SYNC_DEPLOY_TIMEOUT", "900")))
     parser.add_argument("--skip-ci-check", action="store_true", help="Emergency override; timer must not use this")
     parser.add_argument("--no-quality-gate", action="store_true", help="Deploy without waiting for CI Quality gate (used once CI is paused)")
@@ -410,7 +431,12 @@ def main(argv: list[str] | None = None) -> int:
         log("failed", error=str(error))
         try:
             state = read_json(Path(args.sync_state), {})
-            state.update({"status": "failed", "message": str(error), "checkedAt": utc_now()})
+            state.update({
+                "status": "failed",
+                "message": str(error),
+                "checkedAt": utc_now(),
+                "deployedCommit": read_json(Path(args.release_state), {}).get("commit"),
+            })
             write_json_atomic(Path(args.sync_state), state)
         except Exception:
             pass

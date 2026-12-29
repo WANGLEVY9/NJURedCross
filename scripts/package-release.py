@@ -51,11 +51,16 @@ def build_web_runtime():
     if not Path('web/package-lock.json').is_file():
         raise ValueError('web/package-lock.json is required for reproducible Next builds')
     env = dict(os.environ, NEXT_TELEMETRY_DISABLED='1')
-    # 2 GiB 生产 ECS 实测：webpack + 480MB 堆 + 2 libuv 线程可完成构建（turbopack 会 OOM）。
-    env.setdefault('NODE_OPTIONS', '--max-old-space-size=480')
+    # 2 GiB 生产 ECS（含 4 GiB swap）：next build 的 tsc 子进程实测超过 480 MB RSS，
+    # 放宽到 1280 MB 并使用 webpack（turbopack 会 OOM）+ 2 libuv 线程。
+    env.setdefault('NODE_OPTIONS', '--max-old-space-size=1280')
     env.setdefault('UV_THREADPOOL_SIZE', '2')
-    subprocess.run(['npm', 'ci', '--no-audit', '--no-fund'], cwd='web', check=True, env=env)
-    subprocess.run(['npm', 'run', 'build', '--', '--webpack'], cwd='web', check=True, env=env)
+    for cmd in (['npm', 'ci', '--no-audit', '--no-fund'], ['npm', 'run', 'build', '--', '--webpack']):
+        try:
+            subprocess.run(cmd, cwd='web', check=True, capture_output=True, text=True, env=env)
+        except subprocess.CalledProcessError as error:
+            detail = ((error.stdout or '') + '\n' + (error.stderr or '')).strip()[-2500:]
+            raise RuntimeError(f"Command {cmd!r} failed ({error.returncode}):\n{detail}") from error
     # outputFileTracingRoot is the repo root (packages/shared lives outside web/),
     # so Next mirrors the workspace layout: the entry is standalone/web/server.js.
     if not (WEB_STANDALONE / 'web' / 'server.js').is_file():
