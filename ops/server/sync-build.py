@@ -18,6 +18,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tarfile
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import importlib.util
@@ -28,7 +29,15 @@ _spec = importlib.util.spec_from_file_location(
 package_release = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(package_release)
 
+_sync_spec = importlib.util.spec_from_file_location(
+    "main_sync", Path(__file__).resolve().parents[2] / "scripts" / "main_sync.py"
+)
+main_sync = importlib.util.module_from_spec(_sync_spec)
+_sync_spec.loader.exec_module(main_sync)
+
 WEB_RUNTIME_MEMBER = package_release.WEB_RUNTIME_MEMBER
+RELEASE_STATE = Path("/var/lib/njuredcross-deploy/release.json")
+RUN_WEB_BLOB = Path("/opt/njuredcross/web/release/web-runtime.tar.gz")
 
 
 def sha256_bytes(value: bytes) -> str:
@@ -55,6 +64,32 @@ def web_inputs_hash(root: Path) -> str:
             digest.update(lock.encode())
             digest.update(path.read_bytes())
     return digest.hexdigest()
+
+
+def _reuse_deployed_blob(root: Path, commit: str, cache_key: str):
+    """Reuse the running web blob when web inputs are unchanged since deployment.
+
+    Avoids a costly Next rebuild on the 2 GiB ECS for native-only commits.
+    """
+    if not RUN_WEB_BLOB.is_file():
+        return None
+    deployed = main_sync.read_json(RELEASE_STATE, {}).get("commit")
+    if not deployed or deployed == commit:
+        return None
+    with tempfile.TemporaryDirectory(prefix="njuredcross-webcmp-") as temporary:
+        source = Path(temporary) / "deployed.tar.gz"
+        extracted = Path(temporary) / "deployed"
+        try:
+            main_sync.download_source("WANGLEVY9/NJURedCross", deployed, source, 60)
+            main_sync.extract_full_source(source, extracted)
+        except (main_sync.SyncError, OSError):
+            return None
+        if web_inputs_hash(extracted) != cache_key:
+            return None
+    blob = root / WEB_RUNTIME_MEMBER
+    blob.parent.mkdir(parents=True, exist_ok=True)
+    blob.write_bytes(RUN_WEB_BLOB.read_bytes())
+    return blob
 
 
 def build(root: Path, commit: str, destination: Path) -> dict:
@@ -89,7 +124,9 @@ def build(root: Path, commit: str, destination: Path) -> dict:
         blob.write_bytes(cached.read_bytes())
         web_runtime = blob
     else:
-        web_runtime = package_release.build_web_runtime()
+        web_runtime = _reuse_deployed_blob(root, commit, cache_key)
+        if web_runtime is None:
+            web_runtime = package_release.build_web_runtime()
         if web_runtime is not None:
             cache_dir.mkdir(parents=True, exist_ok=True)
             pending = cached.with_name(cached.name + ".pending")
