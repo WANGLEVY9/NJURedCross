@@ -151,3 +151,82 @@ test('a multi-position project asks for the position instead of defaulting to th
  expect(submitted[0].details.serviceHours).toBe('3');
  expect(submitted[0].details.dates).toBe('2026-11-22 14:00—17:00');
 });
+
+test('wrapped positions keep their opening side when the list scrolls',async({page})=>{
+ await page.setViewportSize({width:412,height:800});
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ await page.goto('/console/events');
+ await expect(page.locator('.activity-v2-card').first()).toBeVisible();
+ const sides=await page.evaluate(async()=>{
+  const {selectMenu}=await import('/app/ui/select.js');
+  const control=document.createElement('select');
+  control.id='wrapped-position';
+  control.add(new Option('请选择实际岗位',''));
+  for(const id of ['第一','第二'])control.add(new Option(`${id}打卡点 · 2026-11-22 14:00—17:00 · 南京大学仙林校区`,id));
+  const {node}=selectMenu(control,'合成补录岗位');
+  // 窄控件使岗位文字换行，底部仅能放下未换行时的列表。
+  Object.assign(node.style,{position:'fixed',left:'16px',bottom:'170px',width:'230px'});
+  document.body.append(node);
+  node.querySelector('[role=combobox]').click();
+  const popup=node.querySelector('[popover]');
+  const before=popup.dataset.side;
+  document.dispatchEvent(new Event('scroll'));
+  return [before,popup.dataset.side];
+ });
+ expect(sides).toEqual(['top','top']);
+ await page.getByRole('option',{name:/第二打卡点/}).click();
+ await expect(page.getByRole('combobox',{name:'合成补录岗位'})).toContainText('第二打卡点');
+});
+
+test('searchable positions keep the keyboard choice visible across reopening, filtering and zoom',async({page})=>{
+ await page.setViewportSize({width:412,height:400});
+ await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
+ await page.goto('/console/events');
+ await expect(page.locator('.activity-v2-card').first()).toBeVisible();
+ await page.evaluate(async()=>{
+  const {selectMenu}=await import('/app/ui/select.js');
+  const control=document.createElement('select');
+  control.id='searchable-position';
+  for(let i=1;i<=32;i++)control.add(new Option(`第${i}打卡点 · 2026-11-22 14:00—17:00 · 南京大学仙林校区`,String(i)));
+  control.selectedIndex=28;
+  const {node}=selectMenu(control,'长列表岗位');
+  Object.assign(node.style,{position:'fixed',left:'16px',top:'150px',width:'230px'});
+  document.body.append(node);
+ });
+ const trigger=page.getByRole('combobox',{name:'长列表岗位'});
+ const search=page.getByRole('searchbox',{name:'搜索长列表岗位'});
+ const popup=page.locator('.select-menu__popup').filter({has:search});
+ const selected=page.getByRole('option',{name:/第29打卡点/});
+ await trigger.press('Enter');
+ await expect(search).toBeFocused();
+ await expect(selected).toBeInViewport({ratio:0.95});
+ await search.press('Escape');
+ await expect(trigger).toBeFocused();
+ // 下方放得下上次的受限高度，但完整的长列表应向上展开。
+ await page.setViewportSize({width:412,height:800});
+ await trigger.evaluate(button=>{button.parentElement.style.top='520px';});
+ await trigger.press('Enter');
+ await expect(popup).toHaveAttribute('data-side','top');
+ await expect(selected).toBeInViewport({ratio:0.95});
+ await search.fill('第12打卡点');
+ await expect(popup.getByRole('option')).toHaveCount(1);
+ await expect(popup).toHaveAttribute('data-side','bottom');
+ await search.fill('');
+ await expect(popup).toHaveAttribute('data-side','top');
+ await trigger.evaluate(button=>{
+  Object.assign(button.parentElement.style,{top:'310px',zoom:'1.25'});
+  window.dispatchEvent(new Event('resize'));
+ });
+ const bounds=await popup.evaluate(menu=>{
+  const rect=menu.getBoundingClientRect(),anchor=menu.parentElement.querySelector('[role=combobox]').getBoundingClientRect();
+  return {leftOffset:Math.abs(rect.left-anchor.left),widthDiff:Math.abs(rect.width-anchor.width),inside:rect.top>=0&&rect.bottom<=innerHeight};
+ });
+ expect(bounds.leftOffset).toBeLessThan(1);
+ expect(bounds.widthDiff).toBeLessThan(1);
+ expect(bounds.inside).toBe(true);
+ await search.press('ArrowDown');
+ await expect(page.getByRole('option',{name:/第30打卡点/})).toBeInViewport({ratio:0.95});
+ await search.press('Enter');
+ await expect(trigger).toContainText('第30打卡点');
+ await expect(trigger).toBeFocused();
+});

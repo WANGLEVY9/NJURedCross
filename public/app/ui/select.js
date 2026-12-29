@@ -1,9 +1,24 @@
 import {h,icon,setVars} from '../core/dom.js';
 
 let activeMenu=null;
-function repositionActive(){if(activeMenu?.popup.isConnected)activeMenu.position();else activeMenu=null;}
+function repositionActive(event){
+  if(!activeMenu?.popup.isConnected){activeMenu=null;return;}
+  // Scrolling through choices doesn't move the trigger.
+  if(event.target instanceof Node&&activeMenu.popup.contains(event.target))return;
+  activeMenu.position(event.type==='resize');
+}
 window.addEventListener('resize',repositionActive);
+window.visualViewport?.addEventListener('resize',repositionActive);
+window.visualViewport?.addEventListener('scroll',repositionActive);
 document.addEventListener('scroll',repositionActive,true);
+
+function cssZoom(element){
+  if(element.currentCSSZoom)return element.currentCSSZoom;
+  // WebKit exposes zoom on each ancestor without exposing their combined scale.
+  let zoom=1;
+  for(let node=element;node;node=node.parentElement)zoom*=Number(getComputedStyle(node).zoom)||1;
+  return zoom;
+}
 
 /** The native control retains its stable values; optional search only filters the visible choices. */
 export function selectMenu(control,label='选择', { searchable = null } = {}) {
@@ -54,14 +69,26 @@ export function selectMenu(control,label='选择', { searchable = null } = {}) {
     }
     if(row)row.node.scrollIntoView({block:'nearest'});
   }
-  function position(){
-    const rect=trigger.getBoundingClientRect(),margin=8;
-    const below=innerHeight-rect.bottom-margin,above=rect.top-margin;
-    const up=below<Math.min(popup.scrollHeight,320)&&above>below;
-    const height=Math.min(320,up?above:below);
-    const width=Math.min(Math.max(rect.width,180),innerWidth-2*margin);
-    setVars(popup,{'--select-left':`${Math.max(margin,Math.min(rect.left,innerWidth-width-margin))}px`,'--select-width':`${width}px`,'--select-top':`${up?Math.max(margin,rect.top-Math.min(popup.scrollHeight,height)-6):rect.bottom+6}px`,'--select-height':`${Math.max(40,height-6)}px`});
+  function position(keepActive=false){
+    const rect=trigger.getBoundingClientRect(),margin=8,gap=6;
+    // Client rects include CSS zoom. Fixed coordinates use the popup's local CSS pixels.
+    const viewport=window.visualViewport,zoom=cssZoom(popup);
+    const left=(viewport?.offsetLeft??0)/zoom,top=(viewport?.offsetTop??0)/zoom;
+    const viewportWidth=(viewport?.width??innerWidth)/zoom,viewportHeight=(viewport?.height??innerHeight)/zoom;
+    const width=Math.min(Math.max(rect.width/zoom,180),viewportWidth-2*margin);
+    // Wrapped labels depend on the final width. Include overflow from the inner
+    // search list even if the previous opening constrained the popup's height.
+    setVars(popup,{'--select-width':`${width}px`});
+    const below=top+viewportHeight-rect.bottom/zoom-margin-gap,above=rect.top/zoom-top-margin-gap;
+    const scroller=search?list:popup;
+    const needed=Math.min(popup.offsetHeight+scroller.scrollHeight-scroller.clientHeight,320-gap);
+    const up=below<needed&&above>below;
+    const height=Math.max(40,Math.min(320-gap,up?above:below));
+    const y=up?Math.max(top+margin,rect.top/zoom-Math.min(needed,height)-gap):rect.bottom/zoom+gap;
+    const x=Math.max(left+margin,Math.min(rect.left/zoom,left+viewportWidth-width-margin));
+    setVars(popup,{'--select-left':`${x}px`,'--select-top':`${y}px`,'--select-height':`${height}px`});
     popup.dataset.side=up?'top':'bottom';
+    if(keepActive)rows.find(row=>row.index===active)?.node.scrollIntoView({block:'nearest'});
   }
   function close(focus=false){if(opened())popup.hidePopover();if(focus)trigger.focus();}
   function choose(index){if(!control.options[index]||control.options[index].disabled)return;control.selectedIndex=index;sync();close(true);control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));}
@@ -73,13 +100,13 @@ export function selectMenu(control,label='选择', { searchable = null } = {}) {
     });
     list.replaceChildren(...rows.map(row=>row.node));empty.hidden=rows.length>0;
     const allowed=rows.filter(row=>!control.options[row.index].disabled).map(row=>row.index);
-    highlight(allowed.includes(control.selectedIndex)?control.selectedIndex:allowed[0]??-1);
     if(opened())position();
+    highlight(allowed.includes(control.selectedIndex)?control.selectedIndex:allowed[0]??-1);
   }
   function open(keyboard=false){
     if(control.disabled)return;
     if(search)search.value='';
-    filter();popup.dataset.keyboard=String(keyboard);popup.showPopover();position();
+    popup.dataset.keyboard=String(keyboard);popup.showPopover();filter();
     trigger.setAttribute('aria-expanded','true');
     activeMenu={popup,position};
     if(search)search.focus({preventScroll:true});
