@@ -61,20 +61,25 @@
 }
 .game-shelf__grid {
   display: grid;
-  grid-template-columns: repeat(4,minmax(0,1fr));
+  grid-template-columns: repeat(5,minmax(0,1fr));
   gap: clamp(14px,1.32vw,25px);
   align-items: stretch;
 }
+.game-shelf__grid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .game-ticket {
-  --edge: clamp(16px,1.42vw,26px);
+  --ticket-radius: 18px;
+  --ticket-line: 1px;
+  --cover-radius: calc(var(--ticket-radius) - var(--ticket-line));
+  --edge: clamp(14px,1.18vw,22px);
+  container-type: inline-size;
   position: relative;
   isolation: isolate;
   min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--journal-paper);
-  border: 1px solid var(--journal-rule);
-  border-radius: 18px;
+  border: var(--ticket-line) solid var(--journal-rule);
+  border-radius: var(--ticket-radius);
   box-shadow: 0 2px 4px color-mix(in srgb,var(--shadow-ink) 42%,transparent),
     0 12px 28px -14px var(--shadow-ink);
   scroll-margin-top: 112px;
@@ -83,6 +88,7 @@
 .game-ticket[data-game="boai"] { --ink: #136855; }
 .game-ticket[data-game="mahjong"] { --ink: #185674; }
 .game-ticket[data-game="avalon"] { --ink: #664428; }
+.game-ticket[data-game="climate"] { --ink: #31576c; }
 
 /* Artwork fits the card before downloads complete. Avoid alt text over the
    scene: the title, player count and explanation are real text below it. */
@@ -93,7 +99,7 @@
   aspect-ratio: 1.77;
   isolation: isolate;
   background: #75b6b2;
-  border-radius: 17px 17px 0 0;
+  border-radius: var(--cover-radius, 17px) var(--cover-radius, 17px) 0 0;
   pointer-events: none;
   container-type: inline-size;
 }
@@ -167,6 +173,20 @@
 .game-print[data-game="avalon"] .game-print__focus { width: 52%; right: 11%; bottom: -1.5%; filter: drop-shadow(0 5px 3px #1c211d66); }
 .game-print__back { width: 24%; left: 22%; bottom: 11%; transform: rotate(-15deg); filter: drop-shadow(0 3px 5px #1c211d70); }
 
+.game-print[data-game="climate"] { background: #203641; }
+.game-print[data-game="climate"] .game-print__landscape {
+  object-position: center 44%;
+  transform: scale(1.45) translateX(-12%);
+}
+.game-print[data-game="climate"]::before {
+  background: linear-gradient(100deg, #11233244, transparent 30%, #112332de 72%);
+}
+.game-print[data-game="climate"] .game-print__focus {
+  width: 34%; right: 13%; top: 8%; transform: rotate(9deg);
+  filter: drop-shadow(0 3px 6px #0d1c29ba);
+}
+.game-print[data-game="climate"] .game-print__piece { border-radius: 6%; }
+
 .game-ticket__body {
   flex: auto;
   display: flex;
@@ -227,7 +247,7 @@
 }
 /* The illustration and heading are part of the same native link, with no
    duplicate tab stop. The rules control sits above this hit area. */
-.game-ticket .game-print__play::after { content: ''; position: absolute; inset: 0; border-radius: 18px; pointer-events: auto; }
+.game-ticket .game-print__play::after { content: ''; position: absolute; inset: 0; border-radius: var(--cover-radius); pointer-events: auto; }
 .game-ticket .game-ticket__rules { position: relative; z-index: 1; }
 .game-ticket .game-print__play:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 3px; }
 .game-ticket .game-print__play svg { width: 17px; height: 17px; }
@@ -249,8 +269,13 @@
   .game-ticket:has(.game-print__play:hover) { transform: translateY(-4px); }
   .game-ticket:has(.game-print__play:hover) .game-print__scene { transform: scale(1.04); }
 }
+@container (max-width: 239px) {
+  .game-ticket__long { display: none; }
+  .game-ticket .game-ticket__actions { gap: 4px; }
+  .game-ticket .game-print__play[data-slot="button"] { gap: 5px; padding-inline: 11px; }
+}
 @media (max-width: 1080px) {
-  .game-shelf__grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .game-shelf__grid, .game-shelf__grid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .game-ticket { --edge: 20px; }
   .game-shelf__title > span { display: none; }
 }
@@ -269,8 +294,8 @@
 }
 @media (max-width: 570px) {
   .game-shelf__grid { gap: 13px 10px; }
-  .game-ticket { --edge: clamp(9px,3vw,15px); border-radius: 14px; }
-  .game-ticket .game-print { border-radius: 13px 13px 0 0; aspect-ratio: 1.5; }
+  .game-ticket { --edge: clamp(9px,3vw,15px); --ticket-radius: 14px; }
+  .game-ticket .game-print { aspect-ratio: 1.5; }
   .game-ticket .game-print::after { inset: 4px; border-radius: 10px 10px 2px 2px; }
   .game-ticket .game-print__scene { transform: scale(1.08); transform-origin: bottom; }
   .game-ticket .game-ticket__body { padding-bottom: 6px; }
@@ -285,6 +310,14 @@
   .game-ticket .game-print__play[data-slot="button"] { min-height: 37px; padding: 5px 13px; gap: 5px; font-size: 13px; }
   .game-ticket .game-print__play svg { width: 14px; }
 }
+/* The last card fills the spare row on two-column screens, including filters. */
+@media (min-width: 304px) and (max-width: 1080px) {
+  .game-shelf__grid > .game-ticket:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; }
+  .game-shelf__grid > .game-ticket:last-child:nth-child(odd) .game-print {
+    width: 44%; aspect-ratio: auto; border-radius: var(--cover-radius) 0 0 var(--cover-radius);
+  }
+  .game-shelf__grid > .game-ticket:last-child:nth-child(odd) .game-ticket__body { min-width: 0; }
+}
 @media (max-width: 360px) {
   .game-shelf__filters button { font-size: 12px; }
   .game-ticket .game-print__play[data-slot="button"] { padding-inline: 9px; }
@@ -292,7 +325,7 @@
   .game-ticket .game-ticket__meta { font-size: 11.5px; }
 }
 @media (max-width: 303px) {
-  .game-shelf__grid { grid-template-columns: minmax(0,1fr); }
+  .game-shelf__grid, .game-shelf__grid:has(> :nth-child(3):last-child) { grid-template-columns: minmax(0,1fr); }
   .game-shelf__filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .game-shelf__title > span { display: none; }
 }

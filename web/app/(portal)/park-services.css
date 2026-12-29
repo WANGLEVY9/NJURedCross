@@ -92,7 +92,7 @@
 .portal .events-page .event-row__action a:focus-visible { outline:none; }
 .portal .game-ticket h3,.portal .community-program h3,.portal .community-program h2,.portal .member-page :is(h2,h3) { font-family:var(--park-title); font-weight:800; }
 .portal .community-view .community-program { border:var(--park-border); box-shadow:var(--park-shadow); border-radius:var(--park-radius); }
-.portal .community-view .game-ticket { border-radius:var(--park-radius); }
+.portal .community-view .game-ticket { --ticket-radius:var(--park-radius); --ticket-line:2px; }
 .portal .community-view .game-ticket__rules { font-weight:650; }
 .portal .member-page .member-content { border-radius:var(--park-radius); border-color:var(--park-line); box-shadow:none; }
 .portal .member-page .member-toolbar { background:var(--surface-raised); border-color:var(--park-line); }

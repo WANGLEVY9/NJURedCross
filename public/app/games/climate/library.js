@@ -34,7 +34,7 @@ export function splash(app){
   return box('cs-landing',
     h('div',{class:'cs-photo',aria:{hidden:'true'}},h('canvas',{class:'cs-rain'})),
     h('div',{class:'cs-rim',aria:{hidden:'true'}},[1,2,3,4].map(()=>h('i'))),
-    h(location.protocol==='file:'?'div':'a',{class:'cs-origin',...(location.protocol==='file:'?{}:{href:'/community',title:'返回内建广场'})},art('/assets/nju-red-cross-emblem-128.webp'),txt('span','南京大学红十字会')),
+    h(location.protocol==='file:'?'div':'a',{class:'cs-origin',...(location.protocol==='file:'?{}:{href:'/community#games',data:{native:'true'},'aria-label':'返回内建广场',title:'返回内建广场'})},art('/assets/nju-red-cross-emblem-128.webp'),txt('span','南京大学红十字会')),
     box('cs-lobbyTools',app.tools()),
     box('cs-front',
       box('cs-overline',h('i'),compass(),h('i')),

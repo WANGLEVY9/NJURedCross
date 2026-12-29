@@ -39,15 +39,27 @@ export const PLAZA_GAMES = [
   },
   {
     id: 'avalon', title: '艾瓦隆行动', subtitle: '守护与推理', kind: '身份推理',
-    seats: '5–10 人', modes: ['solo', 'table'], href: '/games/avalon',
+    seats: '5–10 人', modes: ['solo', 'table', 'online'], href: '/games/avalon',
     summary: '隐藏身份，组队表决，在任务中辨认同伴。',
     tips: [
-      '选单人练习，或组织 5 至 10 人围桌。围桌时可轮流看牌，也可由一位不参赛的主持人发牌。',
+      '选单人练习，或组织 5 至 10 人围桌。好友联机时，创建房间后分享邀请链接或六位房间码。',
       '队长提名队员，全员表决。队伍获准后，成员秘密提交任务牌。',
       '任务结果决定阵营胜负。守护阵营领先时，刺客仍可能通过最终指认翻盘。',
     ],
-    note: '投屏只展示公共局面。联机目前只预览房间设置，请选单人或围桌开局。刷新或退出会结束本局。',
-    keywords: ['艾瓦隆', '阿瓦隆', '推理', '防艾', '投屏', 'avalon'],
+    note: '投屏只展示公共局面。联机时各自在自己的设备上看牌。掉线后请从原标签页重连。',
+    keywords: ['艾瓦隆', '阿瓦隆', '推理', '防艾', '投屏', '好友房', 'avalon'],
+  },
+  {
+    id: 'climate', title: '气候哨兵', subtitle: '韧性社区', kind: '气候推理',
+    seats: '5–13 人', modes: ['table', 'online'], href: '/games/climate',
+    summary: '观察天气、讨论线索，一起守护社区。',
+    tips: [
+      '5 至 13 名玩家外，另需 1 名协调员。同屏时由协调员主持，也可选「好友联机」分设备玩。',
+      '联机时由协调员创建房间。玩家通过邀请链接或六位房间码加入，在自己的设备上查看身份。',
+      '跟随昼夜流程讨论、提名和封票。协调员只向大家投屏公共信息，夜间行动请私下沟通。',
+    ],
+    note: '联机房间为临时房间。掉线后请用原标签页重连，协调员席位保留给原主持人。',
+    keywords: ['气候哨兵', '韧性社区', '天气', '气候', '协调员', '推理', '气候变化', 'climate'],
   },
 ];
 
@@ -58,6 +70,7 @@ export const GAME_MODES = [
 export const GAME_SCENES = {
   uno: ['campus', 'gege'], boai: ['city', 'volunteers'],
   mahjong: ['pavilion', 'tiles'], avalon: ['window', 'knight'],
+  climate: ['storm', 'observer'],
 };
 
 export function gamesForMode(mode) {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const root = new URL('../', import.meta.url);
-const out = new URL('public/assets/plaza-games/', root);
+const out = new URL('public/app/portal/game-covers/', root);
 const campus = 'packages/uno-campus/public/assets/campus/';
 const city = 'packages/boai-jinling/public/assets/';
 const knight = 'packages/avalon-action/art/';
@@ -21,6 +21,8 @@ const thumbs = [
   ['window', knight + 'window-watercolor.png', 648, 72],
   ['knight', knight + 'hero.webp', 346, 83],
   ['shield', knight + 'back.webp', 152, 80],
+  ['storm', 'public/assets/climate/weather/thunderstorm.webp', 246, 58],
+  ['observer', 'public/assets/climate/portraits/observer.webp', 144, 65],
 ];
 
 await mkdir(out, { recursive: true });
