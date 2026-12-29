@@ -14,34 +14,46 @@ if (!args.length) {
 }
 
 const directory = mkdtempSync(join(tmpdir(), 'njurc-browser-shard-'));
-const reportPath = join(directory, 'report.json');
+// Playwright clears its output directory before each run. Keep first-run traces
+// in the existing artifact tree and respect an explicit caller-owned directory.
+const retryOutput = args.some(arg => arg === '--output' || arg.startsWith('--output='))
+  ? [] : ['--output=test-results/retry-2'];
 
 function run(attempt) {
+  // A launch failure on retry must not read the previous run's report.
+  const reportPath = join(directory, `report-${attempt}.json`);
   const env = { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath };
-  const result = spawnSync('npx', ['playwright', 'test', ...args, '--reporter=json'], {
+  const output = attempt === 1 ? [] : retryOutput;
+  const result = spawnSync('npx', ['playwright', 'test', ...args, ...output, '--reporter=json'], {
     stdio: 'inherit',
     env,
   });
   let report = null;
+  let reportIssue;
   try {
     report = JSON.parse(readFileSync(reportPath, 'utf8'));
-  } catch { /* A launch failure may leave no JSON report. */ }
+    if (!report) reportIssue = 'unreadable';
+  } catch (error) {
+    reportIssue = error.code === 'ENOENT' ? 'missing' : 'unreadable';
+  }
   const failures = collectFailures(report);
   const infrastructure = result.status !== 0 && (
     !report ||
-    result.error ||
+    Boolean(result.error) ||
     !failures.length ||
     failures.every(failure => failure.infrastructure) ||
     isInfrastructureError(report.errors)
   );
   console.log(`[browser-shard] attempt ${attempt}: status=${result.status}, failures=${failures.length}, infrastructure=${infrastructure ? 'yes' : 'no'}`);
   for (const line of failureSummary(failures)) console.log(`[browser-shard] ${line}`);
-  return { status: result.status, failures, infrastructure };
+  return { attempt, status: result.status, failures, infrastructure, reportIssue };
 }
 
 let outcome = run(1);
+let firstAttempt;
 if (outcome.status !== 0 && outcome.infrastructure) {
   console.log('[browser-shard] infrastructure failure; retrying the shard once');
+  firstAttempt = { failureCount: outcome.failures.length, infrastructure: outcome.infrastructure, reportIssue: outcome.reportIssue };
   outcome = run(2);
 }
 
@@ -49,16 +61,20 @@ if (outcome.status !== 0 && outcome.infrastructure) {
 const evidencePath = resolve(process.env.BROWSER_SHARD_SUMMARY || 'test-results/browser-shard-summary.json');
 mkdirSync(resolve(evidencePath, '..'), { recursive: true });
 writeFileSync(evidencePath, JSON.stringify({
-  attempt: outcome.status !== 0 && outcome.infrastructure ? 2 : 1,
+  attempt: outcome.attempt,
+  firstAttempt,
   failed: outcome.status !== 0,
   infrastructure: outcome.infrastructure,
+  reportIssue: outcome.reportIssue,
   failures: outcome.failures,
 }, null, 2));
 console.log(`[browser-shard] evidence: ${evidencePath}`);
 
 if (process.env.GITHUB_STEP_SUMMARY && outcome.status !== 0) {
   const lines = ['### Browser shard failure', ...failureSummary(outcome.failures)];
-  if (!outcome.failures.length) lines.push('- No JSON test result; check browser launch and runner logs.');
+  if (!outcome.failures.length) lines.push(outcome.reportIssue
+    ? '- No JSON test result; check browser launch and runner logs.'
+    : '- No failed test cases in the JSON report; check Playwright setup and runner logs.');
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
 }
 
