@@ -2,7 +2,7 @@
 
 import { RefreshCw } from 'lucide-react';
 import { useAsyncRegion } from '@/components/ui/async-region';
-import { request } from '@/lib/api';
+import { ApiError, request } from '@/lib/api';
 import { PUBLIC_EVENTS, PUBLIC_STATS } from '@/lib/public-reads';
 import { activityPresentation, type PublicEvent } from '@njuredcross/shared/activity-presentation';
 import { ImpactStamp } from './impact-stamps';
@@ -18,17 +18,29 @@ const numberFormat = new Intl.NumberFormat('zh-CN', { useGrouping: true });
 
 type Stats = Partial<Record<(typeof figures)[number]['key'], number>>;
 
+// The legacy openEvents total counts each blood shift separately.
+async function legacyOpenPrograms(fresh: boolean): Promise<number> {
+  const { events } = await request<{ events: PublicEvent[] }>(PUBLIC_EVENTS, { fresh });
+  const { blood, ordinary } = activityPresentation(events.filter(event => event.status === '报名中'));
+  return ordinary.length + Number(blood.length > 0);
+}
+
 async function participation({ fresh }: { fresh: boolean }): Promise<Stats> {
-  const { stats, partial } = await request<{ stats?: Stats; partial?: boolean }>(PUBLIC_STATS, { fresh });
+  let overview;
+  try {
+    overview = await request<{ stats?: Stats; partial?: boolean }>(PUBLIC_STATS, { fresh });
+  } catch (error) {
+    // An old server rejects the entire overview if inventory exceeds its
+    // row limit. The stats endpoint reports partial data or overview_unavailable.
+    if (!(error instanceof ApiError) || error.status !== 503 || error.code !== 'incomplete_operational_data') throw error;
+    return { openPrograms: await legacyOpenPrograms(fresh) };
+  }
+  const { stats, partial } = overview;
   if (!stats) throw new Error('参与概览响应缺少统计数据');
-  // During a staggered deploy an older API ignores view=stats. Its openEvents
-  // counts individual blood shifts, whereas the portal counts the programme once.
+  // Older servers ignore view=stats. Keep their other totals if the catalogue fails.
   if (partial === undefined && stats.openPrograms === undefined) {
-    const legacy = await request<{ events: PublicEvent[] }>(PUBLIC_EVENTS, { fresh }).catch(() => null);
-    if (legacy?.events) {
-      const { blood, ordinary } = activityPresentation(legacy.events.filter(event => event.status === '报名中'));
-      return { ...stats, openPrograms: ordinary.length + Number(blood.length > 0) };
-    }
+    const openPrograms = await legacyOpenPrograms(fresh).catch(() => undefined);
+    if (openPrograms !== undefined) return { ...stats, openPrograms };
   }
   return stats;
 }
