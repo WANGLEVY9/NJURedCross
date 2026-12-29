@@ -42,19 +42,14 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --ignore-scripts --include=optional
-      - name: Check modules and documentation
+      # npm run check includes source, naming, links, security and telemetry boundaries.
+      - name: Check modules, docs, ESM links, security and telemetry boundaries
         run: npm run check
       - name: Check browser regression contracts
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         run: npm run check:browser-contracts
-      - name: Check named ESM imports
-        run: npm run check:links
-      - name: Source security inspection
-        run: npm run check:security
-      - name: Telemetry quality checks
-        run: |
-          node scripts/check-telemetry-boundaries.mjs
-          node --test tests/observability.test.mjs
+      - name: Telemetry regression tests
+        run: node --test tests/observability.test.mjs
       - name: Lint source
         run: npm run lint
       - name: Permission, identity and business regressions
