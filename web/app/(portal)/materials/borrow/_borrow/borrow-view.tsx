@@ -74,7 +74,7 @@ const FileIcon = shellIcon('file');
 const MailIcon = shellIcon('mail');
 const BoxIcon = shellIcon('box');
 
-const INTRO = '选择物资后查看剩余数量。马甲借用提交后自动通过，其他物资由管理员审批；出库和归还均保留记录。';
+const INTRO = '先查库存，再选借还日期。马甲可自动审批，其他物资由管理员审核。';
 const CONSENT_LABEL = '我已阅读并承担借用与归还责任';
 const CONSENT_DESCRIPTION =
   '借出时需现场拍照留痕，归还时需核对数量与完好情况。若出现缺失或损坏，需说明情况并配合后续处理。请按约定时间归还。';
@@ -116,6 +116,7 @@ export function BorrowView() {
   const borrowDateRef = useRef<FieldHandle>(null);
   const returnDateRef = useRef<FieldHandle>(null);
   const consentBoxRef = useRef<HTMLDivElement | null>(null);
+  const receiptRef = useRef<HTMLDivElement>(null);
   const submitErrorRef = useRef<HTMLDivElement | null>(null);
 
   const catalog = useAsyncRegion<CatalogItem[]>({ load: loadCatalog });
@@ -127,6 +128,10 @@ export function BorrowView() {
   const qualification = eligibility.data;
   const eligible = qualification?.eligible === true && qualification.status === 'eligible';
   const selected = items.find((item) => item.id === values.materialId) ?? null;
+  const quantity = Number(values.quantity);
+  const validQuantity = selected && Number.isSafeInteger(quantity) && quantity > 0 && quantity <= selected.remaining;
+  const earliestReturn = values.plannedBorrowDate > today ? values.plannedBorrowDate : today;
+  const datesValid = values.plannedBorrowDate >= today && values.plannedReturnDate >= earliestReturn;
   const user = session.user;
   const identityReadOnly = user?.localPreview !== true;
 
@@ -149,6 +154,12 @@ export function BorrowView() {
   }, [eligible, user]);
 
   useEffect(() => {
+    if (!receipt) return;
+    receiptRef.current?.focus({ preventScroll: true });
+    receiptRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [receipt]);
+
+  useEffect(() => {
     if (!submitError) return;
     submitErrorRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
   }, [submitError, reduced]);
@@ -165,7 +176,17 @@ export function BorrowView() {
   }, [route]);
 
   const setField = useCallback((name: keyof BorrowValues, value: string) => {
-    setValues((previous) => ({ ...previous, [name]: value }));
+    setValues((previous) => ({
+      ...previous,
+      [name]: value,
+      ...(name === 'plannedBorrowDate' && previous.plannedReturnDate < value
+        ? { plannedReturnDate: value }
+        : {}),
+    }));
+    setErrors((previous) => ({
+      ...previous, [name]: undefined,
+      ...(name === 'plannedBorrowDate' ? { plannedReturnDate: undefined } : {}),
+    }));
   }, []);
 
   const onMaterialChange = useCallback(
@@ -227,6 +248,7 @@ export function BorrowView() {
       return;
     }
     if (!consent) {
+      consentBoxRef.current?.querySelector<HTMLElement>('[role=checkbox],input[type=checkbox]')?.focus();
       shake(consentBoxRef.current);
       push({ tone: 'warning', title: '需要你的确认', message: '请先确认借用与归还责任条款。' });
       return;
@@ -320,7 +342,7 @@ export function BorrowView() {
             ) : !authenticated ? (
               <PortalLoginPanel what="物资借用申请" hint={LOGIN_HINT} />
             ) : receipt ? (
-              <div className="stack-6">
+              <div className="stack-6 borrow-receipt" role="region" aria-label="借用申请结果" ref={receiptRef} tabIndex={-1}>
                 <MaterialReceipt
                   title={automatic ? '马甲借用已自动通过' : '借用申请已进入审批队列'}
                   rows={[
@@ -379,7 +401,7 @@ export function BorrowView() {
 
                 {eligible ? (
                   <div className="stack-6">
-                    <FormSection title="借什么" description="从库存目录中选择物资，借用数量受剩余库存约束。">
+                    <FormSection title="借什么">
                       <Field
                         ref={materialRef}
                         label="物资种类"
@@ -387,7 +409,6 @@ export function BorrowView() {
                         required
                         searchable
                         options={catalogOptions(items)}
-                        hint="括号内为该物资当前可借用的剩余数量。"
                         value={values.materialId}
                         onInput={onMaterialChange}
                         error={errors.materialId ?? null}
@@ -405,7 +426,9 @@ export function BorrowView() {
                         onInput={onQuantityInput}
                         error={errors.quantity ?? null}
                       />
-                      <p className="t-caption t-muted">{stockHintText(selected)}</p>
+                      <p className="borrow-stock t-caption" data-stock={selected ? (selected.remaining > 0 ? 'available' : 'empty') : undefined} role="status">
+                        {stockHintText(selected)}
+                      </p>
                     </FormSection>
 
                     <FormSection title="借用信息">
@@ -427,7 +450,7 @@ export function BorrowView() {
                           name="plannedReturnDate"
                           type="date"
                           required
-                          min={today}
+                          min={earliestReturn}
                           value={values.plannedReturnDate}
                           onInput={(event) => setField('plannedReturnDate', event.target.value)}
                           error={errors.plannedReturnDate ?? null}
@@ -480,7 +503,7 @@ export function BorrowView() {
                         required
                         icon={MailIcon}
                         placeholder="your_id@smail.nju.edu.cn"
-                        hint="用于核对借用责任人，邮件通知将在后续统一接入。"
+                        hint="填写可联系到你的邮箱。"
                         readOnly={identityReadOnly}
                         value={values.email}
                         onInput={(event) => setField('email', event.target.value)}
@@ -489,6 +512,13 @@ export function BorrowView() {
                     </FormSection>
 
                     <FormSection title="责任确认">
+                      {selected ? (
+                        <div className="borrow-summary" aria-label="本次借用" role="group">
+                          <strong>{selected.name} · {validQuantity ? quantity + ' ' + selected.unit : '请核对数量'}</strong>
+                          <span>{datesValid ? values.plannedBorrowDate + ' 至 ' + values.plannedReturnDate : '请核对借还日期'}</span>
+                          <span>{[selected.location, selected.approvalMode === 'automatic' ? '自动审批' : '管理员审批'].filter(Boolean).join(' · ')}</span>
+                        </div>
+                      ) : null}
                       <div ref={consentBoxRef}>
                         <Checkbox
                           label={CONSENT_LABEL}

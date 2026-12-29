@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import '../styles/console.css';
 import '@/components/shell/shell.css';
+import '../styles/console-campus.css';
 
 /**
  * Chrome-free console surface. Native `console/shell.js:741-751` hides `.console`

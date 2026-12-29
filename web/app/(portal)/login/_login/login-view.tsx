@@ -14,6 +14,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import guide from '@/components/portal/illustrations/guide-welcome.webp';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
@@ -37,10 +38,10 @@ const REMINDER_KEY = 'njurc:registration-reminder:v1';
 let reminderShown = false;
 
 const PROTECTED: readonly (readonly [string, string])[] = [
-  ['活动报名与候补', '报名需要账号身份，报名记录会归属到你的账号下，随时可查。'],
-  ['物资借用申请', '借用与归还责任需要绑定到明确的申请人，避免匿名申请无法追溯。'],
-  ['内容投稿', '投稿的审核结论会回到你的账号，无需再靠邮箱翻找结果。'],
-  ['温暖连接登记', '参加意愿与退出操作都记在账号上，随时可以自行管理。'],
+  ['活动报名与候补', '查看已报名的活动、候补顺序与签到进度。'],
+  ['物资借用申请', '申请所需物资，核对领取和归还记录。'],
+  ['内容投稿', '提交文字或设计作品，跟进审核结果。'],
+  ['温暖连接登记', '查看和管理自己的参与意愿。'],
 ];
 
 const MODE_OPTIONS = [
@@ -165,7 +166,7 @@ export function LoginView() {
   }, [remember]);
 
   return (
-    <div className="auth-page">
+    <div className="auth-page campus-login">
       <header className="stack-3 auth-head">
         <AuthBackLink href="/">返回首页</AuthBackLink>
         <div className="row-3 row-wrap auth-head__eyebrow">
@@ -176,7 +177,7 @@ export function LoginView() {
         </div>
         <h1 className="t-h1 auth-head__title">登录后管理你的参与记录</h1>
         <p className="auth-prose">
-          浏览活动、了解物资借用规则与温暖连接计划无需登录。登录用于提交报名、借用、投稿与参加登记，并让你在会员中心里看到这些记录的最新状态。
+          登录后可以报名、借用物资和投稿。只想看看活动，也可以先逛逛。
         </p>
       </header>
 
@@ -244,7 +245,7 @@ export function LoginView() {
             onInput={(event) => setPassword(event.target.value)}
           />
           <p className="t-caption t-muted">
-            填写学号后自动补全校园邮箱。请选择注册时的邮箱后缀；姓名、完整邮箱及原管理账号可通过“其他已有账号方式”登录。
+            学号会自动补全为校园邮箱，请选择注册时的后缀。使用姓名或完整邮箱登录，请选“其他已有账号方式”。
           </p>
           <div ref={errorRef} role="alert" hidden={!failure}>
             {failure ? (
@@ -258,12 +259,11 @@ export function LoginView() {
           </Button>
           <div className="row-3 row-wrap">
             <Badge tone="accent" icon={UserIcon}>
-              学生账号
+              首次使用
             </Badge>
-            <span className="t-caption">还没有账号？用校园邮箱即可自助注册。</span>
+            <span className="t-caption">可用校园邮箱注册。</span>
           </div>
           <div className="row-3 row-wrap">
-            <span className="t-caption t-muted">首次使用？</span>
             <span className="spacer" />
             <ButtonLink variant="ghost" size="sm" icon={UserIcon} href={registerHref}>
               注册新账号
@@ -304,7 +304,7 @@ export function LoginView() {
         onOpenChange={(open) => {
           if (!open) closeReminder();
         }}
-        title="注册你的平台账号"
+        title="首次登录请注册"
         width={440}
         className="auth-reminder"
         footer={
@@ -325,10 +325,12 @@ export function LoginView() {
         }
       >
         <div className="stack-4">
-          <div className="stack-2">
-            <p className="auth-prose">第一次来？用校园邮箱注册账号，即可报名活动、借用物资，并随时查看参与记录。</p>
-            <p className="t-caption t-muted">已有账号直接用注册时设置的密码登录。</p>
+          <div className="login-intro">
+            {/* eslint-disable-next-line @next/next/no-img-element -- Local, pre-sized illustration. */}
+            <img src={guide.src} alt="" width="95" height="95" decoding="async" />
+            <p>用校园邮箱注册账号，就能报名活动、借用物资和查看参与记录。</p>
           </div>
+          <p className="t-secondary">已有账号？点“继续登录”即可。</p>
           <Checkbox label="不再提示" checked={remember} onCheckedChange={(value) => setRemember(value === true)} />
         </div>
       </Modal>

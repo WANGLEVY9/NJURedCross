@@ -73,7 +73,7 @@ export function CalendarCard({
       data-category={item.category}
       data-pack-key={packKey}
       title={`${item.name} · ${status}`}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ? item.name + ' ' + status + '，' + ariaLabel : undefined}
       onClick={onClick}
     >
       <strong>{item.name}</strong>

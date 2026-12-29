@@ -50,15 +50,15 @@ NJURedCross 是南京大学红十字会成员、学生开发者和社区志愿�
 
 ### 本地合成复现
 
-以下截图来自本地合成演示环境，使用内存数据，不含真实账号与业务记录；可用 `npm run preview:workflow` 和 `npm run screenshots` 复现。它们适合作为贡献者检查页面布局、交互与回归的基线。
+以下截图均使用合成数据。首页取自本地 Next.js 构建，其余页面来自合成演示服务器。复现方法见[页面截图与复现](docs/SCREENSHOTS.md)。
 
 ### 官网首页
 
-公益主视觉、实时活动统计、千纸鹤寄语与五专题共享导航；手机端自动收敛为底部标签栏。
+点击红格格身边的路牌，可以参加活动、借用物资、查询报名或进入校园桌游。手机端将四个入口排成两列，底部保留常用导航。
 
 | 桌面 | 手机 |
 | --- | --- |
-| ![官网首页：公益主视觉、活动统计与千纸鹤寄语](docs/assets/home-preview.png) | ![手机首页：轮播、统计与底部标签栏](docs/assets/mobile-home-preview.png) |
+| ![红格格与四个服务入口](docs/assets/portal-park-desktop.png) | ![手机首页的两列服务入口与底部导航](docs/assets/portal-park-mobile.png) |
 
 ### 活动广场
 

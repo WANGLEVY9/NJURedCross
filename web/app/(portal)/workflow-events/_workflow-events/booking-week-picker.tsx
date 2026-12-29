@@ -237,6 +237,7 @@ export function BookingWeekPicker({
                   const date = cells[row * 7 + col] ?? '';
                   const inMonth = date.slice(0, 7) === viewingMonth;
                   const hasEvent = dates.has(date);
+                  const parts = partsOf(date);
                   return (
                     <button
                       type="button"
@@ -252,7 +253,7 @@ export function BookingWeekPicker({
                       tabIndex={date === focusedDate ? 0 : -1}
                       aria-selected={rowIsPending}
                       aria-label={[
-                        date.replaceAll('-', '/'),
+                        parts.y + ' 年 ' + parts.m + ' 月 ' + parts.d + ' 日',
                         inMonth ? '' : '（非本月）',
                         hasEvent ? '，当天有献血车班次' : '',
                         rowIsPending ? '，当前所选周次' : '',
@@ -264,7 +265,7 @@ export function BookingWeekPicker({
                         setPendingWeek(rowStart);
                       }}
                     >
-                      <span className="booking-week-picker__cell-num">{String(partsOf(date).d)}</span>
+                      <span className="booking-week-picker__cell-num">{parts.d}</span>
                       {hasEvent ? <span className="booking-week-picker__cell-dot" aria-hidden /> : null}
                     </button>
                   );

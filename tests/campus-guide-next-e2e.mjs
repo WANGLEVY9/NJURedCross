@@ -62,12 +62,12 @@ async function exercise(width) {
       // The standalone frontend does not include the sibling site's image server.
       return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>' });
     }
-    const match = path.match(/\/_next\/static\/media\/gege-(\d\d)\./);
+    const match = path.match(/\/_next\/static\/media\/guide-(welcome|events|status|borrow|games)\./);
     if (match) {
       portraits.push(match[1]);
       if (brokenImage) return route.fulfill({ status: 404, body: '' });
       const response = await route.fetch();
-      const original = new URL('../packages/uno-campus/public/assets/campus/gege-' + match[1] + '.webp', import.meta.url);
+      const original = new URL('../web/components/portal/illustrations/guide-' + match[1] + '.webp', import.meta.url);
       if (!(await response.body()).equals(await readFile(original))) errors.push('render changed ' + match[1]);
       return route.fulfill({ response });
     }
@@ -87,15 +87,74 @@ async function exercise(width) {
   try {
     await openHome();
     assert.equal(reads, 0, 'the homepage must not load the catalogue');
-    assert.deepEqual(portraits, ['14'], 'only load the visible render');
+    assert.deepEqual(portraits, ['welcome'], 'load just the welcome illustration');
+    const gate = page.locator('[data-landmark="gulou-gate"]').first();
+    assert.equal(await gate.locator('[data-gate-flag]').count(), 1);
+    assert.equal(await gate.locator('text').count(), 0, 'no fallback typography on the gate');
+    assert.equal(await gate.locator('[data-character]').count(), 12);
+    for (const inscription of ['南京大学', '严肃活泼', '团结紧张']) {
+      const letters = gate.locator('[data-inscription="' + inscription + '"]');
+      assert.equal(await letters.count(), 1);
+      const box = await letters.evaluate(node => node.getBBox().width);
+      assert.ok(box > 8, 'draw the strokes of ' + inscription);
+    }
+    const verifySize = async target => {
+      const size = await target.evaluate(img => {
+        const frame = img.closest('.campus-portrait').getBoundingClientRect();
+        const rect = img.getBoundingClientRect();
+        return [img.naturalWidth, img.naturalHeight,
+          rect.x - frame.x, rect.y - frame.y, rect.width - frame.width, rect.height - frame.height];
+      });
+      assert.deepEqual(size, [896, 896, 0, 0, 0, 0], 'align the art itself, not just its frame');
+    };
+    await verifySize(guide.locator('[data-pose="welcome"]'));
     await guide.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: '红格格的校园指南' });
+    let previousTop;
     for (const [i, href] of ['/events', '/status', '/materials/borrow', '/community#games'].entries()) {
       await dialog.locator('button[aria-pressed]').nth(i).click();
       assert.equal(await dialog.locator('a').getAttribute('href'), href);
-      await dialog.locator('img').evaluate(img => img.decode());
+      const pose = ['events', 'status', 'borrow', 'games'][i];
+      const target = dialog.locator('img[data-pose="' + pose + '"][data-active="true"]');
+      await target.waitFor();
+      await target.evaluate(img => img.decode());
+      await verifySize(target);
+      const anchor = await dialog.locator('a').boundingBox();
+      const icon = await dialog.locator('.campus-portrait').boundingBox();
+      assert.ok(anchor && icon);
+      if (previousTop) {
+        assert.ok(Math.abs(previousTop.anchor - anchor.y) < 1, 'switching tips must keep the action in place');
+        assert.ok(Math.abs(previousTop.icon - icon.y) < 1, 'switching tips must keep the guide in place');
+      }
+      previousTop = { anchor: anchor.y, icon: icon.y };
     }
+    // Interrupt the blend before it settles, including a reversal. The opacity
+    // of the shared body should be constant, even with three or more layers.
+    const stack = dialog.locator('.campus-portrait__layers');
+    assert.equal(await stack.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const blend = await stack.evaluate(async el => {
+      const choices = el.closest('.campus-handbook').querySelectorAll('button[aria-pressed]');
+      const images = [...el.querySelectorAll('img')];
+      const sums = [];
+      let mixed = false;
+      for (const i of [0, 1, 2, 1, 0, 3]) {
+        choices[i].click();
+        const until = globalThis.performance.now() + (i === 3 ? 320 : 105);
+        do {
+          await new Promise(resolve => globalThis.requestAnimationFrame(resolve));
+          const weights = images.map(image => Number(globalThis.getComputedStyle(image).opacity));
+          if (weights.filter(weight => weight > 0).length > 1) mixed = true;
+          sums.push(weights.reduce((total, weight) => total + weight, 0));
+        } while (globalThis.performance.now() < until);
+      }
+      return { mixed, min: Math.min(...sums), max: Math.max(...sums), last: el.dataset.showing };
+    });
+    assert.ok(blend.mixed && blend.min >= 0.99 && blend.max <= 1.01, JSON.stringify(blend));
+    assert.equal(blend.last, 'games');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.deepEqual([...new Set(portraits)].sort(), ['borrow', 'events', 'games', 'status', 'welcome']);
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     await page.waitForFunction(() => globalThis.document.activeElement?.matches('.campus-guide'));

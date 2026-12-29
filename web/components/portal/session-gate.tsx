@@ -9,14 +9,14 @@
  * someone fill in a long form and lose it at the end. `./gate.tsx` is the other
  * half: a hard gate that leaves for `/login` instead of rendering a panel.
  *
- * `/login` and `/me` are still served by the native shell, so every trip there is
- * a full-page navigation (ButtonLink renders a plain <a>, leaveTo assigns
- * location) — never a Next <Link> or router.push.
+ * Follow the same migration boundary as the hard gate. Reloading the entire
+ * document during a 401 can interrupt prefetches for the newly visible links.
  */
 import { useEffect, useState } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
-import { getSessionState, onSessionChange, refreshSession, type SessionState } from '@/lib/api';
-import { leaveTo } from '@/lib/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { getSessionState, onSessionChange, type SessionState } from '@/lib/api';
+import { readPortalRouteSession } from '@/components/portal/route-session';
+import { isMigrated, leaveTo } from '@/lib/navigation';
 import { timeBrowserPhase } from '@/lib/telemetry';
 import { ButtonLink } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
@@ -51,7 +51,7 @@ export function usePortalSession(): PortalSession {
 
   useEffect(() => {
     let alive = true;
-    void timeBrowserPhase(route, 'session', () => refreshSession())
+    void timeBrowserPhase(route, 'session', () => readPortalRouteSession())
       .catch(() => null)
       .finally(() => {
         if (alive) setReady(true);
@@ -75,9 +75,11 @@ export function useLoginHref(): string {
 /** redirectIfAuthError: only a 401 leaves for the sign-in screen. */
 export function useAuthRedirect(): (error: { isAuth?: boolean } | null | undefined) => boolean {
   const loginHref = useLoginHref();
+  const router = useRouter();
   return (error) => {
     if (!error?.isAuth) return false;
-    leaveTo(loginHref);
+    if (isMigrated(loginHref)) router.replace(loginHref);
+    else leaveTo(loginHref);
     return true;
   };
 }

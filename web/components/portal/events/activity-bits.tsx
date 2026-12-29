@@ -249,7 +249,7 @@ export function CopyableCode({
     }
   }, [value, onFeedback]);
   return (
-    <button type="button" className="row-2 copyable-code" onClick={() => void copy()} aria-label={label} title={label}>
+    <button type="button" className="row-2 copyable-code" onClick={() => void copy()} aria-label={label + ' ' + value} title={label}>
       <code className="t-data">{String(value)}</code>
       <CopyIcon className="ico ico--sm t-faint" aria-hidden />
     </button>

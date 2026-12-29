@@ -240,7 +240,7 @@ export function ActivityCalendarBoard() {
             <div
               ref={gridRef}
               className={cn('activity-calendar-grid activity-calendar-grid--spanning', mode === 'week' && 'activity-calendar-grid--week')}
-              role="list"
+              role="group"
               aria-label={mode === 'month' ? '月活动安排' : '周活动安排'}
             >
               {model.weeks.map((week) => (
@@ -270,11 +270,11 @@ export function ActivityCalendarBoard() {
                           rows={rows[key]}
                           item={span}
                           className={cn('activity-calendar-span', `calendar-start-${span.column}`, `calendar-length-${span.length}`)}
-                          ariaLabel={`${span.name}，${span.actualStart}至${span.actualEnd}`}
+                          ariaLabel={`${span.actualStart}至${span.actualEnd}`}
                         />
                       );
                     })}
-                    <div className="activity-calendar-single-days">
+                    <div className="activity-calendar-single-days" role="list" aria-label={week.monday + ' 当周每日活动'}>
                       {week.days.map((day, index) => {
                         const column = index + 1;
                         const outside = mode === 'month' && day.date.slice(0, 7) !== anchor.slice(0, 7);

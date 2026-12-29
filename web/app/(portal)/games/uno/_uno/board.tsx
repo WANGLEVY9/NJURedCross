@@ -146,7 +146,7 @@ function DrawPile({ view, canDraw, onDraw }: { view: UnoView; canDraw: boolean; 
       type="button"
       className="uno-pile uno-pile--draw"
       disabled={!canDraw}
-      aria-label={`抽牌堆，${canDraw ? '点击抽牌' : '现在不能抽'}`}
+      aria-label={`抽牌 · ${view.drawPileCount} 张，${canDraw ? '点击抽牌' : '现在不能抽'}`}
       onClick={() => { if (canDraw) onDraw(); }}
     >
       <span className="uno-pile__stack" aria-hidden="true">
@@ -193,7 +193,7 @@ function HandArea({ view, handSort, onSortChange, onPlay, round }: {
           className="uno-sort"
         />
       </div>
-      <div className="uno-hand__cards">
+      <div className="uno-hand__cards" role="group" aria-label="你的手牌" tabIndex={0}>
         {hand.map((card, index) => (
           <CardTile
             key={`${round}:${card.id}`}
@@ -237,7 +237,7 @@ function ActionsArea({ view, busy, onDraw, onPass, onUno, onChallenge }: {
             size="sm"
             className="uno-btn uno-btn--small uno-btn--uno"
             disabled={busy}
-            aria-label="喊 UNO，避免出到剩一张时罚抽两张"
+            aria-label="喊 UNO! 避免出到剩一张时罚抽两张"
             onClick={onUno}
           >
             喊 UNO!
@@ -248,14 +248,14 @@ function ActionsArea({ view, busy, onDraw, onPass, onUno, onChallenge }: {
             size="sm"
             className="uno-btn uno-btn--small uno-btn--challenge"
             disabled={busy}
-            aria-label="质疑上一张加四：对方有出牌前的当前色牌则他自罚，否则你罚抽 6 张"
+            aria-label="质疑 +4，对方有出牌前的当前色牌则对方罚抽，否则你罚抽 6 张"
             onClick={onChallenge}
           >
             质疑 +4
           </Button>
         ) : null}
         {view.drewCard ? (
-          <Button size="sm" className="uno-btn uno-btn--small uno-btn--pass" disabled={busy} aria-label="不出这张，结束回合" onClick={onPass}>
+          <Button size="sm" className="uno-btn uno-btn--small uno-btn--pass" disabled={busy} aria-label="过，不出这张，结束回合" onClick={onPass}>
             过
           </Button>
         ) : (
@@ -263,7 +263,6 @@ function ActionsArea({ view, busy, onDraw, onPass, onUno, onChallenge }: {
             size="sm"
             className="uno-btn uno-btn--small uno-btn--draw"
             disabled={busy || !(myTurn && !view.needColor)}
-            aria-label="摸一张牌"
             onClick={() => { if (!(busy || !(myTurn && !view.needColor))) onDraw(); }}
           >
             {view.pendingDraw > 0 ? `抽 ${view.pendingDraw} 张` : '抽一张'}

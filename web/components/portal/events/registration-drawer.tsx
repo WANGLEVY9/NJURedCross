@@ -25,11 +25,13 @@ import { useAuthRedirect } from '@/components/portal/session-gate';
 import { shake } from '@/lib/motion';
 import { CopyableCode, Receipt, Steps, type Notify } from './activity-bits';
 import { drawerSession, type DetailEvent, type DetailSession, type RegistrationResult } from './event-detail-model';
+import { bookingCalendar, saveBookingCalendar } from './booking-calendar';
 import { SessionChoices } from './session-choices';
 
 const CheckIcon = shellIcon('check');
 const UserIcon = shellIcon('user');
 const MailIcon = shellIcon('mail');
+const CalendarIcon = shellIcon('calendar');
 const DownloadIcon = shellIcon('download');
 const TargetIcon = shellIcon('target');
 
@@ -119,6 +121,7 @@ export function RegistrationDrawer({
       invalid = invalid || emailRef.current;
     }
     if (!consent) {
+      consentRef.current?.querySelector<HTMLElement>('[role=checkbox],input[type=checkbox]')?.focus();
       shake(consentRef.current);
       onFeedback({ tone: 'warning', title: '需要你的明确同意', message: '请勾选授权说明后再提交报名。' });
       return;
@@ -158,7 +161,8 @@ export function RegistrationDrawer({
       requestAnimationFrame(() => {
         const body = bodyRef.current;
         if (!body) return;
-        body.scrollTop = 0;
+        const scrollArea = body.closest('.overflow-y-auto');
+        if (scrollArea) scrollArea.scrollTop = 0;
         body.tabIndex = -1;
         body.focus({ preventScroll: true });
       });
@@ -185,7 +189,7 @@ export function RegistrationDrawer({
   }, [consent, campus, note, selected, event.eventId, guard, onFeedback, onDone, redirectIfAuthError]);
 
   const download = useCallback(() => {
-    if (!result) return;
+    if (!result?.registration.qrDataUrl) return;
     const link = document.createElement('a');
     link.href = result.registration.qrDataUrl;
     link.download = `${result.registration.code}.png`;
@@ -193,6 +197,7 @@ export function RegistrationDrawer({
   }, [result]);
 
   const registration = result?.registration;
+  const calendar = registration ? bookingCalendar(event, selected, registration) : null;
   const Overlay = narrow ? Sheet : Drawer;
 
   return (
@@ -217,7 +222,7 @@ export function RegistrationDrawer({
           </>
         ) : (
           <>
-            <p className="t-caption t-faint">提交前请再次确认邮箱是否正确</p>
+            <p className="t-caption t-muted">请核对报名邮箱</p>
             <span className="spacer" />
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               取消
@@ -229,7 +234,7 @@ export function RegistrationDrawer({
         )
       }
     >
-      <div className="stack-4 registration-drawer" ref={bodyRef}>
+      <div className="stack-4 registration-drawer" data-result={registration?.status} ref={bodyRef}>
         <Steps items={STEPS} activeIndex={step} />
         {registration ? (
           <>
@@ -247,28 +252,37 @@ export function RegistrationDrawer({
                 ['当前状态', registration.status],
               ]}
             />
-            <div className="qr-block">
-              {/* eslint-disable-next-line @next/next/no-img-element -- 一次性签到凭证是服务端返回的 data URL，next/image 会改写并重优化它 */}
-              <img
-                className="qr"
-                src={registration.qrDataUrl}
-                alt="报名签到二维码"
-                width={168}
-                height={168}
-              />
-              <div className="stack-3">
-                <p className="t-secondary t-strong">现场签到凭证</p>
-                <p className="t-caption">
-                  请保存这张二维码或记下报名编号。签到码只在本次响应中出现，平台只保存它的摘要，无法二次展示。
-                </p>
-                <CopyableCode value={registration.code} label="复制报名编号" onFeedback={onFeedback} />
-                <Button variant="secondary" size="sm" icon={DownloadIcon} onClick={download}>
-                  下载凭证图片
-                </Button>
+            {registration.qrDataUrl ? (
+              <div className="qr-block">
+                {/* eslint-disable-next-line @next/next/no-img-element -- 一次性签到凭证是服务端返回的 data URL，next/image 会改写并重优化它 */}
+                <img
+                  className="qr"
+                  src={registration.qrDataUrl}
+                  alt="报名签到二维码"
+                  width={168}
+                  height={168}
+                />
+                <div className="stack-3">
+                  <p className="t-secondary t-strong">{registration.status === '候补' ? '递补成功后方可签到' : '现场签到凭证'}</p>
+                  <p className="t-caption">
+                    请先保存二维码。离开后无法再次查看，也可以记下报名编号用于查询。
+                  </p>
+                  <CopyableCode value={registration.code} label="复制报名编号" onFeedback={onFeedback} />
+                  <Button variant="secondary" size="sm" icon={DownloadIcon} onClick={download}>
+                    下载凭证图片
+                  </Button>
+                  {calendar ? (
+                    <Button variant="secondary" size="sm" icon={CalendarIcon} onClick={() => saveBookingCalendar(calendar)}>
+                      下载日历文件
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-            </div>
+            ) : (
+              <CopyableCode value={registration.code} label="复制报名编号" onFeedback={onFeedback} />
+            )}
             <Notice tone="info">
-              如果无法参加，请尽早在会员中心的编号查询中联系管理员取消，让候补同学能够顺利递补。
+              {calendar ? '日历文件仅包含当前活动安排，不会自动更新。' : null}如需取消，请尽早联系活动负责人。
             </Notice>
           </>
         ) : (
@@ -278,7 +292,7 @@ export function RegistrationDrawer({
                 <p className="t-caption">
                   {event.sessions.length === 1
                     ? `场次：${dateRange(event.sessions[0].startAt, event.sessions[0].endAt)}`
-                    : '该活动暂未拆分场次，报名后按活动整体时间安排参加。'}
+                    : ['活动地点', event.location || '待公布'].join(' · ')}
                 </p>
               ) : (
                 <SessionChoices

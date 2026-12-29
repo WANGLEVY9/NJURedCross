@@ -1,31 +1,5 @@
 import type { ReactNode } from 'react';
-
-/** Original ink drawing of the Drum Tower campus. Keep the illustration
- * decorative and inherit the active theme, including the high contrast mode. */
-function RoofWing({ mirrored = false }: { mirrored?: boolean }) {
-  return (
-    <g transform={mirrored ? 'translate(840 0) scale(-1 1)' : undefined}>
-      <path d="M397 130H240Q225 151 203 147L224 157V248H398M225 160H396M221 164H398M222 199H392M221 203H392M216 238H392M218 243H398M226 166V236M231 168V237" />
-      <path d="M395 111H249L245 108Q240 113 237 108Q226 127 203 131L196 127Q200 135 212 139H390M200 133H388M247 114H394M213 142H395M219 151H397M218 154H395" />
-      <path d="M216 144H388V154H222Z" fill="currentColor" opacity=".32" />
-      <path d="M219 127Q240 121 240 110M235 127L248 117H392M206 133l5 4h178M225 145V132M245 146V133" />
-      {Array.from({ length: 29 }, (_, i) => (
-        <path key={i} d="M0 0q-3 9-12 15h3q8-6 11-15M-6 26v8h4v-8" transform={`translate(${252+i*5} 117)`} />
-      ))}
-      {[0,1,2,3,4].map(i => (
-        <g key={i} transform={`translate(${239+i*28.5} 169)`}>
-          {[0,36].map(j => (
-            <g key={j} transform={`translate(0 ${j})`}>
-              <path d="M-2 0H20M-2 2H21M0 4V26H18V4ZM3 5V25M10 4V25M16 4V25M3 10H16M1 15H18M3 20H16M-1 27H20M-2 29H21" />
-              <path d="M3 5H16V26H3Z" fill="currentColor" opacity=".26" />
-            </g>
-          ))}
-          <path d="M23-8V67M25-7V70M20 15H23M22 36H27M20 50H23M2 75V79H18V75M3 76H17" />
-        </g>
-      ))}
-    </g>
-  );
-}
+import { NorthBuilding } from './campus-landmarks';
 
 function CampusTree({ x, y, size }: { x: number; y: number; size: number }) {
   return (
@@ -47,22 +21,15 @@ export function CampusSketch() {
       <path d="M19 250Q123 243 285 249H722M4 259L331 256H553L817 258M95 265H293M315 261H622M41 269L178 267M578 266L780 265M355 269H500" />
       <path d="M64 173H178Q205 169 187 165H162Q156 154 131 158C120 141 83 141 81 158Q46 160 51 170H34M571 87H726M622 82H685Q670 79 663 80Q656 73 647 76Q639 65 624 69Q612 70 606 78Q593 76 578 83H531M341 57H305Q298 53 291 55Q283 47 264 52Q256 49 249 54L221 56M340 62H251M310 65H195" />
       <path d="M295 90q9-3 14 3q3-8 12-9M333 73q6-2 9 2q2-5 8-6M569 46q-8-2-11 4q-5-5-10-4M591 54q-6-2-9 3q-5-4-10-2" strokeWidth="2" />
-      <CampusTree x={215} y={245} size={.84} />
-      <CampusTree x={638} y={246} size={.98} />
-      <RoofWing /><RoofWing mirrored />
-      <path d="M382 248V48H458V248M378 57H462M380 60H459M381 64H460M382 72H458M380 107H460M380 111H460M381 144H459M381 146H459M385 112V244M455 112V244M380 178H458M380 185H458M382 190H458M380 238H462M373 252H465M378 248H463" />
-      <path d="M421 3V15M418 12L420 6L423 13L420 17ZM413 15Q416 13 420 17Q425 13 428 15Q459 43 482 28L480 35Q466 53 420 49Q375 53 360 35L358 28Q381 43 413 15ZM362 34Q395 52 420 18Q450 51 479 34M369 44Q420 60 471 44L462 50H378ZM373 51H467M377 54H463M390 35L415 18L394 43M450 35L425 18L446 43M403 45L418 21L415 44M437 45L422 21L425 44M420 25V46M394 44L419 19L446 43M376 38L381 43M465 37L458 43" />
-      <path d="M373 49H467L460 63H380Z" fill="currentColor" opacity=".25" />
-      {[390,412,434].map(x=><path key={x} transform={`translate(${x} 76)`} d="M-1 0H18M0 2H16V26H0ZM3 3V25M8 4V25M14 4V25M2 11H15M1 16H16M2 21H15M-2 27H18" />)}
-      {[117,151].map(y=><path key={y} transform={`translate(411 ${y})`} d="M-1 0H19M1 2V24H17V2ZM3 2V24M9 2V24M15 2V24M1 7H17M2 11H16M1 14H17M3 19H16M-2 24H20" />)}
-      <path d="M389 170H451V184H389ZM386 185H454M388 188H453M391 189L399 198L405 189M435 189L441 198L449 189M401 244V219A19 19 0 0 1 439 219V244M405 244V220A15 15 0 0 1 435 220V244M410 242V220H430V242M420 221V243M414 224V238M426 224V238M405 216H435M396 244H443M406 219H434M420 201V215M410 206L416 215M430 206L424 215" />
-      {Array.from({ length: 13 },(_,i)=><path key={i} transform={`translate(${392+i*4.6} 171)`} d="M0 1V11M2 4V11M1-111v5" />)}
-      <CampusTree x={178} y={249} size={1.24} />
-      <CampusTree x={107} y={247} size={.52} />
-      <CampusTree x={246} y={247} size={.44} />
-      <CampusTree x={692} y={248} size={1.15} />
-      <CampusTree x={609} y={251} size={.79} />
-      <CampusTree x={766} y={250} size={.61} />
+      <CampusTree x={161} y={245} size={.78} />
+      <CampusTree x={688} y={246} size={.8} />
+      <g transform="translate(420 6) scale(.712)"><NorthBuilding ink /></g>
+      <CampusTree x={119} y={249} size={1.1} />
+      <CampusTree x={64} y={247} size={.52} />
+      <CampusTree x={189} y={247} size={.43} />
+      <CampusTree x={735} y={248} size={1.15} />
+      <CampusTree x={662} y={251} size={.51} />
+      <CampusTree x={786} y={250} size={.61} />
       <path d="M26 245Q21 239 44 237Q47 226 59 229Q80 209 85 239Q106 225 117 239Q119 217 136 222Q147 209 151 219M250 242Q254 231 273 237Q286 226 301 240Q300 223 319 232Q339 204 350 229Q358 225 369 238M493 244Q495 230 515 237Q519 221 541 230Q558 242 570 235Q585 230 597 240M73 254H211M646 253H772M423 266H269M431 262H371" />
     </svg>
   );

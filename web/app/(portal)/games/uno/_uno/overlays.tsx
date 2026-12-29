@@ -69,7 +69,7 @@ export function ColorDialog({ onChoose }: { onChoose: (color: UnoColor) => void 
             key={color}
             type="button"
             className={`uno-color-choice uno-swatch--${color}`}
-            aria-label={`选择${COLOR_LABELS[color]}色`}
+            aria-label={`${COLOR_NAMES[color]}，选择${COLOR_LABELS[color]}色`}
             onClick={() => onChoose(color)}
           >
             <span className={`uno-swatch uno-swatch--${color}`} aria-hidden="true" />

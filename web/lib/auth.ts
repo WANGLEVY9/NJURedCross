@@ -116,6 +116,9 @@ let profileVersion = 0;
 
 function clearProfileCache(): void {
   profileVersion += 1;
+  // A new identity or profile edit must not wait on the previous read.
+  // Its version check still prevents a late response from filling this cache.
+  profilePending = null;
   profileCache = null;
 }
 
@@ -141,13 +144,17 @@ export function peekAccountProfile(): AccountPayload | null {
   return structuredClone(profileCache.payload);
 }
 
-export async function getAccountProfile({ fresh = false }: { fresh?: boolean } = {}): Promise<AccountPayload> {
+// The shell observes updates. Its own foreground check must not broadcast
+// another update to itself. Existing profile editors still announce fresh data.
+export async function getAccountProfile({
+  fresh = false, announce = true,
+}: { fresh?: boolean; announce?: boolean } = {}): Promise<AccountPayload> {
   const cached = fresh ? null : peekAccountProfile();
   if (cached) return cached;
   if (!getSessionState().user) throw new ApiError('请先登录。', { status: 401 });
   if (profilePending) {
     const payload = structuredClone(await profilePending);
-    if (fresh) announceProfileUpdate();
+    if (fresh && announce) announceProfileUpdate();
     return payload;
   }
   if (fresh) profileCache = null;
@@ -165,7 +172,7 @@ export async function getAccountProfile({ fresh = false }: { fresh?: boolean } =
     });
   profilePending = pending;
   const payload = structuredClone(await pending);
-  if (fresh) announceProfileUpdate();
+  if (fresh && announce) announceProfileUpdate();
   return payload;
 }
 
@@ -176,6 +183,9 @@ export async function updateAccountProfile(body: Record<string, unknown>): Promi
   if (version !== profileVersion || !getSessionState().user) {
     throw new ApiError('登录状态已变更。', { code: 'profile_obsolete' });
   }
+  // A focus check may have started while the edit was in flight. It can
+  // still carry the pre-edit data, even if it finishes after this save.
+  clearProfileCache();
   // The PATCH already returns the synchronized profile; avoid a second sync GET.
   profileCache = { payload, at: Date.now() };
   announceProfileUpdate();

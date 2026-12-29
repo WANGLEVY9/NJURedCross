@@ -123,7 +123,7 @@ export function CopyCode({ value, label, onFeedback }: { value: string; label: s
     }
   }, [value, onFeedback]);
   return (
-    <button type="button" className="msub-copy" title={label} aria-label={label} onClick={() => void copy()}>
+    <button type="button" className="msub-copy" title={label} aria-label={label + ' ' + value} onClick={() => void copy()}>
       <code className="t-data">{value}</code>
       <CopyIcon aria-hidden className="ico ico--sm t-faint" />
     </button>

@@ -966,8 +966,34 @@ html[data-surface="portal"] .palette .palette__search input::placeholder { opaci
   .portal[data-edition=postcard] .phead .phead__auth [data-account] {padding-inline:12px}
 }
 
-/* Direct jumps to the shelf must clear the sticky header. */
-@media (max-width:480px) {
+/* Match the header breakpoints when linking directly to the game shelf.
+   Leave the preceding album controls clear of the sticky navigation. */
+.portal .community-view .game-shelf { scroll-margin-top:clamp(86px, 5.8vw + 11px, 102px); }
+@media (min-width:641px) and (max-width:1180px) {
+  .portal .community-view .game-shelf { margin-block-start:12px; }
+}
+@media (max-width:960px) {
+  .portal .community-view .game-shelf { scroll-margin-top:78px; }
+}
+@media (max-width:640px) {
   .portal .community-view .game-shelf { scroll-margin-top:70px; }
 }
 .portal .folio-controls button { scroll-margin-block:96px; }
+
+/* The guide has a square canvas. Scale it from the cover height, including
+   the wider rules artwork rendered in the overlay portal. */
+html[data-surface="portal"] .game-print[data-game="uno"] .game-print__focus {
+  width:auto;
+  height:96%;
+  aspect-ratio:1;
+  bottom:1%;
+  right:30%;
+  translate:50% 0;
+}
+html[data-surface="portal"] .game-guide .game-print[data-game="uno"] .game-print__focus {
+  height:116%;
+}
+@media (max-width:570px) {
+  /* The narrow shelf enlarges the scene by 8%. Keep the crest inside its frame. */
+  html[data-surface="portal"] .game-ticket .game-print[data-game="uno"] .game-print__focus { height:89%; }
+}

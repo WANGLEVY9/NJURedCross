@@ -203,8 +203,9 @@ export function ConsoleAccount({ onOpenPalette }: { onOpenPalette: () => void })
 
   return (
     <>
-      <button className="who" type="button" aria-label="账号菜单" onClick={open}>
-        <span className="who__avatar">
+      <button className="who" type="button" aria-haspopup="menu" onClick={open}>
+        <span className="sr-only">账号菜单</span>
+        <span className="who__avatar" aria-hidden>
           {user?.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- avatar bytes come from the API, not the asset pipeline
             <img className="who__image" src={user.avatarUrl} alt="" width={32} height={32} decoding="async" />

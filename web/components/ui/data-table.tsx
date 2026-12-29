@@ -299,7 +299,7 @@ export function DataTable<Row>({
 
       {hasRows ? (
         <>
-          <p className="t-caption t-faint" data-slot="table-scroll-hint">左右滑动查看全部列{onRowClick ? '；点击记录查看详情' : ''}。</p>
+          <p className="t-caption t-muted" data-slot="table-scroll-hint">左右滑动查看全部列{onRowClick ? '；点击记录查看详情' : ''}。</p>
           <div
             tabIndex={0}
             role="region"

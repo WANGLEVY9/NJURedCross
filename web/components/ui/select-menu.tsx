@@ -283,7 +283,12 @@ export const SelectMenu = forwardRef<HTMLSelectElement, SelectMenuProps>(functio
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              triggerBtnRef.current?.focus();
+              // Radix runs this after dismissal. A click or Tab may already
+              // have moved the user into the next field. Keep that focus.
+              const active = document.activeElement;
+              if (!active || active === document.body || (event.target instanceof Element && event.target.contains(active))) {
+                triggerBtnRef.current?.focus({ preventScroll: true });
+              }
             }}
           >
             {searchEnabled ? (

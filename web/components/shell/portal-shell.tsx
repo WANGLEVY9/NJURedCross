@@ -8,7 +8,8 @@ import { Notice } from '@/components/ui/notice';
 import { Drawer } from '@/components/ui/overlay';
 import { getOverlaySnapshot, requestClose } from '@/components/ui/overlay/store';
 import { ThemePicker } from '@/components/ui/theme-picker';
-import { getSessionState, onSessionChange, refreshSession, type SessionState } from '@/lib/api';
+import { getSessionState, onSessionChange, type SessionState } from '@/lib/api';
+import { readPortalRouteSession } from '@/components/portal/route-session';
 import { DUR, EASE, prefersReducedMotion } from '@/lib/motion';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
 import { BrandLockup } from './brand-lockup';
@@ -55,7 +56,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const off = onSessionChange(setSession);
-    void timeBrowserPhase(pathname, 'session', () => refreshSession()).catch(() => {});
+    void timeBrowserPhase(pathname, 'session', () => readPortalRouteSession()).catch(() => {});
     return off;
   }, [pathname]);
 
@@ -106,6 +107,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         if (menuOpen && event.relatedTarget && !headerRef.current?.contains(event.relatedTarget as Node)) setMenuOpen(false);
       }}
     >
+      <a className="park-skip" href="#main">跳到主要内容</a>
       <header className="phead" ref={headerRef} data-stuck={stuck ? 'true' : undefined}>
         <div className="phead__inner shell-container">
           <div className="phead__brand">
@@ -147,7 +149,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
       <ProfileReminder />
 
-      <main className="portal__outlet" id="main" role="main" ref={outletRef}>
+      <main className="portal__outlet" id="main" role="main" tabIndex={-1} ref={outletRef}>
         {children}
       </main>
 

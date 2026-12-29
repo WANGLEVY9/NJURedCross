@@ -73,7 +73,7 @@ export function stockHintText(item: CatalogItem | null): string {
 /** updateStock's companion: silent until both a material and a quantity exist. */
 export function liveQuantityError(item: CatalogItem | null, raw: string): string | null {
   const quantity = Number(raw);
-  if (!item || !quantity) return null;
+  if (!item || !raw.trim()) return null;
   if (!Number.isSafeInteger(quantity) || quantity < 1) return '借用数量须为正整数';
   if (quantity > item.remaining) return `剩余数量不足，最多可借 ${item.remaining} ${item.unit}`;
   return null;
@@ -81,7 +81,7 @@ export function liveQuantityError(item: CatalogItem | null, raw: string): string
 
 export function validateBorrow(values: BorrowValues, item: CatalogItem | null, today: string): BorrowErrors {
   const errors: BorrowErrors = {};
-  if (!values.materialId) errors.materialId = '请选择要借用的物资';
+  if (!values.materialId || !item) errors.materialId = '请选择要借用的物资';
   const quantity = Number(values.quantity);
   if (!Number.isSafeInteger(quantity) || quantity < 1) errors.quantity = '借用数量须为正整数';
   else if (item && quantity > item.remaining) errors.quantity = `剩余数量不足，最多可借 ${item.remaining} ${item.unit}`;

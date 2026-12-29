@@ -145,9 +145,9 @@ export function ConsoleLoginView() {
             onClick={() => setThemeOpen(true)}
           />
         </div>
-        <p className="t-label auth-head__label">运营管理端</p>
+        <p className="t-label auth-head__label">南京大学红十字会 · 运营管理端</p>
         <h1 className="t-h1 auth-head__title">欢迎回来</h1>
-        <p className="auth-prose">登录后处理活动、物资和内容事务。</p>
+        <p className="auth-prose">登录后可处理活动报名、物资申请和内容审核。</p>
       </header>
 
       <Panel>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ArrowRight, BookOpen, UsersRound } from 'lucide-react';
+import guide from '@/components/portal/illustrations/guide-games.webp';
 import { Modal } from '@/components/ui/overlay';
 import { ButtonLink } from '@/components/ui/button';
 import { GAME_SCENES, GAME_MODES, gamesForMode, type PlazaGame, type GameMode } from '@njuredcross/shared/plaza-games';
@@ -12,7 +13,7 @@ function Picture({ name, layer }: { name: string; layer: string }) {
   // decorative file leaves a coloured scene and never hides the link.
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt="" className={layer} src={`/assets/plaza-games/${name}.webp`} loading="lazy"
+    <img alt="" className={layer} src={name === 'gege' ? guide.src : `/assets/plaza-games/${name}.webp`} loading="lazy"
       decoding="async" draggable={false} onError={event => { event.currentTarget.hidden = true; }} />
   );
 }

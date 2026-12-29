@@ -133,7 +133,7 @@ export function Lobby(props: LobbyProps) {
     <section className="uno-lobby uno-lobby--waiting">
       <div className="uno-room-code">
         <div className="uno-room-code__label">房间码 · 点一下即可复制，发给同学加入</div>
-        <button type="button" className="uno-room-code__value" aria-label="点击复制房间码" onClick={props.onCopyCode}>
+        <button type="button" className="uno-room-code__value" aria-label={`${view.roomId || '----'}，点击复制房间码`} onClick={props.onCopyCode}>
           {view.roomId || '----'}
         </button>
         <div className="uno-room-code__actions">

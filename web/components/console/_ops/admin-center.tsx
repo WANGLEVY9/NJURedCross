@@ -71,20 +71,20 @@ function ActionRow({ action, onClick }: { action: AdminAction; onClick?: () => v
   );
   if (action.deferred) {
     return (
-      <button type="button" className="ops-action" data-deferred="true" aria-label={action.title} disabled>
+      <button type="button" className="ops-action" data-deferred="true" disabled>
         {body}
       </button>
     );
   }
   if (action.href) {
     return (
-      <ConsoleLink href={action.href} className="ops-action" aria-label={action.title}>
+      <ConsoleLink href={action.href} className="ops-action">
         {body}
       </ConsoleLink>
     );
   }
   return (
-    <button type="button" className="ops-action" aria-label={action.title} onClick={onClick}>
+    <button type="button" className="ops-action" onClick={onClick}>
       {body}
     </button>
   );

@@ -18,6 +18,7 @@ import { useSearchParams } from 'next/navigation';
 import { isClosedActivity } from '@njuredcross/shared/activity-status';
 import type { RowEvent } from '@njuredcross/shared/activity-row-labels';
 import { dateRange, fullDateTime } from '@njuredcross/shared/format';
+import { Letterhead } from '@/components/portal/service-letterhead';
 import { ActivityRow } from '@/components/portal/events/activity-row';
 import { useLoginHref, usePortalSession } from '@/components/portal/session-gate';
 import { useAsyncRegion } from '@/components/ui/async-region';
@@ -229,7 +230,8 @@ export function EventDetailView({ eventId }: { eventId: string }) {
   return (
     <div className="view ordinary-event-detail shell-container" aria-busy={showSkeleton || undefined}>
       {event ? (
-        <header className="pdetail__hero event-editorial-heading">
+        <header className="pdetail__hero event-editorial-heading letter-title">
+          <Letterhead service="/events" />
           <div className="row-3 row-wrap">
             <ShellLink href="/events" className="pdetail__back t-caption t-muted row-2">
               <ChevronLeftIcon className="ico ico--sm" aria-hidden />
@@ -249,6 +251,12 @@ export function EventDetailView({ eventId }: { eventId: string }) {
             )}
           </div>
           <h1 className="t-display">{event.name}</h1>
+          {registrationOpen ? (
+            <Button className="event-fast" variant="primary" size="lg"
+              onClick={sessions.length ? () => document.getElementById('event-sessions')?.focus() : openRegistration}>
+              {sessions.length ? '选择报名场次' : scope?.full ? '申请候补' : '报名这场活动'}
+            </Button>
+          ) : null}
         </header>
       ) : null}
 
@@ -281,7 +289,7 @@ export function EventDetailView({ eventId }: { eventId: string }) {
                   { label: '报名截止', value: fullDateTime(event.registrationEnd), icon: ClockIcon },
                   {
                     label: '报名名额',
-                    value: event.capacity ? `${event.remaining} 个剩余 / 共 ${event.capacity} 人` : '不限',
+                    value: event.capacity ? `剩余 ${event.remaining} / 共 ${event.capacity} 人` : '不限',
                     icon: UsersIcon,
                   },
                 ]}
@@ -291,7 +299,7 @@ export function EventDetailView({ eventId }: { eventId: string }) {
                 <section className="stack-4">
                   <div className="section-head">
                     <div className="section-head__text">
-                      <h2 className="t-h2">场次安排</h2>
+                      <h2 id="event-sessions" tabIndex={-1} className="t-h2">场次安排</h2>
                       <p className="t-caption">报名时可以选择具体场次，名额分别计算。</p>
                     </div>
                   </div>
@@ -300,23 +308,6 @@ export function EventDetailView({ eventId }: { eventId: string }) {
                     selectedId={selectedSession?.sessionId}
                     onChange={selectSession}
                   />
-                </section>
-              ) : null}
-
-              <GuidanceCards items={GUIDANCE} title="参加须知" />
-
-              {related.length ? (
-                <section className="stack-4">
-                  <div className="section-head">
-                    <div className="section-head__text">
-                      <h2 className="t-h2">你可能也想参加</h2>
-                    </div>
-                  </div>
-                  <div className="rail">
-                    {related.map((item) => (
-                      <ActivityRow key={item.eventId} event={rowEvent(item)} />
-                    ))}
-                  </div>
                 </section>
               ) : null}
             </>
@@ -403,7 +394,7 @@ export function EventDetailView({ eventId }: { eventId: string }) {
                   </Button>
                   <p className="t-caption">
                     {registrationOpen
-                      ? '提交结果以服务器返回为准；候补与确认状态将在凭证中明确显示。'
+                      ? '提交后，请在凭证上查看是否已确认或进入候补。'
                       : '该活动已不再接受新的报名。'}
                   </p>
                 </div>
@@ -411,7 +402,7 @@ export function EventDetailView({ eventId }: { eventId: string }) {
               <Panel>
                 <div className="stack-3">
                   <p className="t-label">已经报名？</p>
-                  <p className="t-caption">用报名编号和邮箱即可查询确认状态、候补顺序与签到记录。</p>
+                  <p className="t-caption">登录后用编号查询进度。由他人代报时，还需填写报名邮箱。</p>
                   <ButtonLink href="/status" variant="secondary" block icon={TargetIcon}>
                     查询我的状态
                   </ButtonLink>
@@ -420,6 +411,26 @@ export function EventDetailView({ eventId }: { eventId: string }) {
             </>
           ) : null}
         </aside>
+        {event ? (
+          <div className="pdetail__more">
+            <GuidanceCards items={GUIDANCE} title="参加须知" />
+
+            {related.length ? (
+              <section className="stack-4">
+                <div className="section-head">
+                  <div className="section-head__text">
+                    <h2 className="t-h2">你可能也想参加</h2>
+                  </div>
+                </div>
+                <div className="rail">
+                  {related.map((item) => (
+                    <ActivityRow key={item.eventId} event={rowEvent(item)} />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {drawer ? (
