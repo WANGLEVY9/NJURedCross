@@ -35,6 +35,28 @@ def sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
 
 
+def web_inputs_hash(root: Path) -> str:
+    digest = hashlib.sha256()
+    for base in ("web", "packages/shared", "public/styles"):
+        directory = root / base
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(root).as_posix()
+            if any(part in ("node_modules", ".next", ".turbo") for part in path.parts):
+                continue
+            digest.update(relative.encode())
+            digest.update(path.read_bytes())
+    for lock in ("web/package-lock.json", "package-lock.json"):
+        path = root / lock
+        if path.is_file():
+            digest.update(lock.encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
 def build(root: Path, commit: str, destination: Path) -> dict:
     os.chdir(root)
     env = dict(os.environ, NEXT_TELEMETRY_DISABLED="1")
@@ -57,7 +79,22 @@ def build(root: Path, commit: str, destination: Path) -> dict:
         if extra.is_file():
             name = extra.as_posix()
             files[name] = sha256_bytes(extra.read_bytes())
-    web_runtime = package_release.build_web_runtime()
+    # 2 GiB ECS 上 Next 全量构建昂贵：按输入哈希复用 standalone blob，未变更不重建。
+    cache_dir = Path("/var/lib/njuredcross-deploy/web-cache")
+    cache_key = web_inputs_hash(root)
+    cached = cache_dir / f"{cache_key}.tar.gz"
+    if cached.is_file():
+        blob = root / WEB_RUNTIME_MEMBER
+        blob.parent.mkdir(parents=True, exist_ok=True)
+        blob.write_bytes(cached.read_bytes())
+        web_runtime = blob
+    else:
+        web_runtime = package_release.build_web_runtime()
+        if web_runtime is not None:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            pending = cached.with_name(cached.name + ".pending")
+            pending.write_bytes(web_runtime.read_bytes())
+            os.replace(pending, cached)
     if web_runtime is not None:
         files[WEB_RUNTIME_MEMBER] = sha256_bytes(web_runtime.read_bytes())
     manifest = {"commit": commit, "files": files}
