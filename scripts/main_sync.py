@@ -223,6 +223,36 @@ def extract_runtime_source(source: Path, destination: Path) -> None:
         raise SyncError(f"源码包缺少运行文件: {', '.join(sorted(missing))}")
 
 
+def extract_full_source(source: Path, destination: Path) -> None:
+    """Extract the whole repository tree (needed for the Next build), safely."""
+    total = 0
+    with tarfile.open(source, "r:gz") as archive:
+        members = archive.getmembers()
+        if len(members) > MAX_MEMBERS:
+            raise SyncError("GitHub 源码包文件数量超过限制")
+        for member in members:
+            if not member.isfile():
+                if member.issym() or member.islnk():
+                    raise SyncError("GitHub 源码包包含不允许的链接")
+                continue
+            path = PurePosixPath(member.name)
+            if path.is_absolute() or ".." in path.parts:
+                raise SyncError("GitHub 源码包包含不安全路径")
+            if len(path.parts) < 2:
+                continue
+            relative = PurePosixPath(*path.parts[1:]).as_posix()
+            data = archive.extractfile(member)
+            if data is None:
+                raise SyncError(f"无法读取源码文件: {relative}")
+            payload = data.read()
+            total += len(payload)
+            if total > MAX_SOURCE_BYTES:
+                raise SyncError("GitHub 源码包超过大小限制")
+            target = destination / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(payload)
+
+
 def build_release(root: Path, commit: str, destination: Path) -> dict:
     files: dict[str, str] = {}
     total = 0
@@ -301,7 +331,7 @@ def run_once(args: argparse.Namespace) -> int:
             log("up_to_date", latestCommit=latest)
             return 0
 
-        if not args.skip_ci_check:
+        if not args.skip_ci_check and not args.no_quality_gate:
             gate = quality_gate_status(args.repository, latest, args.quality_check, args.api_base, args.http_timeout)
             sync_state["qualityGate"] = gate
             if gate == "pending":
@@ -318,16 +348,26 @@ def run_once(args: argparse.Namespace) -> int:
         with tempfile.TemporaryDirectory(prefix="njuredcross-main-sync-") as temporary:
             workspace = Path(temporary)
             source = workspace / "source.tar.gz"
-            extracted = workspace / "runtime"
+            extracted = workspace / "source"
             release = workspace / "release.tar.gz"
             download_source(args.repository, latest, source, args.http_timeout)
-            extract_runtime_source(source, extracted)
-            manifest = build_release(extracted, latest, release)
-            sync_state["runtimeFiles"] = len(manifest["files"])
+            extract_full_source(source, extracted)
+            builder = extracted / "ops" / "server" / "sync-build.py"
+            if not builder.is_file():
+                raise SyncError("源码包缺少 ops/server/sync-build.py")
+            result = subprocess.run(
+                [sys.executable, str(builder), "--root", str(extracted), "--commit", latest, "--dest", str(release)],
+                capture_output=True, text=True, timeout=args.deploy_timeout,
+                env={**os.environ, "PYTHONUNBUFFERED": "1"},
+            )
+            if result.returncode:
+                raise SyncError(f"服务器构建失败: {(result.stderr or result.stdout)[-1000:]}")
+            built = json.loads(result.stdout.strip().splitlines()[-1])
+            sync_state["runtimeFiles"] = built.get("files")
             if args.dry_run:
                 sync_state.update({"status": "dry_run", "message": "已准备好发布包，未调用接收器"})
                 write_json_atomic(sync_state_path, sync_state)
-                log("dry_run", latestCommit=latest, runtimeFiles=len(manifest["files"]))
+                log("dry_run", latestCommit=latest, runtimeFiles=built.get("files"))
                 return 0
             if already_deployed(release_state, latest):
                 sync_state.update({"status": "up_to_date", "message": "Quality gate 期间已由 CI 部署"})
@@ -355,6 +395,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--http-timeout", type=int, default=int(os.environ.get("SYNC_HTTP_TIMEOUT", "30")))
     parser.add_argument("--deploy-timeout", type=int, default=int(os.environ.get("SYNC_DEPLOY_TIMEOUT", "900")))
     parser.add_argument("--skip-ci-check", action="store_true", help="Emergency override; timer must not use this")
+    parser.add_argument("--no-quality-gate", action="store_true", help="Deploy without waiting for CI Quality gate (used once CI is paused)")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args(argv)
 

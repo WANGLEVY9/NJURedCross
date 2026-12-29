@@ -9,6 +9,8 @@ ExecStart=/usr/bin/python3 /usr/local/sbin/njuredcross-main-sync.py
 User=root
 Group=root
 UMask=0077
+Environment=NODE_OPTIONS=--max-old-space-size=1280
+Environment=NEXT_TELEMETRY_DISABLED=1
 Nice=10
 IOSchedulingClass=idle
 TimeoutStartSec=20min

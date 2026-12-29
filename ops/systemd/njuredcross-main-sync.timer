@@ -1,9 +1,9 @@
 [Unit]
-Description=Check NJURedCross main every 10 minutes
+Description=Check NJURedCross main every 15 minutes
 
 [Timer]
 OnBootSec=2min
-OnCalendar=*:0/10
+OnCalendar=*:0/15
 Persistent=true
 AccuracySec=1min
 RandomizedDelaySec=30s
