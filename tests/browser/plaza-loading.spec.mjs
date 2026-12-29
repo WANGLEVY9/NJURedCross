@@ -16,7 +16,7 @@ test('community paints its own heading while schema discovery is still pending',
   // Two capability-dependent skeleton cards plus the synchronous UNO entry.
   await expect(page.locator('.community-programs--loading .community-program[aria-hidden="true"]')).toHaveCount(2);
   await expect(page.locator('.community-programs--loading .community-program')).toHaveCount(2);
-  await expect(page.locator('.game-shelf .game-ticket')).toHaveCount(4);
+  await expect(page.locator('.game-shelf .game-ticket')).toHaveCount(5);
   await expect(page.locator('#uno-entry')).toBeVisible();
   await expect(page.locator('#uno-entry a[href="/games/uno-campus"]')).toBeVisible();
   await page.getByRole('button', { name: '暂停轮播' }).click();

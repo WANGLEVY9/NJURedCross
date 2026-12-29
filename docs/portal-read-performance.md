@@ -48,7 +48,7 @@ node --test tests/portal-participation.test.mjs tests/portal-registration-read.t
 
 先用隔离环境核对新旧接口、同一献血车排班的剩余名额及库存行数。对照冷读、重复浏览与写后刷新，按接口观察 p50、p95、依赖调用次数、429、超时及部分成功率。不要记录报名内容、学号、令牌或邮件地址。若物资 COUNT 不兼容，回退相关版本或修复查询，不要把失败显示成零。
 
-四款游戏沿用原路由，由原生壳加载。Next 与原生入口共享 `public/app/portal/plaza-games.js` 和 `public/styles/game-shelf.css`。封面改动后执行 `node scripts/build-plaza-thumbnails.mjs`，并把生成的九个 WebP 与样式一起发布。游戏本体不随广场页面加载。
+五款游戏沿用各自的网页入口。气候哨兵支持同屏主持与好友联机，艾瓦隆行动也可以在网页上开好友房。Next 与原生广场共用 `public/app/portal/plaza-games.js` 目录和 `public/styles/game-shelf.css` 样式。封面变更后执行 `node scripts/build-plaza-thumbnails.mjs`，把生成的 11 张 WebP 随原生页面发布。Next 静态导入同一组封面，UNO 角色沿用门户插画。广场无需加载游戏本体或访问相册目录。
 
 可对照[桌面端桌游区](assets/portal-shelf-desktop.webp)和[手机端桌游区](assets/portal-shelf-phone.webp)。两张图截自本地合成数据页面的 `/community#games` 区域，视口宽分别为 1,440 和 390 像素。只展示游戏入口，无账号和业务记录。
 
@@ -62,5 +62,7 @@ npm run test:browser -- plaza-shelf plaza-game-cards plaza-loading uno-loading a
 ```
 
 在本机启动 Next 生产构建后，从仓库根目录运行 `node tests/campus-guide-next-e2e.mjs`。默认使用本机端口 3100，可通过 `SAMPLE_PORT` 指定其他端口、`PORTAL_CHROME` 指定 Chromium 可执行文件。脚本拦截公共接口并提供合成活动，检查校区复用、关键词编码、筛选范围、错误恢复、原图字节和键盘焦点。
+
+再运行 `node tests/plaza-covers-next-e2e.mjs`。它模拟站点相册与原生缩略图路径返回 403，检查 Next 广场的五个链接、十一张图片是否能解码，以及桌面和手机下的三类玩法筛选。
 
 `tests/mahjong-next-e2e.mjs` 需把 Next、原生资源与临时房间服务放在同一个本机地址，并将 `MJ_NEXT_BASE` 指向该地址。按需用 `MJ_CHROME` 指定 Chromium 路径。禁止向生产业务表写入测试记录。

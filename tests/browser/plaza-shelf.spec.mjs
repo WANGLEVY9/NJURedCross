@@ -19,7 +19,10 @@ test('each illustration is a single real link, gameplay is clear of the dock and
     const back = page.getByRole('link', { name: '返回内建广场' });
     await expect(back).toHaveAttribute('href', '/community#games');
     await expect(page.locator('.mobile-dock')).toBeHidden();
-    if (game.id !== 'mahjong') {
+    if (game.id === 'climate') {
+      await expect(page.locator('.cs-landing')).toBeVisible();
+      await expect(page.locator('.cs-landing').getByRole('button', { name: '好友联机' })).toBeVisible();
+    } else if (game.id !== 'mahjong') {
       const stage = page.locator('.game-frame__stage');
       await expect(stage).toBeVisible();
       await expect.poll(() => stage.evaluate(el => {
@@ -41,12 +44,12 @@ test('each illustration is a single real link, gameplay is clear of the dock and
 test('filters select supported play modes and the instructions launch the same native route', async ({ page }) => {
   await page.goto('/community');
   const shelf = page.locator('#games');
-  await expect(shelf.locator('.game-ticket')).toHaveCount(4);
+  await expect(shelf.locator('.game-ticket')).toHaveCount(5);
   for (const [name, expected] of [
     ['单人练习', ['uno', 'mahjong', 'avalon']],
-    ['同屏聚会', ['boai', 'avalon']],
-    ['好友联机', ['uno', 'boai', 'mahjong']],
-    ['全部', ['uno', 'boai', 'mahjong', 'avalon']],
+    ['同屏聚会', ['boai', 'avalon', 'climate']],
+    ['好友联机', ['uno', 'boai', 'mahjong', 'avalon', 'climate']],
+    ['全部', ['uno', 'boai', 'mahjong', 'avalon', 'climate']],
   ]) {
     const filter = shelf.getByRole('button', { name, exact: true });
     await filter.click();
@@ -79,12 +82,12 @@ test('all entries remain usable when the capability request is pending, then fai
     await gate;
     await route.fulfill({ status: 503, json: { ok: false } });
   });
-  await page.route('**/assets/plaza-games/**', route => route.abort());
+  await page.route('**/app/portal/game-covers/**', route => route.abort());
   await page.goto('/community');
   const shelf = page.locator('#games');
-  await expect(shelf.locator('.game-ticket')).toHaveCount(4);
+  await expect(shelf.locator('.game-ticket')).toHaveCount(5);
   await shelf.getByRole('button', { name: '同屏聚会' }).click();
-  await expect(shelf.locator('.game-ticket')).toHaveCount(2);
+  await expect(shelf.locator('.game-ticket')).toHaveCount(3);
   done();
   await expect(page.locator('.community-programs--loading')).toHaveCount(0);
   await expect(shelf.getByRole('button', { name: '同屏聚会' })).toHaveAttribute('aria-pressed', 'true');

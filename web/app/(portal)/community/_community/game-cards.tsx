@@ -3,17 +3,33 @@
 import { useState } from 'react';
 import { ArrowRight, BookOpen, UsersRound } from 'lucide-react';
 import guide from '@/components/portal/illustrations/guide-games.webp';
+import campusArt from '../../../../../public/app/portal/game-covers/campus.webp';
+import cityArt from '../../../../../public/app/portal/game-covers/city.webp';
+import volunteersArt from '../../../../../public/app/portal/game-covers/volunteers.webp';
+import pavilionArt from '../../../../../public/app/portal/game-covers/pavilion.webp';
+import tilesArt from '../../../../../public/app/portal/game-covers/tiles.webp';
+import windowArt from '../../../../../public/app/portal/game-covers/window.webp';
+import knightArt from '../../../../../public/app/portal/game-covers/knight.webp';
+import shieldArt from '../../../../../public/app/portal/game-covers/shield.webp';
+import stormArt from '../../../../../public/app/portal/game-covers/storm.webp';
+import observerArt from '../../../../../public/app/portal/game-covers/observer.webp';
 import { Modal } from '@/components/ui/overlay';
 import { ButtonLink } from '@/components/ui/button';
-import { GAME_SCENES, GAME_MODES, gamesForMode, type PlazaGame, type GameMode } from '@njuredcross/shared/plaza-games';
+import { GAME_SCENES, GAME_MODES, gamesForMode, type GameArt, type PlazaGame, type GameMode } from '@njuredcross/shared/plaza-games';
 import '../../../../../public/styles/game-shelf.css';
 
-function Picture({ name, layer }: { name: string; layer: string }) {
-  // These are pre-sized WebP derivatives of the game's own artwork. A missing
-  // decorative file leaves a coloured scene and never hides the link.
+// Bundle the public artwork with Next so the game shelf works independently
+// of the host's photo storage. Keep the portal mascot on the UNO ticket.
+const covers = {
+  campus: campusArt, gege: guide, city: cityArt, volunteers: volunteersArt,
+  pavilion: pavilionArt, tiles: tilesArt, window: windowArt, knight: knightArt,
+  shield: shieldArt, storm: stormArt, observer: observerArt,
+} satisfies Record<GameArt, typeof guide>;
+
+function Picture({ name, layer }: { name: GameArt; layer: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt="" className={layer} src={name === 'gege' ? guide.src : `/assets/plaza-games/${name}.webp`} loading="lazy"
+    <img alt="" className={layer} src={covers[name].src} loading="lazy"
       decoding="async" draggable={false} onError={event => { event.currentTarget.hidden = true; }} />
   );
 }

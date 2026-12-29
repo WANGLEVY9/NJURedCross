@@ -1,6 +1,6 @@
 export type GameMode = 'all' | 'solo' | 'table' | 'online';
 export interface PlazaGame {
-  readonly id: 'uno' | 'boai' | 'mahjong' | 'avalon';
+  readonly id: 'uno' | 'boai' | 'mahjong' | 'avalon' | 'climate';
   readonly title: string;
   readonly subtitle: string;
   readonly kind: string;
@@ -14,5 +14,6 @@ export interface PlazaGame {
 }
 export declare const PLAZA_GAMES: readonly PlazaGame[];
 export declare const GAME_MODES: readonly (readonly [GameMode, string])[];
-export declare const GAME_SCENES: Readonly<Record<PlazaGame['id'], readonly [string, string]>>;
+export type GameArt = 'campus' | 'gege' | 'city' | 'volunteers' | 'pavilion' | 'tiles' | 'window' | 'knight' | 'shield' | 'storm' | 'observer';
+export declare const GAME_SCENES: Readonly<Record<PlazaGame['id'], readonly [GameArt, GameArt]>>;
 export declare function gamesForMode(mode: GameMode): PlazaGame[];
