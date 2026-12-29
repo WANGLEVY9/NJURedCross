@@ -39,7 +39,8 @@ def build(root: Path, commit: str, destination: Path) -> dict:
     os.chdir(root)
     env = dict(os.environ, NEXT_TELEMETRY_DISABLED="1")
     # Bound Next/Node heap so a 2 GiB box swaps instead of OOM-killing the build.
-    env.setdefault("NODE_OPTIONS", "--max-old-space-size=1280")
+    env.setdefault("NODE_OPTIONS", "--max-old-space-size=480")
+    env.setdefault("UV_THREADPOOL_SIZE", "2")
     files: dict[str, str] = {}
     for name in sorted(p.as_posix() for p in root.rglob("*") if p.is_file()):
         if package_release.runtime_path(name):
