@@ -2,6 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { Buffer } from 'node:buffer';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { handleBoaiRequest } from '../lib/games/boai-room.mjs';
@@ -235,6 +236,8 @@ test('新版房间拒绝无局号或无动作序号的连动请求，刷新保�
   const before = await view(host);
   assert.equal(before.gameId, 0);
   await firstFrame(players[1]);
+  for (let i = 0; i < 40 && (await view(host)).seats[1].connected; i++) await delay(25);
+  await view(players[1]); // 服务端已收到推送关闭，再用同一凭证恢复轮询。
   assert.equal((await submit(host, 'start', { seed: 5, gameId: before.gameId })).status, 200);
   const actor = players[1];
   const start = await firstFrame(actor);
@@ -307,4 +310,134 @@ test('联机客户端携带服务器的局号和动作序号，聊天不改变�
   await client.action('roll');
   assert.equal(sent[1].gameId, '局一');
   assert.equal(sent[1].actionSeq, 9);
+});
+
+test('大厅推送掉线时不能带离线玩家开局，恢复轮询后即可开始', async () => {
+  const [host, guest] = await openRoom(3);
+  await firstFrame(guest);
+  for (let i = 0; i < 40 && (await view(host)).seats[guest.seat].connected; i++) await delay(25);
+  assert.equal((await view(host)).canStart, false);
+  assert.equal((await submit(host, 'start')).status, 409);
+  await view(guest);
+  assert.equal((await view(host)).canStart, true);
+  assert.equal((await submit(host, 'start')).status, 200);
+  const left = await (await leave(guest)).json();
+  assert.equal(left.keepSeat, true);
+  assert.equal((await view(host)).seats[guest.seat].connected, false);
+  assert.equal((await view(guest)).phase, 'playing');
+});
+
+test('仅轮询的大堂保留短断线，超过 30 秒腾位并交回房主，已开局始终保留旧凭证', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const [host, a, b] = await openRoom(3);
+  t.mock.timers.tick(29999);
+  assert.equal((await join(host.roomId, '抢位')).status, 409);
+  await view(a);
+  await view(b);
+  t.mock.timers.tick(1);
+  const replacement = await (await join(host.roomId, '新玩家')).json();
+  assert.equal(replacement.seat, host.seat);
+  assert.equal((await view(a)).hostSeat, a.seat);
+  assert.equal((await fetch(urlFor(host, 'state'))).status, 403);
+  const started = await (await submit(a, 'start')).json();
+  assert.equal(started.version, (await view(b)).version);
+  t.mock.timers.tick(60000);
+  assert.equal((await view(a)).seats[b.seat].connected, false);
+  assert.equal((await join(host.roomId, '开局替补')).status, 409);
+  assert.equal((await view(b)).phase, 'playing');
+  assert.equal((await view(a)).seats[b.seat].connected, true);
+});
+
+test('最后一位主动离开大厅会立即关闭空房间', async () => {
+  const [host] = await openRoom(3, 1);
+  assert.equal((await (await leave(host)).json()).keepSeat, false);
+  assert.equal((await join(host.roomId, '后来者')).status, 404);
+});
+
+test('中文昵称跨请求分片也能完整显示，正文大小按字节检查', async () => {
+  const [host] = await openRoom(3, 1);
+  const bytes = Buffer.from('{"name":"小红同学"}');
+  const entered = once(server, 'request');
+  const req = http.request(root + '/' + host.roomId + '/join', { method: 'POST' });
+  const response = once(req, 'response');
+  req.write(bytes.subarray(0, 10));
+  await entered;
+  req.end(bytes.subarray(10));
+  const [res] = await response;
+  res.resume();
+  assert.equal(res.statusCode, 200);
+  assert.equal((await view(host)).seats[1].name, '小红同学');
+  assert.equal((await join(host.roomId, '中'.repeat(2800))).status, 400);
+});
+
+test('回包丢失时房间和座位只分配一次，聊天重发不重复，离席使入座回执失效', async () => {
+  const endpoint = root;
+  async function send(path, body, expected = 200) {
+    const res = await fetch(endpoint + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(res.status, expected);
+    return res.json();
+  }
+  const recover = async (id, expected = 200) => {
+    const res = await fetch(endpoint, { headers: { 'X-Room-Admission': id } });
+    assert.equal(res.status, expected);
+    assert.match(res.headers.get('cache-control'), /no-store/);
+    return res.json();
+  };
+  const create = { deliveryId: '7f'.repeat(16), name: '同学', playerCount: 4 };
+  assert.deepEqual(await recover(create.deliveryId), { ok: true, found: false });
+  const [host, retry] = await Promise.all([send('', create), send('', create)]);
+  assert.deepEqual(host, retry);
+  assert.deepEqual(await recover(create.deliveryId), host);
+  await send('', { ...create, name: '改名' }, 409);
+  const joinPath = '/' + host.roomId + '/join';
+  const guest = { deliveryId: '8a'.repeat(16), name: '同学' };
+  const [person, copy] = await Promise.all([send(joinPath, guest), send(joinPath, guest)]);
+  assert.equal(person.seat, 1);
+  assert.deepEqual(person, copy);
+  assert.deepEqual(await recover(guest.deliveryId), person);
+  const other = await send(joinPath, { ...guest, deliveryId: '91'.repeat(16) });
+  assert.equal(other.seat, 2);
+  assert.notEqual(person.token, other.token);
+  const auth = { seat: person.seat, token: person.token };
+  const action = '/' + host.roomId + '/action';
+  const message = { ...auth, type: 'chat', text: '会合', deliveryId: 'ab'.repeat(16) };
+  await send(action, message);
+  await send(action, message);
+  await send(action, { ...message, text: '更改内容' }, 409);
+  await send(action, { ...message, deliveryId: 'invalid' }, 400);
+  const view = await (await fetch(endpoint + '/' + host.roomId + '/state?seat=0&token=' + host.token)).json();
+  assert.deepEqual(view.messages.map(m => m.text), ['会合']);
+  for (const id of [create.deliveryId, guest.deliveryId, message.deliveryId]) assert.ok(!JSON.stringify(view).includes(id));
+  await send('/' + host.roomId + '/leave', auth);
+  assert.deepEqual(await recover(guest.deliveryId), { ok: true, found: false });
+});
+
+test('建房回包截断后按回执只读恢复，游戏动作不会自动重发', async t => {
+  for (const [key, value] of Object.entries({
+    window: { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout },
+    location: new URL(root),
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else delete globalThis[key];
+    });
+  }
+  const calls = [];
+  const client = new BoaiClient({ transport: { async request(path, options) {
+    calls.push([path, options]);
+    if (options.method === 'POST') throw Object.assign(new Error('截断'), { code: 'incomplete_response' });
+    return { ok: true, roomId: 'ABCD', seat: 0, token: 'synthetic' };
+  } } });
+  assert.equal((await client.create('合成玩家', 3)).seat, 0);
+  assert.deepEqual(calls.map(([, opts]) => opts.method), ['POST', 'GET']);
+  const id = calls[0][1].body.deliveryId;
+  assert.match(id, /^[a-f0-9]{32}$/);
+  assert.equal(calls[1][0], '/api/games/boai/rooms');
+  assert.equal(calls[1][1].headers['X-Room-Admission'], id);
+  await assert.rejects(client.request('rooms/ABCD/action', { type: 'roll' }), /截断/);
+  assert.equal(calls.length, 3);
 });

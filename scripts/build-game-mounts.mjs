@@ -54,7 +54,13 @@ await rm(outRoot, { recursive: true, force: true });
 await mkdir(outRoot, { recursive: true });
 
 // 博爱之城：静态资源 + 同屏试玩；联机走 /api/games/boai/。
-await mountPackage('boai-jinling', 'boai');
+const boaiMount = await mountPackage('boai-jinling', 'boai');
+// The small board and the lobby share a single preview. Keep the original
+// map available for detail views and for the standalone/offline package.
+if (!existsSync(join(boaiMount, 'assets', 'map-preview.webp'))) throw new Error('Boai map preview missing');
+const boaiIndex = join(boaiMount, 'index.html');
+const preload = '<link rel="preload" as="image" href="/games/boai/assets/map-preview.webp" data-boai-map>';
+await writeFile(boaiIndex, (await readFile(boaiIndex, 'utf8')).replace('</head>', preload + '</head>'));
 // 服务端房间与引擎 vendoring 进 lib/ 与 public/（发布运行时只含这两棵树）。
 await mkdir(join(root, 'lib', 'games'), { recursive: true });
 await cp(join(root, 'packages', 'boai-jinling', 'lib', 'games', 'boai-room.mjs'), join(root, 'lib', 'games', 'boai-room.js'));

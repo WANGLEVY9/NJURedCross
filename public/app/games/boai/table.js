@@ -82,11 +82,17 @@ export function landmark(t,f,p) {
  if(!t.index)return '从这里出发。正常经过或停在这里，都获得 1 点爱心值。'
  return specialText[t.index]||RULES.specialTiles[t.name]
 }
-export function scenery(){
+export function scenery(detail=false){
+ const full='/assets/map.webp'
+ const preview=typeof document!=='undefined'&&document.querySelector('link[data-boai-map]')?.href
+ const src=detail||!preview?full:preview
+ const fallback=e=>{if(src!==full&&!e.target.src.endsWith(full))e.target.src=full}
  const lights=[[46,65],[35,72],[11,54],[49,75],[53,82],[42,92],[6,36],[90,42],[93,47],[53,66],[33,88],[43,82]]
- return D('garden',h('img',{src:'/assets/map.webp',alt:'南京大学北大楼、城墙、水岸和献血车组成的微缩金陵',draggable:'false',fetchpriority:'high'}),
+ const garden=D('garden',h('img',{src,on:{error:fallback},alt:'南京大学北大楼、城墙、水岸和献血车组成的微缩金陵',draggable:'false',fetchpriority:'high'}),
    ...lights.map(([x,y],i)=>h('i',{class:'sparkle',vars:{x:x+'%',y:y+'%',d:(-i*.71)+'s'}})),
    ...Array.from({length:9},(_,i)=>h('i',{class:'petal',vars:{x:[17,25,37,43,69,79,87,92,65][i]+'%',y:[25,39,19,33,19,26,42,55,65][i]+'%',d:(-i*.99)+'s'}})))
+ if(preview&&detail)garden.style.background='center / cover url("'+preview+'")'
+ return garden
 }
 
 /** Seat numbers on the game board always show location. The facility flag is independent. */
@@ -136,8 +142,8 @@ export function updateTile(tile,s,n,landingSeat){
  if(here.length||tile.dataset.seats)paintOccupants(tile,here.map(p=>p.seat),s.phase==='over'?-1:s.turn)
 }
 
-export function makeBoard(s,hit,open,{mini=false}={}){
- const center=D('garden-inset',scenery())
+export function makeBoard(s,hit,open,{mini=false,detail=false}={}){
+ const center=D('garden-inset',scenery(detail))
  if(!mini&&open)center.append(B('map-view',[icon('zoom'),I('','放大地图')],open,{title:'放大地图'}))
  const lastMove=s?.bills?.find(b=>b.events.some(e=>e.type==='move'))?.events.findLast(e=>e.type==='move')
  const tiles=BOARD.map(t=>{
