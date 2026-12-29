@@ -6,7 +6,7 @@
 
 import { h, icon, clear } from '../../core/dom.js';
 import { navigate } from '../../core/router.js';
-import { consoleApi, ApiError } from '../../core/api.js';
+import { consoleApi, ApiError, getSessionState, hasPermission } from '../../core/api.js';
 import { shake, prefersReducedMotion } from '../../core/motion.js';
 import { openDrawer, confirmAction } from '../../ui/overlay.js';
 import { dataTable } from '../../ui/table.js';
@@ -21,6 +21,9 @@ import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
 import { integerInput, returnProgress, returnPreview, flowsCsv, inventoryLifecycleEnabled, inventoryOperationAllowed, applicationActions } from '../materials-model.js';
 import { openInventoryCreateDrawer, openAvailabilityDrawer } from '../materials-lifecycle.js';
+import { openPrintLabels } from '../materials-labels.js';
+import { openArchiveDrawer } from '../materials-archive.js';
+import { materialServices } from '../../shared/material-services.js';
 import { watchMaterialChanges } from '../../shared/materials-sync.js';
 
 function applicationStatus(status) {
@@ -618,11 +621,16 @@ function openFulfilmentDrawer(application, inventory, { mode, onDone }) {
    -------------------------------------------------------------------------- */
 export default async function materialsPage(context, shell) {
   let snapshot = null;
+  const productionManager = () => hasPermission('materials') && getSessionState().user?.localPreview !== true
+    && snapshot?.capabilities?.inventoryLifecycle?.mode === 'production';
+  const demoSuffix = () => snapshot?.capabilities?.inventoryLifecycle?.mode === 'local-demo' ? '（本地演示）' : '';
+  const capacityLink = button({ label: '容量报表', variant: 'secondary', iconName: 'gauge', href: '/console/materials/capacity' });
+  capacityLink.hidden = true;
   let tab = ['tasks', 'inventory', 'applications', 'flows'].includes(context.query.get('tab')) ? context.query.get('tab') : 'tasks';
   let applicationFilter = 'all', inventoryHealthFilter = 'all';
   const actionCards = new Map();
   let inventoryAvailability = 'all';
-  const flowState = { page: 1, pageSize: 25, q: '', assetCode: '', operation: '', operator: '', from: '', to: '', errorOnly: '' };
+  const flowState = { page: 1, pageSize: 25, q: '', assetCode: '', operation: '', operator: '', from: '', to: '', errorOnly: '', includeArchived: '' };
   let flowVersion = 0;
 
   const bodySlot = h('div', { class: 'stack-8' });
@@ -633,9 +641,11 @@ export default async function materialsPage(context, shell) {
     load: options => consoleApi.materials.overview(options),
     render: (payload, { reload }) => {
       snapshot = payload;
+      capacityLink.hidden = !productionManager();
       renderBody(reload);
       const incompleteReads = Object.entries(payload.reads || {}).filter(([, meta]) => meta?.truncated);
       return [
+        productionManager() ? materialServices('loan', { console: true }) : null,
         renderSummary(payload),
         incompleteReads.length
           ? notice(`以下数据读取达到服务端上限：${incompleteReads.map(([name]) => name).join('、')}。当前统计是下界，不能视为完整总量。`, { tone: 'warning', title: '数据读取不完整' })
@@ -725,7 +735,7 @@ export default async function materialsPage(context, shell) {
           ? notice('此物资有关联申请状态待同步，请先到出入库流水恢复同步，再停用。', { tone: 'warning', title: '暂时不能停用' })
           : null,
         item.availabilityHistory?.length ? h('div', { class: 'stack-3' },
-          h('p', { class: 't-label', text: '物资状态历史（本地演示）' }),
+          h('p', { class: 't-label', text: `物资状态历史${demoSuffix()}` }),
           ...item.availabilityHistory.slice().reverse().map((entry) => h('div', { class: 'stack-1' },
             h('b', { class: 't-secondary', text: `${({ create: '新增', disable: '停用', restore: '恢复' })[entry.action] || '状态变更'} · ${entry.operator || '未记录操作人'}` }),
             h('p', { class: 't-caption', text: `${fmt.dateTime(entry.date)} · ${entry.reason || '未填写原因'}` }),
@@ -760,7 +770,7 @@ export default async function materialsPage(context, shell) {
         ),
         button({ label: '编辑物资资料', variant: 'secondary', size: 'sm', block: true, onClick: () => openInventoryEditDrawer(item, { onDone: () => { shell.closeInspector(); reload(); } }) }),
         inventoryLifecycleEnabled(snapshot, 'availability') ? button({
-          label: `${item.availability === 'disabled' ? '恢复' : '停用'}物资（本地演示）`,
+          label: `${item.availability === 'disabled' ? '恢复' : '停用'}物资${demoSuffix()}`,
           variant: item.availability === 'disabled' ? 'secondary' : 'danger', size: 'sm', block: true,
           disabled: item.availability !== 'disabled' && assetSyncPending(item), onClick: () => openAvailabilityDrawer(item, {
             capabilities: snapshot.capabilities, onDone: () => { shell.closeInspector(); reload(); },
@@ -943,6 +953,7 @@ export default async function materialsPage(context, shell) {
     const healthFilter = field({ label: '库存状态', name: 'inventoryHealth', value: inventoryHealthFilter,
       options: [{ value: 'all', label: '全部物资' }, { value: 'low', label: '低库存预警' }] });
     healthFilter.control.addEventListener('change', () => { inventoryHealthFilter = healthFilter.control.value; renderBody(reload); });
+    const canPrint = productionManager();
     const table = dataTable({
       columns: [
         { key: 'name', label: '物资名称', strong: true, render: (row) => h('div', { class: 'stack-1' }, h('span', { class: 't-secondary t-strong', text: row.name }), h('span', { class: 't-caption', text: `${row.center} · ${row.cabinet} 柜 ${row.level} 层` })) },
@@ -954,6 +965,7 @@ export default async function materialsPage(context, shell) {
         { key: 'health', label: '状态', sortable: false, render: (row) => h('div', { class: 'row-2 row-wrap' }, lifecycleDemo && row.availability !== 'disabled' ? badge('启用', { tone: 'success' }) : null, inventoryHealth(row)) },
       ],
       rows,
+      selectable: canPrint,
       getKey: (row) => row.code,
       searchPlaceholder: '搜索物资名称、编码或位置',
       searchKeys: ['name', 'code', 'center', 'cabinet', 'level'],
@@ -963,7 +975,7 @@ export default async function materialsPage(context, shell) {
       buildRowMenu: (row) => [
         { label: '查看资产详情', iconName: 'eye', onSelect: () => showInventoryInspector(row, reload) },
         { label: '编辑物资资料', iconName: 'edit', onSelect: () => openInventoryEditDrawer(row, { onDone: reload }) },
-        ...(lifecycleDemo ? [{ label: `${row.availability === 'disabled' ? '恢复' : '停用'}物资（本地演示）`, iconName: row.availability === 'disabled' ? 'check' : 'close', disabled: row.availability !== 'disabled' && assetSyncPending(row), onSelect: () => openAvailabilityDrawer(row, { capabilities: snapshot.capabilities, onDone: reload }) }] : []),
+        ...(lifecycleDemo ? [{ label: `${row.availability === 'disabled' ? '恢复' : '停用'}物资${demoSuffix()}`, iconName: row.availability === 'disabled' ? 'check' : 'close', disabled: row.availability !== 'disabled' && assetSyncPending(row), onSelect: () => openAvailabilityDrawer(row, { capabilities: snapshot.capabilities, onDone: reload }) }] : []),
         { separator: true },
         { label: '登记入库', iconName: 'plus', disabled: !inventoryOperationAllowed(row, '入库'), onSelect: () => openTransactionDrawer(row, { defaultOperation: '入库', onDone: reload }) },
         { label: '登记出库', iconName: 'upload', disabled: !inventoryOperationAllowed(row, '出库'), onSelect: () => openTransactionDrawer(row, { defaultOperation: '出库', onDone: reload }) },
@@ -978,7 +990,11 @@ export default async function materialsPage(context, shell) {
         onChange: value => { inventoryAvailability = value; renderBody(reload); },
       })] : [])],
       actions: [
-        inventoryLifecycleEnabled(snapshot, 'create') ? button({ label: '新增物资（本地演示）', variant: 'primary', size: 'sm', iconName: 'plus', onClick: () => openInventoryCreateDrawer({ capabilities: snapshot.capabilities, onDone: reload }) }) : null,
+        inventoryLifecycleEnabled(snapshot, 'create') ? button({ label: `新增物资${demoSuffix()}`, variant: 'primary', size: 'sm', iconName: 'plus', onClick: () => openInventoryCreateDrawer({ capabilities: snapshot.capabilities, onDone: reload }) }) : null,
+        canPrint ? button({ label: '打印标签', variant: 'secondary', size: 'sm', iconName: 'file', onClick: () => {
+          const selected = new Set(table.getSelection());
+          openPrintLabels(rows.filter(item => selected.has(item.code)));
+        } }) : null,
         button({ label: '扫码定位', variant: 'secondary', size: 'sm', iconName: 'qr', onClick: () => openScanDrawer(reload) }),
       ].filter(Boolean),
     });
@@ -1081,6 +1097,18 @@ export default async function materialsPage(context, shell) {
         reviewButton.disabled = false;
       }
     } });
+    const restoreButton = flow.archived && productionManager() ? button({ label: '恢复归档', variant: 'primary', iconName: 'archive', onClick: async () => {
+      clear(statusSlot);
+      try {
+        const payload = await submitWithLoading(restoreButton, () => consoleApi.materials.restoreFlows([flow.id]));
+        notify.success('流水已恢复', payload.message || '该流水已恢复为未归档。');
+        drawer.close();
+        reload();
+      } catch (error) {
+        clear(statusSlot);
+        statusSlot.append(notice(error.message || '恢复失败，请重试。', { tone: 'error', title: '恢复未完成' }));
+      }
+    } }) : null;
     const resolutionText = flow.resolution && typeof flow.resolution === 'object'
       ? `${flow.resolution.note || '未填写'}（${flow.resolution.operator || '未记录操作人'} · ${fmt.dateTime(flow.resolution.date)}）`
       : flow.resolution;
@@ -1093,12 +1121,14 @@ export default async function materialsPage(context, shell) {
           ['操作人', flow.operator], ['时间', fmt.dateTime(flow.date)], ['流转去向', flow.destination || '未填写'],
           ['原操作备注', flow.note || '未填写'], ['已有核查记录', resolutionText || '未填写'],
         ]),
+        flow.archived ? notice('该流水已归档，库存与结清状态不受影响。可恢复为未归档后继续核查。', { tone: 'neutral', title: '已归档' }) : null,
         syncNotice,
-        flow.syncPending ? retryButton : null,
+        flow.syncPending && !flow.archived ? retryButton : null,
+        flow.archived ? restoreButton : null,
         statusSlot,
-        noteField,
+        flow.archived ? null : noteField,
       ].filter(Boolean),
-      footer: [h('span', { class: 'spacer' }), button({ label: '关闭', variant: 'ghost', onClick: () => drawer.close() }), reviewButton],
+      footer: [h('span', { class: 'spacer' }), button({ label: '关闭', variant: 'ghost', onClick: () => drawer.close() }), flow.archived ? null : reviewButton].filter(Boolean),
     });
   }
 
@@ -1111,6 +1141,7 @@ export default async function materialsPage(context, shell) {
       field({ label: '起始日期', name: 'from', value: flowState.from, type: 'date' }),
       field({ label: '结束日期', name: 'to', value: flowState.to, type: 'date' }),
       field({ label: '核查范围', name: 'errorOnly', value: flowState.errorOnly, options: [{ value: '', label: '全部流水' }, { value: 'true', label: '仅损耗 / 报损 / 待同步' }] }),
+      ...(productionManager() ? [field({ label: '归档范围', name: 'includeArchived', value: flowState.includeArchived, options: [{ value: '', label: '仅未归档' }, { value: 'true', label: '包含已归档' }] })] : []),
       field({ label: '每页条数', name: 'pageSize', value: String(flowState.pageSize), options: ['25', '50', '100'] }),
     ];
     const rowsSlot = h('div', { class: 'stack-4', aria: { live: 'polite' } });
@@ -1130,7 +1161,7 @@ export default async function materialsPage(context, shell) {
 
     function query({ reset = false } = {}) {
       if (reset) {
-        Object.assign(flowState, { page: 1, pageSize: 25, q: '', assetCode: '', operation: '', operator: '', from: '', to: '', errorOnly: '' });
+        Object.assign(flowState, { page: 1, pageSize: 25, q: '', assetCode: '', operation: '', operator: '', from: '', to: '', errorOnly: '', includeArchived: '' });
         fields.forEach((entry) => { entry.control.value = String(flowState[entry.control.name]); entry.setError(null); });
       } else {
         const filters = Object.fromEntries(fields.map((entry) => { entry.setError(null); return [entry.control.name, entry.control.value.trim()]; }));
@@ -1174,7 +1205,7 @@ export default async function materialsPage(context, shell) {
             { key: 'change', label: '库存变化', sortable: false, render: (row) => h('span', { class: 't-data', text: `${row.before} → ${row.after}` }) },
             { key: 'operator', label: '操作人' },
             { key: 'date', label: '时间', render: (row) => h('span', { class: 't-caption', text: fmt.dateTime(row.date) }) },
-            { key: 'syncPending', label: '核查', sortable: false, render: (row) => row.syncPending ? badge('状态待同步', { tone: 'warning' }) : row.resolution ? badge('已有核查说明', { tone: 'neutral' }) : row.loss > 0 || row.operation === '报损' ? badge(row.operation === '报损' ? '报损待核查' : '损耗待核查', { tone: 'error' }) : badge('已记录', { tone: 'success' }) },
+            { key: 'syncPending', label: '核查', sortable: false, render: (row) => row.archived ? badge('已归档', { tone: 'neutral', iconName: 'archive' }) : row.syncPending ? badge('状态待同步', { tone: 'warning' }) : row.resolution ? badge('已有核查说明', { tone: 'neutral' }) : row.loss > 0 || row.operation === '报损' ? badge(row.operation === '报损' ? '报损待核查' : '损耗待核查', { tone: 'error' }) : badge('已记录', { tone: 'success' }) },
           ],
           rows: currentRows, getKey: (row) => row.id, searchable: false,
           countLabel: (n) => `本页 ${n} 条 · 筛选结果共 ${payload.total} 条`,
@@ -1199,7 +1230,9 @@ export default async function materialsPage(context, shell) {
     }
     const node = h('div', { class: 'stack-5' },
       h('div', { class: 'materials-flow-filters' }, fields),
-      h('div', { class: 'row-3 row-wrap' }, searchButton, button({ label: '清空条件', variant: 'ghost', size: 'sm', onClick: () => query({ reset: true }) }), h('span', { class: 'spacer' }), exportButton),
+      h('div', { class: 'row-3 row-wrap' }, searchButton, button({ label: '清空条件', variant: 'ghost', size: 'sm', onClick: () => query({ reset: true }) }),
+        productionManager() ? button({ label: '归档清理', variant: 'secondary', size: 'sm', iconName: 'archive', onClick: () => openArchiveDrawer({ onDone: () => loadPage() }) }) : null,
+        h('span', { class: 'spacer' }), exportButton),
       h('p', { class: 't-caption', text: '导出包含当前页的已查询记录，不会导出其他页。点击流水可填写或更新核查说明，也可恢复待同步申请。' }),
       rowsSlot,
     );
@@ -1208,7 +1241,7 @@ export default async function materialsPage(context, shell) {
   }
 
   function openScanDrawer(reload) {
-    const codeField = field({ label: '资产编码', name: 'code', placeholder: 'NJU-RC-XXXXXXXX', hint: '可用扫码枪直接输入，或手工录入二维码内容。', iconName: 'qr' });
+    const codeField = field({ label: '资产编码', name: 'code', placeholder: 'NJU-RC-XXXXXXXX', hint: '可扫码或输入完整资产编码，也支持已登记的旧编码和原始行 ID。', iconName: 'qr' });
     const resultSlot = h('div');
     const lookupButton = button({ label: '定位物资', variant: 'primary', iconName: 'search', onClick: () => lookup() });
 
@@ -1221,15 +1254,17 @@ export default async function materialsPage(context, shell) {
       footer: [h('span', { class: 'spacer' }), button({ label: '关闭', variant: 'ghost', onClick: () => drawer.close() }), lookupButton],
     });
 
+    codeField.control.addEventListener('input', () => clear(resultSlot));
     codeField.control.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') lookup();
     });
 
     async function lookup() {
+      if (lookupButton.disabled) return;
       const code = codeField.control.value.trim();
       codeField.setError(null);
-      if (!/^NJU-RC-[A-Za-z0-9_-]+$/.test(code)) {
-        codeField.setError('编码格式应为 NJU-RC- 开头');
+      if (!code) {
+        codeField.setError('请输入资产编码');
         shake(codeField);
         return;
       }
@@ -1237,6 +1272,7 @@ export default async function materialsPage(context, shell) {
       resultSlot.append(h('div', { class: 'sk sk--block' }));
       try {
         const payload = await runWithLoading(lookupButton, () => consoleApi.materials.scan(code));
+        if (codeField.control.value.trim() !== code) return;
         clear(resultSlot);
         const item = payload.item;
         resultSlot.append(
@@ -1259,6 +1295,7 @@ export default async function materialsPage(context, shell) {
           ),
         );
       } catch (error) {
+        if (codeField.control.value.trim() !== code) return;
         clear(resultSlot);
         resultSlot.append(notice(error.message || '未能定位该编码。', { tone: 'error', title: '查询失败' }));
       }
@@ -1289,6 +1326,7 @@ export default async function materialsPage(context, shell) {
       title: '物资管理',
       description: '查看库存与借还台账，处理借用审批和待办事项。',
       actions: [
+        capacityLink,
         button({ label: '扫码定位', variant: 'secondary', iconName: 'qr', onClick: () => openScanDrawer(() => dataRegion.reload()) }),
         reloadAction(dataRegion, '刷新数据'),
       ],

@@ -560,6 +560,25 @@ export const console_ = {
     },
     retrySync: (id) => request(`/api/materials/flows/${encodeURIComponent(id)}/retry-sync`, { method: 'POST', body: {} }),
     reviewFlow: (id, note) => request(`/api/materials/flows/${encodeURIComponent(id)}/review`, { method: 'PATCH', body: { note } }),
+    capacity: () => request('/api/materials/capacity'),
+    archivePreview: (before, options) => request(`/api/materials/archive?before=${encodeURIComponent(before)}`, options),
+    archive: (before, confirm, previewToken) => request(`/api/materials/archive?before=${encodeURIComponent(before)}`, { method: 'POST', retryCsrf: false, body: { confirm, previewToken } }),
+    restoreFlows: (flowIds) => request('/api/materials/archive/restore', { method: 'POST', retryCsrf: false, body: { flowIds } }),
+  },
+
+  venues: {
+    rooms: (options) => request('/api/venues', options),
+    workspace: (options) => request('/api/venues?view=workspace', options),
+    createRoom: (body, { signal } = {}) => request('/api/venues/rooms', { signal, method: 'POST', body }),
+    updateRoom: (id, body, { signal } = {}) => request(`/api/venues/rooms/${encodeURIComponent(id)}`, { signal, method: 'PATCH', body }),
+    applications: (filters = {}, options) => {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value !== '' && value !== null && value !== undefined) query.set(key, String(value));
+      return request(`/api/venues/applications${query.toString() ? `?${query}` : ''}`, options);
+    },
+    review: (id, body, { signal } = {}) => request(`/api/venues/applications/${encodeURIComponent(id)}/review`, { signal, method: 'POST', body }),
+    cancel: (id, { signal } = {}) => request(`/api/venues/applications/${encodeURIComponent(id)}/cancel`, { signal, method: 'POST', body: {} }),
+    calendar: (options) => request('/api/venues/calendar', options),
   },
 
   events: {
@@ -756,6 +775,10 @@ export const publicApi = {
   materialLoans: () => request('/api/public/materials/loans'),
   materialReturn: form => request('/api/public/materials/returns', { method: 'POST', form }),
   materialReturnsMine: () => request('/api/public/materials/returns'),
+  venueRooms: (options) => request('/api/public/venues', options),
+  venueMyApplications: (options) => request('/api/public/venues/my-applications', options),
+  venueApply: (roomId, body, { signal } = {}) => request(`/api/public/venues/${encodeURIComponent(roomId)}/applications`, { signal, method: 'POST', body }),
+  venueCancel: (id, { signal } = {}) => request(`/api/public/venues/applications/${encodeURIComponent(id)}/cancel`, { signal, method: 'POST', body: {} }),
   reimbursements: () => request(getSessionState().user?.localPreview === true ? '/api/preview/reimbursements/mine' : '/api/reimbursements/mine'),
   reimbursementCreate: body => request(getSessionState().user?.localPreview === true ? '/api/preview/reimbursements' : '/api/reimbursements', { method: 'POST', body }),
 

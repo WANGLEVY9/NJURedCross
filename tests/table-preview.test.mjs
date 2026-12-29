@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { readPagedRows } from '../lib/http/paged-rows.js';
+import { privateMaterialTables } from '../lib/materials/management-api.js';
 
 const source = (
   await readFile(new URL('../server.js', import.meta.url), 'utf8')
@@ -16,6 +17,7 @@ const end = source.indexOf(
 );
 assert.ok(start >= 0 && end > start);
 const block = source.slice(start, end);
+const access = source.slice(source.indexOf('function genericDataAccess('), source.indexOf('const activitySchema ='));
 
 function fixture(count) {
   const rows = Array.from({ length: count }, (_, index) => ({
@@ -24,6 +26,9 @@ function fixture(count) {
   const calls = [];
   const box = {
     readPagedRows,
+    privateMaterialTables,
+    genericWriteProtectedTables: new Map(),
+    httpError: (statusCode, message) => Object.assign(new Error(message), { statusCode }),
     tableFrom: () => 'synthetic-table',
     client: {
       async listRows(table, view, order, convert, offset, limit) {
@@ -39,7 +44,8 @@ function fixture(count) {
 
   vm.createContext(box);
   vm.runInContext(
-    `globalThis.load = async function(req, res, url) {
+    `${access}
+    globalThis.load = async function(req, res, url) {
       ${block}
     };`,
     box,
@@ -55,6 +61,16 @@ function fixture(count) {
     ),
   };
 }
+
+test('venue and backup rows cannot be previewed or edited via generic data access', async () => {
+  const f = fixture(1);
+  for (const table of ['物资流水归档备份表', '场地表', '场地借用申请表']) {
+    f.box.tableFrom = () => table;
+    await assert.rejects(f.load(), { statusCode: 403, code: 'business_route_required' });
+    assert.throws(() => f.box.assertGenericWriteAllowed(table), { statusCode: 403, code: 'business_route_required' });
+  }
+  assert.equal(f.calls.length, 0);
+});
 
 test('empty table previews include explicit completeness metadata', async () => {
   const f = fixture(0);

@@ -565,3 +565,43 @@ a.material-services__item:hover { background:var(--bg-sunken); color:var(--text-
     min-height: 44px;
   }
 }
+
+/* D1 batch label printing: on-screen preview (print scope lives inline in materials-labels.js). */
+.asset-label-preview { max-height:60vh; overflow:auto; padding:var(--s3); background:var(--bg-sunken); border:1px solid var(--border); border-radius:var(--r-md); }
+.asset-label-preview .asset-label-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s3); }
+.asset-label-preview .asset-label { display:flex; flex-direction:column; align-items:center; gap:var(--s2); padding:var(--s4) var(--s3); background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md); text-align:center; }
+.asset-label-preview .asset-label__qr { width:96px; height:96px; }
+.asset-label-preview .asset-label__name { font-size:var(--fs-secondary); line-height:1.3; overflow-wrap:anywhere; }
+.asset-label-preview .asset-label__code { font-size:var(--fs-caption); font-family:var(--font-mono); color:var(--text-secondary); overflow-wrap:anywhere; }
+.asset-label-preview .asset-label__where { font-size:var(--fs-caption); color:var(--text-muted); }
+@media(max-width:640px){ .asset-label-preview .asset-label-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.asset-label-preview .asset-label__meta { display:grid; min-width:0; gap:var(--s1); overflow-wrap:anywhere; }
+.print-labels { display:none; }
+@page asset-labels { size:A4; margin:10mm; }
+@media print {
+  html:has(body.printing-asset-labels), body.printing-asset-labels {
+    overflow:visible !important;
+    height:auto !important;
+    background:white !important;
+  }
+  body.printing-asset-labels > :not(.print-labels) { display:none !important; }
+  body.printing-asset-labels > .print-labels { display:block !important; page:asset-labels; color:black; }
+  .print-labels .asset-label-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4mm; }
+  .print-labels .asset-label {
+    box-sizing:border-box;
+    break-inside:avoid;
+    page-break-inside:avoid;
+    border:1px solid #ccc;
+    padding:4mm;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:2mm;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+  .print-labels .asset-label__qr { width:24mm; height:24mm; }
+  .print-labels .asset-label__meta { display:grid; gap:1mm; min-width:0; }
+  .print-labels .asset-label__name { font-size:12pt; }
+  .print-labels .asset-label__code, .print-labels .asset-label__where { font-size:9pt; }
+}

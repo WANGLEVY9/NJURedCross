@@ -173,7 +173,9 @@ import { publicMaterialRoutes } from './lib/materials/public-api.js';
 import { createMaterialsService, applicationProgress as materialApplicationProgress } from './lib/materials/service.js';
 import { openMaterialWorkflowStore } from './lib/materials/workflow-store.js';
 import { createProductionMaterialWorkflow } from './lib/materials/production-workflow.js';
-import { materialManagementRoutes } from './lib/materials/management-api.js';
+import { materialManagementRoutes, privateMaterialTables } from './lib/materials/management-api.js';
+import { createVenueService } from './lib/materials/venue-service.js';
+import { venueManagementRoutes, venuePublicRoutes } from './lib/materials/venue-api.js';
 import { reimbursementAdditionalFinalReviewerBindings, reimbursementConfiguration, reimbursementConnection, reimbursementReviewerBindings } from './lib/reimbursements/config.js';
 import { createReimbursementNotifier } from './lib/reimbursements/notifications.js';
 import { FINANCE_REVIEWERS, resolveAdditionalFinanceFinalReviewers, resolveFinanceReviewerBindings } from './lib/reimbursements/review-routing.js';
@@ -452,6 +454,7 @@ const publicMaterialRequests = openPublicMaterialRequestStore(
 const materialWorkflowStore = openMaterialWorkflowStore({ file: join(writeStateDir, 'material-workflow-intents.sqlite'), getClient: getBase, listRows: listAllRows });
 const materialServiceLocks = new Map();
 const materialCore = actor => createMaterialsService({ client: base, listRows: table => getBase().then(client => listAllRows(client, table)),
+  readFresh: table => getBase().then(client => loadAllRows(client, table)), actorId: actor.id,
   uploadPhoto: uploadSeaTableImage, actor: actor.realName || actor.id, locks: materialServiceLocks, revealApplicantNames: true });
 const materialWorkflow = createProductionMaterialWorkflow({ store: materialWorkflowStore, getClient: getBase, listRows: listAllRows,
   getCore: materialCore, readOverview: getMaterialsOverview, performApplication: performMaterialApplication,
@@ -465,6 +468,14 @@ const publicMaterialsPortal = createPublicMaterialsPortal({
     return { ...bundle, summaries: await materialWorkflow.filterAvailable(bundle.summaries) }; },
   store: publicMaterialRequests,
 });
+
+// Availability and ownership must be checked against the same authoritative source.
+const venueOptions = {
+  client: base, getClient: getBase, locks: new Map(), receipts: materialWorkflowStore,
+  listRows: table => getBase().then(client => loadAllRows(client, table)),
+};
+const venueCore = actor => createVenueService({ ...venueOptions, actor: actor.realName || actor.id, actorId: actor.id });
+const publicVenueService = createVenueService({ ...venueOptions, actor: '公众端' });
 async function performMaterialApplication({ req, session, client }, applicationId, action, body, photo) {
       const assetCode = String(body.assetCode || '').trim();
       const operation = action === 'checkout' ? '出库' : '归还';
@@ -2939,8 +2950,9 @@ const genericWriteProtectedTables = new Map([
 ]);
 
 function genericDataAccess(table) {
-  const reason = genericWriteProtectedTables.get(table) || '';
-  return { read: true, write: !reason, mode: reason ? 'business-route-only' : 'controlled-repair', reason };
+  const reason = privateMaterialTables.get(table) || genericWriteProtectedTables.get(table) || '';
+  const read = !privateMaterialTables.has(table);
+  return { read, write: !reason, mode: reason ? 'business-route-only' : 'controlled-repair', reason };
 }
 
 function assertGenericWriteAllowed(table) {
@@ -4011,7 +4023,9 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
   const totalDifference = inventory.reduce((sum, item) => sum + item.difference, 0);
   const totalUntrackedDifference = inventory.reduce((sum, item) => sum + item.untrackedDifference, 0);
   const totalLossQuantity = inventory.reduce((sum, item) => sum + item.loss, 0);
-  const recentFlows = flowRaw.slice().sort((a, b) => String(b['操作时间'] || b._mtime || '').localeCompare(String(a['操作时间'] || a._mtime || ''))).slice(0, 8).map((flow) => ({
+  // The physical ledger still determines stock and settlement. Only the displayed ledger is filtered.
+  const visibleFlows = flowRaw.filter(row => row['归档状态'] !== '已归档');
+  const recentFlows = visibleFlows.slice().sort((a, b) => String(b['操作时间'] || b._mtime || '').localeCompare(String(a['操作时间'] || a._mtime || ''))).slice(0, 8).map((flow) => ({
     id: flow._id,
     operation: String(flow['操作类型'] || '未标注'),
     material: String(flow['物资名称'] || '未标注'),
@@ -4029,8 +4043,8 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
     ok: true,
     policy: { thresholdRule: '优先采用配置表阈值；未配置时采用初始数量的 20%（至少 1，且不高于初始数量）', source: '物资配置表 + 物资流水表' },
     reads: { applications: readMeta(applicationsRaw), inventory: readMeta(inventoryRaw), config: readMeta(configRaw), flows: readMeta(flowRaw) },
-    stats: { categoryCount: inventory.length, totalInventoryItems: inventory.length, totalInitialQuantity, totalCurrentQuantity, totalDifference, totalUntrackedDifference, totalLossQuantity, lowStockCount: lowStock.length, thresholdNoticeCount: thresholdNotices.length, pendingCount: pending.length, borrowedCount: applications.filter((item) => !item.returned && item.status.includes('借出')).length, overdueCount: overdue.length, abnormalReturnCount: abnormalReturns.length, flowCount: flowRaw.length },
-    series: dailySeries(flowRaw, {
+    stats: { categoryCount: inventory.length, totalInventoryItems: inventory.length, totalInitialQuantity, totalCurrentQuantity, totalDifference, totalUntrackedDifference, totalLossQuantity, lowStockCount: lowStock.length, thresholdNoticeCount: thresholdNotices.length, pendingCount: pending.length, borrowedCount: applications.filter((item) => !item.returned && item.status.includes('借出')).length, overdueCount: overdue.length, abnormalReturnCount: abnormalReturns.length, flowCount: visibleFlows.length },
+    series: dailySeries(visibleFlows, {
       inbound: (row) => (['入库', '归还', '盘点增加'].includes(String(row['操作类型'] || '')) ? [row['操作时间'], toFiniteNumber(row['数量'])] : null),
       outbound: (row) => (['出库', '报损', '盘点减少'].includes(String(row['操作类型'] || '')) ? [row['操作时间'], toFiniteNumber(row['数量'])] : null),
     }),
@@ -4504,6 +4518,9 @@ async function publicRoutes(req, res, url) {
   if (url.pathname.startsWith('/api/public/materials/') && await publicMaterialRoutes(req, res, url, { portal: publicMaterialsPortal, client, json,
     actorFor: materialPortalActor, requirePortalSession, requirePortalWrite,
     enforceLimit: enforcePublicLimit, readJson, readAction: readMaterialAction, returns: materialWorkflow, recordAudit }) !== false) return;
+  if (url.pathname.startsWith('/api/public/venues') && await venuePublicRoutes(req, res, url, { venue: publicVenueService, json,
+    actorFor: materialPortalActor, requirePortalSession, requirePortalWrite,
+    enforceLimit: enforcePublicLimit, readJson, recordAudit }) !== false) return;
 
   if (birthdayRollout.enabled && url.pathname.startsWith('/api/public/warmth/')) await assertBirthdayReady(client);
 
@@ -6097,6 +6114,9 @@ if (url.pathname.startsWith('/api/public/')) {
     if (await materialManagementRoutes(req, res, url, { workflow: materialWorkflow, core: materialCore, client, json,
       actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readAction: readMaterialAction, readJson, performApplication: performMaterialApplication,
       audit: (req, session, action, outcome) => recordAudit(req, session, action, 'materials', outcome, {}) }) !== false) return;
+    if (await venueManagementRoutes(req, res, url, { venue: venueCore, client, json,
+      actorFor: materialPortalActor, requireConsoleAccess, requireCsrf, readJson,
+      audit: (req, session, action, outcome, id) => recordAudit(req, session, action, id || 'venue', outcome, {}) }) !== false) return;
 
 
         const recoveryAction = url.pathname.match(
@@ -7386,6 +7406,7 @@ if (url.pathname.startsWith('/api/public/')) {
     }
     if (req.method === 'GET' && url.pathname === '/api/rows') {
       const table = tableFrom(url);
+      if (!genericDataAccess(table).read) throw Object.assign(httpError(403, '请通过对应的物资或场地服务查阅记录。'), { code: 'business_route_required' });
       const rows = await readPagedRows(client, table, {
         pageSize: 100,
         maxRows: 100,
