@@ -1,3 +1,4 @@
+import { readPublicProjects } from '../lib/events/public-projects.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -140,8 +141,8 @@ test('the public catalogue combines existing projects and workflow activities', 
   const source = await readFile(new URL('../server.js', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('async function loadPublicEvents('), source.indexOf('async function getMaterialsOverview('));
   const context = { process: { env: { PLATFORM_TEST_WORKFLOW: 'true' } }, volunteerBaseUuid: 'test', TEST_WORKFLOW_BASE: 'test', eventProjectTable: 'projects', eventSessionTable: 'sessions', eventRegistrationTable: 'registrations',
-    listAllRows: async (_client, table) => table === 'projects' ? [{ name: 'existing', eventId: 'legacy', status: '报名中' }] : [],
-    isPubliclyListed: () => true, publicEventProjection: row => row, projectWorkflowEvents,
+    listAllRows: async (_client, table) => table === 'projects' ? [{ 活动名称: 'existing', 活动ID: 'legacy', 状态: '报名中' }] : [],
+    readPublicProjects, projectWorkflowEvents,
     getPublicWorkflowData: async () => ({ events: [published()], registrations: [] }),
   };
   vm.createContext(context); vm.runInContext(block + ';globalThis.load=loadPublicEvents', context);
