@@ -171,9 +171,36 @@ export function leaderSeat(s) { return s.leader ? P(s, s.leader) : null; }
 export function alertLevel(s) { return aliveCount(s); }
 
 function effectiveRole(s, p) {
-  // 实习生按假面时机模拟；心理师继承的能力在 acts 里体现，身份不变。
   if (p.role === 'intern') return s.secret.internMask || 'empath';
+  if (p.role === 'psychologist' && p.inherited && !p.uses.inherited && (
+    s.day > p.inherited.day + 1 || (s.day === p.inherited.day + 1 && s.phase === 'night')
+  )) return p.inherited.id;
   return p.role;
+}
+export function nightActor(s,key) {
+  if (key === 'leader') return leaderSeat(s);
+  const role = key === 'intel' ? 'puppeteer' : key;
+  return alive(s).find(p => p.role === role && (key !== 'psychologist' || !p.inherited))
+    || alive(s).find(p => effectiveRole(s,p) === role && p.role !== role);
+}
+function hasRemaining(player) {
+  const u = player.uses;
+  switch (player.role) {
+    case 'recorder':return !u.recordExec || !u.recordOther;
+    case 'repairer':return !u.repair;
+    case 'logistics':return !u.support;
+    case 'preacher':return (u.preach || 0) < 3;
+    default:return !ROLES[player.role].uses || (u[player.role] || 0) < ROLES[player.role].uses;
+  }
+}
+function simulated(s,actor,options) {
+  return draw(options, makeRng(s.seed + 757 * s.day + 31 * s.step + 13 * actor.seat));
+}
+function reply(s,key,text) {
+  if (weatherDelays(s,key)) {
+    s.dayState.postponed.push({text});
+    note(s, 'pending', '受阵雨影响，查验结果将在次日表决结束后交付。');
+  } else note(s, 'info', text);
 }
 function isPoisoned(s, p) {
   if (p.left) return false;
@@ -190,7 +217,7 @@ function presentedAsEvil(s, p) {
 function weatherCancels(s, key) {
   const w = currentWeather(s);
   if (!w) return false;
-  if (s.night.repairUsed && key !== 'puppeteer' && key !== 'leader') return false;
+  if (s.night.repairUsed && !['disruptor','puppeteer','leader','intel'].includes(key)) return false;
   const cancels = {
     heatwave: ['empath','stationchief','recorder','puppeteer'],
     typhoon: null, // 特殊：取消双方主动动作，下面单独处理
@@ -239,6 +266,7 @@ function resolveLeaderExit(s, reason) {
   const broker = s.players.find((p) => p.role === 'broker' && !p.left && !isPoisoned(s, p));
   if (broker && !s.brokerQualified) {
     s.brokerQualified = true;
+    broker.succeeded = true;
     s.leader = broker.id; s.leaderType = s.leaderType || 'panicseed';
     broker.role = s.leaderType; broker.displayRole = s.leaderType;
     note(s, 'leader', `${broker.name} 接任为新首领（掮客）。`);
@@ -246,6 +274,7 @@ function resolveLeaderExit(s, reason) {
   }
   const pusher = s.players.find((p) => p.role === 'puppeteer' && !p.left && s.pusherQualified && !isPoisoned(s, p));
   if (pusher) {
+    pusher.succeeded = true;
     s.leader = pusher.id;
     pusher.role = s.leaderType; pusher.displayRole = s.leaderType;
     note(s, 'leader', `${pusher.name} 凭情报递交接任为新首领。`);
@@ -259,8 +288,9 @@ function resolveLeaderExit(s, reason) {
 /* 白天                                                                        */
 /* -------------------------------------------------------------------------- */
 export function flipWeather(s) {
-  if (s.phase !== 'day') return s;
-  if (!s.weather.deck.length) s.weather.deck = shuffle(WEATHER_IDS, makeRng(s.seed + s.day * 7));
+  if (s.phase !== 'day' || s.winner || (s.weather.current && (s.weather.flippedDay ?? s.day) === s.day)) return s;
+  if (!s.weather.deck.length) s.weather.deck = shuffle(SCRIPTS[s.scriptId].weatherPool || WEATHER_IDS, makeRng(s.seed + s.day * 7));
+  s.weather.flippedDay = s.day;
   const w = s.weather.deck.shift();
   s.weather.current = w;
   s.weather.discard.push(w);
@@ -272,7 +302,7 @@ export function flipWeather(s) {
 }
 
 export function declareEvacuate(s, targetId) {
-  if (s.phase !== 'day') return s;
+  if (!ballotOpen(s) || s.dayState.voteRound !== 1 || s.dayState.nominations.length) return s;
   const t = targetId ? P(s, targetId) : null;
   if (targetId && (!t || t.left)) return s;
   s.dayState.evacuate = t ? t.id : null;
@@ -280,7 +310,7 @@ export function declareEvacuate(s, targetId) {
   return s;
 }
 export function nominate(s, fromId, toId) {
-  if (s.phase !== 'day' || s.dayState.noNominate) return s;
+  if (!ballotOpen(s) || s.dayState.voteRound !== 1) return s;
   const from = P(s, fromId);
   const to = P(s, toId);
   // 规则：不能提名自己，也不能提名已离队者。
@@ -297,9 +327,9 @@ export function nominate(s, fromId, toId) {
  * 存进 player.claims.partner，由 countVotes 在执行计票时校验。
  */
 export function setPartner(s, actorId, targetId) {
-  if (s.phase !== 'day') return s;
+  if (!ballotOpen(s) || s.dayState.voteRound !== 1) return s;
   const a = P(s, actorId);
-  if (!a || a.left || a.role !== 'vagrant' || isPoisoned(s, a)) return s;
+  if (!a || a.left || a.role !== 'vagrant' || a.claims?.partner || isPoisoned(s, a)) return s;
   const t = targetId ? P(s, targetId) : null;
   if (targetId && (!t || t.left || t.id === a.id)) return s;
   a.claims = a.claims || {};
@@ -308,8 +338,8 @@ export function setPartner(s, actorId, targetId) {
   return s;
 }
 export function claimPreach(s) {
-  if (s.phase !== 'day' || s.dayState.voteRound !== 1) return s;
-  const who = s.players.find((p) => p.role === 'preacher' && !p.left && !isPoisoned(s, p) && s.night.preachReady === p.id);
+  if (s.winner || s.phase !== 'day' || s.dayState.voteRound !== 1 || s.dayState.result) return s;
+  const who = s.players.find((p) => (p.role === 'preacher' || p.inherited?.id === 'preacher') && !p.left && !isPoisoned(s, p) && s.night.preachReady === p.id);
   if (!who || s.dayState.preachFired) return s;
   s.dayState.preachFired = true;
   s.dayState.preacherId = who.id;
@@ -317,11 +347,12 @@ export function claimPreach(s) {
   return s;
 }
 export function claimSupport(s) {
-  if (s.phase !== 'day' || s.dayState.voteRound !== 1) return s;
-  const who = s.players.find((p) => p.role === 'logistics' && !p.left && !isPoisoned(s, p));
-  if (!who) return s;
+  if (s.winner || s.phase !== 'day' || s.dayState.voteRound !== 1 || s.dayState.result) return s;
+  const who = nightActor(s,'logistics');
+  if (!who || isPoisoned(s,who) || s.dayState.supportAsked || who.uses.support) return s;
   s.dayState.supportAsked = who.id;
   if (isExtreme(s) && !who.uses.support) {
+    if (who.role === 'psychologist') who.uses.inherited = 1;
     who.uses.support = 1; s.dayState.supportGranted = true;
     note(s, 'support', `${who.name} 申请物资支援成功。`);
   } else if (!isExtreme(s)) {
@@ -331,37 +362,88 @@ export function claimSupport(s) {
 }
 /** 提交表决。votes 形如 { [voterId]: candidateId|'abstain' }。 */
 export function setVotes(s, votes) {
-  if (s.phase !== 'day') return s;
+  if (!ballotOpen(s)) return s;
   s.dayState.votes = { ...(s.dayState.votes || {}), ...votes };
   return s;
 }
-function countVotes(s) {
+export function ballotCandidates(s) {
+  const { nominations, result, voteRound } = s.dayState;
+  const alive = new Set(s.players.filter(p => !p.left).map(p => p.id));
+  if (voteRound === 2 && result?.round === 1) {
+    const cutoff = result.topVotes[1]?.votes ?? Infinity;
+    return Object.keys(result.tally).filter(id => alive.has(id) && result.tally[id] >= cutoff);
+  }
+  return [...new Set(nominations.map(n => n.to))].filter(id => alive.has(id));
+}
+
+export function nightStatus(s, index) {
+  if (index >= s.step) return index === s.step ? '当前' : '';
+  return s.log.some(l => l.day === s.day && l.skippedStep === index) ? '已跳过' : '已处理';
+}
+
+export function firstProgress(s) {
+  const roles = ['hoarder', 'disruptor', 'puppeteer', 'evaluator'];
+  const records = roles.map(role => s.log.find(l => l.firstAction === (role === 'puppeteer' ? 'puppeteerFirst' : role)));
+  const pending = roles.filter((role, i) => !records[i] && s.players.some(p => p.role === role && !p.left));
+  return { records, pending: pending.map(role => ROLES[role].name), current: pending.length ? roles.indexOf(pending[0]) + 1 : 5 };
+}
+
+export function activeVotes(s, votes) {
+  const candidates = ballotCandidates(s);
+  return Object.fromEntries(Object.entries(votes).filter(([id, choice]) =>
+    P(s, id)?.left === false && (choice === 'abstain' || candidates.includes(choice))
+  ));
+}
+
+export function ballotSummary(s, votes) {
+  const ids = ballotCandidates(s);
+  const tally = countVotes(s, votes);
+  const alive = s.players.filter(p => !p.left);
+  const missing = alive.filter(p => votes[p.id] !== 'abstain' && !ids.includes(votes[p.id])).length;
+  const abstain = alive.filter(p => votes[p.id] === 'abstain').length;
+  const totals = ids.map(id => P(s, id).name + ' ' + (tally[id] ?? 0) + ' 票');
+  return ['已录 ' + (alive.length - missing) + '/' + alive.length, '待录 ' + missing, '弃权 ' + abstain, ...totals].join(' · ');
+}
+
+export function dayWarning(s) {
+  const pending = !s.weather.current ? '尚未翻天气。' : canRunoff(s) ? '仍可复表决。' :
+    ballotOpen(s) && ballotCandidates(s).length ? '本轮尚未结算，草稿将清空。' : '';
+  return pending + '确认结束白天并结算韧性与离队情况？';
+}
+
+export function ballotOpen(s) {
+  const d = s.dayState;
+  return s.phase === 'day' && !s.winner && !d.noNominate && d.result?.round !== d.voteRound;
+}
+
+export function countVotes(s, votes = s.dayState.votes) {
+  const candidates = ballotCandidates(s);
   const tally = {};
   const votedFor = (voterId) => {
-    const choice = s.dayState.votes[voterId];
+    const choice = votes[voterId];
     if (!choice || choice === 'abstain') return null;
-    return s.dayState.nominations.some((n) => n.to === choice) ? choice : null;
+    return candidates.includes(choice) ? choice : null;
   };
-  for (const [voterId, choice] of Object.entries(s.dayState.votes)) {
+  for (const [voterId, choice] of Object.entries(votes)) {
     const voter = P(s, voterId);
     if (!voter || voter.left || choice === 'abstain') continue;
     // 流浪汉：本人与结对对象都未中毒时，只有结对对象投出有效票，本人的票才计入。
     if (voter.role === 'vagrant' && !isPoisoned(s, voter)) {
       const partner = voter.claims?.partner;
-      if (!partner || !votedFor(partner)) continue;
+      if (!partner || P(s, partner)?.left || !votedFor(partner)) continue;
     }
-    if (!s.dayState.nominations.some((n) => n.to === choice)) continue;
+    if (!candidates.includes(choice)) continue;
     tally[choice] = (tally[choice] || 0) + 1;
   }
   return tally;
 }
-function threshold(s, round = 1) {
+export function threshold(s, round = 1) {
   const n = aliveCount(s);
   if (currentWeather(s)?.id === 'flood') return Math.max(2, ceil(n, 2) - 1);
   return ceil(n, 2);
 }
 export function resolveVote(s) {
-  if (s.phase !== 'day') return s;
+  if (!ballotOpen(s)) return s;
   const tally = countVotes(s);
   const need = threshold(s, s.dayState.voteRound);
   const entries = Object.entries(tally).sort((a, b) => b[1] - a[1]);
@@ -373,7 +455,7 @@ export function resolveVote(s) {
   const result = { round: s.dayState.voteRound, tally, need, top, tied, executed,
     topVotes: entries.slice(0, 2).map(([id, v]) => ({ id, votes: v })) };
   s.dayState.result = result;
-  note(s, 'vote', `第 ${s.dayState.voteRound} 轮表决：门槛 ${need}，${executed ? `${P(s, executed).name} 达到门槛` : '无人达到门槛'}。`);
+  note(s, 'vote', `第 ${s.dayState.voteRound} 轮表决：门槛 ${need}，${executed ? `${P(s, executed).name} 达到门槛` : tied.length > 1 ? '最高票并列，无人处决' : '无人达到门槛'}。`);
 
   if (executed) {
     s.night.executedToday = executed;
@@ -384,7 +466,7 @@ export function resolveVote(s) {
 /** 复表决：首轮无人处决且至少两名候选人得票时开放。 */
 export function canRunoff(s) {
   const r = s.dayState.result;
-  return Boolean(r && !r.executed && r.round === 1 && r.topVotes.length >= 2 && s.dayState.voteRound === 1);
+  return Boolean(!s.winner && s.phase === 'day' && !s.dayState.noNominate && r && !r.executed && r.round === 1 && r.topVotes.length >= 2 && s.dayState.voteRound === 1);
 }
 export function startRunoff(s) {
   if (!canRunoff(s)) return s;
@@ -400,12 +482,13 @@ function execute(s, targetId, when) {
     if (when === 'day') s.dayState.executedSomeone = true;
     return s;
   }
+  const abilityActive = !isPoisoned(s, p);
   const wasLeader = s.leader === p.id;
   const aliveBefore = aliveCount(s);
   p.left = true; p.leftReason = 'execution'; p.leftDay = s.day;
   if (when === 'day') s.dayState.executedSomeone = true;
   note(s, 'death', `${p.name} 离队（${when === 'day' ? '白天处决' : '夜间离队'}）。`);
-  if (p.role === 'ambassador' && !p.uses.ambassador && when === 'day' && !isPoisoned(s, p)) {
+  if (p.role === 'ambassador' && !p.uses.ambassador && when === 'day' && abilityActive) {
     p.uses.ambassador = 1; p.ambassadorLoss = 2;
     note(s, 'ambassador', '大使首次有效处决：韧性额外 −2（在白天结束结算）。');
   }
@@ -419,7 +502,28 @@ function execute(s, targetId, when) {
 
 /** 协调员手动让一名玩家离队（规则争议时纠错用），走与处决相同的接任与胜负判定。 */
 export function eliminate(s, targetId, when = 'night') {
+  if (s.winner || P(s, targetId)?.left) return s;
   return execute(s, targetId, when);
+}
+
+export function restoreSeat(s, targetId) {
+  const p = P(s, targetId);
+  if (s.winner || !p?.left) return s;
+  p.left = false;
+  p.leftReason = null;
+  p.leftDay = null;
+  note(s, 'correction', p.name + ' 已由协调员恢复在场。');
+  return s;
+}
+
+// Both end-of-day settlement and a successful overnight guard can first reach the cap.
+function announceResilience(s) {
+  if (s.resilience !== RESILIENCE_MAX || s.intel4Announced) return;
+  const leader = leaderSeat(s);
+  if (!leader) return;
+  s.intel4Announced = true;
+  s.intel4 = `首次升至 4：现任首领位于${leader.seat % 2 ? '奇数' : '偶数'}号座位。`;
+  note(s, 'intel', s.intel4);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -439,7 +543,7 @@ export function finishDay(s) {
   if (s.dayState.preachFired && preacher) {
     const r = s.dayState.result;
     const needPreach = ceil(2 * aliveCount(s), 3);
-    if (r?.top >= needPreach) {
+    if (r?.executed && r.top >= needPreach) {
       temp = Math.min(RESILIENCE_MAX, temp + 1);
       note(s, 'preach', `宣讲达成 ${r.top}/${needPreach}：韧性 +1。`);
     }
@@ -447,24 +551,20 @@ export function finishDay(s) {
   // 5 天气扣减
   const ambassadorLoss = s.players.reduce((sum, p) => sum + (p.ambassadorLoss || 0), 0);
   temp -= ambassadorLoss;
+  if (ambassadorLoss) for (const player of s.players) delete player.ambassadorLoss;
   const extremeLoss = isExtreme(s) && !s.dayState.supportGranted ? 1 : 0;
   temp -= extremeLoss;
   if (extremeLoss) note(s, 'weather', `极端天气扣减韧性 −1${s.dayState.supportGranted ? '（已被支援抵消）' : ''}。`);
   if (ambassadorLoss) note(s, 'ambassador', `大使损失韧性 −${ambassadorLoss}。`);
   // 6 中间值不截断，最终 ≤0 判负
   const final = Math.max(0, Math.min(RESILIENCE_MAX, temp));
+  note(s, 'summary', `白天结算 · 韧性 ${s.resilience} → ${final}${isExtreme(s) && s.dayState.supportGranted ? "（支援抵消天气损失）" : ""}。`);
   s.resilience = final;
   if (temp <= 0) {
     s.winner = 'evil'; s.winReason = '社区韧性归零。';
     note(s, 'win', s.winReason); return s;
   }
-  if (final === 4 && !s.intel4Announced) {
-    s.intel4Announced = true;
-    const leader = leaderSeat(s);
-    const odd = leader && leader.seat % 2 === 1;
-    s.intel4 = `首次升至 4：现任首领位于${odd ? '奇数' : '偶数'}号座位。`;
-    note(s, 'intel', s.intel4);
-  }
+  announceResilience(s);
   // 7 到期标记
   for (const p of s.players) {
     if (p.marked && p.markedUntil === s.day && !p.left) {
@@ -485,7 +585,8 @@ export function finishDay(s) {
 function freshNight(s) {
   return {
     repairUsed: false, disrupted: null, reinforcedTarget: null, guarded: [], guardedPrev: s.night.guarded || [],
-    pusherSeen: null, executedToday: s.night.executedToday, markedTarget: null, markedPrev: s.night.markedPrev || [],
+    reinforcedPrev: s.night.reinforcedTarget,
+    pusherSeen: null, executedToday: s.night.executedToday, markedTarget: null, markedPrev: s.night.markedTarget ? [s.night.markedTarget] : [],
     psychologistGot: null, reviewerChecked: null, intelSubmitted: s.night.intelSubmitted || false,
     leaderAction: null, preempts: {},
   };
@@ -508,12 +609,13 @@ function markAct(p, day) {
 export function firstNightAction(s, action) {
   if (s.phase !== 'firstNight' || s.winner) return s;
   const type = String(action.type || '');
+  if (s.log.some(item => item.firstAction === type)) return s;
   const t = action.targetId ? P(s, action.targetId) : null;
 
   if (type === 'hoarder') {
     const swap = s.secret.hoarderSwap;
-    if (swap) note(s, 'info', `囤积者：秘密展示被换走的 ${ROLES[swap.removed].name}，换入 ${ROLES[swap.added].name}。`);
-    else note(s, 'info', '囤积者：本局无囤积者替换。');
+    if (swap) note(s, 'info', `囤积者：秘密展示被换走的 ${ROLES[swap.removed].name}，换入 ${ROLES[swap.added].name}。`, { firstAction: type });
+    else note(s, 'info', '囤积者：本局无囤积者替换。', { firstAction: type });
     return s;
   }
   if (type === 'disruptor') {
@@ -521,26 +623,26 @@ export function firstNightAction(s, action) {
     if (!who || !t || t.left) return s;
     t.poisoned = true; s.night.disrupted = t.id;
     markAct(who, 0);
-    note(s, 'poison', `${who.name} 首夜误导了 ${t.name}（持续至次日白天结束）。`);
+    note(s, 'info', `${who.name} 首夜误导了 ${t.name}（持续至次日白天结束）。`, { firstAction: type });
     return s;
   }
   if (type === 'puppeteerFirst') {
     const who = s.players.find((p) => p.role === 'puppeteer' && !p.left && !isPoisoned(s, p));
     const a = P(s, action.targetId);
     const b = P(s, action.targetId2);
-    if (!who || !a || !b || a.left || b.left || a.id === b.id) return s;
+    if (!who || !a || !b || a.left || b.left || a.id === b.id || a.id === who.id || b.id === who.id) return s;
     markAct(who, 0);
-    note(s, 'info', `推手首夜查验：${a.name} 是 ${ROLES[a.role].name}，${b.name} 是 ${ROLES[b.role].name}。`);
+    note(s, 'info', `推手首夜查验：${a.name} 是 ${ROLES[a.role].name}，${b.name} 是 ${ROLES[b.role].name}。`, { firstAction: type });
     return s;
   }
   if (type === 'evaluator') {
-    const who = s.players.find((p) => p.role === 'evaluator' && !p.left && !isPoisoned(s, p));
+    const who = s.players.find((p) => p.role === 'evaluator' && !p.left);
     if (!who || !t || t.left || t.id === who.id) return s;
     // 首领不属于「灾谣者」类别；有效新居民按灾谣阵营呈现。
     const category = ROLES[t.role]?.category;
-    const yes = category === 'minion' || (t.role === 'newcomer' && !isPoisoned(s, t));
+    const yes = isPoisoned(s, who) ? simulated(s,who,[true,false]) : category === 'minion' || (t.role === 'newcomer' && !isPoisoned(s, t));
     markAct(who, 0);
-    note(s, 'info', `评估员首夜查验 ${t.name}：${yes ? '是灾谣者' : '不是灾谣者'}。`);
+    note(s, 'info', `评估员首夜查验 ${t.name}：${yes ? '是灾谣者' : '不是灾谣者'}。`, { firstAction: type });
     return s;
   }
   return s;
@@ -568,22 +670,31 @@ export function nightAction(s, action) {
   if (s.phase === 'firstNight') return firstNightAction(s, action);
   if (s.phase !== 'night') return s;
   const type = String(action.type || '');
-  const actor = action.actorId ? P(s, action.actorId) : null;
+  const person = action.actorId ? P(s, action.actorId) : null;
+  const lastEntry = s.log.at(-1);
   const step = NIGHT_ORDER[s.step];
   const key = step?.key;
   const w = currentWeather(s);
   const typhoonFullStop = w?.id === 'typhoon' && !s.night.repairUsed;
 
   if (type === 'ack') {
+    if (key === 'dawn') return s;
     const skipped = NIGHT_ORDER[s.step];
-    if (skipped) note(s, 'skip', `跳过「${skipped.label}」窗口。`);
+    if (skipped) note(s, 'skip', `跳过「${skipped.label}」窗口。`, { skippedStep: s.step });
     s.step = Math.min(NIGHT_ORDER.length - 1, s.step + 1);
     return s;
   }
 
+  if (!person || person.left || nightActor(s,key)?.id !== person.id || weatherCancels(s,key)) return s;
+  const borrowed = person.role === 'psychologist' && person.inherited?.id === key;
+  const actor = borrowed ? { ...person, role: key } : person;
+  const fake = actor.role === 'intern' || isPoisoned(s,actor);
+  if (isPoisoned(s,actor) && !['empath','stationchief','inspector','reviewer','intel'].includes(key)) return s;
+  const target = action.targetId ? P(s,action.targetId) : null;
+  const validOther = p => p && !p.left && p.id !== actor.id;
   switch (key) {
     case 'repairer': {
-      if (actor?.role === 'repairer' && !actor.uses.repair && !typhoonFullStop) {
+      if (actor?.role === 'repairer' && !actor.uses.repair) {
         actor.uses.repair = 1; s.night.repairUsed = true;
         markAct(actor, s.day);
         note(s, 'repair', `${actor.name} 发动紧急抢修。`);
@@ -592,7 +703,7 @@ export function nightAction(s, action) {
     }
     case 'disruptor': {
       if (weatherCancels(s, 'disruptor')) break;
-      if (actor && isEvil(s, actor) && ROLES[actor.role]?.category === 'minion') {
+      if (actor?.role === 'disruptor') {
         const t = P(s, action.targetId);
         if (t && !t.left) {
           t.poisoned = true; s.night.disrupted = t.id;
@@ -606,7 +717,7 @@ export function nightAction(s, action) {
       if (typhoonFullStop || weatherCancels(s, 'reinforce')) break;
       if (actor?.role === 'reinforce') {
         const t = P(s, action.targetId);
-        if (t && !t.left && s.night.reinforcedTarget !== t.id && s.night.guardedPrev.indexOf(t.id) < 0) {
+        if (validOther(t) && s.night.reinforcedPrev !== t.id) {
           s.night.reinforcedTarget = t.id;
           if (s.night.disrupted === t.id) { t.poisoned = false; s.night.disrupted = null; }
           markAct(actor, s.day);
@@ -621,6 +732,7 @@ export function nightAction(s, action) {
         const max = (w?.id === 'thunderstorm' || w?.id === 'heatwave') ? 2 : 1;
         const ids = [action.targetId, action.targetId2].filter(Boolean).slice(0, max);
         const valid = ids.filter((id) => { const t = P(s, id); return t && !t.left && t.id !== actor.id && s.night.guardedPrev.indexOf(id) < 0; });
+        if (!valid.length || valid.length !== ids.length || new Set(valid).size !== valid.length) return s;
         s.night.guarded = valid;
         if (valid.length) markAct(actor, s.day);
         note(s, 'guard', `${actor.name} 守护 ${valid.map((id) => P(s, id).name).join('、') || '（无）'}。`);
@@ -645,7 +757,7 @@ export function nightAction(s, action) {
       if (!leader || leader.id !== actor?.id) break;
       if (isPoisoned(s, leader)) break;
       const choice = action.choice || 'convert';
-      if (choice === 'bomb' && leader.role === 'panicseed' && !s.leaderSelfBombUsed) {
+      if (choice === 'bomb' && leader.role === 'panicseed' && !leader.succeeded && !s.leaderSelfBombUsed) {
         s.leaderSelfBombUsed = true;
         s.night.leaderAction = { kind: 'bomb', by: leader.id };
         markAct(leader, s.day);
@@ -656,12 +768,18 @@ export function nightAction(s, action) {
         resolveLeaderExit(s, '自爆');
       } else if (choice === 'mark' && leader.role === 'thunder') {
         const t = P(s, action.targetId);
-        if (t && !t.left && t.id !== leader.id && s.night.markedPrev.indexOf(t.id) < 0 && !s.night.guarded.includes(t.id)) {
-          t.marked = true; t.markedUntil = s.day + 1; s.night.markedTarget = t.id;
+        if (validOther(t) && !s.night.markedPrev?.includes(t.id)) {
+          const blocked = s.night.guarded.includes(t.id);
+          s.night.leaderAction = {kind:'mark', by:leader.id, target:t.id, blocked};
+          s.night.markedTarget = t.id;
           markAct(leader, s.day);
-          note(s, 'mark', `${leader.name} 标记了 ${t.name}（次日白天结束离队）。`);
+          if (blocked) note(s, 'guard', `首领对 ${t.name} 的标记被应急包挡下。`);
+          else {
+            t.marked = true; t.markedUntil = s.day + 1;
+            note(s, 'mark', `${leader.name} 标记了 ${t.name}（次日白天结束离队）。`);
+          }
         }
-      } else {
+      } else if (choice === 'convert' && leader.role === 'panicseed') {
         const t = P(s, action.targetId);
         if (t && !t.left && t.id !== leader.id) {
           // 无论是否被守护，都记录首领当夜尝试的目标：黎明据此判定守护奖励。
@@ -684,6 +802,7 @@ export function nightAction(s, action) {
     case 'preacher': {
       // 整局最多 3 次预告；预告即消耗，即使次日无人处决或票数不足也不退还。
       if (actor?.role === 'preacher' && !actor.left && !isPoisoned(s, actor) && (actor.uses.preach || 0) < 3) {
+        markAct(actor, s.day);
         s.night.preachReady = actor.id;
         actor.uses.preach = (actor.uses.preach || 0) + 1;
         s.night.preempts[actor.id] = true;
@@ -693,7 +812,7 @@ export function nightAction(s, action) {
     }
     case 'observer': {
       if (weatherCancels(s, 'observer')) break;
-      if (actor?.role === 'observer' && (actor.uses.observer || 0) < 2) {
+      if (actor?.role === 'observer' && s.weather.deck.length && (actor.uses.observer || 0) < 2) {
         actor.uses.observer = (actor.uses.observer || 0) + 1;
         const upcoming = s.weather.deck.slice(0, 2);
         if (action.swap && upcoming.length === 2) [s.weather.deck[0], s.weather.deck[1]] = [s.weather.deck[1], s.weather.deck[0]];
@@ -703,41 +822,30 @@ export function nightAction(s, action) {
       break;
     }
     case 'empath': {
-      if (weatherCancels(s, 'empath')) break;
-      const who = s.players.find((p) => p.role === 'empath' && !p.left && !isPoisoned(s, p));
-      if (who) {
-        const left = s.players[(who.seat - 2 + s.playerCount) % s.playerCount];
-        const right = s.players[who.seat % s.playerCount];
-        const n = [left, right].filter((p) => !p.left && presentedAsEvil(s, p)).length;
-        const text = `共情者得知左右邻座灾谣人数：${n}。`;
-        markAct(who, s.day);
-        if (weatherDelays(s, 'empath')) s.dayState.postponed.push({ text });
-        else note(s, 'info', text);
-      }
+      const left = s.players[(actor.seat - 2 + s.playerCount) % s.playerCount];
+      const right = s.players[actor.seat % s.playerCount];
+      const seats = [left, right].filter(p => !p.left);
+      const n = fake ? simulated(s,actor,[0,1,2].slice(0,seats.length+1)) : seats.filter(p => presentedAsEvil(s,p)).length;
+      markAct(actor, s.day);
+      reply(s,key,`${fake?'模拟回复 · ':''}共情者得知左右邻座灾谣人数：${n}。`);
       break;
     }
     case 'stationchief': {
-      if (weatherCancels(s, 'stationchief')) break;
-      const who = s.players.find((p) => p.role === 'stationchief' && !p.left && !isPoisoned(s, p) && (p.uses.stationchief || 0) < 2);
-      if (who && action.targetId && action.targetId2) {
-        who.uses.stationchief = (who.uses.stationchief || 0) + 1;
-        const ids = [action.targetId, action.targetId2];
-        const yes = ids.includes(s.leader) || ids.includes(s.secret.misreport);
-        const text = `站长查验 ${ids.map((id) => P(s, id).name).join('、')}：${yes ? '是' : '否'}。`;
-        markAct(who, s.day);
-        if (weatherDelays(s, 'stationchief')) s.dayState.postponed.push({ text });
-        else note(s, 'info', text);
-      }
+      const other = P(s, action.targetId2);
+      if (!validOther(target) || !validOther(other) || target.id === other.id || (actor.uses.stationchief || 0) >= 2) break;
+      actor.uses.stationchief = (actor.uses.stationchief || 0) + 1;
+      const ids = [target.id, other.id];
+      const yes = fake ? simulated(s,actor,[false,true]) : ids.includes(s.leader) || ids.includes(s.secret.misreport);
+      markAct(actor, s.day);
+      reply(s,key,`${fake?'模拟回复 · ':''}站长查验 ${target.name}、${other.name}：${yes ? '是' : '否'}。`);
       break;
     }
     case 'inspector': {
-      if (weatherCancels(s, 'inspector')) break;
-      if (actor?.role === 'inspector' && (actor.uses.inspector || 0) < 3) {
-        actor.uses.inspector = (actor.uses.inspector || 0) + 1;
-        const t = P(s, action.targetId);
-        markAct(actor, s.day);
-        note(s, 'info', `排查员查验 ${t?.name || '?'}：${t?.poisoned ? '中毒' : '未中毒'}。`);
-      }
+      if (!validOther(target) || (actor.uses.inspector || 0) >= 3) break;
+      actor.uses.inspector = (actor.uses.inspector || 0) + 1;
+      const poison = fake ? simulated(s,actor,[true,false]) : target.poisoned;
+      markAct(actor, s.day);
+      note(s, 'info', `${fake?'模拟回复 · ':''}排查员查验 ${target.name}：${poison ? '中毒' : '未中毒'}。`);
       break;
     }
     case 'recorder': {
@@ -749,19 +857,25 @@ export function nightAction(s, action) {
           const t = s.players.find((p) => p.leftReason === 'execution' && p.leftDay === s.day);
           if (t) { actor.uses.recordExec = 1; markAct(actor, s.day); note(s, 'info', `记录员查到处决者：${ROLES[t.role].name}。`); }
         } else if (which === 'other' && !actor.uses.recordOther) {
-          const t = s.players.find((p) => p.left && p.leftReason !== 'execution');
-          if (t) { actor.uses.recordOther = 1; markAct(actor, s.day); note(s, 'info', `记录员查到非处决离队者：${ROLES[t.role].name}。`); }
+          const t = s.players.find((p) => p.left && p.leftReason !== 'execution' && (!action.targetId || action.targetId === p.id));
+          if (t) { actor.uses.recordOther = 1; markAct(actor, s.day); note(s, 'info', `记录员查到非处决离队者 ${t.name}：${ROLES[t.role].name}。`); }
         }
       }
       break;
     }
     case 'psychologist': {
-      if (actor?.role === 'psychologist' && !s.night.psychologistGot && !s.night.disrupted && !actor.marked) {
+      if (actor?.role === 'psychologist' && !actor.inherited && !s.night.psychologistGot) {
         const goneCommunity = s.players.filter((p) => p.left && isCommunity(s, p));
         if (goneCommunity.length >= 2) {
           for (const id of INHERIT_ORDER) {
-            const src = goneCommunity.find((p) => p.role === id && !p.uses?.[id]);
-            if (src) { s.night.psychologistGot = id; markAct(actor, s.day); note(s, 'info', `心理师获取能力：${ROLES[id].name}（下一夜起使用）。`); break; }
+            const src = goneCommunity.find((p) => p.role === id && hasRemaining(p));
+            if (src) {
+              actor.inherited = { id, day: s.day };
+              if (id === 'recorder') {
+                if (src.uses.recordExec) actor.uses.recordExec = 1;
+                if (src.uses.recordOther) actor.uses.recordOther = 1;
+              }
+              s.night.psychologistGot = id; markAct(actor, s.day); note(s, 'info', `心理师获取能力：${ROLES[id].name}（下一夜起使用）。`); break; }
           }
         }
       }
@@ -769,35 +883,48 @@ export function nightAction(s, action) {
     }
     case 'reviewer': {
       if (weatherCancels(s, 'reviewer')) break;
-      if (actor?.role === 'reviewer' && (actor.uses.reviewer || 0) < 2) {
+      if (actor?.role === 'reviewer' && (actor.uses.reviewer || 0) < 2 && target && actor.id !== target.id && (!target.left || (target.leftDay === s.day && ['convert','bomb'].includes(target.leftReason)))) {
         actor.uses.reviewer = (actor.uses.reviewer || 0) + 1;
         const t = P(s, action.targetId);
         // 中毒模拟、阵雨延后交付、宣讲预告都算「确认发动」；只有放弃与天气取消记「无」。
-        const did = Boolean(t?.acts?.includes(s.day) || s.night.preempts?.[t?.id]);
+        const did = fake ? simulated(s,actor,[true,false]) : Boolean(t?.acts?.includes(s.day) || s.night.preempts?.[t?.id]);
         markAct(actor, s.day);
-        note(s, 'info', `复核员查验 ${t?.name || '?'}：${did ? '有' : '无'}。`);
+        note(s, 'info', `${fake?'模拟回复 · ':''}复核员查验 ${t.name}：${did ? '有' : '无'}。`);
       }
       break;
     }
     case 'intel': {
       if (actor?.role === 'puppeteer' && s.day === 1 && !s.night.intelSubmitted) {
+        const others = alive(s).filter(p => p.id !== actor.id);
+        const guesses = action.guess;
+        if (!Array.isArray(guesses) || !others.length || guesses.length !== others.length ||
+            !others.every(p => guesses.some(g => g?.id === p.id && Object.hasOwn(ROLES,g.role)))) break;
         s.night.intelSubmitted = true;
-        const ok = Array.isArray(action.guess) && action.guess.every((g) => P(s, g.id)?.role === g.role);
+        const ok = guesses.every(g => P(s,g.id).role === g.role);
         markAct(actor, s.day);
-        if (ok && !actor.poisoned) { s.pusherQualified = true; note(s, 'info', '推手情报递交全部正确，获得后备接任资格。'); }
+        if (ok && !isPoisoned(s,actor)) { s.pusherQualified = true; note(s, 'info', '推手情报递交全部正确，获得后备接任资格。'); }
         else note(s, 'info', '推手情报递交有误。');
       }
       break;
     }
     default: break;
   }
-  if (action.type !== 'ack') s.step = Math.min(NIGHT_ORDER.length - 1, s.step + 1);
+  if (s.log.at(-1) !== lastEntry) {
+    if (borrowed) person.uses.inherited = 1;
+    const last = s.log.at(-1);
+    last.nightStep = s.step;
+    last.actorSeat = actor.seat;
+    last.targetSeats = [target, P(s,action.targetId2)].filter(Boolean).map(p=>p.seat);
+    s.step = Math.min(NIGHT_ORDER.length - 1, s.step + 1);
+  }
   return s;
 }
 
 /** 黎明：公开离队、处理守护奖励、进入白天。 */
 export function dawn(s) {
-  if (s.phase !== 'night') return s;
+  if (s.winner || s.phase !== 'night') return s;
+  for (const p of s.players) if (p.claims) delete p.claims.partner;
+  s.night.executedToday = null;
   s.day += 1; s.nightCount += 1;
   // 守护奖励：守护名单命中首领当夜蛊惑/标记目标 → 韧性 +1（每夜最多 1）
   // 注意：目标被守护时 leaderAction 仍会记录（blocked=true），此处必须据此判定。
@@ -806,14 +933,16 @@ export function dawn(s) {
   if (blocked) {
     s.resilience = Math.min(RESILIENCE_MAX, s.resilience + 1);
     note(s, 'guard', `预警成功，韧性 +1（当前 ${s.resilience}）。`);
+    announceResilience(s);
   }
   const leftTonight = s.players.filter((p) => p.leftDay === s.day - 1 && ['convert','bomb'].includes(p.leftReason));
   note(s, 'dawn', leftTonight.length ? `昨夜 ${leftTonight.map((p) => p.name).join('、')} 离队。` : '昨夜无人离队。');
   s.phase = 'day'; s.step = 0;
+  s.weather.current = null;
   s.dayState = {
     nominations: [], nomineeAsked: {}, evacuate: null, supportAsked: null, supportGranted: false,
     preachReady: null, preachFired: s.night.preachReady ? false : true, votes: {}, voteRound: 1, result: null,
-    postponed: [], noNominate: false,
+    postponed: s.dayState.postponed, noNominate: false,
   };
   // 寒潮次日禁提名：只认昨日留下的标记；翻天气时会按当日牌重算一次。
   s.dayState.noNominate = Boolean(s.weather.nextDayNoNominate);
@@ -825,24 +954,21 @@ export function dawn(s) {
 /* 投影                                                                        */
 /* -------------------------------------------------------------------------- */
 /** view='storyteller' 返回全量；view=seatId 隐藏他人真实身份与秘密记录。 */
-export function project(s, view = 'storyteller') {
-  if (view === 'storyteller' || !view) return clone(s);
+export function project(s, view) {
+  // Preserve the no-argument coordinator API. An unresolved seat is a spectator.
+  if (arguments.length === 1 || view === 'storyteller') return clone(s);
   const self = P(s, view);
-  const out = clone(s);
-  delete out.secret;
-  out.players = out.players.map((p) => {
-    if (p.id === view) return p;
-    return {
-      ...p, role: null, team: null,
-      displayRole: p.displayRole || '未知',
-      left: p.left, leftReason: p.left ? 'left' : null,
-    };
-  });
-  out.log = s.log.filter((l) => l.kind !== 'setup' && l.kind !== 'win' && l.kind !== 'info');
-  out.leader = null; out.leaderType = null;
-  out.winner = s.winner; out.winReason = s.winner ? s.winReason : '';
-  out.isSelf = self?.id || null;
-  return out;
+  return {
+    phase:s.phase, day:s.day, playerCount:s.playerCount, resilience:s.resilience,
+    weather:{current:s.weather.current}, winner:s.winner, isSelf:self?.id || null, log:[],
+    players:s.players.map(p => {
+      const mine = p.id === self?.id;
+      const role = mine ? p.displayRole : null;
+      return { id:p.id,seat:p.seat,name:p.name,role,displayRole:role,
+        team:mine ? CATEGORY[ROLES[role].category].team : null,
+        left:p.left && (s.phase === 'day' || p.leftDay < s.day || p.leftReason === 'execution') };
+    }),
+  };
 }
 
 /** 给前端的当前夜曲步骤说明（含谁该做什么）。 */

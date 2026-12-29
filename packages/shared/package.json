@@ -25,6 +25,10 @@
       "types": "./types/abort-signals.d.ts",
       "default": "./src/abort-signals.js"
     },
+    "./climate": {
+      "types": "./types/climate.d.ts",
+      "default": "./src/climate.js"
+    },
     "./activity-stage": {
       "types": "./types/activity-stage.d.ts",
       "default": "./src/activity-stage.js"
