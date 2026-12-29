@@ -267,6 +267,33 @@ test('position edits preserve each persisted ID and write only changed jobs acro
  assert.equal(legacy['状态'],'已归档');
  await f.w.publish(f.parent._id);
 });
+for(const groupColumn of [true,false]){
+ test(`retrying a reorder returns booked positions in saved order without rewriting them (group column: ${groupColumn})`,async()=>{
+  const f=await fixture({now:()=>Date.parse('2029-01-01T00:00:00+08:00')},{},groupColumn);
+  await f.w.approve(f.parent._id,'reviewer');
+  const initial=await f.w.configurePositions(f.parent._id,f.payload(),'owner');
+  await f.w.publish(f.parent._id);
+  for(const [i,event] of initial.events.entries()){
+   const studentId=`99999003${i}`;
+   const row=await f.w.register(event._id,{accountId:`synthetic-reorder-${i}`,studentId,realName:`合成调序${i}`,email:`${studentId}@smail.nju.edu.cn`,emailVerified:true});
+   await f.w.confirm(row._id);
+  }
+  const bookings=structuredClone(f.tables[WF.registrations]),body=f.payload();
+  body.positions=body.positions.map((p,i)=>({...p,positionId:initial.events[i]['活动ID']})).reverse();
+  const expected=body.positions.map(p=>p.positionId);
+  f.writes.length=0;
+  const saved=await f.w.configurePositions(f.parent._id,body,'owner');
+  assert.deepEqual(saved.events.map(e=>e['活动ID']),expected);
+  assert.deepEqual(config(f.tables[WF.events][0]).positionPlan.eventIds,expected);
+  assert.deepEqual(f.writes.filter(([table,id])=>table===WF.events&&id!==f.parent._id),[]);
+  f.writes.length=0;
+  const retry=await f.w.configurePositions(f.parent._id,body,'owner');
+  assert.equal(retry.unchanged,true);
+  assert.deepEqual(retry.events.map(e=>e['活动ID']),expected);
+  assert.deepEqual(f.writes,[]);
+  assert.deepEqual(f.tables[WF.registrations],bookings);
+ });
+}
 test('background seat batches yield to approval and refresh authoritative evidence',async()=>{
  const started=Promise.withResolvers(),release=Promise.withResolvers();let batches=0;
  const f=await fixture({places:{async reconcile(events,_registrations,options){
