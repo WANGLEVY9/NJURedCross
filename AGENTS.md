@@ -1,7 +1,7 @@
 # 仓库工作约定
 
-- Owner 为 WANGLEVY9。Owner 已授权的维护工作，完成相关检查后直接提交并推送 main，不为每次修改建立新的 PR。其他开发者仍按 CONTRIBUTING.md 使用自己的分支与 PR。
-- 每次 main 提交通过 CI 后自动部署。任务结束前检查 Actions 部署结果、服务器发布清单与线上实际页面；如未部署成功，明确报告并处理，不以推送替代部署。
+- Owner 为 WANGLEVY9。Owner 已授权的维护工作，完成相关检查后直接提交并推送 main，不为每次修改建立新的 PR。自 2026-12-29 起 Owner 授权全体协作者直接开发并推送/合并 main（ruleset `main-contributor-reviews` 已禁用）；主题分支与 PR 仍可选用。
+- 部署改为服务器每 15 分钟同步：`njuredcross-main-sync.timer` 跑 `scripts/main_sync.py`，从 GitHub main 全量构建（含 Next standalone、样式 bundle、游戏挂载）并经发布接收器上线；CI 流水线（ci.yml / deploy.yml）已暂停，不再自动部署。任务结束前检查同步状态 `sync-state.json`、服务器发布清单 `release.json` 与线上实际页面；如未同步成功，明确报告并处理，不以推送替代部署。
 - 不强推、不删除 main。先检查最新 main，保留已有改动；工作区有不属于当前任务的修改时使用干净的独立检出，不能一并提交。
 - 生产 .env、API Token、数据库、照片、账号和部署私钥不得提交源码。自动发布与数据库迁移独立；合成测试不得写入真实业务表。
   - 豁免：`public/assets/events-carousel/activity-01..06.webp` 是已获授权的公开活动照，Owner 于 2026-12-05 确认可入库；它们同时是 `activity-*` 优化变体的构建输入，移除后无法重建线上正在服务的变体。此豁免只覆盖这六个文件，新增照片仍须先取得 Owner 授权。

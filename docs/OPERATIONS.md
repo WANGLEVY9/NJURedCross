@@ -111,13 +111,11 @@ ssh root@47.82.5.176 'install -m 0755 /tmp/receive-release.py /usr/local/sbin/nj
 6. 检查服务状态、实际版本、HTTPS、公开接口、会话与权限；核对资源哈希。
 7. 记录结果与可恢复的前一版本。业务验收失败时执行对应回滚，不把推送当上线。
 
-## main 自动部署
+## main 同步部署（2026-12-29 起）
 
-Owner 可直接推送 main；其他开发者继续使用主题分支和 PR。main 的删除与强推规则适用于所有人。GitHub Actions 的 `Deploy main to production` 任务在六类质量检查全部通过后运行（Node 22/24/26 × Linux/Windows 共六组）；较旧提交若已被更新的 main 替代，由最新提交部署其全部累计变更。
+自 2026-12-29 起 CI 流水线（`ci.yml` Project verification 与 `deploy.yml`）暂停，不再自动部署；全体协作者可直接推送/合并 main（ruleset `main-contributor-reviews` 禁用；`main-protection` 仍禁止删除与强推，适用于所有人）。部署改由服务器每 15 分钟同步承担：`njuredcross-main-sync.timer`（`OnCalendar=*:0/15`）触发 `njuredcross-main-sync.service` 跑 `/usr/local/sbin/njuredcross-main-sync.py`（源码 `scripts/main_sync.py`）。
 
-服务器另有一个十分钟兜底同步 timer：它只部署 `Quality gate` 已成功的最新
-main，并在 Actions 部署失败或延迟时调用同一个发布接收器。安装、状态与回滚
-边界见 [main 分支十分钟同步](MAIN_SYNC_AUTOMATION.md)。
+同步器轮询 GitHub main：若与 `release.json` 已部署 commit 相同则跳过；否则下载源码 tarball、全量解包、调用源码内 `ops/server/sync-build.py` 构建与 `scripts/package-release.py` 等价的全量发布包（原生运行时 + 发布期样式 bundle + 游戏挂载 + Next standalone blob），再喂给同一个发布接收器（锁、备份、健康检查、失败回滚不变）。CI 暂停后 timer 以 `--no-quality-gate` 运行（无 Quality gate 可等）；构建成功本身即质量门。2 vCPU/2 GiB 资源约束由 service 的 `NODE_OPTIONS=--max-old-space-size=1280`、`Nice=10`、`IOSchedulingClass=idle` 与 swap 保障。状态见 `/var/lib/njuredcross-deploy/sync-state.json`；安装与回滚边界见 [MAIN_SYNC_AUTOMATION.md](MAIN_SYNC_AUTOMATION.md)。
 
 2026-11-18 起，Actions 先通过受限部署密钥读取服务器当前运行文件的实际 SHA-256，再打包差异文件及完整清单；接收器在持锁后重新核对所有未传输文件的哈希，缺失或不一致则拒绝发布，不会把不完整版本记为成功。服务器接收器需先更新为支持 `NJRC-MANIFEST-V1` 的版本，否则新工作流会停止；原完整包仍受支持。独立托管的 `public/assets/plaza` 与 `public/assets/volunteers` 不在 Git 和发布包内，迁移或恢复服务器时必须另行备份、复制并逐项核对媒体清单，不能只验证源码发布记录。
 

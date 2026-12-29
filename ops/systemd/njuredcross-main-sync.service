@@ -5,7 +5,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /usr/local/sbin/njuredcross-main-sync.py
+ExecStart=/usr/bin/python3 /usr/local/sbin/njuredcross-main-sync.py --no-quality-gate
 User=root
 Group=root
 UMask=0077
