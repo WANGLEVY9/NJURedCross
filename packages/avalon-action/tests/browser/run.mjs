@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const modes = {
-  core: ['hall', 'press', 'audio', 'matrix', 'touch', 'solo', 'resilience', 'cold-start'],
+  core: ['hall', 'press', 'handoff', 'audio', 'matrix', 'touch', 'solo', 'resilience', 'cold-start'],
   graphics: ['pixels', 'motion'],
   shared: ['shared'],
 };

@@ -71,7 +71,7 @@ export function positions(n, i) {
 function seats(ui, selectable) {
   const { v, mode, picks } = ui,
     n = v.playerCount;
-  const personal = mode === 'solo',
+  const personal = mode === 'solo' || mode === 'online',
     viewer = personal ? v.viewer.seat : 0;
   const over = v.phase === 'over',
     voting = v.phase === 'vote',
@@ -222,6 +222,11 @@ function message(ui, active) {
       !cast && action(button('receive', '私下查看', 'lock'))
     );
   }
+  if (v.phase === 'night' && mode === 'online') {
+    return el('move-body vigil', rule('身份确认'), title(v.acknowledged ? '等待其他玩家' : '请私下看牌'),
+      small(v.readCount + '/' + v.playerCount + ' 已确认身份'),
+      v.acknowledged ? small('全员确认后自动开始组队') : action(button('myRole', '查看我的身份', 'lock')));
+  }
   if (v.phase === 'night') {
     const entry = NIGHT_ORDER[v.nightStep];
     const can = shared;
@@ -315,8 +320,8 @@ function message(ui, active) {
 function header(ui) {
   const { v, mode } = ui,
     cast = mode === 'cast';
-  const tag = mode === 'solo' ? '单人练习' : cast ? '公共投屏' : '围桌开局';
-  const privateInfo = mode === 'solo';
+  const tag = mode === 'online' ? ui.net.current.code : mode === 'solo' ? '单人练习' : cast ? '公共投屏' : '围桌开局';
+  const privateInfo = mode === 'solo' || mode === 'online';
   return h(
     'header',
     { class: 'crown-rail' },
@@ -368,6 +373,7 @@ function foot(ui) {
     !cast &&
       el(
         'desk-controls',
+        mode === 'online' && btn('onlineRoom', ui.unread ? '讨论 · 新' : '房间讨论', 'chat', 'av-quiet av-discuss'),
         mode === 'solo' && ['team', 'vote'].includes(v.phase) && btn('hints', '听取发言', 'chat', 'av-quiet'),
         showLeader && btn('chooseLeader', '任命队长', 'crown', 'av-quiet'),
         !ui.dealing && v.phase === 'night' && shared && btn('skip', '直接天亮', 'sun', 'av-quiet'),

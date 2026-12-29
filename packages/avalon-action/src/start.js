@@ -5,6 +5,10 @@ import loadAvalonPage from './controller.js';
 const assets = globalThis.AVALON_ASSETS;
 for (const key of ['wide', 'folio', 'tall', 'hero', 'pawns']) {
   const path = key + '.webp';
+  if (!assets[path].startsWith('data:')) {
+    document.documentElement.style.setProperty('--view-' + key, 'url(' + assets[path] + ')');
+    continue;
+  }
   const source = assets[path].split(',')[1];
   const bytes = Uint8Array.fromBase64
     ? Uint8Array.fromBase64(source)
@@ -15,6 +19,7 @@ for (const key of ['wide', 'folio', 'tall', 'hero', 'pawns']) {
 }
 const app = loadAvalonPage();
 document.body.append(app.node);
+window.frameElement?.dispatchEvent(new Event('avalon-ready'));
 window.addEventListener('pagehide', (event) => {
   if (!event.persisted) app.dispose();
 });

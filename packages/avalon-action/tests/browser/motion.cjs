@@ -10,6 +10,7 @@ async function sample(b, size, group) {
   report.cases.push(r);
   try {
     await p.evaluate(instrument);
+    await p.evaluate(() => { window.traceSeat = -1; });
     await t.choose(group, 'shared');
     await t.begin();
     for (let i = 0; i < n; i++) {
@@ -27,9 +28,10 @@ async function sample(b, size, group) {
       }
       const targets = leader === 0 ? [1, 2, 6, 7, 8] : [leader, leader === 7 ? 8 : leader + 1];
       for (const seat of targets) {
-        await p.evaluate(() => {
+        await p.evaluate((index) => {
+          window.traceSeat = index;
           window.traces = [];
-        });
+        }, seat);
         await act('seat:' + seat, '.markbase');
         await p.waitForTimeout(460);
         const sample = await p.evaluate((index) => {
@@ -48,7 +50,8 @@ async function sample(b, size, group) {
           };
         }, seat);
         assert.ok(sample && sample.frames >= 1, 'redraw when selected');
-        if (sample.rest > 9) assert.ok(sample.frames >= 2 && sample.lift > 0, 'lift when space permits');
+        if (sample.rest > 9) assert.ok(sample.frames >= 2 && sample.lift > 0,
+          'lift when space permits ' + JSON.stringify({ size, group, leader, seat, ...sample }));
         r.traces.push({ leader: leader + 1, seat: seat + 1, ...sample });
         await act('clear');
       }

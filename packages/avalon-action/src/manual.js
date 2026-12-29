@@ -398,7 +398,9 @@ export function log(ui, finish = false) {
     !finish && ui.recordTab === 'seat' ? attendance(ui) : el('journey', rounds),
     !finish && v.phase === 'over' && txt('p', v.winReason),
     finish
-      ? el('actions', btn('exit', '返回大厅', 'home', 'av-dark'), btn('again', '再来一局', 'reset'))
+      ? el('actions', btn('exit', '返回大厅', 'home', 'av-dark'),
+          ui.mode !== 'online' || ui.net.current.host === ui.net.current.seat
+            ? btn('again', '再来一局', 'reset') : btn('close', '等待房主再开', 'back', 'av-dark'))
       : el(
           'actions',
           !finish &&

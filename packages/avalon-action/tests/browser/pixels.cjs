@@ -6,13 +6,16 @@ const report = { hash, cases: [] };
 function instrument() {
   const draw = WebGL2RenderingContext.prototype.drawElements;
   let last = null;
+  const buffers = [null, null];
   WebGL2RenderingContext.prototype.drawElements = function (mode, count, ...rest) {
     if (!this.canvas.parentElement?.classList.contains('model-slot'))
       return draw.call(this, mode, count, ...rest);
     const w = this.drawingBufferWidth,
       h = this.drawingBufferHeight;
     const capture = () => {
-      const a = new Uint8Array(4 * w * h);
+      const index = last === buffers[0] ? 1 : 0;
+      if (buffers[index]?.length !== 4 * w * h) buffers[index] = new Uint8Array(4 * w * h);
+      const a = buffers[index];
       this.readPixels(0, 0, w, h, this.RGBA, this.UNSIGNED_BYTE, a);
       return a;
     };
@@ -22,9 +25,17 @@ function instrument() {
       if (window.traces) window.traces.push(window.pixels);
       return draw.call(this, mode, count, ...rest);
     }
+    // Motion needs only the moving piece's before/after framebuffers. Reading
+    // ten whole boards back per frame can stall the GPU beyond the entire lift.
+    // All other pieces are still drawn in order. The static suite checks every
+    // silhouette and the motion suite compares this one to every seat label.
+    if (Number.isInteger(window.traceSeat) && (!window.traces || window.pixels.length !== window.traceSeat)) {
+      window.pixels.push(null);
+      return draw.call(this, mode, count, ...rest);
+    }
     if (!last) last = capture();
     const result = draw.call(this, mode, count, ...rest);
-    let next = capture();
+    const next = capture();
     let l = w,
       t = h,
       r = 0,

@@ -1,3 +1,4 @@
+/* global createAvalonRoom */ // Injected only by the website build.
 // 艾瓦隆行动。组队草稿与私密操作只属于当前窗口。
 import {
   h,
@@ -9,6 +10,7 @@ import {
   btn,
   asset,
   panelTitle,
+  prettyRoom,
   glyph,
   group,
   num,
@@ -20,7 +22,6 @@ import { configFor, ROLES } from './data.js';
 import { practiceNames, decide, discuss } from './practice.js';
 import { hall as entry } from './hall.js';
 import { setup, nameEditor } from './foyer.js';
-import { showSurface } from './display.js';
 import { watchKeys } from './relief.js';
 import { table } from './table.js';
 import {
@@ -126,6 +127,8 @@ export default function loadAvalonPage() {
   const ui = {
     page: 'home',
     mode: '',
+    net: null,
+    unread: false,
     standalone: !!document.querySelector('[data-avalon-host]'),
     settings: readPreferences(),
     form: freshForm(),
@@ -146,7 +149,20 @@ export default function loadAvalonPage() {
   const audio = soundscape(ui.settings),
     fx = glints(dust, ui.settings),
     motion = choreography(stage, ui.settings);
-  const surface = showSurface(stage, ui.settings);
+  // Static pieces remain usable while the 3D renderer loads or if it fails.
+  let surface, requestedSurface = false;
+  function mountSurface() {
+    if (surface) return surface.mount();
+    if (requestedSurface || ui.page !== 'play') return;
+    requestedSurface = true;
+    import('./display.js').then(({ showSurface }) => {
+      if (disposed) return;
+      surface = showSurface(stage, ui.settings);
+      surface.mount();
+    }).catch(() => {
+      console.warn('牌桌使用预渲染画面');
+    });
+  }
   const scope = new AbortController(),
     signal = scope.signal;
   let disposed = false,
@@ -162,6 +178,65 @@ export default function loadAvalonPage() {
     beforeFocus = null,
     secretTimer,
     gameEpoch = 0;
+  const connection = h('div', { class: 'av-connection', role: 'status', hidden: true });
+  const network = typeof createAvalonRoom === 'function' ? createAvalonRoom({
+    changed: receiveTable,
+    status: text => {
+      connection.hidden = !text;
+      connection.textContent = text;
+    },
+    ended: reason => { home(); if (reason) toast(reason); },
+  }) : null;
+  if (network) {
+    ui.net = network.client;
+    root.append(connection);
+    const code = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase();
+    if (/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+      ui.form.roomId = code;
+      ui.form.action = 'join';
+      ui.mode = 'online';
+      ui.page = 'setup';
+    }
+  }
+  function onlinePanel(compact) {
+    const room = ui.net.current;
+    return network.build({
+      title: '艾瓦隆行动', detail: prettyRoom({ playerCount: room.settings.count, variant: room.settings.variant }) +
+        ' · 你是 ' + (room.seat + 1) + ' 号', compact, back: () => compact ? close(false) : home(),
+    });
+  }
+  function receiveTable(next, previous) {
+    if (disposed) return;
+    ui.mode = ui.method = 'online';
+    ui.actor = next.seat;
+    if (next.phase === 'lobby') {
+      if (ui.page !== 'room') {
+        if (ui.modal) close(false);
+        ui.page = 'room';
+        paint();
+      }
+      return;
+    }
+    const prev = ui.v;
+    const starting = !prev || !previous || previous.round !== next.round;
+    if (!starting && next.messages.at(-1)?.id !== previous.messages.at(-1)?.id && ui.modal !== 'onlineRoom') {
+      ui.unread = true;
+      const label = stage.querySelector('[data-do="onlineRoom"] .btn-copy');
+      if (label) label.textContent = '讨论 · 新';
+    }
+    if (!starting && previous.host !== next.host && ui.modal === 'recap') modalPaint('recap');
+    if (!starting && next.revision === previous.revision && next.state.readCount === prev.readCount &&
+        next.state.missionCast === prev.missionCast && next.state.submitted === prev.submitted &&
+        next.state.voteFlags.filter(p => p.hasVoted).length === prev.voteFlags.filter(p => p.hasVoted).length) return;
+    if (starting) {
+      ui.unread = false;
+      ui.picks = [];
+      gameEpoch++;
+    } else if (ui.modal === 'ballot' && (!next.state.can.teamVote && !next.state.can.missionVote ||
+        prev.phase !== next.state.phase)) close(false);
+    ui.v = next.state;
+    updateView(prev, starting);
+  }
   function toast(msg) {
     if (disposed) return;
     const n = dialog.open ? dialog.querySelector('.sheet-message') || note : note;
@@ -246,11 +321,14 @@ export default function loadAvalonPage() {
   }
   function paint() {
     if (disposed) return;
-    root.dataset.scene = ui.page;
-    audio.stage(ui.page);
+    const scene = ui.page === 'room' ? 'setup' : ui.page;
+    root.dataset.scene = scene;
+    audio.stage(scene);
+    if (ui.page === 'room' && lastPage === 'room') return;
     let body;
     if (ui.page === 'home') body = entry(ui);
     else if (ui.page === 'setup') body = setup(ui);
+    else if (ui.page === 'room') body = el('rt-page', onlinePanel(false));
     else body = table(ui);
     if (ui.page === lastPage && ui.page === 'play' && stage.firstChild) patch(stage.firstChild, body);
     else stage.replaceChildren(body);
@@ -258,8 +336,17 @@ export default function loadAvalonPage() {
       stage.scrollTop = 0;
       lastPage = ui.page;
     }
-    surface.mount();
+    mountSurface();
     if (ui.mode === 'shared') projectTable();
+  }
+  // The action button is reused at the next seat. Focus a neutral heading instead
+  // of reactivating it with a held Enter key while passing the device.
+  function focusHandoff() {
+    if (ui.mode !== 'shared' || dialog.open) return;
+    const heading = stage.querySelector('.move-title');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
   function cleanupSheet() {
     clearTimeout(secretTimer);
@@ -326,6 +413,8 @@ export default function loadAvalonPage() {
         ];
       case 'settings':
         return settings(ui);
+      case 'onlineRoom':
+        return [panelTitle('房间讨论'), onlinePanel(true)];
       case 'names':
         return nameEditor(ui);
       case 'history':
@@ -346,7 +435,8 @@ export default function loadAvalonPage() {
         return privateRole(
           shared ? project(local, ui.deal).viewer : v.viewer,
           ui.dealing ? 'nextCard' : 'cover',
-          ui.dealing ? (ui.deal + 1 === v.playerCount ? '盖牌，交还主持人' : '盖牌，传给下一位') : '盖住身份'
+          mode === 'online' && v.phase === 'night' && !v.acknowledged ? '盖牌并确认身份' :
+            ui.dealing ? (ui.deal + 1 === v.playerCount ? '盖牌，交还主持人' : '盖牌，传给下一位') : '盖住身份'
         );
       case 'ready':
         return [
@@ -381,6 +471,8 @@ export default function loadAvalonPage() {
           '进入组队'
         );
       case 'exit':
+        if (mode === 'online') return confirmPanel('暂回大厅？',
+          '本局仍在进行，座位会保留。请从原标签页重连，关闭标签页可能丢失座位。', 'leave', '暂回大厅');
         return confirmPanel('返回大厅？', '当前牌局随之结束。', 'leave', '确认离开');
       case 'event':
         return eventBody();
@@ -475,6 +567,9 @@ export default function loadAvalonPage() {
   }
 
   function home() {
+    ui.net?.stop();
+    connection.hidden = true;
+    ui.unread = false;
     gameEpoch++;
     motion.clear();
     endCast();
@@ -514,7 +609,9 @@ export default function loadAvalonPage() {
       }
       audio.cue('deal');
       if (ui.dealing) motion.deal(asset('back.webp'));
-      if (ui.mode !== 'shared') open('ready');
+      if (ui.mode === 'online') {
+        if (v.phase === 'night' && !v.acknowledged && !document.hidden) open('ready');
+      } else if (ui.mode !== 'shared') open('ready');
       else if (ui.method === 'host') open('roster');
       return;
     }
@@ -595,6 +692,10 @@ export default function loadAvalonPage() {
       const shared = ui.mode === 'shared',
         prev = ui.v;
       if (ui.modal) close(false);
+      if (ui.mode === 'online') {
+        await ui.net.post('act', { action: { type, ...extra } });
+        return;
+      }
       if (type === 'autoTeam' || type === 'botAccuse') computer(actorSeat(local));
       else if (type === 'resolve') computersVote('mission');
       else if (type === 'skip') {
@@ -607,10 +708,11 @@ export default function loadAvalonPage() {
       ui.actor = actorSeat(local);
       ui.v = project(local, shared ? -1 : 0);
       updateView(prev);
+      if (type === 'teamVote' || type === 'missionVote') focusHandoff();
     } catch (e) {
       toast(e.message);
     } finally {
-      if (epoch === gameEpoch) turnBusy = false;
+      if (epoch === gameEpoch || ui.mode === 'online') turnBusy = false;
     }
   }
   function checkSetup() {
@@ -630,6 +732,11 @@ export default function loadAvalonPage() {
     if (ui.page !== 'setup') return;
     if (ui.mode !== 'online') {
       playLocal();
+      return;
+    }
+    if (ui.net) {
+      const { name, roomId, action, n, variant } = ui.form;
+      await ui.net.enter({ op: action, name, code: roomId, settings: { count: n, variant } });
       return;
     }
     home();
@@ -690,6 +797,23 @@ export default function loadAvalonPage() {
       case 'onlineTab':
         f.action = val;
         checkSetup();
+        break;
+      case 'reconnect':
+        if (ui.net?.saved) await ui.net.enter();
+        break;
+      case 'forgetRoom':
+        if (ui.net?.saved && window.confirm('放弃后将无法恢复本座位。若是主持人，请先重连并结束旧房间。确认放弃？')) {
+          ui.net.forget();
+          paint();
+        }
+        break;
+      case 'onlineRoom':
+        if (ui.net?.current) {
+          ui.unread = false;
+          const label = stage.querySelector('[data-do="onlineRoom"] .btn-copy');
+          if (label) label.textContent = '房间讨论';
+          open('onlineRoom');
+        }
         break;
       case 'home':
         home();
@@ -752,7 +876,9 @@ export default function loadAvalonPage() {
         break;
       case 'close':
       case 'cover':
-        close();
+        if (ui.mode === 'online' && a === 'cover' && ui.modal === 'identity' &&
+            ui.v.phase === 'night' && !ui.v.acknowledged) await act('acknowledge');
+        else close();
         break;
       case 'project':
         close(false);
@@ -781,6 +907,7 @@ export default function loadAvalonPage() {
         if (ui.deal >= ui.v.playerCount) ui.dealing = false;
         audio.cue('cover');
         paint();
+        focusHandoff();
         break;
       }
       case 'dawn':
@@ -855,6 +982,10 @@ export default function loadAvalonPage() {
         if (ui.v?.phase !== 'over' || ui.modal !== 'recap') break;
         // A participant may still be holding the device at the end of a hand.
         // Do not deal or expose the next host roster until the host is back.
+        if (ui.mode === 'online') {
+          await ui.net.post('rematch');
+          break;
+        }
         if (ui.method === 'host') open('unlock', 'recap');
         else {
           close(false);
@@ -892,10 +1023,23 @@ export default function loadAvalonPage() {
   const runAction = (id) => dispatch(id).catch((e) => toast(e.message || '操作未生效。'));
   watchKeys(root, observe);
   observe(root, 'pointerdown', audio.unlock);
-  observe(root, 'keydown', audio.unlock);
+  observe(root, 'keydown', (e) => {
+    if (e.repeat && (e.key === 'Enter' || (e.key === ' ' && e.target.closest('button')))) {
+      e.preventDefault();
+      return;
+    }
+    audio.unlock(e);
+  });
+  let handoffPoint = null;
   observe(root, 'click', (e) => {
     const b = e.target.closest('[data-do]');
-    if (!b || b.disabled || b.type === 'submit') return;
+    if (!b || b.disabled || b.type === 'submit' || document.hidden || (dialog.open && !dialog.contains(b))) return;
+    // A double tap at the exact handoff point must not open the next seat.
+    // Mobile browsers also count unrelated taps as repeats, even on other controls.
+    if (handoffPoint && e.detail > 1 && ['receive', 'ballot'].includes(b.dataset.do) &&
+        Math.hypot(e.clientX - handoffPoint.x, e.clientY - handoffPoint.y) <= 8) return;
+    handoffPoint = e.detail && ['nextCard', 'castVote'].includes(b.dataset.do)
+      ? { x: e.clientX, y: e.clientY } : null;
     if (!e.detail) audio.unlock(e);
     runAction(b.dataset.do);
   });
@@ -932,7 +1076,10 @@ export default function loadAvalonPage() {
     if (e.target === dialog && !privateWindows.has(ui.modal)) close();
   });
   function cover() {
-    if (privateWindows.has(ui.modal)) close(false);
+    if (privateWindows.has(ui.modal)) {
+      close(false);
+      focusHandoff();
+    }
     for (const inp of root.querySelectorAll('[type=password]')) inp.value = '';
     if (ui.page === 'setup') ui.form.pin = '';
   }
@@ -969,9 +1116,10 @@ export default function loadAvalonPage() {
       disposed = true;
       gameEpoch++;
       scope.abort();
+      ui.net?.dispose();
       endCast();
       cleanupSheet();
-      surface.dispose();
+      surface?.dispose();
       motion.clear();
       fx.dispose();
       audio.dispose();

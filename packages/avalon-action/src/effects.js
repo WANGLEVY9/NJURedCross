@@ -2,7 +2,10 @@ export { soundscape } from './soundscape.js';
 // A capped, low-resolution atmosphere layer. Effects are born at actual game
 // controls. Stop painting entirely in low power mode or in a background tab.
 export function glints(canvas, settings) {
+  // Decorative particles are optional, including when canvas resources run out.
+  const inactive = { apply() {}, burst() {}, dispose() {} };
   const pen = canvas.getContext('2d');
+  if (!pen) return inactive;
   let w = 0,
     h = 0,
     raf = 0,
@@ -17,8 +20,9 @@ export function glints(canvas, settings) {
     stars.push([Math.random(), Math.random(), Math.random(), Math.random() * 6.28]);
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = 44;
-  const g = sprite.getContext('2d'),
-    grad = g.createRadialGradient(22, 22, 0, 22, 22, 22);
+  const g = sprite.getContext('2d');
+  if (!g) return inactive;
+  const grad = g.createRadialGradient(22, 22, 0, 22, 22, 22);
   for (const [p, c] of [
     [0, '#fffde4'],
     [0.13, '#ffe89e'],

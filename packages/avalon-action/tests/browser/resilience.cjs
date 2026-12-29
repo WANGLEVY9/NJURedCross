@@ -160,6 +160,7 @@ async function rematch(t) {
 }
 async function online(t) {
   const { act, p, r } = t;
+  assert.equal((await p.locator('[data-do="start:online"]').innerText()).trim(), '联机预览');
   await act('start:online');
   assert.ok((await p.locator('.preparation').innerText()).includes('仅预览房间设置'));
   await act('size:9');
