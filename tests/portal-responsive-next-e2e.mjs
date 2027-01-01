@@ -148,6 +148,47 @@ async function checkHints(page, selector, width) {
   assert.ok(need > 0 && need <= space + 1, page.url() + ' placeholder at ' + width + 'px needs ' + need + ' of ' + space);
 }
 
+// Load the server-rendered controls without Next chunks, then verify the
+// same geometry after hydration and a keyboard selection.
+async function checkEventFirstPaint() {
+  const page = await open('/events', '.discovery-filters', true);
+  const filters = page.locator('.discovery-filters');
+  const check = async () => {
+    const groups = await filters.locator('[role="radiogroup"]').evaluateAll(nodes => nodes.map(group => {
+      const buttons = [...group.querySelectorAll('[role="radio"]')];
+      const selected = group.querySelector('[aria-checked="true"]').getBoundingClientRect();
+      const thumb = group.querySelector('[data-slot="segmented-thumb"]').getBoundingClientRect();
+      return {
+        count: buttons.length,
+        oneRow: buttons.every(button => Math.abs(button.getBoundingClientRect().top - selected.top) <= 1),
+        aligned: ['top', 'left', 'width', 'height'].every(key => Math.abs(thumb[key] - selected[key]) <= 1),
+      };
+    }));
+    assert.deepEqual(groups, [3, 4].map(count => ({ count, oneRow: true, aligned: true })));
+  };
+  const scripts = '**/_next/static/**/*.js*';
+  await page.route(scripts, route => route.abort());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await filters.waitFor();
+  const inlineCounts = await filters.getByRole('radiogroup').evaluateAll(groups =>
+    groups.map(group => group.style.getPropertyValue('--choices')));
+  assert.deepEqual(inlineCounts, ['', ''], 'Check the server HTML before the app scripts run');
+  for (const width of [320, 720, 1024, 1440]) {
+    await resize(page, width, 540);
+    await check();
+  }
+  await page.unroute(scripts);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const status = page.getByRole('radiogroup', { name: '按状态筛选' });
+  await page.waitForFunction(group => group.style.getPropertyValue('--choices') === '4', await status.elementHandle());
+  await resize(page, 720, 540);
+  await status.getByRole('radio', { name: '报名中' }).press('End');
+  const last = status.getByRole('radio', { name: '已结束' });
+  await page.waitForFunction(radio => radio.getAttribute('aria-checked') === 'true', await last.elementHandle());
+  await check();
+  await page.close();
+}
+
 async function checkFormHints() {
   const samples = {
     '/api/auth/registration-config': { ok: true, enabled: true, minimumPasswordLength: 8, emailDomains: ['smail.nju.edu.cn'] },
@@ -589,7 +630,7 @@ async function checkClimate() {
 
 try {
   const checks = [
-    checkHome, checkLabels, checkFormHints, checkFinance, checkCommunityRecords, checkShowcaseDetail,
+    checkHome, checkLabels, checkEventFirstPaint, checkFormHints, checkFinance, checkCommunityRecords, checkShowcaseDetail,
     checkRoster, checkDraftLayout, checkConsoleLabels,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
