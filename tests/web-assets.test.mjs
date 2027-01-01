@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { createStaticHandler } from '../lib/http/static.js';
 import { createWebAssets, STYLE_BUNDLE_PATH } from '../lib/http/web-assets.js';
+import { PLAZA_GAMES, GAME_SCENES } from '../public/app/portal/plaza-games.js';
 
 const SHELL = `<!doctype html><html><head><title>fixture</title>
 <link rel="stylesheet" href="/styles/first.css" />
@@ -289,6 +290,28 @@ test('actual application shell keeps boot CSS independent and exposes bundled de
   assert.equal((html.match(/<script\b/g) || []).length, (original.match(/<script\b/g) || []).length + 1);
 });
 
+
+test('game covers stay separate from service startup and never cache invite parameters', async t => {
+  const handler = createStaticHandler(fileURLToPath(new URL('../public', import.meta.url)));
+  const server = http.createServer((req, res) => handler(req, res, new URL(req.url, 'http://fixture')));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const home = (await get(origin, '/')).body.toString();
+  assert.match(home, /njurc-startup__services/);
+  for (const game of PLAZA_GAMES) {
+    const html = (await get(origin, game.href + '?room=PRIVATE')).body.toString();
+    assert.ok(html.includes('id="boot-title">' + game.title + '</h1>'));
+    assert.ok(html.includes('/game-covers/' + GAME_SCENES[game.id][0] + '.webp'));
+    assert.match(html, /game-loading\.css\?v=/);
+    assert.doesNotMatch(html, /PRIVATE|njurc-startup__services|assets\/startup\//);
+    const manifest = JSON.parse(html.match(/id="style-manifest">([\s\S]*?)<\/script>/)[1]);
+    assert.ok(manifest.portal.empty.exact.includes(game.href));
+    assert.equal((await get(origin, game.href)).body.toString(), html);
+  }
+  assert.equal((await get(origin, '/')).body.toString(), home);
+});
 
 test('LF and Windows CRLF styles produce identical delivered CSS and version hashes',async t=>{
  const linux=await fixture(t),windows=await fixture(t,{first:FIRST.replace(/\n/g,'\r\n'),second:SECOND.replace(/\n/g,'\r\n')});

@@ -7,8 +7,14 @@ const styles = new Map();
 function load(name) {
   if (styles.has(name)) return styles.get(name);
   const marker = 'data-' + (name === 'mahjong' ? 'mj' : name) + '-style';
-  const existing = document.querySelector('link[' + marker + ']');
+  let existing = document.querySelector('link[' + marker + ']');
   if (existing?.sheet) return Promise.resolve();
+  // The parser-blocking cover stylesheet has already settled by module
+  // execution. If it failed, retry instead of waiting for a past load event.
+  if (existing?.hasAttribute('data-boot-style')) {
+    existing.remove();
+    existing = null;
+  }
   const link = existing || document.createElement('link');
   const ready = new Promise((resolve, reject) => {
     const timer = setTimeout(failed, 12000);
@@ -50,7 +56,7 @@ export async function gameStyles(context, ...names) {
   let status;
   const timer = setTimeout(() => {
     const outlet = document.querySelector('main.portal__outlet');
-    if (!current() || !outlet || outlet.firstElementChild) return;
+    if (!current() || !outlet || outlet.firstElementChild || document.querySelector('#boot-screen[data-game-loading]')) return;
     status = h('div', { class: 'state', role: 'status', data: { gameLoading: '1' } },
       h('div', { class: 'state__art' }, icon('sparkle', 'ico')),
       h('div', { class: 'state__text', text: '正在准备牌桌…' }));

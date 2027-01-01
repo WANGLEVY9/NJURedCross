@@ -651,7 +651,23 @@ async function checkBoai() {
 }
 
 async function checkClimate() {
+  // The server response must be useful even before hydration can start.
+  const cold = await open('/games/climate', '.game-loading:visible', true, { javaScriptEnabled: false });
+  const cover = cold.locator('.game-loading:visible');
+  assert.equal(await cover.locator('h1').innerText(), '气候哨兵');
+  assert.equal(await cover.locator('a').getAttribute('href'), '/community#games');
+  for (const [width, height] of [[390, 844], [568, 320]]) {
+    // With script execution disabled, don't wait for requestAnimationFrame.
+    await cold.setViewportSize({ width, height });
+    assert.deepEqual(await cover.boundingBox(), { x: 0, y: 0, width, height });
+    assert.ok(await cover.locator('a').evaluate(link => {
+      const rect = link.getBoundingClientRect();
+      return link.contains(link.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }));
+  }
+  await cold.close();
   const page = await open('/games/climate', '.cs-enter .cs-btn', true);
+  assert.equal(await page.locator('.game-loading').count(), 0);
   for (const [width, height] of [[375, 320], [480, 270], [480, 320], [568, 320], [667, 375], [740, 360], [781, 340], [844, 390]]) {
     await resize(page, width, height);
     const buttons = page.locator('.cs-enter .cs-btn');

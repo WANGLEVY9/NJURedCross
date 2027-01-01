@@ -249,6 +249,12 @@ export function createShell() {
     },
     async showPage(result) {
       attachPageArt(result.node);
+      // A transparent first frame would expose the empty portal between
+      // the cover and the board, particularly on a cold iframe navigation.
+      if (result.node.matches?.('.game-frame, .mj-page, .cs-slot')) {
+        outlet.replaceChildren(result.node);
+        return;
+      }
       await swapView(outlet, result.node);
     },
     endNavigation() {},

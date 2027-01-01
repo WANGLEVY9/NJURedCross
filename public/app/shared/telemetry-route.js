@@ -5,6 +5,7 @@ words.add('attendance-reminder');
 words.add('room');
 words.add('mahjong');
 words.add('avalon');
+words.add('boai');
 // Reimbursement domain: without these every endpoint collapses to /api/:id/:id/…
 // and the route dimension cannot separate a slow export from a slow review.
 for (const word of ['reimbursements', 'config', 'finance', 'move', 'summaries', 'funding', 'payments', 'mine', 'bundles', 'analyze', 'requests', 'resubmit', 'edit', 'payment', 'ledger', 'material-packets', 'activities', 'original', 'export']) words.add(word);

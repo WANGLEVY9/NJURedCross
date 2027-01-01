@@ -8,6 +8,10 @@ export function checkGameStyles({ title, path, style, selector }) {
     await page.route(pattern, async route => { await gate; await route.continue(); });
     try {
       await page.goto(path, { waitUntil: 'commit' });
+      await expect(page.locator('[data-game-loading] .game-loading__title')).toHaveText(title);
+      await expect(page.locator('main.portal__outlet')).toBeAttached();
+      await expect(page.locator('.game-loading__back')).toHaveAttribute('href', '/community#games');
+      await expect(page.locator('.njurc-startup__services')).toHaveCount(0);
       await expect(page.locator('[data-game-loading]')).toBeVisible();
       await expect(page.locator(selector)).toHaveCount(0);
     } finally { release(); }

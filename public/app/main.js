@@ -60,6 +60,12 @@ async function ensureShell(surface, target = null) {
     shells[surface] = module.createShell();
   }
   activeSurface = surface;
+  // The game cover stays above the empty portal until showPage commits the
+  // actual game (or a recoverable error). complete() owns its removal.
+  if (window.njurcBoot && root.querySelector('#boot-screen[data-game-loading]')) {
+    root.append(shells[surface].node);
+    return shells[surface];
+  }
   root.removeAttribute('data-booting');
   root.replaceChildren(shells[surface].node);
   return shells[surface];
@@ -233,7 +239,8 @@ setNotFound({
    -------------------------------------------------------------------------- */
 let currentDispose = null;
 
-const publicFirstPaint = path => ['/', '/events', '/about', '/status', '/showcase'].includes(path) || path.startsWith('/events/');
+const publicFirstPaint = path => ['/', '/events', '/about', '/status', '/showcase'].includes(path)
+  || path.startsWith('/events/') || path.startsWith('/games/');
 
 async function renderer({ context, handler, token }) {
   // SPA navigations do not fetch a new shell, so bring in the route's own
@@ -245,7 +252,7 @@ async function renderer({ context, handler, token }) {
     await timeBrowserPhase(context.path,'session',ensureSession);
   }
   if (!token()) return;
-  window.njurcBoot?.phase('正在准备页面…');
+  window.njurcBoot?.phase(context.path.startsWith('/games/') ? '正在准备游戏' : '正在准备页面…');
   let shell, page;
   try {
     const loadPage = developing && !hasConsoleAccess() && getSessionState().user?.localPreview !== true

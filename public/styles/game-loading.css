@@ -1,0 +1,116 @@
+/* Shared by the native document, embedded games and the Next climate route.
+   The card sizes are independent of image decoding and portal styles. */
+.game-loading {
+  --card-ink: #a52b40;
+  --card-paper: #fcf7f1;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: max(10px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  color: #28242a;
+  background: radial-gradient(ellipse at center, #fffdfa, var(--card-paper) 80%);
+  text-align: center;
+  font: 15px/1.6 "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.game-loading[data-game="boai"] { --card-ink: #136855; --card-paper: #eef5eb; }
+.game-loading[data-game="mahjong"] { --card-ink: #24567b; --card-paper: #edf4f7; }
+.game-loading[data-game="avalon"] { --card-ink: #805331; --card-paper: #f7efe2; }
+.game-loading[data-game="climate"] { --card-ink: #325665; --card-paper: #e8f0ee; }
+.game-loading__back {
+  justify-self: start;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-inline: 6px;
+  color: var(--card-ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+.game-loading__back::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(45deg);
+}
+.game-loading__back:hover { text-decoration: underline; }
+.game-loading__center { padding: 10px 0; }
+.game-loading__cards {
+  position: relative;
+  isolation: isolate;
+  width: clamp(54px, min(30vw, 18vh), 146px);
+  aspect-ratio: 30/41;
+  margin: 0 auto clamp(20px, 5vh, 48px);
+}
+.game-loading__cards::before, .game-loading__cards::after, .game-loading__cards img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: clamp(3px, .65vh, 6px) solid #fffdf7;
+  border-radius: 9% / 6.6%;
+  box-shadow: 0 1px 3px #39201820, 0 12px 22px -8px #39201838;
+}
+.game-loading__cards::before, .game-loading__cards::after {
+  content: "";
+  z-index: -1;
+  background:
+    repeating-linear-gradient(45deg, #fff2 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(-45deg, #fff2 0 1px, transparent 1px 10px),
+    var(--card-ink);
+  outline: 1px solid #ffedb5a3;
+  outline-offset: -10px;
+  transform: translate(-42%, 8%) rotate(-16deg);
+}
+.game-loading__cards::after { transform: translate(42%, 8%) rotate(16deg); }
+.game-loading__cards img { object-fit: cover; background: var(--card-paper); }
+.game-loading[data-game="avalon"] img { object-position: 78% center; }
+.game-loading .game-loading__title {
+  margin: 0;
+  font: 700 clamp(24px, 4.2vh, 36px)/1.35 "Songti SC", "SimSun", serif;
+  letter-spacing: .05em;
+  color: var(--card-ink);
+}
+.game-loading__status { margin-top: 9px; color: #59545a; }
+.game-loading__status::after {
+  display: block;
+  content: "";
+  margin: 16px auto 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--card-ink);
+  box-shadow: -14px 0 var(--card-ink), 14px 0 var(--card-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game-loading__status::after { animation: game-wait 1.4s ease-in-out infinite; }
+}
+@keyframes game-wait { 50% { opacity: .38; transform: scale(.85); } }
+.game-loading:has(button:not([hidden])) .game-loading__status::after { display: none; }
+.game-loading #boot-note:not(:empty) { margin-top: 14px; color: #59545a; }
+.game-loading button:not([hidden]) {
+  margin-top: 14px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--card-ink);
+  color: white;
+  cursor: pointer;
+  font: inherit;
+}
+@media (max-height: 420px) {
+  .game-loading__center { padding-block: 0 10px; }
+  .game-loading__cards { margin-bottom: 16px; }
+  .game-loading__status { margin-top: 4px; }
+  .game-loading__status::after { margin-top: 8px; }
+}
+body.page-ready > .root > .portal:has(.game-frame, .mj-page, .cs-slot) { animation: none; }

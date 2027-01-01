@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { mountClimate } from '@njuredcross/shared/climate';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
+import ClimateLoading from '../loading';
 
 export function ClimateView() {
   const slot = useRef<HTMLDivElement>(null);
@@ -19,5 +20,6 @@ export function ClimateView() {
     );
     return dispose;
   }, [route]);
-  return <div className="cs-slot" ref={slot} />;
+  // mountClimate replaces the fallback synchronously with the first game view.
+  return <div className="cs-slot" ref={slot}><ClimateLoading /></div>;
 }

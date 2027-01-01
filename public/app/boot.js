@@ -171,7 +171,7 @@
     // The router replaces #root's children before complete(), so the splash is
     // normally already detached. In fallback shells it is still attached: fade
     // it out instead of cutting, and make it inert so content is usable at once.
-    if (screen.isConnected) {
+    if (screen.isConnected && !screen.hasAttribute('data-game-loading')) {
       screen.dataset.leaving = 'true';
       screen.setAttribute('aria-hidden', 'true');
       screen.inert = true;
