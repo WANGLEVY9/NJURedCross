@@ -374,6 +374,14 @@
   isolation: isolate;
 }
 
+/* The filter bar is visible before hydration. Seed the same geometry that
+   Segmented writes through CSSOM, including the server's checked option. */
+.discovery-filters__region [data-slot='segmented'] { --choices: 3; }
+.discovery-filters__status [data-slot='segmented'] { --choices: 4; }
+.discovery-filters [data-slot='segmented']:has(> button:nth-of-type(2)[aria-checked='true']) { --choice: 1; }
+.discovery-filters [data-slot='segmented']:has(> button:nth-of-type(3)[aria-checked='true']) { --choice: 2; }
+.discovery-filters [data-slot='segmented']:has(> button:nth-of-type(4)[aria-checked='true']) { --choice: 3; }
+
 /* The primitive positions the thumb with a translate utility and sizes it
    `(100% - 4px) / choices`; native insets 4px on both sides, so the divisor is
    the padding-box minus 8px. `translate:none` cancels the utility whichever
@@ -387,6 +395,15 @@
   translate: none;
   transform: translateX(calc(var(--choice, 0) * 100%));
   transition: transform var(--dur-2) var(--ease-out);
+}
+
+/* Keep the offset relative to the full track. Rounding the thumb width first
+   can move the fourth option 1.5px past its button in WebKit. */
+@supports (width: 1cqw) {
+  .discovery-filters [data-slot='segmented'] { container-type: inline-size; }
+  .discovery-filters [data-slot='segmented-thumb'] {
+    transform: translateX(calc(100cqw * var(--choice, 0) / var(--choices, 2)));
+  }
 }
 
 .discovery-filters [data-slot='segmented'] button {
