@@ -65,6 +65,9 @@
   .game-frame__bar { gap: 4px; padding: 3px 12px; }
   .game-frame__actions .btn { min-height: 40px; height: auto; font-size: 13px; padding-inline: 9px; }
 }
+@media (max-width: 379px) {
+  .portal:has(.game-frame) .phead .brand-lockup__en { white-space: normal; text-wrap: balance; }
+}
 @media (max-height: 500px) {
   .portal:has(.game-frame) > .phead { display: none; }
   .game-frame__bar { padding-block: 1px; }

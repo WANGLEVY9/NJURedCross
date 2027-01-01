@@ -254,7 +254,7 @@ export function FinanceWorkspace({ config }: { config: ReimbursementConfig }) {
 
         {payload ? (
           <Panel className="rb-finance__panel">
-            <div className="stack-4">
+            <div className="stack-4 rb-finance__content">
               <div className="rb-finance__filters">
                 <Field
                   label="活动类别"

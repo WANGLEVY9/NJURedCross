@@ -1841,10 +1841,55 @@
 @media (max-width: 900px) {
   .uno-board__felt { height: auto; }
 }
-/* .is-fitted also clears the base min-height, otherwise a narrow window's
-   measured value would be pushed back up and the table would overflow. */
+/* Use the measured viewport as a floor. The non-fullscreen table must be
+   able to grow with the hand and actions instead of clipping its last row. */
 @supports (width: clamp(1px, 2px, 3px)) {
-  .uno-board__felt.is-fitted { height: var(--uno-board-h); min-height: 0; }
+  .uno-board__felt.is-fitted { height: auto; min-height: var(--uno-board-h); }
+}
+
+@media (max-width: 620px) {
+  .uno-board__felt {
+    grid-template-areas:
+      'left top right'
+      'center center center'
+      'me me me'
+      'hand hand hand'
+      'actions actions actions';
+  }
+  .uno-seat { min-width: 0; max-width: 100%; }
+  .uno-seat__identity { max-width: 100%; }
+  .uno-seat__plate { min-width: 0; }
+  .uno-seat__count { white-space: nowrap; }
+  .uno-seat--bottom { justify-self: center; }
+}
+@media (orientation: landscape) and (max-width: 950px) and (max-height: 560px) {
+  .uno-page .uno-board__felt {
+    grid-template-areas:
+      'left top right'
+      'me center actions'
+      'hand hand hand';
+    grid-template-columns: minmax(0,1fr) minmax(205px,2fr) minmax(0,1fr);
+    grid-template-rows: auto auto auto;
+    align-content: space-evenly;
+  }
+  .uno-seat--left, .uno-seat--right, .uno-seat--bottom { align-self: center; transform: none; }
+  .uno-seat--bottom { justify-self: start; }
+  .uno-center {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 8px;
+    padding: 0;
+    row-gap: 2px;
+  }
+  .uno-center__piles { grid-area: 1 / 1 / 4 / 2; }
+  .uno-pile { gap: 2px; }
+  .uno-pile__label { font-size: 11px; white-space: nowrap; }
+  .uno-center__meta { gap: 4px; font-size: 11px; }
+  .uno-center__color { gap: 3px; padding: 2px 6px; }
+  .uno-center__dir { width: 18px; height: 18px; font-size: 12px; }
+  .uno-center__top-name { font-size: 11px; }
+  .uno-actions { align-self: center; }
 }
 
 /* ---- Reduced motion ----------------------------------------------------- */

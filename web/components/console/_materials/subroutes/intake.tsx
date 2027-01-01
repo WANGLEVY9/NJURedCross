@@ -665,7 +665,7 @@ export function IntakeConsole({ linkedApplicationId }: { linkedApplicationId: st
                   label="物资编号 / 类别码"
                   name="intakeCode"
                   value={code}
-                  placeholder="使用扫码枪，或手动输入物资编号"
+                  placeholder="扫码或手动输入物资编号"
                   hint="输入完整编号后自动匹配物资，也可按回车定位。"
                   autoComplete="off"
                   disabled={locked}

@@ -3105,6 +3105,7 @@
   min-width: 0;
 }
 .activity-v2-card__head strong {
+  text-wrap: balance;
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
   line-height: var(--lh-snug);
@@ -5880,6 +5881,8 @@
 }
 
 .activity-roster {
+  /* The directory and side rail can leave a phone-sized pane on desktop. */
+  container: roster / inline-size;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -6233,7 +6236,7 @@
   }
 }
 
-@media (max-width: 860px) {
+@container roster (max-width: 640px) {
   .activity-roster-table--grouped .activity-roster-group,
   .activity-roster-table--grouped .activity-roster-group th {
     display: block;
@@ -6270,6 +6273,11 @@
   .notification-editor textarea {
     min-height: 18rem;
   }
+}
+
+@container roster (max-width: 640px) {
+  .activity-roster-search { flex-wrap: wrap; }
+  .activity-roster-search > [data-slot='field'] { flex-basis: 100%; }
   .activity-roster-tabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6399,6 +6407,7 @@
   min-height: 0;
 }
 .activity-legacy-workspace > .activity-legacy-content {
+  grid-template-columns: minmax(0, 1fr);
   padding: 10px 12px;
 }
 .activity-legacy-content > .activity-draft-toolbar {
@@ -6861,9 +6870,7 @@ button.blood-week-calendar__row.is-archived.is-selected {
   align-items: center;
 }
 
-/* Stage filter: natural-width segmented control in a scrollable rail, so all
-   eight stages stay readable at the 300px directory width instead of being
-   crammed into equal 37px columns. */
+/* Keep the eight filters in reading order as the directory is resized. */
 .activity-v2-stage-scroll {
   min-width: 0;
   overflow-x: auto;
@@ -6878,6 +6885,36 @@ button.blood-week-calendar__row.is-archived.is-selected {
 }
 .activity-v2-stage-filter {
   gap: var(--s1);
+  container: stages / inline-size;
+}
+@container stages (max-width: 540px) {
+  .activity-v2-stage-scroll [data-slot='segmented'] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+  /* The shared thumb only tracks horizontal movement. */
+  .activity-v2-stage-scroll [data-slot='segmented-thumb'] { display: none; }
+  .activity-v2-stage-scroll [data-slot='segmented'] button { padding-inline: 1px; min-width: 0; font-size: 12px; }
+  .activity-v2-stage-scroll [aria-checked='true'] {
+    background: var(--surface-raised);
+    box-shadow: var(--e1);
+    color: var(--accent);
+  }
+}
+
+@media (min-width: 961px) {
+  .activity-v2-detail { container: activity-pane / inline-size; }
+  @container activity-pane (max-width: 720px) {
+    .activity-v2 .activity-v2-heading { flex-wrap: wrap; gap: 6px; }
+    .activity-v2 .activity-v2-heading h2 { white-space: normal; flex: 1; text-wrap: balance; }
+    .activity-v2 .activity-v2-heading ol { width: 100%; gap: 2px; justify-content: space-evenly; }
+    .activity-v2 .activity-v2-heading li { padding-inline: 4px; }
+  }
+  @container activity-pane (max-width: 395px) {
+    .activity-v2 .activity-v2-heading ol { display: grid; grid-template-columns: repeat(3,minmax(0, 1fr)); border-radius: 12px; }
+    .activity-v2 .activity-v2-heading li { padding-block: 2px; text-align: center; }
+  }
 }
 
 /* Directory cards: quiet resting elevation, category-tinted hover, accent
@@ -8153,6 +8190,7 @@ button.blood-week-calendar__row.is-archived.is-selected {
     gap: 4px;
     padding: 11px 12px;
   }
+  .chain__node .t-caption { text-wrap: balance; }
   .chain__node:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
@@ -8206,6 +8244,7 @@ button.blood-week-calendar__row.is-archived.is-selected {
     border-radius: 6px;
   }
   .activity-calendar-card strong {
+    text-wrap: balance;
     font-size: 10.5px;
     line-height: 13px;
     white-space: normal;
@@ -8321,13 +8360,18 @@ button.blood-week-calendar__row.is-archived.is-selected {
    to wheel events inside the form body. Clamp the outer shell on desktop so
    the form owns the single full-pane scrollbar. */
 @media (min-width: 961px) {
-  .activity-v2 .activity-v2-detail > .activity-detail:has(> .activity-draft-workspace) {
+  /* Drafts can be wrapped in another .activity-detail. Keep focus scrolling
+     inside the form without moving the heading over its toolbar. */
+  .activity-v2 .activity-v2-detail:has(.activity-draft-workspace) {
+    overflow: clip;
+  }
+  .activity-v2 .activity-v2-detail > .activity-detail:has(.activity-draft-workspace) {
     display: flex;
     flex-direction: column;
     padding: 0;
     overflow: hidden;
   }
-  .activity-v2 .activity-v2-detail > .activity-detail > .activity-draft-workspace {
+  .activity-v2 .activity-v2-detail .activity-detail > .activity-draft-workspace {
     flex: 1 1 0;
     height: 100%;
     min-height: 0;
@@ -8342,6 +8386,23 @@ button.blood-week-calendar__row.is-archived.is-selected {
   }
   .activity-v2 .activity-draft-workspace__form textarea {
     overscroll-behavior: auto;
+  }
+  @container activity-pane (max-width: 540px) {
+    .activity-v2 .activity-draft-grid,
+    .activity-v2 .activity-people-pair { grid-template-columns: minmax(0, 1fr); }
+    .activity-v2 .activity-draft-workspace__form { padding: 10px; }
+    .activity-v2 .activity-draft-workspace__fields .p-5 { padding: 14px; }
+    .activity-v2 .activity-v2-detail .activity-draft-workspace > .activity-draft-toolbar {
+      gap: 6px;
+      padding: 8px 10px;
+    }
+    .activity-v2 .activity-draft-workspace > .activity-draft-toolbar > [data-slot='button'] {
+      padding-inline: 8px;
+      font-size: 13px;
+      min-height: 36px;
+      height: auto;
+    }
+    .activity-v2 .activity-draft-workspace .activity-draft-toolbar__divider { display: none; }
   }
 }
 

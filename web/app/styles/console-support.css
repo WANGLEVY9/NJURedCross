@@ -163,6 +163,7 @@
 
 .gallery-photo__label {
   display: block;
+  text-wrap: balance;
   padding: 8px 2px 2px;
   font-size: var(--fs-caption);
   line-height: 1.65;

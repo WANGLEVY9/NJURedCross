@@ -1,0 +1,603 @@
+/** npm run test:responsive after the standalone web build. Only local fixtures are allowed. */
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { chromium, firefox, webkit } from 'playwright';
+
+const port = Number(process.env.SAMPLE_PORT || 3177);
+assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535);
+const origin = 'http://127.0.0.1:' + port;
+const session = await fetch(origin + '/api/auth/session').then(response => response.json());
+assert.equal(session.user?.username, 'synthetic-super', 'Start the synthetic preview with --admin');
+const engine = { chromium, firefox, webkit }[process.env.NEXT_ENGINE || 'chromium'];
+assert.ok(engine, 'Choose chromium, firefox or webkit');
+const useEdge = engine === chromium && !process.env.PORTAL_CHROME && process.platform === 'win32' && !existsSync(chromium.executablePath());
+const browser = await engine.launch({
+  executablePath: engine === chromium ? process.env.PORTAL_CHROME || undefined : undefined,
+  channel: useEdge ? 'msedge' : undefined,
+});
+const errors = [];
+const homeSizes = [
+  [320, 568], [390, 844], [480, 320], [568, 320], [667, 375], [740, 360],
+  [844, 390], [915, 412], [960, 540], [768, 1024], [961, 540], [1024, 768],
+  [1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1080], [3840, 1080],
+];
+
+async function open(path, selector, guest = false, options = {}, samples = {}) {
+  const page = await browser.newPage({
+    baseURL: origin, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block',
+    viewport: { width: 1280, height: 800 }, ...options,
+  });
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', error => errors.push(path + ': ' + error.message));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (route.request().method() === 'GET' && Object.hasOwn(samples, url.pathname)) {
+      return route.fulfill({ json: samples[url.pathname] });
+    }
+    if (guest && url.pathname === '/api/auth/session') {
+      return route.fulfill({ json: { ok: true, authenticated: false } });
+    }
+    return route.continue();
+  });
+  const response = await page.goto(path);
+  assert.ok(response.ok(), path + ' HTTP ' + response.status());
+  await page.locator(selector).first().waitFor({ timeout: 25000 });
+  return page;
+}
+
+async function resize(page, width, height) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(async () => {
+    await globalThis.document.fonts.ready;
+    await new Promise(done => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(done)));
+  });
+  const docWidth = await page.evaluate(() => globalThis.document.documentElement.scrollWidth);
+  assert.ok(docWidth <= width + 1, page.url() + ' at ' + width + 'px is ' + docWidth + 'px wide');
+}
+
+async function checkHome() {
+  const page = await open('/', '.park-point', true);
+  for (const [width, height] of homeSizes) {
+    await resize(page, width, height);
+    const issues = await page.evaluate(() => {
+      const doc = globalThis.document;
+      const dock = doc.querySelector('.mobile-dock');
+      const bottom = dock.clientHeight ? dock.getBoundingClientRect().top : globalThis.innerHeight;
+      const problems = [];
+      const signs = doc.querySelectorAll('.park-point');
+      if (signs.length !== 4) problems.push('missing service links');
+      for (const el of [...signs, doc.querySelector('.park-way .campus-guide')]) {
+        const r = el.getBoundingClientRect();
+        if (r.top < doc.querySelector('.phead').getBoundingClientRect().bottom || r.bottom > bottom + 1 ||
+            !el.contains(doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) {
+          problems.push('covered ' + el.textContent);
+        }
+        // Layout offsets stay in the sign's coordinate system even when the sign is rotated.
+        for (const text of el.querySelectorAll('strong, small')) {
+          if (el.clientWidth - text.offsetLeft - text.scrollWidth < 3) problems.push('edge ' + text.textContent);
+        }
+      }
+      for (const area of ['.phead', '.pfoot']) {
+        const names = doc.querySelectorAll(area + ' .brand-lockup__text > *');
+        if (!names.length) problems.push(area + ' wordmark missing');
+        for (const name of names) {
+          if (name.clientWidth && name.scrollWidth > name.clientWidth + 1) problems.push(area + ' wordmark cropped');
+        }
+      }
+      return problems;
+    });
+    assert.deepEqual(issues, [], 'Homepage ' + width + 'x' + height + ' ' + issues.join(', '));
+    if (width > 960) continue;
+    const menu = page.locator('.pmenu-btn');
+    await menu.click();
+    const last = page.locator('.pnav__utility:not([hidden])').last();
+    await last.scrollIntoViewIfNeeded();
+    const item = await last.boundingBox();
+    const dock = await page.locator('.mobile-dock').boundingBox();
+    assert.ok(item.y + item.height <= dock.y + 1, 'Menu under dock at ' + width + 'x' + height);
+    await last.click({ trial: true });
+    await page.keyboard.press('Escape');
+    await page.locator('.pmenu-btn[aria-expanded="false"]').waitFor();
+  }
+  await page.close();
+}
+
+async function checkLabels() {
+  for (const [path, selector, count] of [
+    ['/login', '.auth-dl__row dt', 4],
+    ['/submit', '.typecard__label', 2],
+    ['/me', '.journal-hours dt', 3],
+  ]) {
+    const page = await open(path, selector, path === '/login');
+    if (path === '/login') {
+      await resize(page, 568, 320);
+      await page.locator('.auth-reminder > footer').getByRole('button', { name: '继续登录' }).click();
+      await page.locator('.auth-reminder').waitFor({ state: 'hidden' });
+    }
+    for (const [width, height] of [[320, 568], [360, 800], [390, 844], [667, 375], [768, 1024], [961, 640]]) {
+      await resize(page, width, height);
+      const labels = page.locator(selector);
+      assert.equal(await labels.count(), count);
+      const wrapped = await labels.evaluateAll(nodes => nodes.filter(el => {
+        const range = el.ownerDocument.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().height > parseFloat(globalThis.getComputedStyle(el).lineHeight) * 1.5;
+      }).map(el => el.textContent));
+      assert.deepEqual(wrapped, [], path + ' wrapped labels at ' + width + 'px ' + wrapped.join(', '));
+    }
+    await page.close();
+  }
+}
+
+// Input placeholder text lives in the browser's internal editor, outside DOM text ranges.
+async function checkHints(page, selector, width) {
+  const hint = page.locator(selector).first();
+  await hint.waitFor();
+  const [need, space] = await hint.evaluate(el => {
+    const css = globalThis.getComputedStyle(el);
+    const font = globalThis.getComputedStyle(el, '::placeholder');
+    const context = el.ownerDocument.createElement('canvas').getContext('2d');
+    context.font = [font.fontStyle, font.fontWeight, font.fontSize, font.fontFamily].join(' ');
+    const text = context.measureText(el.placeholder).width;
+    // Some engines already exclude input padding from clientWidth.
+    const content = el.getBoundingClientRect().width - ['borderLeftWidth', 'borderRightWidth', 'paddingLeft', 'paddingRight']
+      .reduce((sum, key) => sum + parseFloat(css[key]), 0);
+    return [text, content];
+  });
+  assert.ok(need > 0 && need <= space + 1, page.url() + ' placeholder at ' + width + 'px needs ' + need + ' of ' + space);
+}
+
+async function checkFormHints() {
+  const samples = {
+    '/api/auth/registration-config': { ok: true, enabled: true, minimumPasswordLength: 8, emailDomains: ['smail.nju.edu.cn'] },
+    '/api/materials/schema': { ok: true, capabilities: { stockMovements: { mode: 'local-only', remoteWrites: false } } },
+  };
+  for (const [path, selector, guest] of [
+    ['/events', '.discovery-filters input[aria-label="搜索活动"]', true],
+    ['/console/login', 'input[name="username"]', true],
+    ['/change-password', 'input[name="password"]', false],
+    ['/materials/reimburse', 'input[name="expenseAmount0"]', false],
+    ['/console/materials/intake', 'input[name="intakeCode"]', false],
+  ]) {
+    const intake = path === '/console/materials/intake';
+    const page = await open(path, intake ? '.mt-intake__details summary' : selector, guest, {}, samples);
+    if (intake) await page.getByText('使用扫码枪 / 手动输入编号', { exact: true }).click();
+    for (const width of [320, 360, 390, 720, 768, 820, 844, 961, 1280, 1440]) {
+      await resize(page, width, 800);
+      await checkHints(page, selector, width);
+    }
+    if (path === '/events') {
+      await resize(page, 720, 540);
+      const search = page.locator(selector);
+      await search.fill('志愿');
+      await page.locator('.discovery-filters .search-field__clear').first().click();
+      assert.equal(await search.inputValue(), '');
+      await checkHints(page, selector, 720);
+    }
+    await page.close();
+  }
+}
+
+async function checkFinance() {
+  const page = await open('/console/reimbursements', '[data-finance-item]');
+  for (const width of [320, 360, 390, 720, 721, 768, 960, 961, 1024, 1366, 1536, 1920]) {
+    await resize(page, width, 800);
+    await checkHints(page, 'input[name="financeSearch"]', width);
+    const table = page.locator('.rb-finance__table[data-view]');
+    const layout = await table.evaluate(el => {
+      const parent = el.parentElement;
+      const bounds = parent.getBoundingClientRect();
+      const cells = el.querySelectorAll('.rb-finance__group-count, .rb-finance__money, .rb-finance__date, .rb-finance__ops');
+      const clipped = [...cells].filter(cell => {
+        const box = cell.getBoundingClientRect();
+        return box.left < bounds.left - 1 || box.right > bounds.right + 1;
+      });
+      return [globalThis.getComputedStyle(el).display, parent.scrollWidth - parent.clientWidth, clipped.length, cells.length];
+    });
+    assert.ok(layout[1] <= 1 && !layout[2] && layout[3] > 0, 'Finance at ' + width + 'px ' + layout.join(', '));
+    if (width >= 1536) assert.equal(layout[0], 'table');
+  }
+  await resize(page, 320, 568);
+  await page.getByRole('button', { name: '查看材料', exact: true }).first().click();
+  await page.getByRole('dialog').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.close();
+}
+
+async function checkCommunityRecords() {
+  const samples = {
+    '/api/community/morning/cards': {
+      ok: true, stats: { pending: 1, published: 0, returned: 0, rejected: 0, exited: 0 },
+      cards: [{
+        id: 'C1', nickname: '合成同行', realName: '合成成员', campus: '仙林', status: '待审核',
+        interestTags: ['摄影', '徒步'], submittedAt: '2026-12-28',
+      }],
+    },
+    '/api/community/morning/revisions': { ok: true, revisions: [], stats: { pending: 0 } },
+  };
+  for (const view of ['birthday', 'morning']) {
+    const selector = '.community-module [data-slot="data-table"]';
+    const page = await open('/console/community/' + view, selector + ' tbody tr', false, {}, samples);
+    const table = page.locator(selector).first();
+    for (const width of [320, 360, 390, 720, 721, 740, 768, 844, 961, 1024, 1280, 1440]) {
+      await resize(page, width, 1024);
+      await checkHints(page, selector + ' input[type="search"]', width);
+      const outside = await page.locator(
+        '.community-module :is([data-slot="segmented"] button, .table-wrap, [data-slot="row-action"] button, .stack-4)',
+      ).evaluateAll(elements => elements.filter(el => {
+        const rect = el.getBoundingClientRect();
+        const tableBox = el.closest('.table-wrap')?.getBoundingClientRect();
+        return rect.width && (rect.left < -1 || rect.right > globalThis.innerWidth + 1 ||
+          el.scrollWidth > el.clientWidth + 1 || (tableBox && (rect.left < tableBox.left - 1 || rect.right > tableBox.right + 1)));
+      }).map(el => el.getAttribute('data-slot') || el.textContent.slice(0, 16)));
+      assert.deepEqual(outside, [], view + ' at ' + width + 'px ' + outside.join(', '));
+    }
+    await resize(page, 768, 1024);
+    const action = table.locator('[data-slot="row-action"] button').first();
+    await action.focus();
+    await action.click({ trial: true });
+    const sort = table.locator('th[data-sortable]').first();
+    const before = await sort.getAttribute('aria-sort');
+    await sort.press('Enter');
+    await page.waitForFunction(({ sel, original }) => {
+      const direction = globalThis.document.querySelector(sel).getAttribute('aria-sort');
+      return direction !== original && ['ascending', 'descending'].includes(direction);
+    }, { sel: selector + ' th[data-sortable]', original: before });
+    if (view === 'birthday') {
+      const tabs = page.getByRole('radiogroup', { name: '参与人员视图' });
+      await tabs.getByText(/黑名单/).click();
+      await table.getByText('解除拉黑', { exact: true }).first().click({ trial: true });
+      await tabs.getByText(/正常成员/).click();
+      await table.getByText('解除拉黑', { exact: true }).first().waitFor({ state: 'hidden' });
+    }
+    await table.locator('tbody tr td').first().click();
+    const detail = page.getByRole('dialog').first();
+    await detail.waitFor();
+    await page.keyboard.press('Escape');
+    await detail.waitFor({ state: 'hidden' });
+    await page.close();
+  }
+}
+
+async function checkShowcaseDetail() {
+  const page = await open('/console/showcase', 'tbody tr .t-clamp-1');
+  const preview = page.locator('tbody tr .t-clamp-1').filter({ hasText: /^https:\/\// }).first();
+  const url = await preview.innerText();
+  await preview.click();
+  const full = page.locator('code').filter({ hasText: url }).first();
+  await full.waitFor();
+  for (const width of [320, 390, 768, 912, 932, 961, 1280, 1440]) {
+    await resize(page, width, 800);
+    const clipped = await full.evaluate(el => {
+      const range = globalThis.document.createRange();
+      range.selectNodeContents(el);
+      const rects = Array.from(range.getClientRects());
+      return !rects.length || rects.some(box => box.left < -1 || box.right > globalThis.innerWidth + 1);
+    });
+    assert.equal(clipped, false, 'Article URL in detail at ' + width + 'px');
+    assert.equal(await full.textContent(), url);
+  }
+  await page.keyboard.press('Escape');
+  await page.close();
+}
+
+async function checkLegacyBoard() {
+  const page = await open('/games/uno', '.uno-board__felt.is-fitted', true);
+  const board = page.locator('.uno-board__felt');
+  const waitForBoard = fullscreen => page.waitForFunction(full => {
+    const el = globalThis.document.querySelector('.uno-board__felt');
+    if (!el) return false;
+    const box = el.getBoundingClientRect();
+    if (full && (!el.closest('.uno-page--immersive, .uno-page:fullscreen') || box.top < -1 || box.left < -1 ||
+      box.right > globalThis.innerWidth + 1 || box.bottom > globalThis.innerHeight + 1)) return false;
+    const cards = el.querySelectorAll('.uno-hand--table .uno-card');
+    const elements = el.querySelectorAll(
+      '.uno-hand--table .uno-card, .uno-actions button, .uno-seat__name, .uno-seat__count, .uno-turn__text, .uno-pile__img',
+    );
+    return cards.length > 0 && [...elements].every(item => {
+      const r = item.getBoundingClientRect();
+      return !r.width || !r.height || (r.left >= box.left - 2 && r.top >= box.top - 2 &&
+        r.right <= box.right + 2 && r.bottom <= box.bottom + 2);
+    });
+  }, fullscreen);
+  for (const [width, height] of [[320, 568], [390, 844], [568, 320], [667, 375], [844, 390], [961, 540], [1366, 768]]) {
+    await resize(page, width, height);
+    const dismiss = page.getByRole('button', { name: '仍用竖屏', exact: true });
+    if (await dismiss.isVisible()) await dismiss.click();
+    await waitForBoard(false);
+  }
+  for (const fallback of [false, true]) {
+    await resize(page, 568, 320);
+    if (fallback) {
+      // Exercise the in-page layout when native fullscreen is unavailable.
+      await page.locator('.uno-page').evaluate(el => {
+        for (const key of ['requestFullscreen', 'webkitRequestFullscreen']) {
+          Object.defineProperty(el, key, { configurable: true, value: undefined });
+        }
+      });
+    }
+    const actions = page.locator('.uno-head__actions button');
+    await actions.filter({ hasText: /^全屏$/ }).first().click();
+    // Firefox exits native fullscreen if Playwright resizes its viewport at this point.
+    await waitForBoard(true);
+    if (fallback) {
+      await page.locator('.uno-page--immersive').waitFor();
+      assert.deepEqual(await page.evaluate(() => [globalThis.innerWidth, globalThis.innerHeight]), [568, 320]);
+    }
+    await board.locator('.uno-hand--table button:enabled, .uno-actions button:enabled').first().click({ trial: true });
+    await actions.filter({ hasText: /^退出全屏$/ }).first().click();
+    await actions.filter({ hasText: /^全屏$/ }).first().waitFor();
+  }
+  await page.close();
+}
+
+async function checkRoster() {
+  // The synthetic account can reopen a draft. Choose the roster scenario explicitly.
+  const page = await open('/console/events', '.activity-v2-stage-scroll');
+  const directory = page.locator('.activity-v2-stage-scroll');
+  await directory.getByText('报名中', { exact: true }).click();
+  await page.locator('.activity-v2-card').filter({ hasText: '工位值班（合成界面测试）' }).first().click();
+  const details = page.locator('.activity-legacy-content').first();
+  await details.locator('.activity-roster').first().waitFor();
+  for (const width of [961, 1024, 1180, 1280, 1366, 1536, 1920]) {
+    await resize(page, width, 768);
+    for (const target of [directory, details]) {
+      const overflow = await target.evaluate(el => el.scrollWidth - el.clientWidth);
+      assert.ok(overflow <= 1, 'Activity controls clipped by ' + overflow + 'px at ' + width + 'px');
+    }
+    await page.locator('.activity-roster-search').getByText('筛选', { exact: true }).first().click({ trial: true });
+  }
+  await resize(page, 1024, 768);
+  const toggle = page.locator('.activity-v2-collapse').first();
+  await toggle.click();
+  await directory.waitFor({ state: 'hidden' });
+  await toggle.click();
+  await directory.waitFor();
+  await page.getByRole('button', { name: /编辑成功邮件/ }).first().click();
+  await page.getByRole('dialog').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.close();
+}
+
+async function checkDraftLayout() {
+  const page = await open('/console/events', '.activity-v2-stage-scroll');
+  await page.locator('.activity-v2-stage-scroll').getByText('草稿', { exact: true }).click();
+  await page.locator('.activity-v2-card').filter({ hasText: '合成草稿' }).first().click();
+  const workspace = page.locator('.activity-v2-detail .activity-draft-workspace');
+  const form = workspace.locator('.activity-draft-workspace__form');
+  const fields = form.locator('.activity-draft-grid .select-menu__value');
+  await fields.nth(1).waitFor();
+  const save = workspace.getByRole('button', { name: '保存草稿', exact: true });
+  for (const [width, height] of [[961, 540], [980, 600], [1024, 768], [1152, 864], [1280, 720], [1366, 768]]) {
+    await resize(page, width, height);
+    const values = await fields.evaluateAll(nodes => nodes.slice(0, 2).map(el => [
+      el.textContent, el.scrollWidth - el.clientWidth, el.clientWidth,
+    ]));
+    assert.equal(values.length, 2);
+    for (const [text, overflow, size] of values) {
+      assert.ok(size > 0 && overflow <= 1, width + 'px crops the draft filter ' + text);
+    }
+    await fields.first().scrollIntoViewIfNeeded();
+    const panel = await form.boundingBox();
+    assert.ok(panel && panel.height > 145 && panel.y + panel.height <= height + 1, 'Draft scroll area at ' + width);
+    const top = await form.evaluate(el => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop;
+    });
+    assert.ok(top > 0, 'Draft form must own vertical scrolling');
+    await save.click({ trial: true });
+    assert.ok(await form.evaluate(el => el.scrollTop > 0), 'Toolbar should remain outside the form scroll area');
+    await form.evaluate(el => { el.scrollTop = 0; });
+  }
+  await page.close();
+}
+
+async function checkConsoleLabels() {
+  for (const [path, name] of [
+    ['/console/materials', '物资管理视图'],
+    ['/console/admin', '管理员中心视图'],
+  ]) {
+    const page = await open(path, '[aria-label="' + name + '"]');
+    const tabs = page.getByRole('tablist', { name });
+    const items = tabs.getByRole('tab');
+    assert.equal(await items.count(), 4);
+    for (const width of [390, 360, 359, 335, 320]) {
+      await resize(page, width, 568);
+      assert.ok(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth + 1), name + ' clipped at ' + width);
+    }
+    await items.first().press('End');
+    await tabs.getByRole('tab', { name: path === '/console/materials' ? '出入库流水' : '操作记录', selected: true }).waitFor();
+    await items.last().press('Home');
+    await page.close();
+  }
+  for (const [path, selector] of [
+    ['/console/overview', ".ops-overview [data-slot='metric'] > div:nth-child(3) span"],
+    ['/console/volunteers', '.crumbs__current'],
+    ['/console/outreach', '.desk-pipeline b'],
+  ]) {
+    const page = await open(path, selector);
+    if (path === '/console/volunteers') await page.getByText(/活动管理 · 服务记录核对/).first().waitFor();
+    if (path === '/console/outreach') await page.locator('.operations-toolbar').waitFor();
+    for (const width of [320, 360, 390, 480, 600, 768, 961, 1024, 1280, 1536]) {
+      await resize(page, width, 800);
+      const labels = page.locator(selector + ', .crumbs__current, :is(.outreach-toolbar, .operations-toolbar) > [data-slot="segmented"]');
+      const cropped = await labels.evaluateAll(nodes => nodes.filter(el => {
+        // Inline fragments have no client box. Compare each visible line with its parent.
+        if (globalThis.getComputedStyle(el).display === 'inline') {
+          const box = el.parentElement.getBoundingClientRect();
+          return [...el.getClientRects()].some(line => line.left < box.left - 1 || line.right > box.right + 1 ||
+            line.top < box.top - 1 || line.bottom > box.bottom + 1);
+        }
+        if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) return true;
+        if (!el.matches('.crumbs__current')) return false;
+        const bar = el.closest('.topbar').getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        return rect.top < bar.top || rect.bottom > bar.bottom;
+      }).map(el => el.textContent));
+      assert.deepEqual(cropped, [], path + ' at ' + width + 'px ' + cropped.join(', '));
+    }
+    if (path === '/console/outreach') {
+      await resize(page, 320, 568);
+      const tabs = page.getByRole('tablist', { name: '宣传管理视图' });
+      const last = tabs.getByRole('tab', { name: '数据结构' });
+      await last.click({ trial: true });
+      await tabs.getByRole('tab').first().press('End');
+      await tabs.getByRole('tab', { name: '数据结构', selected: true }).waitFor();
+      await last.press('Home');
+      await tabs.getByRole('tab', { name: '内容看板', selected: true }).waitFor();
+    }
+    await page.close();
+  }
+}
+
+async function checkWideLabels() {
+  const plaza = await open('/morning/plaza', '.plaza-intro h1', true);
+  for (const width of [768, 800, 820, 960, 1024, 1152]) {
+    await resize(plaza, width, 720);
+    const clipped = await plaza.locator('.plaza-intro h1').evaluate(el =>
+      el.getBoundingClientRect().height > parseFloat(globalThis.getComputedStyle(el).lineHeight) * 1.5);
+    assert.ok(!clipped, '同行广场 title wrapped at ' + width + 'px');
+  }
+  await plaza.close();
+
+  const game = await open('/games/mahjong', '.mj-entry', true);
+  for (const [width, height] of [[1280, 600], [1728, 601], [1920, 650], [2560, 720], [3440, 1440]]) {
+    await resize(game, width, height);
+    const clipped = await game.locator('.mj-entry .mj-legend, .mj-mode__sub, .mj-play .mj-btn').evaluateAll(nodes =>
+      nodes.filter(el => {
+        const range = el.ownerDocument.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        return text.height > parseFloat(globalThis.getComputedStyle(el).lineHeight) * 1.5 ||
+          text.bottom > globalThis.innerHeight + 1;
+      }).map(el => el.textContent));
+    assert.deepEqual(clipped, [], 'Mahjong lobby ' + width + 'x' + height + ' ' + clipped.join(', '));
+  }
+  await game.close();
+}
+
+async function checkGameSummaries() {
+  const page = await open('/community', '#games .game-ticket p', true);
+  for (const width of [571, 768, 1081, 1100, 1152, 1280, 1440, 1728, 1920]) {
+    await resize(page, width, 720);
+    const summaries = page.locator('#games .game-ticket p');
+    assert.equal(await summaries.count(), 5);
+    const broken = await summaries.evaluateAll(nodes => nodes.filter(el => {
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(el);
+      const height = range.getBoundingClientRect().height;
+      if (height > parseFloat(globalThis.getComputedStyle(el).lineHeight) * 2.1 ||
+          el.scrollWidth > el.clientWidth + 1) return true;
+      // On wider cards, keep each short clause intact.
+      if (el.closest('.game-ticket').clientWidth < 215) return false;
+      const text = el.firstChild;
+      let start = 0;
+      for (const clause of text.textContent.split(/(?<=，)/u)) {
+        range.setStart(text, start);
+        start += clause.length;
+        range.setEnd(text, start);
+        if (range.getClientRects().length > 1) return true;
+      }
+      return false;
+    }).map(el => el.textContent));
+    assert.deepEqual(broken, [], 'Game summaries at ' + width + 'px ' + broken.join(', '));
+  }
+  await page.close();
+}
+
+async function checkGameShelf() {
+  const page = await open('/', '.park-point', true, {
+    hasTouch: true, isMobile: engine !== firefox, deviceScaleFactor: 3, viewport: { width: 360, height: 800 },
+  });
+  await resize(page, 800, 360);
+  await resize(page, 360, 800);
+  await page.locator('.park-point').filter({ hasText: '校园桌游' }).tap();
+  const cards = page.locator('#games .game-ticket');
+  await cards.first().waitFor();
+  assert.equal(await cards.count(), 5);
+  assert.equal(await cards.locator('.game-print img').count(), 11);
+  for (const card of await cards.all()) {
+    await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const layers = card.locator('.game-print img');
+    assert.ok(await layers.count() >= 2);
+    for (const layer of await layers.all()) {
+      await layer.waitFor({ state: 'visible' });
+      await page.waitForFunction(image => image.complete && image.naturalWidth > 0, await layer.elementHandle());
+    }
+  }
+  await page.close();
+}
+
+async function checkFrameHeader(page) {
+  await resize(page, 320, 568);
+  const cut = await page.locator('.phead .brand-lockup__en').evaluate(el =>
+    el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+  assert.equal(cut, false, 'Game frame wordmark cropped at 320px');
+}
+
+async function checkCampusMount() {
+  const page = await open('/games/uno-campus', '.game-frame__stage', true);
+  const frame = page.frameLocator('.game-frame__stage');
+  await frame.locator('#hand button').first().waitFor({ timeout: 40000 });
+  await checkFrameHeader(page);
+  await page.close();
+}
+
+async function checkBoai() {
+  const page = await open('/games/boai', '.game-frame__stage', true);
+  const frame = page.frameLocator('.game-frame__stage');
+  const play = frame.locator('.tickets .primary').first();
+  await play.waitFor();
+  await checkFrameHeader(page);
+  for (const [width, height] of [[320, 568], [480, 320], [568, 320], [667, 375], [844, 390]]) {
+    await resize(page, width, height);
+    const labels = frame.locator('.tickets .line > :first-child:visible');
+    assert.ok(await labels.count() >= 2);
+    const split = await labels.evaluateAll(nodes => nodes.filter(el => {
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size > 1;
+    }).map(el => el.textContent));
+    assert.deepEqual(split, [], 'Boai labels at ' + width + 'x' + height + ' ' + split.join(', '));
+    const box = await play.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= height + 1, 'Boai start button at ' + width + 'x' + height);
+    await play.click({ trial: true });
+  }
+  await page.close();
+}
+
+async function checkClimate() {
+  const page = await open('/games/climate', '.cs-enter .cs-btn', true);
+  for (const [width, height] of [[375, 320], [480, 270], [480, 320], [568, 320], [667, 375], [740, 360], [781, 340], [844, 390]]) {
+    await resize(page, width, height);
+    const buttons = page.locator('.cs-enter .cs-btn');
+    assert.equal(await buttons.count(), 2);
+    const cropped = await buttons.evaluateAll(nodes => nodes.filter(el => {
+      const rect = el.getBoundingClientRect();
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      return text.height > 31 || text.left < rect.left || text.right > rect.right ||
+        rect.left < 0 || rect.right > globalThis.innerWidth || rect.bottom > globalThis.innerHeight;
+    }).map(el => el.textContent));
+    assert.deepEqual(cropped, [], 'Game entry at ' + width + 'px ' + cropped.join(', '));
+    for (const button of await buttons.all()) await button.click({ trial: true });
+  }
+  await page.close();
+}
+
+try {
+  const checks = [
+    checkHome, checkLabels, checkFormHints, checkFinance, checkCommunityRecords, checkShowcaseDetail,
+    checkRoster, checkDraftLayout, checkConsoleLabels,
+    checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
+  ];
+  for (const check of checks) {
+    await check();
+    console.log(engine.name(), check.name, 'passed');
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

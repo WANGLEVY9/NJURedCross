@@ -362,7 +362,7 @@ function MorningReviewRegion({
             getKey={(row) => row.id}
             pageSize={25}
             mobileCards
-            searchPlaceholder="搜索成员、记录编号、校区或兴趣标签"
+            searchPlaceholder="成员、编号、校区或兴趣标签"
             searchKeys={REVIEW_SEARCH_KEYS}
             countLabel={(count) => `${count} 条${status}审核记录`}
             empty={

@@ -165,7 +165,7 @@ export function ConsoleLoginView() {
             required
             icon={UserIcon}
             autoComplete="username"
-            placeholder="学号、完整邮箱或原管理账号"
+            placeholder="学号、邮箱或原管理账号"
             maxLength={80}
             value={username}
             error={usernameError}

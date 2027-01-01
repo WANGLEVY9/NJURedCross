@@ -619,7 +619,7 @@
  .boai-page .play-action{padding:8px}
 }
 @media(max-height:600px) and (orientation:landscape){
- .boai-page .welcome .cover{display:grid;grid-template-columns:43% 1fr;gap:4%;width:93%;padding:16px 14px 32px;max-width:none}
+ .boai-page .welcome .cover{display:grid;grid-template-columns:minmax(min(246px,55%),43%) minmax(0,1fr);gap:4%;width:93%;padding:16px 14px 32px;max-width:none}
  .boai-page .welcome .intro{display:block}
  .boai-page .welcome .intro h1{font-size:45px;margin-bottom:12px}
  .boai-page .welcome .intro .title-line{display:none}
@@ -632,6 +632,9 @@
  .boai-page .tickets .mode-tip,.boai-page .desk .board-foot,.boai-page .type,.boai-page .edition{display:none}
  .boai-page .mast .brand strong{font-size:23px}
  .boai-page .line input,.boai-page .switch button{padding:5px}
+ .boai-page .tickets .line>:first-child{white-space:nowrap}
+ .boai-page .tickets .line>input,.boai-page .tickets .choices{flex:1;min-width:0}
+ .boai-page .tickets .choices{gap:4px}
  .boai-page .choices button{height:32px}
  .boai-page .desk{display:grid;grid-template-columns:minmax(0,1fr) clamp(196px,31vw,285px);align-items:start;gap:13px;width:min(100vw,calc(129dvh - 51px + clamp(196px,31vw,285px)));padding:0 10px 10px}
  .boai-page .map-area{min-width:0;width:100%;max-width:none;align-self:start}
@@ -702,6 +705,20 @@
  .boai-page .welcome .cover{padding-top:9px;padding-bottom:20px}
  .boai-page .welcome .cover .tickets{padding:13px;gap:7px}
  .boai-page .welcome .intro h1{font-size:39px;margin-bottom:7px}
+}
+@media(max-height:315px) and (orientation:landscape){
+ .boai-page .welcome .cover{padding-block:4px 9px}
+ .boai-page .welcome .intro h1{font-size:30px;margin-bottom:5px}
+ .boai-page .welcome .cover .tickets{padding:10px;gap:5px}
+ .boai-page .welcome .mast{height:37px}
+ .boai-page .welcome .tickets .number{height:30px}
+}
+@media(max-height:515px) and (orientation:portrait){
+ .boai-page .welcome .cover{padding-block:6px 16px}
+ .boai-page .welcome .intro h1{font-size:36px}
+ .boai-page .welcome .title-line{display:none}
+ .boai-page .welcome .cover .showcase{width:min(75%,27dvh)}
+ .boai-page .welcome .cover .tickets{padding:12px;gap:7px}
 }
 @media(max-height:735px) and (min-width:801px){
  .boai-page.many .rail .scorecard .roster-row{min-height:39px;padding:0 5px}

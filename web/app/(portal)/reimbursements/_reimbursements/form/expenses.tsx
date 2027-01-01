@@ -137,7 +137,7 @@ export function Expenses({ state, typedUploads, dispatch, register }: ExpensesPr
               required
               value={row.amount}
               inputMode="decimal"
-              placeholder="填写发票与实际支出中的较小金额"
+              placeholder="发票与实付金额取较小值"
               hint="请填写发票价税合计与实付金额中的较小值。"
               disabled={disabled}
               error={state.errors[expenseName(row, 'Amount')] ?? null}

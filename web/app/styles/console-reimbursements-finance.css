@@ -55,14 +55,20 @@
 }
 
 .rb-finance .rb-finance__filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s3);
   min-width: 0;
 }
 
 .rb-finance .rb-finance__filters > * {
+  flex: 1 1 11rem;
   min-width: 0;
+}
+
+/* Reserve room for all four search keys even when adjacent filters wrap. */
+.rb-finance .rb-finance__filters > :has([name="financeSearch"]) {
+  flex-basis: 14rem;
 }
 
 .rb-finance .rb-finance__toolbar {
@@ -280,6 +286,16 @@
   white-space: nowrap;
 }
 
+/* In the fixed table, allow a second line before falling back to the title. */
+.rb-finance .rb-finance__table[data-view] .rb-finance__clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
 .rb-finance .rb-finance__grid {
   min-width: 0;
 }
@@ -430,7 +446,6 @@
 }
 
 @media (max-width: 720px) {
-  .rb-finance .rb-finance__filters,
   .rb-finance .rb-finance__formgrid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -466,11 +481,11 @@
   padding-block: 2px;
 }
 
-/* Phones: the 66rem fixed grid hid 申请金额、状态 and 操作 behind a horizontal
-   scroll. Project each expense line as a compact card: pick · 支出项目 · 金额 on
-   the first line, activity below, then status / applicant / date chips and the
-   action footer. */
-@media (max-width: 720px) {
+/* Base the card layout on the space beside the console rail. The full table
+   needs 66rem plus the two borders of its wrapper. Drawer tables are separate. */
+.rb-finance__content { container: expense-list / inline-size; }
+
+@container expense-list (width < calc(66rem + 2px)) {
   .rb-finance .rb-finance__table-scroll {
     overflow: visible;
     border: 0;
@@ -487,7 +502,14 @@
   }
   .rb-finance .rb-finance__table[data-view] tbody {
     display: grid;
+    /* A long group heading must not widen every expense card. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+  .rb-finance .rb-finance__group-label {
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   .rb-finance .rb-finance__table[data-view] tr.rb-finance__group,
   .rb-finance .rb-finance__table[data-view] tr.rb-finance__group > th {
@@ -513,6 +535,9 @@
   .rb-finance .rb-finance__table[data-view] tbody tr[data-finance-item] > td {
     display: block;
     width: auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     padding: 0;
     border: 0;
     background: transparent;
@@ -563,8 +588,8 @@
     color: var(--text-faint);
   }
   .rb-finance .rb-finance__table[data-view] td .rb-finance__clamp {
-    white-space: normal;
-    overflow-wrap: anywhere;
+    display: block;
+    -webkit-line-clamp: unset;
   }
   .rb-finance .rb-finance__table[data-view] td.rb-finance__ops-col {
     order: 9;
@@ -577,9 +602,9 @@
   .rb-finance .rb-finance__table[data-view] .rb-finance__ops {
     flex-wrap: wrap;
   }
-  /* Filters: two columns instead of one tall stack of five full-width selects. */
-  .rb-finance .rb-finance__filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
+}
+
+@media (max-width: 720px) {
+  .rb-finance .rb-finance__filters { gap: 8px; }
+  .rb-finance .rb-finance__filters > * { flex-basis: 9.5rem; }
 }

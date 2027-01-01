@@ -981,7 +981,23 @@
   }
   .mj-page:not(.is-playing) .mj-lobby { max-width:min(176vh,1930px); }
   .mj-still-life { left:7%; }
-  .mj-page .mj-entry { width:min(39%,645px); }
+  /* The lobby width follows the viewport height on ultra-wide displays.
+     Size labels to the same axis so a long mode or room name stays intact. */
+  .mj-page .mj-entry { width:clamp(432px,39%,645px); }
+  .mj-page .mj-entry .mj-legend { font-size:clamp(23px,3.6vh,36px); white-space:nowrap; }
+  .mj-entry .mj-mode__sub { font-size:clamp(12px,1.7vh,17px); }
+  .mj-page .mj-entry .mj-play .mj-btn { font-size:clamp(19px,2.7vh,27px); }
+}
+@media (min-aspect-ratio: 2/1) and (min-height: 591px) and (max-height: 746px) {
+  .portal .mj-page:not(.is-playing) .mj-lobby { min-height:calc(100svh - 80px); padding-block:16px; }
+  .mj-page .mj-entry { padding-block:18px; gap:9px; }
+  .mj-page .mj-entry .mj-mode { height:clamp(108px,19svh,140px); }
+  .mj-page .mj-entry .mj-mode__name { font-size:clamp(23px,3.7svh,28px); }
+  .mj-page .mj-entry .mj-input,.mj-page .mj-entry .mj-code .mj-btn { min-height:40px; padding-block:6px; font-size:16px; }
+  .mj-page .mj-entry .mj-play .mj-btn { min-height:45px; padding-block:7px; }
+  .mj-page .mj-entry .mj-intro { min-height:0; }
+  .mj-page .mj-lobby__hero { top:33%; }
+  .mj-page .mj-lobby__hero p { text-wrap:balance; font-size:15px; }
 }
 
 

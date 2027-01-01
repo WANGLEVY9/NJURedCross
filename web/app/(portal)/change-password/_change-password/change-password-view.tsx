@@ -257,7 +257,7 @@ export function ChangePasswordView() {
             required
             autoComplete="new-password"
             maxLength={72}
-            placeholder="至少 8 位，包含大小写字母、数字和符号"
+            placeholder="8 位起，含大小写字母、数字和符号"
             value={password}
             error={errors.password}
             onInput={(event) => setPassword(event.target.value)}
