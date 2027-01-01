@@ -46,6 +46,31 @@ try {
   }
   await cold.close();
 
+  // Blocking external scripts preserves the inline Next response and its real
+  // layout. Disabling JavaScript entirely can leave a different fallback visible.
+  const pending = await openPage(true);
+  const climate = PLAZA_GAMES.find(game => game.id === 'climate');
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await pending.route('**/*', async route => {
+    if (route.request().resourceType() === 'script') await gate;
+    await route.fallback();
+  });
+  try {
+    await pending.goto(climate.href, { waitUntil: 'commit' });
+    const loading = pending.locator('.game-loading:visible').first();
+    await loading.locator('img').first().waitFor();
+    await pending.evaluate(() => globalThis.document.fonts.ready);
+    for (const [width, height] of [[1320, 800], [390, 844], [568, 320]]) {
+      await pending.setViewportSize({ width, height });
+      assert.deepEqual(await loading.boundingBox(), { x: 0, y: 0, width, height }, 'Pending climate scripts');
+    }
+    console.log('Climate viewport OK with scripts pending');
+  } finally {
+    release();
+    await pending.close();
+  }
+
   const page = await openPage(true);
   const uno = PLAZA_GAMES.find(game => game.id === 'uno');
   await page.goto(uno.href, { waitUntil: 'domcontentloaded' });

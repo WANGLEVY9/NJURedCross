@@ -1,3 +1,10 @@
 @import '../../../public/styles/climate.css';
 @import '../../../public/styles/remote-table.css';
 @import '../../../public/styles/climate-rooms.css';
+
+/* The transformed portal can become the fixed cover's containing block.
+   Reserve the game viewport before mountClimate inserts the in-flow .cs-app. */
+.cs-slot {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
