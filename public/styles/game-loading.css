@@ -72,7 +72,8 @@
   aspect-ratio: 30/41;
   margin: 0 auto clamp(20px, 5vh, 48px);
 }
-.game-loading__cards::before, .game-loading__cards::after, .game-loading__cards > img {
+.game-loading__cards::before, .game-loading__cards::after,
+.game-loading__cards > img, .game-loading__portrait {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -96,6 +97,21 @@
 .game-loading__cards::after { transform: translate(42%, 8%) rotate(16deg); }
 .game-loading__cards > img { object-fit: cover; background: var(--card-paper); }
 .game-loading[data-game="avalon"] .game-loading__cards > img { object-position: 78% center; }
+/* Frame the observer's oval illustration without the role card's text panels. */
+.game-loading__portrait {
+  overflow: hidden;
+  border-width: clamp(2px, .45vh, 4px);
+  background: var(--card-ink);
+}
+.game-loading__portrait img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 171%;
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -47%);
+}
 .game-loading__piece {
   position: absolute;
   inset: auto 0 1% 0;

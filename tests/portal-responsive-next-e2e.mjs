@@ -680,10 +680,19 @@ async function checkClimate() {
   const cover = cold.locator('.game-loading:visible');
   assert.equal(await cover.locator('h1').innerText(), '气候哨兵');
   assert.equal(await cover.locator('a').getAttribute('href'), '/community#games');
-  for (const [width, height] of [[390, 844], [568, 320]]) {
+  const portrait = cover.locator('.game-loading__portrait');
+  assert.match(await portrait.locator('img').getAttribute('src'), /observer.*\.webp/);
+  for (const [width, height] of [[1366, 768], [390, 844], [568, 320]]) {
     // With script execution disabled, don't wait for requestAnimationFrame.
     await cold.setViewportSize({ width, height });
     assert.deepEqual(await cover.boundingBox(), { x: 0, y: 0, width, height });
+    assert.ok(await portrait.evaluate(frame => {
+      const image = frame.querySelector('img');
+      const crop = image.getBoundingClientRect();
+      const card = frame.getBoundingClientRect();
+      return image.naturalWidth > 0 && frame.ownerDocument.defaultView.getComputedStyle(frame).overflow === 'hidden'
+        && crop.width > card.width && crop.y < card.y && crop.bottom > card.bottom;
+    }), 'The illustration should fill the card without showing the role description');
     assert.ok(await cover.locator('a').evaluate(link => {
       const rect = link.getBoundingClientRect();
       return link.contains(link.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));

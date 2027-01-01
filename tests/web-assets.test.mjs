@@ -303,7 +303,9 @@ test('game covers stay separate from service startup and never cache invite para
   for (const game of PLAZA_GAMES) {
     const html = (await get(origin, game.href + '?room=PRIVATE')).body.toString();
     assert.ok(html.includes('id="boot-title">' + game.title + '</h1>'));
-    assert.ok(html.includes('/game-covers/' + GAME_SCENES[game.id][0] + '.webp'));
+    const artwork = game.id === 'climate' ? '/assets/climate/portraits/observer.webp'
+      : '/game-covers/' + GAME_SCENES[game.id][0] + '.webp';
+    assert.ok(html.includes(artwork));
     assert.match(html, /game-loading\.css\?v=/);
     assert.doesNotMatch(html, /PRIVATE|njurc-startup__services|assets\/startup\//);
     const manifest = JSON.parse(html.match(/id="style-manifest">([\s\S]*?)<\/script>/)[1]);
