@@ -93,7 +93,8 @@ export class Table {
        this.raf=0;if(this.raised===el)this.tilt(this.mouse,el);
      });
    };
-   this.hand.addEventListener('pointerover',point);
+   // Removing a full-screen menu can synthesize pointerover on a stationary
+   // mouse. Only deliberate movement should lift the card underneath it.
    this.hand.addEventListener('pointermove',point,{passive:true});
    this.hand.addEventListener('pointerout',ev=>{
      if(this.raised&&!this.raised.contains(ev.relatedTarget))drop();

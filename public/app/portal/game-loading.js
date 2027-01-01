@@ -7,11 +7,13 @@ export function gameAt(path) {
 }
 
 export function gameLoadingContent(game, boot = false) {
-  const [scene] = GAME_SCENES[game.id];
+  const [scene, piece] = GAME_SCENES[game.id];
   return `<a class="game-loading__back" data-native="true" href="/community#games">返回校园桌游</a>
     <div class="game-loading__center">
+      <div class="game-loading__series">校园桌游</div>
       <div class="game-loading__cards" aria-hidden="true">
         <img src="/app/portal/game-covers/${scene}.webp" width="120" height="164" alt="">
+        ${game.id === 'climate' ? '' : `<span class="game-loading__piece"><img src="/app/portal/game-covers/${piece}.webp" alt=""></span>`}
       </div>
       <h1 class="game-loading__title"${boot ? ' id="boot-title"' : ''}>${game.title}</h1>
       <div class="game-loading__status" role="status"${boot ? ' id="boot-status"' : ''}>正在准备游戏</div>

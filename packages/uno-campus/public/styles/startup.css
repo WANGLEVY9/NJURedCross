@@ -1,5 +1,7 @@
 /* Keep the table measurable, but never show a partly dealt hand. */
 #app[inert]{visibility:hidden;pointer-events:none;opacity:0}
+#app[data-home]{visibility:hidden;pointer-events:none}
+#app:is([inert],[data-home]) #hand :is(.card-body,.shade){transition:none}
 #startup{
  position:fixed;inset:0;z-index:100;isolation:isolate;display:grid;place-items:center;
  text-align:center;overflow:hidden;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
@@ -53,4 +55,73 @@
 }
 @media (prefers-reduced-motion:reduce){
  #startup:not([data-error]) #startupStatus:after{animation:none}
+}
+
+/* Campus lobby. Keep the building, mascot and controls in separate layers so
+   the same scene fits a portrait phone and a shallow landscape viewport. */
+#campusMenu{
+ position:fixed;inset:0;isolation:isolate;overflow:auto;display:grid;align-items:center;
+ justify-items:end;padding:18px max(6vw,var(--safe-r)) 18px max(14px,var(--safe-l));
+ background:#112c42;color:#fffaf0;--gold:#ffde92;
+}
+.campusView,.campusView .lawn,.campusView .dusk{position:absolute;inset:0;pointer-events:none}
+.campusView{z-index:-1;overflow:hidden}
+.campusView .lawn{width:62%;height:100%;object-fit:cover;object-position:50% center}
+.campusView .dusk{
+ background:linear-gradient(90deg,transparent 28%,#112c4244 42%,#112c42 62%),
+   linear-gradient(0deg,#092636ad,transparent 52%);
+}
+.campusView .dusk:after{
+ content:"";position:absolute;inset:0;background:radial-gradient(ellipse 40% 85% at 78% 30%,#508fb031,transparent);
+}
+.campusCast{
+ position:absolute;left:28%;bottom:5%;transform:translateX(-50%);
+ width:min(44vw,69vh);aspect-ratio:1.42;filter:drop-shadow(0 12px 9px #07182c55);
+}
+.campusHost{position:absolute;left:-4%;bottom:0;width:82%}
+.campusFan{position:absolute;width:23%;right:15%;bottom:4%;aspect-ratio:.685;transform:rotate(8deg)}
+.campusFan img{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+ transform-origin:bottom center;filter:drop-shadow(1px 3px 3px #12223a59);
+}
+.campusFan img:first-child{transform:translate(-25%,-4%) rotate(-24deg)}
+.campusFan img:nth-child(2){transform:translateY(-10%) rotate(-4deg)}
+.campusFan img:last-child{transform:translateX(22%) rotate(18deg)}
+.campusActions{width:min(39vw,480px);text-align:center;margin-right:max(0px,calc(15vw - 240px))}
+.campusActions h1{
+ display:block;font-size:clamp(32px,min(5.2vw,9.6vh),68px);font-weight:900;line-height:1.25;
+ margin-bottom:clamp(26px,7vh,70px);text-shadow:0 4px 5px #0c203c73;
+}
+.campusActions h1 b{position:relative;display:inline-block;transform:rotate(-6deg);color:var(--gold)}
+.campusActions h1 b:after{
+ content:"";position:absolute;inset:auto 0 -3% 0;height:.085em;border-radius:1em;
+ background:linear-gradient(90deg,#ff7986 23%,transparent 23% 26%,#ffda77 26% 49%,transparent 49% 52%,#70eac7 52% 75%,transparent 75% 78%,#8accff 78%);
+}
+.campusActions>.primary,.campusModes button{width:100%;min-height:clamp(46px,8vh,70px);font-size:clamp(16px,1.45vw,21px)}
+.campusActions>.primary{font-size:clamp(19px,1.85vw,26px);letter-spacing:.06em}
+.campusModes,.campusTools{display:grid;grid-template-columns:1fr 1fr;gap:clamp(9px,1.3vw,18px);margin-top:clamp(14px,2.4vh,24px)}
+.campusModes .soft{background:#ffffff10;border-color:#d3e9fe69}
+.campusTools{grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid #ffffff26;padding-top:clamp(8px,1.8vh,16px)}
+.campusTools button{flex-direction:column;font-size:clamp(13px,1.08vw,16px);min-height:52px;color:#ecf4ff;gap:5px}
+.campusTools .icon{color:var(--gold);width:1.48em;height:1.48em}
+@media (max-aspect-ratio: 1/1){
+ #campusMenu{justify-items:center;align-items:end;padding:0 18px max(5vh,var(--safe-b));align-content:end}
+ .campusView .lawn{width:100%;height:59%}
+ .campusView .dusk{background:linear-gradient(transparent 22%,#112c4244 36%,#112c42 59%)}
+ .campusCast{left:51%;bottom:max(49%,256px);width:min(82vw,40vh)}
+ .campusActions{margin:0;width:min(100%,440px)}
+ .campusActions h1{font-size:min(10vw,6vh);margin-bottom:4vh}
+ .campusActions>.primary,.campusModes button{min-height:clamp(44px,6.6vh,64px)}
+ .campusModes,.campusTools{margin-top:2vh}
+}
+@media (orientation:landscape) and (max-height:440px){
+ #campusMenu{padding-block:10px;padding-right:max(4vw,var(--safe-r))}
+ .campusActions{width:45vw;margin:0}
+ .campusActions h1{font-size:min(6vw,11vh);margin-bottom:6vh}
+ .campusActions>.primary,.campusModes button{min-height:42px;font-size:15px}
+ .campusModes,.campusTools{margin-top:11px}
+ .campusTools{padding-top:4px}
+ .campusTools button{font-size:12px;gap:2px;min-height:44px}
+ .campusView .lawn{width:55%}
+ .campusView .dusk{background:linear-gradient(90deg,transparent 26%,#112c42 55%)}
 }

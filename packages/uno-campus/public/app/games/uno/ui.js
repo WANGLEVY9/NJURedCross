@@ -24,6 +24,9 @@ let botTimer=0,endTimer=0,passive=false,unread='',speakWaiting=false;
 const homeOptions={count:4,starter:'roll',level:'normal',win:'first',profile:'legacy',...(store('options')||{})};
 const voiceReturn=campusSite && window.top===window && new URLSearchParams(location.search).get('voice')==='1';
 const roomQuery=localFile?'':(new URLSearchParams(location.search).get('room')||'').trim().slice(0,4).toUpperCase();
+const embedded=campusSite&&!localFile&&window.top!==window;
+let home=null,firstScene=null;
+const atHome=()=>home&&!home.hidden;
 const sound=new Sound(audioUi);
 const opening=new Opening(sound);
 const starters={roll:'掷骰定先手',fixed:'首位玩家先出'};
@@ -57,7 +60,7 @@ async function wear(k){
 }
 const isHost=()=>view.hostSeat===view.seat;
 const guest=()=>view.roomId&&view.phase==='lobby';
-const blocked=()=>app.hasAttribute('inert')||opening.box.open||!room&&sheet.open;
+const blocked=()=>app.hasAttribute('inert')||atHome()||opening.box.open||!room&&sheet.open;
 const actionIcons={start:'play',practice:'magic',again:'repeat',rematch:'repeat',restart:'play',startRoom:'play',
  friends:'people',join:'people',leaveAsk:'exit',leave:'exit',credits:'palette',addAi:'add',removeAi:'minus',
  new:'dice',create:'add',results:'trophy',startVoice:'mic',hang:'exit',mixer:'sliders',resumeVoice:'sound',doChallenge:'question'};
@@ -153,6 +156,7 @@ function cachedSolo(){
  return startSolo('special',homeOptions);
 }
 function start(preset='',next=false){
+ hideHome();
  clearTimeout(botTimer);clearTimeout(endTimer);dismiss(true);view=null;freezeOrigin=null;
  const starter=next?(solo.starter||'fixed'):preset?'fixed':homeOptions.starter;
  solo=next?{...solo,preset:'',state:nextRound(solo.state,randomSeed()),event:null,seq:0}:startSolo(preset,homeOptions);
@@ -298,7 +302,36 @@ function option(id,title,choices,value,extra=''){
  return '<label class="row"><span>'+title+'</span><select id="'+id+'" '+extra+'>'+
    Object.entries(choices).map(([key,name])=>'<option value="'+key+'" '+(String(value)===key?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';
 }
+// Keep the measured table in place behind the menu. Only an explicit play
+// action reveals it and starts the computer's turn.
+function showHome(){
+ if(!home){
+   home=document.createElement('section');
+   home.id='campusMenu';
+   home.setAttribute('aria-label','南小红 UNO 主菜单');
+   home.innerHTML='<div class="campusView" aria-hidden="true">'+landscape()+
+     '<div class="campusCast">'+pose(9,'campusHost')+
+     '<div class="campusFan">'+['b5','y8','d2-r'].map(card=>'<img alt="" draggable="false" src="'+asset(card+'.webp')+'">').join('')+'</div></div></div>'+
+     '<div class="campusActions"><h1>南小红 <b>UNO</b></h1>'+
+     bodyButton('playSolo',icon('play')+'<span></span>','primary')+
+     '<div class="campusModes">'+bodyButton('new','随机新局')+bodyButton('friends','好友房')+'</div>'+
+     '<div class="campusTools">'+bodyButton('practice','特效练习','')+
+       bodyButton('rules',icon('help')+'玩法说明','')+bodyButton('settings',icon('sliders')+'牌桌设置','')+'</div></div>';
+   app.after(home);
+ }
+ home.querySelector('[data-action="playSolo"] span').textContent=
+   solo.preset==='special'&&solo.seq===0?'开始体验':'继续对局';
+ home.hidden=false;
+ app.dataset.home='true';
+ clearTimeout(botTimer);
+ dismiss(true);
+}
+function hideHome(){
+ if(home)home.hidden=true;
+ delete app.dataset.home;
+}
 function menu(){
+ if(atHome())return dismiss(true);
  const line=room?'好友房 '+fmt(view.roomId)+' · '+conditions[view.winCondition]+' · '+profiles[view.profile]:
    (view.seats.length+' 人 · '+levels[solo.difficulty]+'电脑 · '+conditions[view.winCondition]);
  panelPage('menu','南小红 UNO','<p class="subtitle">'+line+'</p>'+
@@ -310,7 +343,8 @@ function menu(){
  bodyButton('rules',icon('help')+'玩法说明')+
  bodyButton('settings',icon('sliders')+'牌桌设置')+
  (document.fullscreenEnabled?bodyButton('full',icon('full')+(document.fullscreenElement?'退出全屏':'全屏牌桌')):bodyButton('credits','美术与音乐'))+
- '</div>'+(view.phase==='over'?bodyButton('results','查看本局结算','secondary block'):''));
+ '</div>'+(embedded&&!room&&view.phase==='playing'?bodyButton('home','返回主菜单','secondary block'):'')+
+ (view.phase==='over'?bodyButton('results','查看本局结算','secondary block'):''));
 }
 function newPanel(){
  const o=homeOptions;
@@ -492,6 +526,7 @@ async function enter(code='',restore=null){
    const auth=restore||await joinRoom(name,code,myPortrait);
    if(!restore)store('name',name);
    store('room',auth,true);
+   hideHome();
    if(location.search)history.replaceState(null,'',location.pathname);
    dismiss(true);clearTimeout(botTimer);clearTimeout(endTimer);view=null;
    room=new Room(auth,v=>applyView(v),status=>{const el=$('link');el.hidden=!status;el.textContent=status;},msg=>{
@@ -604,6 +639,11 @@ function back(){
 async function action(id,el){
  if(joining&&!view)return;
  switch(id){
+  case 'home':return showHome();
+  case 'playSolo':
+    await firstScene;
+    if(atHome()&&!sheet.open){hideHome();schedule();}
+    return;
   case 'menu':return guest()?lobby():menu();
   case 'close':return back();
   case 'new':return newPanel();
@@ -755,7 +795,7 @@ panel.addEventListener('submit',ev=>{
  }
 });
 document.addEventListener('keydown',ev=>{
- if(app.hasAttribute('inert'))return;
+ if(app.hasAttribute('inert')||atHome())return;
  if(sheet.open||opening.box.open||voice.dialog?.open||ev.altKey||ev.ctrlKey||ev.metaKey||ev.repeat||!view)return;
  if(ev.key==='Escape'){ev.preventDefault();menu();return;}
  if(!view.myTurn)return;
@@ -784,16 +824,21 @@ export async function mountTable() {
   micUi();
   solo = cachedSolo();
   presentSolo(false);
-  await revealFirstHand(app, $('startup'));
-  // Show the complete paper cards first. Compiling 3D shaders can take
-  // several frames on a cold phone. Never interrupt a move made meanwhile.
-  const initial = view;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (view === initial && !table.scene.world && !table.scene.busy) void table.scene.show(view, null);
-  }));
   const restored = !localFile && store('room', undefined, true);
+  const reconnect = restored?.roomId && restored?.token;
+  if (embedded && !roomQuery && !reconnect && !view.needColor && view.phase === 'playing') showHome();
+  await revealFirstHand(app, $('startup'));
+  // Warm the final pile underneath the opaque menu, before a fast click
+  // can expose the paper fallback. Standalone launches retain the fast path.
+  if (atHome()) firstScene = table.scene.show(view, null);
+  else {
+    const initial = view;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (view === initial && !table.scene.world && !table.scene.busy) void table.scene.show(view, null);
+    }));
+  }
   if (roomQuery && roomQuery !== restored?.roomId) friends();
-  else if (restored?.roomId && restored?.token) void enter('', restored);
+  else if (reconnect) void enter('', restored);
   else if (view.needColor) colorPanel();
   else if (view.phase === 'over') results();
   else schedule();

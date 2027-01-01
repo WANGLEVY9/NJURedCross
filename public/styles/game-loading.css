@@ -13,7 +13,10 @@
   padding: max(10px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
     max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
   color: #28242a;
-  background: radial-gradient(ellipse at center, #fffdfa, var(--card-paper) 80%);
+  background:
+    radial-gradient(ellipse at center, #fffdfa 5%, transparent 78%),
+    radial-gradient(circle, color-mix(in srgb, var(--card-ink) 8%, transparent) .8px, transparent 1px) center / 18px 18px,
+    var(--card-paper);
   text-align: center;
   font: 15px/1.6 "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -43,14 +46,33 @@
 }
 .game-loading__back:hover { text-decoration: underline; }
 .game-loading__center { padding: 10px 0; }
+.game-loading__series {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  margin-bottom: clamp(26px, 5vh, 50px);
+  color: var(--card-ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .28em;
+  text-indent: .28em;
+}
+.game-loading__series::before, .game-loading__series::after {
+  content: "";
+  width: 52px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.game-loading__series::after { transform: rotate(180deg); }
 .game-loading__cards {
   position: relative;
   isolation: isolate;
-  width: clamp(54px, min(30vw, 18vh), 146px);
+  width: clamp(54px, min(32vw, 20vh), 164px);
   aspect-ratio: 30/41;
   margin: 0 auto clamp(20px, 5vh, 48px);
 }
-.game-loading__cards::before, .game-loading__cards::after, .game-loading__cards img {
+.game-loading__cards::before, .game-loading__cards::after, .game-loading__cards > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -72,8 +94,21 @@
   transform: translate(-42%, 8%) rotate(-16deg);
 }
 .game-loading__cards::after { transform: translate(42%, 8%) rotate(16deg); }
-.game-loading__cards img { object-fit: cover; background: var(--card-paper); }
-.game-loading[data-game="avalon"] img { object-position: 78% center; }
+.game-loading__cards > img { object-fit: cover; background: var(--card-paper); }
+.game-loading[data-game="avalon"] .game-loading__cards > img { object-position: 78% center; }
+.game-loading__piece {
+  position: absolute;
+  inset: auto 0 1% 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  filter: drop-shadow(0 3px 3px #23181150);
+}
+.game-loading__piece img { display: block; position: absolute; bottom: 0; width: 100%; max-width: none; height: auto; }
+.game-loading[data-game="uno"] .game-loading__piece img { width: 133%; left: -16%; }
+.game-loading[data-game="boai"] .game-loading__piece { inset: auto 18% 2% 18%; }
+.game-loading[data-game="boai"] .game-loading__piece img { width: 400%; top: 0; }
+.game-loading[data-game="mahjong"] .game-loading__piece { inset: auto -20% 0; }
+.game-loading[data-game="avalon"] .game-loading__piece { inset: auto 9% 3%; }
 .game-loading .game-loading__title {
   margin: 0;
   font: 700 clamp(24px, 4.2vh, 36px)/1.35 "Songti SC", "SimSun", serif;
@@ -84,17 +119,17 @@
 .game-loading__status::after {
   display: block;
   content: "";
-  margin: 16px auto 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--card-ink);
-  box-shadow: -14px 0 var(--card-ink), 14px 0 var(--card-ink);
+  margin: 20px auto 0;
+  width: min(38vw, 160px);
+  height: 3px;
+  border-radius: 6px;
+  background: linear-gradient(var(--card-ink) 0 0) center / 32% 100% no-repeat,
+    color-mix(in srgb, var(--card-ink) 13%, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .game-loading__status::after { animation: game-wait 1.4s ease-in-out infinite; }
+  .game-loading__status::after { animation: game-wait 1.25s ease-in-out infinite alternate; }
 }
-@keyframes game-wait { 50% { opacity: .38; transform: scale(.85); } }
+@keyframes game-wait { from { background-position: left; } to { background-position: right; } }
 .game-loading:has(button:not([hidden])) .game-loading__status::after { display: none; }
 .game-loading #boot-note:not(:empty) { margin-top: 14px; color: #59545a; }
 .game-loading button:not([hidden]) {
@@ -108,6 +143,7 @@
   font: inherit;
 }
 @media (max-height: 420px) {
+  .game-loading__series { display: none; }
   .game-loading__center { padding-block: 0 10px; }
   .game-loading__cards { margin-bottom: 16px; }
   .game-loading__status { margin-top: 4px; }

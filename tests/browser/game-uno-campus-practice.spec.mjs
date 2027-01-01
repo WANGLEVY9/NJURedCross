@@ -13,30 +13,67 @@ function watch(page) {
   return problems;
 }
 
-test('uno-campus experience table deals and a human draw changes the hand', async ({ page }) => {
+async function expectMenu(page, label) {
+  const frame = page.frameLocator('.game-frame__stage');
+  const play = frame.locator('#campusMenu button[data-action="playSolo"]');
+  await expect(page.locator('.game-frame__stage:not([inert])')).toBeVisible({ timeout: 40000 });
+  await expect(play).toContainText(label);
+  // A pre-rendered table or a transparent cover must not intercept menu taps.
+  await expect.poll(() => play.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return button.contains(button.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  })).toBe(true);
+  return play;
+}
+
+test('校园 UNO 从菜单进入体验局，摸牌后刷新可继续原来的手牌', async ({ page }) => {
   test.setTimeout(60_000);
   const problems = watch(page);
   await page.goto('/games/uno-campus');
-  await page.locator('.game-frame__stage').waitFor({ state: 'attached', timeout: 20000 });
   const frame = page.frameLocator('.game-frame__stage');
+  const play = await expectMenu(page, '开始体验');
+  await play.click();
+  await expect(frame.locator('#campusMenu')).toBeHidden();
   await expect(frame.getByText(/轮到你|无牌可出/).first()).toBeVisible({ timeout: 40000 });
-  const hand = frame.locator('#hand button');
+  const hand = frame.locator('#hand button[data-card]');
   const before = await hand.count();
   expect(before).toBeGreaterThan(0);
   await frame.locator('#deck').click();
-  await expect.poll(async () => (await hand.count()) > before, { timeout: 10000 }).toBe(true);
+  await expect.poll(() => hand.count(), { timeout: 10000 }).toBeGreaterThan(before);
+  const cards = () => hand.evaluateAll(nodes => nodes.map(node => node.dataset.card).sort());
+  const saved = await cards();
+  await page.reload();
+  const resume = await expectMenu(page, '继续对局');
+  await resume.click();
+  await expect(frame.locator('#campusMenu')).toBeHidden();
+  await expect.poll(cards).toEqual(saved);
   expect(problems).toEqual([]);
 });
 
-test('uno-campus reload re-deals a clean experience table', async ({ page }) => {
+test('校园 UNO 各个二级面板均能返回主菜单', async ({ page }) => {
   test.setTimeout(60_000);
   const problems = watch(page);
   await page.goto('/games/uno-campus');
-  await page.locator('.game-frame__stage').waitFor({ state: 'attached', timeout: 20000 });
-  await expect(page.frameLocator('.game-frame__stage').getByText(/轮到你|无牌可出/).first()).toBeVisible({ timeout: 30000 });
-  await page.goto('/games/uno-campus');
-  await page.locator('.game-frame__stage').waitFor({ state: 'attached', timeout: 20000 });
-  await expect(page.frameLocator('.game-frame__stage').getByText(/轮到你|无牌可出/).first()).toBeVisible({ timeout: 30000 });
+  const frame = page.frameLocator('.game-frame__stage');
+  await expectMenu(page, '开始体验');
+  for (const action of ['new', 'friends', 'practice', 'rules', 'settings']) {
+    await frame.locator(`#campusMenu [data-action="${action}"]`).click();
+    const sheet = frame.locator('#sheet[open]');
+    await expect(sheet).toHaveAttribute('data-page', action);
+    await sheet.locator('[data-action="close"]').first().click();
+    await expect(sheet).toHaveCount(0);
+    await expectMenu(page, '开始体验');
+  }
+  expect(problems).toEqual([]);
+});
+
+test('直接打开 UNO 独立页面仍可立即操作牌桌', async ({ page }) => {
+  test.setTimeout(60_000);
+  const problems = watch(page);
+  await page.goto('/games/uno-campus/index.html');
+  await expect(page.locator('#app:not([inert])')).toBeVisible({ timeout: 40000 });
+  await expect(page.locator('#campusMenu')).toBeHidden();
+  await page.locator('#deck').click({ trial: true });
   expect(problems).toEqual([]);
 });
 
@@ -49,6 +86,7 @@ test('手机横屏从邀请链接进入时可点到牌桌底部，房间码自�
   const stage = page.locator('.game-frame__stage');
   const frame = page.frameLocator('.game-frame__stage');
   await expect(frame.locator('#code')).toHaveValue('G4QX', { timeout: 30000 });
+  await expect(frame.locator('#campusMenu')).toBeHidden();
   await stage.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
   await expect.poll(() => stage.evaluate(el => {
     const rect = el.getBoundingClientRect();

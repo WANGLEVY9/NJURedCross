@@ -9,6 +9,7 @@ export default function ClimateLoading() {
     <div className="game-loading" data-game={game.id} data-game-loading="1">
       <a className="game-loading__back" href="/community#games">返回校园桌游</a>
       <div className="game-loading__center">
+        <div className="game-loading__series">校园桌游</div>
         <div className="game-loading__cards" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={storm.src} width={120} height={164} alt="" />

@@ -622,8 +622,32 @@ async function checkFrameHeader(page) {
 async function checkCampusMount() {
   const page = await open('/games/uno-campus', '.game-frame__stage', true);
   const frame = page.frameLocator('.game-frame__stage');
-  await frame.locator('#hand button').first().waitFor({ timeout: 40000 });
+  const menu = frame.locator('#campusMenu');
+  await page.locator('.game-frame__stage:not([inert])').waitFor({ timeout: 40000 });
+  await menu.waitFor();
   await checkFrameHeader(page);
+  for (const [width, height] of [[320, 568], [390, 844], [480, 320], [740, 360], [844, 390], [1280, 800]]) {
+    await resize(page, width, height);
+    const covered = await menu.evaluate(root => {
+      const doc = root.ownerDocument;
+      const stage = doc.defaultView.frameElement;
+      const outer = stage.getBoundingClientRect();
+      return ['playSolo', 'new', 'friends', 'practice', 'rules', 'settings'].filter(action => {
+        const button = root.querySelector(`[data-action="${action}"]`);
+        if (!button || button.disabled) return true;
+        const rect = button.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        // The controls must be reachable through both the game and its host.
+        return !button.contains(doc.elementFromPoint(x, y)) ||
+          stage.ownerDocument.elementFromPoint(outer.left + x, outer.top + y) !== stage;
+      });
+    });
+    assert.deepEqual(covered, [], 'UNO menu controls at ' + width + 'x' + height + ' ' + covered.join(', '));
+  }
+  await menu.locator('[data-action="playSolo"]').click();
+  await menu.waitFor({ state: 'hidden' });
+  await frame.locator('#deck').click({ trial: true });
   await page.close();
 }
 
