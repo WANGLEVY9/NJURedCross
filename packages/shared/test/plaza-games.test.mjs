@@ -29,7 +29,7 @@ test('all plaza illustrations are local WebP files under the joint 256 KiB budge
   let bytes = 0;
   for (const name of names) {
     assert.match(name, /^[a-z]+$/);
-    const file = await readFile(new URL('../../../public/app/portal/game-covers/' + name + '.webp', import.meta.url));
+    const file = await readFile(new URL('../../../public/assets/page-art/game-' + name + '.webp', import.meta.url));
     assert.equal(file.toString('ascii', 8, 12), 'WEBP');
     bytes += file.length;
   }

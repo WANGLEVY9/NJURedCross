@@ -46,7 +46,7 @@ function watchUnoIntent(card) {
 
 function image(name, layer) {
   return h('img', {
-    class: layer, src: assetUrl('/app/portal/game-covers/' + name + '.webp'), alt: '',
+    class: layer, src: assetUrl('/assets/page-art/game-' + name + '.webp'), alt: '',
     loading: 'lazy', decoding: 'async', draggable: 'false',
     on: { error: event => { event.currentTarget.hidden = true; } },
   });

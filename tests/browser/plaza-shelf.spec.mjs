@@ -82,7 +82,7 @@ test('all entries remain usable when the capability request is pending, then fai
     await gate;
     await route.fulfill({ status: 503, json: { ok: false } });
   });
-  await page.route('**/app/portal/game-covers/**', route => route.abort());
+  await page.route('**/assets/page-art/game-*.webp*', route => route.abort());
   await page.goto('/community');
   const shelf = page.locator('#games');
   await expect(shelf.locator('.game-ticket')).toHaveCount(5);

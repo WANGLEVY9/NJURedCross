@@ -13,6 +13,9 @@ export function checkGameStyles({ title, path, style, selector }) {
       await expect(page.locator('.game-loading__back')).toHaveAttribute('href', '/community#games');
       await expect(page.locator('.njurc-startup__services')).toHaveCount(0);
       await expect(page.locator('[data-game-loading]')).toBeVisible();
+      const art = page.locator('[data-game-loading] .game-loading__cards img');
+      await expect(art).toHaveCount(path.startsWith('/games/climate') ? 1 : 2);
+      await art.evaluateAll(images => Promise.all(images.map(image => image.decode())));
       await expect(page.locator(selector)).toHaveCount(0);
     } finally { release(); }
     await expect(page.locator(selector)).toBeVisible();

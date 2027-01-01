@@ -23,7 +23,7 @@ async function check(width) {
     if (path === '/api/auth/session') return route.fulfill({ json: { ok: true, authenticated: false } });
     if (path.startsWith('/api/')) return route.fulfill({ json: { ok: true, items: [] } });
     if (request.method() !== 'GET') return route.abort();
-    if (path.startsWith('/assets/') || path.startsWith('/app/portal/game-covers/')) {
+    if (path.startsWith('/assets/')) {
       return route.fulfill({ status: 403, body: '' });
     }
     return route.continue();

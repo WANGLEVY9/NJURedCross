@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const root = new URL('../', import.meta.url);
-const out = new URL('public/app/portal/game-covers/', root);
+const out = new URL('public/assets/page-art/', root);
 const campus = 'packages/uno-campus/public/assets/campus/';
 const city = 'packages/boai-jinling/public/assets/';
 const knight = 'packages/avalon-action/art/';
@@ -28,7 +28,7 @@ const thumbs = [
 await mkdir(out, { recursive: true });
 let bytes = 0;
 for (const [id, source, width, quality] of thumbs) {
-  const destination = new URL(id + '.webp', out);
+  const destination = new URL('game-' + id + '.webp', out);
   await sharp(fileURLToPath(new URL(source, root)), { page: 0, pages: 1 })
     .resize({ width, withoutEnlargement: true })
     .webp({ quality, effort: 6 })
