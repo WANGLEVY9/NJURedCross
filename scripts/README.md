@@ -19,6 +19,7 @@
 | 工具/命令 | 行为 |
 | --- | --- |
 | `smoke:public` | 公开页面与资源 GET、匿名权限边界；使用 `SMOKE_BASE_URL` |
+| `node scripts/smoke-game-entry.mjs` | 用 Chromium 检查五款桌游的首屏插画和 UNO 主菜单。只放行同站 GET，不登录、不开局。默认访问 `http://127.0.0.1:3000`，可用 `SMOKE_BASE_URL` 指定站点，`PORTAL_CHROME` 指定浏览器程序。 |
 | `smoke:auth` | 六个历史测试账号登录和边界；`--write` 额外写投稿，可能产生审计 |
 | `smoke:data-boundary` | 鉴权和数据暴露检查；需要测试管理员 |
 | `smoke:identity` / `smoke:events` | 会发码/创建测试记录，尝试结束时回收；需隔离环境 |
