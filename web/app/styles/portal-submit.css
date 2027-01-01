@@ -106,7 +106,11 @@
 
 /* ---- step 1: the two tracks --------------------------------------------- */
 
-.typegrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.typegrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: var(--s4);
+}
 .typecard {
   display: flex;
   align-items: flex-start;
@@ -132,7 +136,7 @@
 }
 .typecard__body { display: grid; gap: var(--s1); min-width: 0; }
 .typecard__label { font-size: var(--fs-title); font-weight: var(--fw-semibold); color: var(--text-primary); }
-.typecard__hint { font-size: var(--fs-caption); color: var(--text-muted); }
+.typecard__hint { font-size: var(--fs-caption); color: var(--text-muted); text-wrap: balance; }
 .typecard__tag { flex: none; margin-left: auto; }
 .typecard--selected { border-color: var(--accent); box-shadow: var(--e2); }
 .typecard--selected .typecard__icon { background: var(--accent); color: var(--text-on-accent); }
@@ -356,7 +360,6 @@
   .submit-archive-cols { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
-  .typegrid { grid-template-columns: minmax(0, 1fr); }
   .submit-dock { bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
   .submit-dock__actions { width: 100%; }
   .submit-dock__actions > [data-slot='button'] { flex: 1; }
@@ -364,4 +367,11 @@
 }
 @media (max-width: 540px) {
   .identity-card__row { flex-direction: column; gap: var(--s1); }
+  .typecard {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 14px;
+  }
+  .typecard__tag { grid-column: 2; justify-self: start; margin: 0; }
 }

@@ -56,6 +56,8 @@
     "preview:uno-campus": "node packages/uno-campus/server.mjs",
     "test:uno-campus": "node --test --test-timeout=120000 packages/uno-campus/tests/*.test.mjs",
     "preview:workflow": "node scripts/preview-workflow.mjs",
+    "preview:portal": "node scripts/preview-portal.mjs",
+    "test:responsive": "node scripts/preview-portal.mjs --test",
     "preview:special": "node scripts/preview-special.mjs",
     "preview:admin": "node scripts/preview-admin.mjs",
     "preview:materials": "node --env-file=.env.materials-local scripts/preview-materials-api.mjs",

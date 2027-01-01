@@ -138,12 +138,15 @@ export function UnoView() {
       setCssVars(box, { 'uno-card-w': null, 'uno-card-overlap': null });
       return;
     }
-    const narrow = window.innerWidth <= 900;
-    const cardW = narrow ? 52 : 72;
+    const compact = window.matchMedia('(orientation: landscape) and (max-width: 950px) and (max-height: 560px)').matches;
+    const cardW = compact
+      ? Math.max(40, Math.min(52, Math.floor(window.innerHeight * 0.13)))
+      : window.innerWidth <= 900 ? 52 : 72;
     const gap = Number.parseFloat(window.getComputedStyle(box).columnGap) || 3;
     let overlap = 0;
-    if (count > 10) {
-      const avail = box.clientWidth - 6;
+    // Even the opening hand can exceed a narrow phone or a split desktop board.
+    if (count > 1) {
+      const avail = box.clientWidth - 8;
       const natural = count * cardW + (count - 1) * gap;
       const need = (natural - avail) / Math.max(1, count - 1);
       const maxOverlap = cardW / 2 + gap;
@@ -158,7 +161,7 @@ export function UnoView() {
     if (!showTable) return;
     const raf = window.requestAnimationFrame(fit);
     return () => window.cancelAnimationFrame(raf);
-  }, [fit, showTable, handCount, round, uiScale, mode]);
+  }, [fit, showTable, handCount, round, uiScale, mode, fullscreenActive]);
 
   useEffect(() => {
     const onResize = () => fit();

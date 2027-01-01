@@ -295,6 +295,7 @@
 .desk-link h3{margin:2px 0 0; color:inherit;font:700 clamp(20px,1.6vw,27px)/1.38 var(--font-brand-serif);letter-spacing:.04em}
 .desk-link p {margin:0 0 8px;font:450 clamp(14px,1.03vw,17px)/1.72 var(--font-brand-sans); color:var(--text-secondary);}
 .desk-link .desk-note{
+ text-wrap:balance;
  display:block;width:100%;margin-top:auto;padding-top:13px;border-top:1px dashed var(--journal-rule);
  font:500 clamp(12px,.9vw,15px)/1.65 var(--font-brand-sans);color:var(--text-secondary);
 }
@@ -714,10 +715,11 @@
  .journal-tags>span[data-verified]{font-size:11px}
  .journal-hours{padding-inline:14px}
  .journal-hours h2 small{display:none}
+ .journal-hours dl{grid-template-columns:1.1fr 1fr 1.15fr}
  .journal-hours dl>div+div{padding-left:7px}
  .journal-hours dd strong{font-size:23px}
  .journal-hours dd{font-size:10px}
- .journal-hours dt{font-size:11.5px}
+ .journal-hours dt{font-size:12px;text-wrap:balance}
  .portal .member-page .member-tab__text b{font-size:12px}
  .journal-hours .folio-stamp{width:25%}
 }

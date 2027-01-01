@@ -26,10 +26,12 @@ const covers = {
   shield: shieldArt, storm: stormArt, observer: observerArt,
 } satisfies Record<GameArt, typeof guide>;
 
+// A zero-height foreground can miss WebKit's lazy-loading threshold after rotation.
 function Picture({ name, layer }: { name: GameArt; layer: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt="" className={layer} src={covers[name].src} loading="lazy"
+    <img alt="" className={layer} src={covers[name].src}
+      width={covers[name].width} height={covers[name].height} loading="lazy"
       decoding="async" draggable={false} onError={event => { event.currentTarget.hidden = true; }} />
   );
 }

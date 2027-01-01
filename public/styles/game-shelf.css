@@ -104,7 +104,8 @@
   container-type: inline-size;
 }
 .game-print [hidden] { display: none; }
-.game-print img { max-width: none; }
+/* Native tickets without intrinsic dimensions must still intersect the viewport. */
+.game-print img { max-width: none; min-height: 1px; }
 .game-print__landscape, .game-print__scene, .game-print::before, .game-print::after {
   position: absolute;
   inset: 0;
@@ -268,6 +269,11 @@
   .game-print__scene, .game-ticket { transition: transform .28s ease; }
   .game-ticket:has(.game-print__play:hover) { transform: translateY(-4px); }
   .game-ticket:has(.game-print__play:hover) .game-print__scene { transform: scale(1.04); }
+}
+/* With room for the longest clause, wrap at Chinese punctuation.
+   On smaller cards keep normal line breaks so a full stop never sits alone. */
+@container (min-width: 214px) {
+  .game-ticket p { word-break: keep-all; overflow-wrap: anywhere; }
 }
 @container (max-width: 239px) {
   .game-ticket__long { display: none; }

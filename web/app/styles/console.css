@@ -115,12 +115,12 @@
   text-overflow: ellipsis;
 }
 .nav__workspace-text b {
-  overflow: hidden;
   font-size: var(--fs-secondary);
   font-weight: var(--fw-medium);
   line-height: 1.35;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .nav__scroll {
@@ -740,6 +740,19 @@
   }
 }
 
+@media (max-width: 480px) {
+  /* Let the module and page name break at the breadcrumb separator. */
+  .topbar > .flex-1 { display: none; }
+  .crumbs__current {
+    font-size: clamp(12px, 10vw - 20px, 16px);
+    line-height: 1.25;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+}
+
 /* ---- Motion reduction --------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .console,
@@ -808,4 +821,11 @@
   white-space: pre-wrap;
   word-break: break-word;
   line-height: var(--lh-relaxed);
+}
+
+/* Keep the four management tabs in view on a 320px phone. */
+@media (max-width: 359px) {
+  .console :is(.ops-admin-center > .ops-tabs, .mt-body > .row-3) > [data-slot='segmented'] button {
+    padding-inline: 6px;
+  }
 }

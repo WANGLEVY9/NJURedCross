@@ -188,7 +188,7 @@ export function ItemsTable({
   };
 
   return (
-    <div className="rb-finance__table-scroll table-wrap" tabIndex={0} role="region" aria-label="报销条目表，可横向滚动查看">
+    <div className="rb-finance__table-scroll table-wrap" tabIndex={0} role="region" aria-label="报销条目表">
       <table className="rb-finance__table" data-view={view}>
         <thead>
           <tr>

@@ -243,6 +243,16 @@
  .cs-app .cs-mixItem{flex-direction:row;gap:7px;justify-content:center}
  .cs-app .cs-mixItem b{font-size:19px}
 }
+@media(max-height:590px) and (max-width:780px) and (orientation:landscape){
+ .cs-app .cs-front{width:clamp(248px,52%,362px);margin-right:max(4vw,env(safe-area-inset-right))}
+ .cs-app .cs-enter{width:min(100%,330px);gap:8px}
+ .cs-app .cs-enter .cs-btn,.cs-app .cs-enter .cs-start:not(:only-child){flex:1 1 0;min-width:0;min-height:44px;height:auto;padding-inline:7px;font-size:clamp(14px,2.6vw,16px);letter-spacing:.05em;gap:6px;white-space:nowrap}
+}
+@media(max-height:300px) and (orientation:landscape){
+ .cs-app .cs-facts{margin-block:5px}
+ .cs-app .cs-quick{margin-top:4px}
+ .cs-app .cs-front{margin-top:30px}
+}
 @media(min-width:510px) and (max-width:850px) and (max-height:590px) and (orientation:landscape){
  .cs-app .cs-numbers{grid-template-columns:repeat(9,minmax(0,1fr))}
 }

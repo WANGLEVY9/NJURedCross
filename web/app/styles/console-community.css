@@ -19,3 +19,70 @@
   border: 1px solid var(--border);
   background: var(--surface);
 }
+
+/* The console sidebar reduces the room for the table before the phone
+   breakpoint. Keep the counts, filters, sort keys and actions in view. */
+.community-module [data-slot='data-table'][data-mobile-cards='true'] {
+  min-width: 0;
+  container: community-table / inline-size;
+}
+
+@media (max-width: 375px) {
+  .morning-desk .row-wrap > [data-slot='segmented'] > button { padding-inline: 6px; }
+}
+
+@container community-table (max-width: 940px) {
+  [data-slot='row-action'] { opacity: 1; }
+}
+
+@media (min-width: 721px) {
+  .community-module [data-slot='table-search'] {
+    flex-basis: 17rem;
+    min-width: min(100%, 17rem);
+  }
+  .community-module td:is([data-label='状态'], [data-label='审核状态'], [data-label='院系 / 年级']) {
+    word-break: keep-all;
+  }
+
+  @container community-table (max-width: 700px) {
+    [data-slot='table-toolbar'] > [data-slot='segmented']:has(button:nth-of-type(3):last-of-type) {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+  }
+
+  @container community-table (max-width: 940px) {
+    [data-slot='table-scroll-hint'], .table-wrap th:not([data-sortable]) { display: none; }
+    .table-wrap table, .table-wrap thead, .table-wrap tbody { display: block; width: 100%; }
+    .table-wrap thead tr { display: flex; flex-wrap: wrap; padding-inline: 4px; }
+    .table-wrap thead th { position: static; width: auto; padding-inline: 9px; }
+    .table-wrap tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      column-gap: 24px;
+      padding: 10px 14px;
+    }
+    .table-wrap tbody td {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      width: auto;
+      gap: 10px;
+      padding: 4px 0;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      text-align: left;
+    }
+    .table-wrap td::before {
+      content: attr(data-label);
+      flex: 0 0 6em;
+      font: var(--fw-medium) var(--fs-caption)/1.5 var(--font-role-ui);
+      color: var(--text-muted);
+    }
+    .table-wrap td > * { min-width: 0; }
+    .table-wrap td[data-label='选择'] { grid-column: 1 / -1; }
+    .table-wrap td[data-label='操作'] [data-slot='button'] { min-height: 36px; }
+  }
+}

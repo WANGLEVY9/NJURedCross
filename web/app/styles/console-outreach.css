@@ -13,6 +13,7 @@
    what keeps a wide DataTable scrolling inside .table-wrap instead of
    stretching the whole page (same reason as .ops-module). */
 .outreach-desk {
+  container: outreach / inline-size;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -22,8 +23,7 @@
   row-gap: var(--s2);
 }
 
-/* The nine-tab strip is the one child that must scroll inside itself rather
-   than push the refresh action off the canvas. */
+/* Bound the strips even when a larger font or a long badge adds width. */
 .outreach-toolbar > [data-slot='segmented'],
 .operations-toolbar > [data-slot='segmented'] {
   max-width: 100%;
@@ -76,9 +76,7 @@
   font-family: var(--font-role-editorial);
   font-size: var(--fs-body);
   font-weight: var(--fw-bold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-wrap: balance;
 }
 
 .desk-pipeline span {
@@ -982,20 +980,44 @@
   }
 }
 
+/* The inspector and sidebar can leave less space than the viewport suggests. */
+@container outreach (28rem <= width < 54rem) {
+  .desk-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .desk-pipeline li:nth-child(3n+1) { border-left: 0; }
+  .desk-pipeline li:nth-child(n+4) { border-top: 1px solid var(--border); }
+}
+
+@container outreach (width < 28rem) {
+  .desk-pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .desk-pipeline li { padding-inline: 10px; }
+  .desk-pipeline li:nth-child(odd) { border-left: 0; }
+  .desk-pipeline li:nth-child(n+3) { border-top: 1px solid var(--border); }
+}
+
+/* A horizontal sliding thumb cannot track several rows. Use the button state. */
+@container outreach (width < 43rem) {
+  :is(.outreach-toolbar, .operations-toolbar) > [data-slot='segmented'] { flex-wrap: wrap; }
+  :is(.outreach-toolbar, .operations-toolbar) > [data-slot='segmented'] button {
+    flex: 1 0 auto;
+    padding-inline: 5px;
+    min-height: 36px;
+  }
+  :is(.outreach-toolbar, .operations-toolbar) [data-slot='segmented-thumb'] { display: none; }
+  :is(.outreach-toolbar, .operations-toolbar) button:is([aria-selected='true'], [aria-checked='true']) {
+    background: var(--surface-raised);
+    box-shadow: var(--e1);
+    color: var(--accent);
+  }
+}
+@container outreach (width < 36rem) {
+  .outreach-toolbar > [data-slot='segmented'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
 @media (max-width: 960px) {
-  /* There is no 620px tier here, so phones get the native two-column strip
-     directly: three ~110px cells would ellipsis every stage name. */
-  .desk-pipeline {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .desk-pipeline li:nth-child(odd) {
-    border-left: 0;
-  }
-
-  .desk-pipeline li:nth-child(n+3) {
-    border-top: 1px solid var(--border);
-  }
 
   .board.board--adaptive {
     grid-template-columns: minmax(0, 1fr);

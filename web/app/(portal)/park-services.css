@@ -353,7 +353,10 @@ html[data-surface=portal] .booking-week-picker__cell { min-width:0; width:100%; 
 html[data-surface=portal] .booking-week-picker__cell[aria-selected=true] .booking-week-picker__cell-num { color:var(--text-on-accent); }
 .portal .morning-letter__top { padding-inline-end:5px; }
 .portal .workflow-page :is(.booking-identity,.participation-action__body,.booking-wishes) .dl__row { min-width:0; overflow-wrap:anywhere; }
+/* The clear button is hidden while the search field is empty. */
+.portal .discovery-filters .search-field > .input:placeholder-shown { padding-right:16px; }
 @container (min-width:661px) and (max-width:820px) {
+  .portal .discovery-filters { grid-template-columns:repeat(2,minmax(0,1.5fr)) repeat(4,minmax(0,1fr)); }
   .portal .discovery-filters .discovery-filters__search { grid-column:span 2; }
   .portal .discovery-filters .discovery-filters__campus { grid-column:span 2; }
 }
@@ -380,15 +383,18 @@ html[data-surface=portal] .auth-reminder .login-intro {
 html[data-surface=portal] .auth-reminder .login-intro img { width:100%; height:auto; }
 html[data-surface=portal] .auth-reminder > footer [data-slot=button] { min-height:44px; }
 .portal .auth-page.campus-login .auth-dl__row dt { font-size:14px; }
-.portal .auth-page.campus-login .auth-dl__row dd { font-family:var(--park-title); }
+.portal .auth-page.campus-login .auth-dl__row dd { font-family:var(--park-title); text-wrap:pretty; }
+/* Stack each pair on phones and in the narrow desktop side panel. */
+.portal .campus-login .auth-dl__row { grid-template-columns:minmax(0,1fr); gap:5px; }
+@media(min-width:481px) and (max-width:999px) {
+  .portal .campus-login .auth-dl__row { grid-template-columns:7.5em minmax(0,1fr); gap:var(--s4); }
+}
 @media(min-width:1000px) {
   .portal .auth-page.campus-login {
     grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); max-width:1120px; align-items:start;
     gap:26px;
   }
   .portal .auth-page.campus-login > header { grid-column:1/-1; }
-  .portal .campus-login .auth-dl__row { grid-template-columns:minmax(0,1fr); gap:5px; }
-  .portal .campus-login .auth-dl__row dd { display:block; }
 }
 @media(max-width:400px) {
   html[data-surface=portal] .auth-reminder .login-intro { grid-template-columns:70px minmax(0,1fr); font-size:14px; gap:12px; padding:12px; }

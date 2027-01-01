@@ -78,7 +78,8 @@ test('volunteer details group information and keep readable widths on desktop an
  await expect(drawer.getByRole('heading',{name:'报名与资料关联',exact:true})).toBeVisible();
  await expect(drawer.getByRole('heading',{name:'补充说明',exact:true})).toBeVisible();
  const width=await drawer.evaluate(node=>node.getBoundingClientRect().width);
- expect(width).toBeGreaterThan(info.project.name==='mobile-chromium'?360:600);
+ expect(width).toBeGreaterThan(info.project.use.isMobile?360:600);
+ expect(width).toBeLessThanOrEqual(page.viewportSize().width);
  await expect(drawer.locator('.registration-profile__section .dl__row')).toHaveCount(21);
  await expect(drawer.getByRole('contentinfo').getByRole('button',{name:'关闭',exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('volunteer-profile-details.png'),fullPage:true,animations:'disabled'});

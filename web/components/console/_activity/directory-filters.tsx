@@ -10,8 +10,8 @@
  * reproduces the exact view and Back/Forward move through filter states.
  *
  * Presentation: one compact filter bar — sr-only field labels (the triggers
- * carry the axis names), a natural-width stage rail that scrolls horizontally
- * at directory width, and two side-by-side selects. Semantics, debounce and
+ * carry the axis names), a stage selector that wraps in narrow directories,
+ * and two side-by-side selects. Semantics, debounce and
  * focus return are unchanged.
  */
 import { useEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react';

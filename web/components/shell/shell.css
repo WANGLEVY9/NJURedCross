@@ -248,8 +248,11 @@
     z-index: var(--z-sticky);
     gap: var(--s2);
     padding: var(--s4) var(--content-gutter-compact) var(--s5);
-    max-height: calc(100dvh - 90px - env(safe-area-inset-top, 0px));
+    /* The menu is positioned against the header, including its top safe area.
+       Leave the fixed dock and the header border clear at either zoom level. */
+    max-height: calc(100dvh - 100% - var(--mobile-dock-h) - 1px);
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     background: var(--surface-raised);
     border-bottom: 1px solid var(--border);
     box-shadow: var(--e3);
@@ -296,7 +299,8 @@
 .pfoot__inner {
   padding-block: var(--s12) var(--s8);
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(auto-fit, minmax(150px, 1fr));
+  /* Leave room for the 52px emblem, gap and complete bilingual wordmark. */
+  grid-template-columns: minmax(290px, 1.4fr) repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--s10);
 }
 .pfoot__brand { display: grid; gap: var(--s3); align-content: start; min-width: 0; }
@@ -410,6 +414,27 @@
   .mobile-dock__item:active { transform: scale(0.92); }
   .phead .theme-trigger { min-width: 44px; height: 44px; padding-inline: 8px; }
   .portal-flash { bottom: calc(var(--mobile-dock-h) + 12px); }
+}
+
+/* A short landscape window has room beside the icons for the dock labels. */
+@media (min-width: 480px) and (max-width: 960px) and (max-height: 600px) and (orientation: landscape) {
+  .portal {
+    --mobile-bar-h: 54px;
+    --mobile-dock-h: calc(50px + env(safe-area-inset-bottom, 0px));
+  }
+  .phead__inner { height: var(--mobile-bar-h); }
+  .phead .brand-lockup { --brand-lockup-emblem: 36px; --brand-lockup-cn: 19px; gap: 8px; }
+  .pnav[data-open='true'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding-block: 8px;
+  }
+  .pnav[data-open='true'] .pnav__link { min-height: 44px; gap: 7px; }
+  .pnav[data-open='true'] :is(.pnav__find, .pnav__utility) { grid-column: auto; order: 0; }
+  .pnav[data-open='true'] .pnav__utility { border-top: none; }
+  .mobile-dock { padding-block: 2px calc(3px + env(safe-area-inset-bottom, 0px)); }
+  .mobile-dock__item { flex-direction: row; gap: 6px; min-height: 44px; font-size: 13px; }
+  .mobile-dock__item .ico { width: 19px; height: 19px; }
 }
 
 /* ---- Transient result surface (the native toast vocabulary) ---------- */
