@@ -11,6 +11,7 @@ import {hoursBatchReview} from './activity-hours-batch.js';
 import {positionLeaveSummary} from '../../shared/activity-leave-attention.js';
 import {leaveAttention,markPositionLeave} from './activity-leave-attention.js';
 import {manualHoursDialog} from './manual-hours-dialog.js';
+import {registrationDownloadButton} from './registration-download.js';
 
 /** Running roster and independent director review; final presidium approval is a later phase. */
 export function activityRunningWorkspace({adminEditInformation,event,data,reviewState={entries:[],canRecord:false},actionsNode,reload,loadInformation,editInformation,loadAttendance,loadReview,decideLeave,saveReview,importFile,previewReview,submitReview,templateUrl='',reopen,reopenReview,addSupplement=null,loadSupplements=null,searchPeople=null,revokeSupplement=null,onChanged=()=>{}}){
@@ -183,7 +184,8 @@ const reopenReviewButton=button({label:'重新打开初审',onClick:()=>{
  dialog=openModal({title:'重新打开时长初审',body:h('div',{class:'stack-3'},notice('退回后各岗位可继续补充初审，已保存的明细会保留；再次提交后进入终审。',{tone:'info'}),reason),footer:[button({label:'取消',onClick:()=>dialog.close()}),confirm]});dialog.setCloseGuard(()=>!saving);
 }});
 if(event.approvalAccess?.canManageRegistration===true)actionsNode?.querySelector('.activity-v2-more__menu')?.append(reopenReviewButton);
- const node=h('div',{class:'activity-registration-workspace activity-running-workspace'},todo,h('div',{class:'activity-draft-toolbar'},view,edit,supplement,upload,actionsNode),h('div',{class:'activity-registration-content'},attention.node,tabs,leaves,supplementBox,blocked,h('div',{class:'activity-registration-filters'},filter,summary),batch.node,h('div',{class:'activity-registration-table'},h('table',{},h('thead',{},h('tr',{},...['姓名','学号','时长（小时）','签到','负责人初审'].map(text=>h('th',{scope:'col',text})))),body))));
+ const download=event.approvalAccess?.canManageRegistration===true?registrationDownloadButton(event,{canDownload:()=>!busy}):null;
+ const node=h('div',{class:'activity-registration-workspace activity-running-workspace'},todo,h('div',{class:'activity-draft-toolbar'},view,edit,download,supplement,upload,actionsNode),h('div',{class:'activity-registration-content'},attention.node,tabs,leaves,supplementBox,blocked,h('div',{class:'activity-registration-filters'},filter,summary),batch.node,h('div',{class:'activity-registration-table'},h('table',{},h('thead',{},h('tr',{},...['姓名','学号','时长（小时）','签到','负责人初审'].map(text=>h('th',{scope:'col',text})))),body))));
  const leaveBatch=batchLeaveButton({getRows:()=>busy||event.approvalAccess?.canManageRegistration!==true||!canReviewLeave(event)?[]:snapshot.registrations.filter(r=>snapshot.events.some(e=>e['活动ID']===r['活动ID'])),refresh:fresh,onBusy:value=>{busy=value;if(!disposed)render();}});node.querySelector('.activity-registration-content').prepend(leaveBatch);
  render();return {node,dispose:()=>{disposed=true;liveEditor?.dispose();batch.dispose();},hasUnsaved:()=>liveEditor?.hasUnsaved()||batch.hasUnsaved()||false,isSaving:()=>busy||liveEditor?.isSaving()||batch.isSaving()||false,applyReview(next){if(disposed||busy||liveEditor||batch.hasUnsaved()||next===undefined)return;state=next;render();}};
 }

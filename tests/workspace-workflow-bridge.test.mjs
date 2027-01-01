@@ -15,6 +15,7 @@ import {assertWorkspaceResponsible} from '../lib/events/workspace-responsible.js
 import {placePlan} from '../lib/events/ordinary-places.js';
 import {createActivityLifecycleStore} from '../lib/events/activity-lifecycle-store.js';
 import {activityProjects} from '../public/app/shared/activity-projects.js';
+import {runningPositions} from '../public/app/shared/activity-running.js';
 import {withRequestBudget} from '../lib/http/request-budget.js';
 import {planLegacyWorkspaceRecovery,extractLegacyWorkspaceEdit} from '../lib/events/workspace-legacy-recovery.js';
 import {workspaceEditDigest} from '../lib/events/workspace-live-edit.js';
@@ -333,6 +334,51 @@ test('grouped early end archives every job projection while retaining source rec
  await assert.rejects(f.workflow.restore(parent._id),/新版活动/);await assert.rejects(f.workflow.restore(child._id),/新版活动/);
  await assert.rejects(f.workflow.register(child._id,{...person,accountId:'second',studentId:'999990098',email:'999990098@smail.nju.edu.cn'}),{statusCode:409});
  let sent=0;await assert.rejects(f.workflow.deliverRoster(child._id,{send:async()=>{sent++;return {ok:true};}}),/活动已移除/);assert.equal(sent,0);
+});
+
+test('cutoff after removing an empty job keeps registration export and the full hours workflow available',async t=>{
+ const f=await fixture(t),parent=await publishFixture(f),id=parent._id;
+ const [kept,removed]=f.tables[WF.events].filter(row=>JSON.parse(row['报名页配置']).parentActivityId===parent['活动ID']);
+ f.tables[WF.registrations].push({_id:'kept-booking',报名ID:'WR-kept',活动ID:kept['活动ID'],账号ID:'attendee',学号:'20300001',姓名:'合成同学',邮箱:'synthetic@example.invalid',报名状态:'已确认'});
+ f.tables[WF.registrations].push({_id:'other-booking',报名ID:'WR-other',活动ID:kept['活动ID'],账号ID:'other',学号:'20300002',姓名:'合成同学乙',报名状态:'未入选'});
+ const before=await f.bridge.content(id);
+ await f.bridge.save(id,{expectedVersion:before.version,token:before.token,content:{...before.content,positions:before.content.positions.slice(0,1)}},'sz-chair');
+ await f.workflow.close(id,{scope:'project',actor:'director'});
+ assert.equal(removed['状态'],'已归档');
+ assert.equal(kept['状态'],'进行中');
+ const archived=structuredClone(removed);
+ const {default:ExcelJS}=await import('exceljs'),book=new ExcelJS.Workbook();
+ await book.xlsx.load((await f.workflow.registrationTemplate(id,'director')).buffer);
+ const sheet=book.getWorksheet('报名信息表');
+ assert.equal(sheet.rowCount,3);
+ const byCode=new Map(sheet.getRows(2,2).map(row=>[row.getCell('H').value,row]));
+ assert.equal(byCode.get('WR-kept').getCell('C').value,'synthetic@example.invalid');
+ assert.equal(byCode.get('WR-other').getCell('D').value,'未入选');
+ await assert.rejects(f.workflow.registrationTemplate(id,'creator'),{statusCode:403});
+ const state=await f.workflow.runningReview(id,'director');
+ assert.equal(state.canRecord,true);
+ assert.deepEqual(runningPositions(await f.workflow.detail(id)).map(row=>row._id),[kept._id]);
+ const template=new ExcelJS.Workbook();
+ await template.xlsx.load((await f.workflow.runningTemplate(id,'director')).buffer);
+ assert.equal(template.worksheets[0].rowCount,2);
+ assert.deepEqual(await f.workflow.hoursSupplementList(id,'director'),{canSupplement:true,items:[]});
+ const stale={eventId:removed._id,requestId:'12345678-0000-4000-8000-000000000000',name:'合成补录',studentId:'20300003',department:'合成院系',reason:'核对签到',evidenceChecked:true,
+  details:{serviceHours:2,trainingHours:0,travelHours:0,work:'合成服务',location:'合成地点',dates:'2030-01-03'}};
+ await assert.rejects(f.workflow.addSupplement(id,stale,'director',{accountId:'new'}),/请选择本活动的实际岗位/);
+ const item={id:'kept-booking',serviceHours:2,trainingHours:0,travelHours:0,decision:'pass',reason:'',evidenceChecked:true};
+ const proof=await f.workflow.previewRunningReview(id,{token:state.token,items:[item]},'director');
+ await f.workflow.submitRunningReview(id,proof,'director');
+ f.tables[WF.checkins].push({_id:'unresolved',活动ID:removed['活动ID']});
+ await assert.rejects(f.workflow.finalHours(id,'sz-chair'),/项目内班次状态不一致/);
+ f.tables[WF.checkins].pop();
+ const final=await f.workflow.finalHours(id,'sz-chair');
+ assert.deepEqual(final.positions.map(row=>row.id),[kept._id]);
+ assert.deepEqual(final.rows.map(row=>row.id),['kept-booking']);
+ assert.equal(final.sourceDrift,undefined);
+ Object.assign(f.roster.rows.find(row=>row.accountId==='director'),{email:'director@example.invalid',emailVerified:true});
+ await f.workflow.exportFinalHours(id,{token:final.token},'sz-chair');
+ assert.ok((await f.workflow.downloadFinalHours(id,'director')).buffer.length);
+ assert.deepEqual(removed,archived);
 });
 
 test('native grouped running review persists independently and moves the one project card only after preview',async t=>{

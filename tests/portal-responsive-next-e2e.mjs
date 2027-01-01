@@ -401,6 +401,48 @@ async function checkRoster() {
   await page.close();
 }
 
+async function checkRunningRegistrationExport() {
+  const root = '/api/volunteer/workflow';
+  const id = 'synthetic-running-export';
+  const base = root + '/events/' + id;
+  const event = {
+    _id: id, 活动ID: id, 活动名称: '合成截止报名活动', 状态: '进行中', 活动地区: '南京地区', 组织类别: '生命中心',
+    报名页配置: JSON.stringify({ workspaceSubmission: { origin: true }, approval: { mode: 'workspace-regional' } }),
+    approvalAccess: { canManageRegistration: true },
+  };
+  const samples = {
+    [root + '/catalog']: { ok: true, lazyDetails: true, canManageActivities: true, events: [event] },
+    [base + '/detail']: { ok: true, events: [event], registrations: [], ledger: [] },
+    [base + '/running-review']: { ok: true, result: { entries: [], canRecord: false, canRecordReason: '项目内班次状态不一致' } },
+  };
+  const path = '/console/events?event=' + id;
+  const page = await open(path, '.activity-running-workspace', false, {}, samples);
+  const workspace = page.locator('.activity-running-workspace');
+  const button = workspace.getByRole('button', { name: '下载报名信息表', exact: true });
+  await workspace.getByText('项目内班次状态不一致', { exact: true }).waitFor();
+  assert.equal(await workspace.getByRole('button', { name: '上传及预览时长表' }).isDisabled(), true);
+  for (const width of [1280, 961, 390, 320]) {
+    await resize(page, width, 768);
+    await button.click({ trial: true });
+    assert.ok(await workspace.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Running controls overflow at ' + width);
+  }
+  const methods = [];
+  await page.route(origin + base + '/registration-export', route => {
+    methods.push(route.request().method());
+    return route.fulfill({ contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: 'synthetic workbook' });
+  });
+  const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  assert.equal(file.suggestedFilename(), event.活动名称 + '-报名信息表.xlsx');
+  assert.deepEqual(methods, ['GET']);
+  await page.close();
+
+  event.approvalAccess.canManageRegistration = false;
+  const readOnly = await open(path, '.activity-running-workspace', false, {}, samples);
+  await readOnly.getByText('项目内班次状态不一致', { exact: true }).waitFor();
+  assert.equal(await readOnly.getByRole('button', { name: '下载报名信息表', exact: true }).count(), 0);
+  await readOnly.close();
+}
+
 async function checkDraftLayout() {
   const page = await open('/console/events', '.activity-v2-stage-scroll');
   await page.locator('.activity-v2-stage-scroll').getByText('草稿', { exact: true }).click();
@@ -631,7 +673,7 @@ async function checkClimate() {
 try {
   const checks = [
     checkHome, checkLabels, checkEventFirstPaint, checkFormHints, checkFinance, checkCommunityRecords, checkShowcaseDetail,
-    checkRoster, checkDraftLayout, checkConsoleLabels,
+    checkRoster, checkRunningRegistrationExport, checkDraftLayout, checkConsoleLabels,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
   for (const check of checks) {

@@ -1,12 +1,12 @@
 import {test,expect} from '@playwright/test';
 
-async function mount(page,access={},supplements=[]){
+async function mount(page,access={},supplements=[],reviewOverrides={}){
   await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
   await page.goto('/console/events');await expect(page.locator('.activity-v2-card').first()).toBeVisible();await page.waitForLoadState('networkidle');
-  await page.evaluate(async({access,supplements})=>{
+  await page.evaluate(async({access,supplements,reviewOverrides})=>{
     const event={_id:'hours-one',活动ID:'hours-one',活动名称:'合成时长活动',岗位:'鼓楼服务岗',负责人账号ID:'synthetic-super',状态:'进行中',报名日期:'2030-01-01',报名时段:'09:00-12:00',容量:10,服务时长:'4',培训时长:'1',交通时长:'0.5',报名页配置:'{}',approvalAccess:{canManageRegistration:true,canReopenRegistration:access.canReopenRegistration===true,...access}};
     const registrations=[{_id:'hours-row',活动ID:'hours-one',姓名:'合成时长同学',学号:'999990001',报名日期:'2030-01-01',报名时段:'09:00-12:00',报名状态:'已确认'}];
-    const data={events:[event],registrations,ledger:[],checkins:[]},review={entries:[],canRecord:true,token:'synthetic-token',supplements};
+    const data={events:[event],registrations,ledger:[],checkins:[]},review={entries:[],canRecord:true,token:'synthetic-token',supplements,...reviewOverrides};
     const {h}=await import('/app/core/dom.js');
     const actionsNode=h('div',{class:'activity-v2-more__host'},h('details',{class:'activity-v2-more'},h('summary',{text:'更多操作'}),h('div',{class:'activity-v2-more__menu'})));
     const options={event,data,actionsNode,reviewState:review,reload:async()=>structuredClone(data),loadReview:async()=>structuredClone(review),loadInformation:async()=>({}),
@@ -15,8 +15,26 @@ async function mount(page,access={},supplements=[]){
       loadAttendance:async()=>({name:'合成时长同学'}),decideLeave:async()=>{},reopen:async()=>{}};
     const ui=(await import('/app/console/pages/activity-running-workspace.js')).activityRunningWorkspace(options);
     document.getElementById('main').replaceChildren(h('div',{class:'view wspad activity-v2',data:{actions:'true'}},ui.node,actionsNode));
-  },{access,supplements});
+  },{access,supplements,reviewOverrides});
 }
+
+test('running registration export stays independent of hours review and requires roster access',async({page})=>{
+ const methods=[];
+ await page.route('**/api/volunteer/workflow/events/hours-one/registration-export',route=>{
+  methods.push(route.request().method());
+  return route.fulfill({contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',body:'synthetic workbook'});
+ });
+ await mount(page,{},[],{canRecord:false,canRecordReason:'项目内班次状态不一致'});
+ const button=page.getByRole('button',{name:'下载报名信息表',exact:true});
+ await expect(page.getByRole('button',{name:'上传及预览时长表'})).toBeDisabled();
+ await expect(button).toBeEnabled();
+ const file=page.waitForEvent('download');
+ await button.click();
+ expect((await file).suggestedFilename()).toBe('合成时长活动-报名信息表.xlsx');
+ await mount(page,{canManageRegistration:false});
+ await expect(button).toHaveCount(0);
+ expect(methods).toEqual(['GET']);
+});
 
 test('the withdrawal prompt identifies the selected shift and the other shift remains',async({page})=>{
   const person={name:'合成志愿者',studentId:'00112233',position:'签到台',approval:'pending',canRevoke:true};

@@ -76,6 +76,7 @@ import {
 } from './roster-api';
 import { useManualHoursDialog } from './manual-hours-dialog';
 import { useInformationPreview } from './information-detail';
+import { RegistrationDownloadButton } from './registration-download';
 
 export interface RunningDetailProps extends ActivityDetailProps {
   actionsNode?: ReactNode;
@@ -724,6 +725,9 @@ export function RunningDetail({
           </Button>
         ) : null}
         <span className="activity-draft-toolbar__divider" aria-hidden />
+        {currentEvent && currentAccess.canManageRegistration === true ? (
+          <RegistrationDownloadButton event={currentEvent} canDownload={() => !busy} />
+        ) : null}
         <Button variant="primary" className="activity-running-primary-cta" disabled={busy || !review.canRecord} onClick={() => openEditor(null)}>
           上传及预览时长表
         </Button>

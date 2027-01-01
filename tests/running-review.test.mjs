@@ -141,6 +141,51 @@ test('running grouped projects keep detail and review available after contact up
  child['状态']='进行中';child['容量']='999';await assert.rejects(f.review.runningReview('parent','director'),{statusCode:409});
 });
 
+test('only retired, empty child positions outside a completed plan can leave the hours scope',async()=>{
+ const f=fixture(),groupId='edited-project';
+ const parent={...config(),bookingMode:'grouped',positionPlan:{groupId,complete:true,eventIds:['active']}};
+ function configure(row,c){row['报名页配置']=JSON.stringify(c);row['批准摘要']=workflowApprovalHash(row);}
+ configure(f.event,parent);
+ const job=(id,status,owner)=>{
+  const row={...f.event,_id:id,活动ID:id,岗位:id,状态:status,负责人账号ID:owner};
+  configure(row,{...config(),ordinary:{groupId},parentActivityId:f.event['活动ID']});
+  return row;
+ };
+ const active=job('active','进行中','director'),retired=job('retired','已归档','other');
+ f.data.events.push(active,retired,job('former','已结束','director'));
+ f.data.registrations[0]['活动ID']='active';
+ const read=()=>f.review.runningReview('parent','director');
+ assert.equal((await read()).canRecord,true);
+ assert.equal((await f.review.runningReview('parent','other')).canRecord,false);
+ await assert.rejects(f.review.runningTemplate('parent','other'),{statusCode:403});
+ for(const key of ['registrations','checkins','ledger']){
+  f.data[key].push({_id:'evidence',活动ID:'retired'});
+  await assert.rejects(read,/retired（已归档/);
+  f.data[key].pop();
+ }
+ active['状态']='已归档';
+ await assert.rejects(read,/active（已归档/);
+ active['状态']='进行中';
+ retired['状态']='报名中';
+ await assert.rejects(read,/retired（报名中/);
+ retired['状态']='已归档';
+ const previous=JSON.parse(retired['报名页配置']);
+ for(const patch of [{parentActivityId:'unrelated'},{sourceActivityIds:['legacy']}]){
+  configure(retired,{...previous,...patch});
+  await assert.rejects(read,/retired（已归档/);
+ }
+ configure(retired,previous);
+ for(const patch of [{complete:false},{eventIds:undefined},{eventIds:['missing']},{eventIds:['active','active']},{eventIds:['active','retired']}]){
+  configure(f.event,{...parent,positionPlan:{...parent.positionPlan,...patch}});
+  await assert.rejects(read,/retired（已归档/);
+ }
+ configure(f.event,parent);
+ const state=await read(),proof=await f.review.previewRunningReview('parent',{token:state.token,items:[f.item]},'director');
+ await f.review.submitRunningReview('parent',proof,'director');
+ await assert.rejects(f.review.reopenRunningReview('parent',{reason:'历史负责人不可退回'},'other'),{statusCode:403});
+ assert.equal((await f.review.reopenRunningReview('parent',{reason:'重新核对'},'director')).reopened,true);
+});
+
 test('a 16-session blood week keeps 384 participants reviewable without any 200-record ceiling',async()=>{
  // 现场规模：献血周按周一归周，16 个场次、每场 24 人 = 384 条参与记录。
  // 旧实现把明细整包写进「报名页配置」，48 条就会超出 10000 字符并被静默截断。

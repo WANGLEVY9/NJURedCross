@@ -1,8 +1,43 @@
-const config=event=>{try{return JSON.parse(event['报名页配置']||'{}');}catch{return {};}};
+import {projectEvents} from './activity-projects.js';
+
+const config=event=>{try{return JSON.parse(event['报名页配置']||'{}')??{};}catch{return {};}};
+
+/**
+ * 实时编辑把移除的空岗标为已归档，旧岗位编辑器标为已结束。两者都保留项目关联。
+ * 只在完整岗位计划能证明该子岗已移除，且没有参与依据时，才让它退出时长流程。
+ * 客户端传入单项目详情，服务端先按项目圈定范围并额外核对签到记录。
+ */
+export function hoursProjectEvents(data,event){
+ const events=event?projectEvents(data.events,event):data.events;
+ const retired=row=>row['状态']==='已归档'||row['状态']==='已结束';
+ if(!events.some(retired))return events;
+ const parent=event||events.find(row=>config(row).bookingMode==='grouped');
+ if(!parent?.['活动ID'])return events;
+ const c=config(parent),plan=c.positionPlan;
+ if(!c.workspaceSubmission||c.bookingMode!=='grouped'||c.parentActivityId||
+    plan?.complete!==true||!plan.groupId||!Array.isArray(plan.eventIds)||!plan.eventIds.length)return events;
+ const active=new Set(plan.eventIds);
+ // 计划缺行或岗位标识重复时，保留原始范围交由状态检查拦截。
+ const members=new Map(events.map(row=>[row['活动ID'],config(row)]));
+ const isChild=id=>{
+  const child=members.get(id);
+  return child?.parentActivityId===parent['活动ID']&&child.ordinary?.groupId===plan.groupId&&child.bookingMode!=='grouped';
+ };
+ if(members.size!==events.length||active.size!==plan.eventIds.length||plan.eventIds.some(id=>!id||!isChild(id)))return events;
+ const evidence=new Set();
+ for(const rows of [data.registrations,data.checkins,data.ledger]){
+  for(const row of rows||[])evidence.add(row['活动ID']);
+ }
+ return events.filter(row=>{
+  const id=row['活动ID'];
+  if(!retired(row)||!id||id===parent['活动ID']||active.has(id)||evidence.has(id))return true;
+  return !isChild(id)||Boolean(members.get(id).sourceActivityIds?.length);
+ });
+}
 
 /** Resolve a participation to exactly one position; ambiguous source rows stay unassigned. */
 export function runningPositions(data){
- return data.events.filter(event=>config(event).bookingMode!=='grouped');
+ return hoursProjectEvents(data).filter(event=>config(event).bookingMode!=='grouped');
 }
 
 /** 空岗位表示尚未选择。过期岗位或没有岗位的已提交请求不能改投其他岗位。 */
