@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerConfirmation, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
 import { reimbursementAmount, reimbursementsApi, type SummaryCreateBody, type SummaryRecord } from '../api';
 import { FormTable, MaterialDirectory, RecordBody, UnmergedLinks } from './form-table';
@@ -58,6 +58,8 @@ export function RecordDrawer({
 
   const actionable = subject?.protocolVersion === 2 && subject?.status === 'draft' && mayGenerate;
 
+  const confirmReview = useDrawerConfirmation(record !== null && actionable);
+
   const decide = async (passing: boolean) => {
     if (busyRef.current || !subject) return;
     setFeedback(null);
@@ -73,7 +75,7 @@ export function RecordDrawer({
     busyRef.current = true;
     setDeciding(passing ? 'approve' : 'return');
     try {
-      const confirmed = await confirmAction({
+      const confirmed = await confirmReview({
         title: passing ? '确认本次活动终审通过？' : '将本批申请退回各自初审人？',
         description: `${subject.selections.length} 笔申请 · ${reimbursementAmount(subject.totalCents)}。${passing ? '通过后进入待打款。' : '相关申请将重新进入初审。'}`,
         confirmLabel: passing ? '确认终审通过' : '确认退回',
@@ -197,6 +199,8 @@ export function PreviewDrawer({
 
   const guard = useDrawerDraft(controller, { readFields: () => draftRef.current, isBusy: () => busyRef.current });
 
+  const confirmCreation = useDrawerConfirmation(preview !== null);
+
   const create = async () => {
     if (busyRef.current || !subject) return;
     const summary = subject.summary;
@@ -209,7 +213,7 @@ export function PreviewDrawer({
     busyRef.current = true;
     setCreating(true);
     try {
-      const confirmed = await confirmAction({
+      const confirmed = await confirmCreation({
         title: '确认生成活动汇总？',
         description: `${summary.activity.name} · ${summary.selections.length} 笔 · ${reimbursementAmount(summary.totalCents)}。生成后标记为已纳入汇总，不表示付款完成。`,
         confirmLabel: '确认生成',

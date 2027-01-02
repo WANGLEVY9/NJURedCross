@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
+import { summaryBatchDenied } from '../helpers/finance-retry.mjs';
 import { reimbursementTableServer } from '../helpers/reimbursements-table-server.js';
 
 test('the activity review page returns one request or the whole batch to initial review', async ({ page }) => {
@@ -25,6 +26,9 @@ test('the activity review page returns one request or the whole batch to initial
     await page.goto(`${f.origin}/console/reimbursements/summary?activity=synthetic-batch-event`);
     await expect(page.getByRole('heading', { name: '活动终审', exact: true })).toBeVisible();
     const rows = page.locator('tr[data-summary-item]');
+    await expect(rows).toHaveCount(2);
+    await summaryBatchDenied(page, f.origin);
+    await page.reload();
     await expect(rows).toHaveCount(2);
     const profile = page.locator('.finance-activity-info');
     await profile.locator('summary').click();

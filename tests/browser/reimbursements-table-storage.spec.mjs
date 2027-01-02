@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { workspaceRefresh } from '../helpers/finance-retry.mjs';
+import { workspaceRefresh, summaryRefresh } from '../helpers/finance-retry.mjs';
 import { PDFDocument } from 'pdf-lib';
 import { reimbursementTableServer } from '../helpers/reimbursements-table-server.js';
 import { renderTestSummary } from '../helpers/reimbursement-summary-renderer.js';
@@ -138,6 +138,11 @@ test('assigned initial reviewer opens the merged PDF; final reviewer sorts and p
     await expect(page.locator('.material-pdf canvas').first()).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('activity-review.png'), fullPage: true });
     expect((await service.get(owner, requests[0].id)).request.paymentStatus).toBe('not-ready');
+    await summaryRefresh(page, f.origin, async () => {
+      await page.locator('label.check').filter({ has: page.locator('[name="activityFinalChecked"]') }).click();
+      await page.locator('label.check').filter({ has: page.locator('[name="activityFinalScope"]') }).click();
+    });
+    await page.getByRole('button', { name: '预览与终审', exact: true }).click();
     await page.locator('label.check').filter({ has: page.locator('[name="activityFinalChecked"]') }).click();
     await page.locator('label.check').filter({ has: page.locator('[name="activityFinalScope"]') }).click();
     await page.getByRole('button', { name: '终审通过，进入待打款', exact: true }).click();

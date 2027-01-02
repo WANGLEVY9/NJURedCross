@@ -5,11 +5,12 @@
  * every expense row of a chosen request goes back with the same note, applied
  * sequentially so a partial failure is reported per applicant.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import type { ApiError } from '@/lib/api';
 import { reimbursementAmount, reimbursementsApi, type SummaryRecord } from '../api';
 import { buildReturnGroups, type ReturnGroup, type SummaryRow } from './model';
 
@@ -40,6 +41,13 @@ export function ReturnToInitialDrawer({
   const noteRef = useRef<FieldHandle | null>(null);
   const busyRef = useRef(false);
   const noteDraftRef = useRef(note);
+  const access = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (!rows) return;
+    const lifetime = new AbortController();
+    access.current = lifetime;
+    return () => lifetime.abort();
+  }, [rows]);
   useEffect(() => {
     noteDraftRef.current = note;
   });
@@ -70,7 +78,8 @@ export function ReturnToInitialDrawer({
   }, [groups, history]);
 
   const send = async () => {
-    if (busyRef.current || !groups.length) return;
+    const signal = access.current?.signal;
+    if (!signal || signal.aborted || busyRef.current || failure || !groups.length) return;
     const value = note.trim();
     if (!value) {
       setNoteError('请填写退回原因');
@@ -82,7 +91,8 @@ export function ReturnToInitialDrawer({
     busyRef.current = true;
     setSaving(true);
     const failed: string[] = [];
-    for (const group of groups) {
+    for (const [index, group] of groups.entries()) {
+      if (signal.aborted) return;
       const entry = subject.find((row) => row.requestId === group.requestId);
       try {
         await reimbursementsApi.review(group.requestId, {
@@ -93,8 +103,14 @@ export function ReturnToInitialDrawer({
         });
       } catch (error) {
         failed.push(`${group.applicant}：${(error as Error).message}`);
+        const status = (error as ApiError)?.status;
+        if (status === 401 || status === 403) {
+          for (const other of groups.slice(index + 1)) failed.push(`${other.applicant}：权限变化，未提交`);
+          break;
+        }
       }
     }
+    if (signal.aborted) return;
     busyRef.current = false;
     setSaving(false);
     if (failed.length) {
@@ -118,7 +134,7 @@ export function ReturnToInitialDrawer({
       className="rb-summary"
       width={720}
       footer={
-        <Button variant="primary" onClick={send} loading={saving} disabled={saving}>
+        <Button variant="primary" onClick={send} loading={saving} disabled={saving || Boolean(failure)}>
           {groups.length > 1 ? `确认退回 ${groups.length} 笔申请` : '确认退回初审'}
         </Button>
       }
@@ -139,7 +155,7 @@ export function ReturnToInitialDrawer({
           hint="退回整笔申请，包括该申请下的所有支出。原因会记入审核记录，由初审人跟进。"
           value={note}
           error={noteError}
-          disabled={saving}
+          disabled={saving || Boolean(failure)}
           onInput={(event) => {
             setNote(event.target.value);
             if (event.target.value.trim()) setNoteError(null);

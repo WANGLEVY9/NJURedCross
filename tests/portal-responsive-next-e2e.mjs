@@ -5,7 +5,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { materialProductionServer } from './helpers/material-production-server.js';
 import { taskRoute } from '../public/app/console/task-route.js';
 import { exerciseOverlayBridge } from './helpers/overlay-bridge.mjs';
-import { reviewRefresh, workspaceRefresh, checkApplicantRetry } from './helpers/finance-retry.mjs';
+import { reviewRefresh, workspaceRefresh, summaryRefresh, summaryBatchDenied, checkApplicantRetry } from './helpers/finance-retry.mjs';
 import { calendarFixture, checkCalendarRefresh } from './helpers/calendar-access.mjs';
 
 const port = Number(process.env.SAMPLE_PORT || 3177);
@@ -417,6 +417,57 @@ async function checkFinanceWriteState() {
     await workspaceRefresh(finance, origin);
   } finally {
     await finance.close();
+  }
+}
+
+async function checkSummaryAccess() {
+  const activity = { id: 'sample-event', name: '合成活动', campus: '苏州', date: '2026-10-20' };
+  const summary = {
+    id: 'summary-1', code: 'HZ-SAMPLE', status: 'draft', protocolVersion: 2, stateVersion: 1, activity,
+    form: { handlerName: '合成经办人', handlerPhone: 'SYNTHETIC', fillDate: activity.date },
+    selections: [], rows: [], itemOrder: [], outstanding: [], totalCents: 1500, amountUpper: '壹拾伍元',
+    duplicateMaterials: [], formUrl: '/sample-form', packetUrl: '/sample-packet',
+  };
+  const page = await open('/console/reimbursements/summary?activity=sample-event&summary=summary-1', '[name=activityFinalNote]', false, {}, {
+    '/api/reimbursements/config': { ok: true, workflow: { version: 3, financeWorkspace: true, activityReview: true, permissions: ['final', 'view'] } },
+    '/api/reimbursements/activities': { ok: true, activities: [activity] },
+    '/api/reimbursements': { ok: true, requests: [] },
+    '/api/reimbursements/summaries': { ok: true, summaries: [summary] },
+    '/api/reimbursements/finance': { ok: true, items: [], operator: {}, permissions: { edit: true } },
+  });
+  try {
+    await summaryRefresh(page, origin, async () => {
+      const checks = page.getByRole('dialog').getByRole('checkbox');
+      await checks.nth(0).click();
+      await checks.nth(1).click();
+    });
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkSummaryBatch() {
+  const activity = { id: 'sample-event', name: '合成活动', campus: '苏州', date: '2026-10-20' };
+  const items = [1, 2].map(index => ({
+    requestId: 'request-' + index, itemId: 'item-' + index, label: '测试支出' + index, applicant: '合成申请人' + index,
+    revision: 1, stateVersion: 2, status: 'final_pending', canSummarize: true, amountCents: 1500, activityId: activity.id,
+  }));
+  const requests = items.map(item => ({
+    id: item.requestId, code: 'BX-' + item.requestId, name: item.applicant, status: item.status, activityId: activity.id,
+    amountCents: 1500, revision: 1, stateVersion: 2, expenseItems: [{ id: item.itemId, label: item.label, amountCents: 1500 }],
+    bundle: { id: 'bundle-' + item.requestId, sources: [], files: [], analyses: [], originalUrls: [] }, history: [],
+  }));
+  const page = await open('/console/reimbursements/summary?activity=sample-event', '[name=summaryHandlerPhone]', false, {}, {
+    '/api/reimbursements/config': { ok: true, workflow: { version: 3, financeWorkspace: true, activityReview: true, permissions: ['final'] } },
+    '/api/reimbursements/activities': { ok: true, activities: [activity] },
+    '/api/reimbursements': { ok: true, requests },
+    '/api/reimbursements/summaries': { ok: true, summaries: [] },
+    '/api/reimbursements/finance': { ok: true, items, operator: {}, permissions: { edit: true } },
+  });
+  try {
+    await summaryBatchDenied(page, origin);
+  } finally {
+    await page.close();
   }
 }
 
@@ -1980,7 +2031,7 @@ async function checkClimate() {
 
 try {
   const checks = [
-    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkFinanceWriteState, checkFinanceSubmission, checkLedgerSearch, checkCommunityRecords,
+    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkFinanceWriteState, checkFinanceSubmission, checkSummaryAccess, checkSummaryBatch, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications, checkActivitySourceNotification,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,

@@ -12,7 +12,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { FINANCE_TABS, financeAccessNotice, financeRowKey } from '@njuredcross/shared/reimbursement-finance-contract';
 import { ConsoleLink } from '@/components/console/console-link';
 import { CONSOLE_ICONS } from '@/components/console/icons';
-import { useAsyncRegion } from '@/components/ui/async-region';
+import { useAsyncRegion, type AsyncRegionController } from '@/components/ui/async-region';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -22,7 +22,7 @@ import { Notice, type NoticeTone } from '@/components/ui/notice';
 import { PageHead, Panel, SectionHead } from '@/components/ui/panel';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { Drawer } from '@/components/ui/overlay';
-import { type ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
 import {
   may,
@@ -36,6 +36,7 @@ import {
 } from './api';
 import { localDate, type FinancePayload, type FinanceRequest } from './finance/model';
 import { EditRequestDrawer } from './finance/request-drawers';
+import { watchFinanceChanges } from './finance/sync';
 import { BundleDetails } from './queue/bundle-details';
 import { asRequest, type QueueRequest } from './queue/model';
 import { ActivityEditDrawer } from './summary/activity-drawer';
@@ -57,12 +58,10 @@ const ROUTE = '/console/reimbursements/summary';
 const PlusIcon = CONSOLE_ICONS.plus;
 const FileIcon = CONSOLE_ICONS.file;
 
-const EMPTY_ACTIVITIES: ReimbursementActivityRecord[] = [];
-const EMPTY_REQUESTS: QueueRequest[] = [];
-const EMPTY_HISTORY: SummaryRecord[] = [];
 const EMPTY_ROWS: SummaryRow[] = [];
 
 interface SummaryPayload {
+  workspace: boolean;
   activities: ReimbursementActivityRecord[];
   requests: QueueRequest[];
   history: SummaryRecord[];
@@ -148,7 +147,7 @@ export function SummaryScreen() {
             </div>
           </div>
         ) : (
-          <SummaryWorkspace config={config} />
+          <SummaryWorkspace />
         )
       ) : null}
       {region.refreshError ? (
@@ -160,17 +159,16 @@ export function SummaryScreen() {
   );
 }
 
-function SummaryWorkspace({ config }: { config: ReimbursementConfig }) {
-  const params = useSearchParams();
-  const useWorkspace = config.workflow?.financeWorkspace === true;
-  const checks = useSummaryChecks();
-
+function SummaryWorkspace() {
+  const openedRecordRef = useRef(false);
   const load = useCallback(async (): Promise<SummaryPayload> => {
-    const [a, r, s, fresh] = await Promise.all([
+    const fresh = await reimbursementsApi.config();
+    const notice = financeAccessNotice(fresh, 'summary');
+    if (notice) throw new ApiError(notice, { status: 403 });
+    const [a, r, s] = await Promise.all([
       reimbursementsApi.activities(),
       reimbursementsApi.list(),
       reimbursementsApi.summaries(),
-      reimbursementsApi.config(),
     ]);
     const workflow = fresh.workflow;
     const workspace = workflow?.financeWorkspace === true;
@@ -190,6 +188,7 @@ function SummaryWorkspace({ config }: { config: ReimbursementConfig }) {
     // preview server does not implement /api/auth/account (404 on every load), so the
     // port keeps the profile-missing outcome: the phone stays an explicit required field.
     return {
+      workspace,
       activities: a.activities,
       requests: r.requests.map(asRequest),
       history: s.summaries,
@@ -200,14 +199,39 @@ function SummaryWorkspace({ config }: { config: ReimbursementConfig }) {
     };
   }, []);
   const region = useAsyncRegion<SummaryPayload>({ load });
-  const payload = region.data;
+  const { reload, data } = region;
+  useEffect(() => {
+    if (!region.loaded) return;
+    return watchFinanceChanges(reload);
+  }, [region.loaded, reload]);
 
-  const activities = payload?.activities ?? EMPTY_ACTIVITIES;
-  const requests = payload?.requests ?? EMPTY_REQUESTS;
-  const history = payload?.history ?? EMPTY_HISTORY;
-  const financeItems = payload?.financeItems ?? EMPTY_ROWS;
-  const mayGenerate = payload?.mayGenerate ?? false;
-  const activityReview = payload?.activityReview ?? false;
+  if (!data) {
+    return region.error ? <ErrorState title="活动汇总暂不可用" error={region.error} onRetry={reload} /> : <SkeletonRows count={6} />;
+  }
+  // Every draft, preview and confirmation belongs to this access level.
+  // Transient failures retain the workspace. A revoked grant disposes it.
+  return (
+    <SummaryContents
+      key={data.mayGenerate ? 'final' : 'view'}
+      payload={data}
+      region={region}
+      openedRecordRef={openedRecordRef}
+    />
+  );
+}
+
+function SummaryContents({
+  payload,
+  region,
+  openedRecordRef,
+}: {
+  payload: SummaryPayload;
+  region: AsyncRegionController<SummaryPayload>;
+  openedRecordRef: RefObject<boolean>;
+}) {
+  const params = useSearchParams();
+  const checks = useSummaryChecks();
+  const { activities, requests, history, financeItems, mayGenerate, activityReview, workspace: useWorkspace } = payload;
 
   const [activityId, setActivityId] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -231,7 +255,6 @@ function SummaryWorkspace({ config }: { config: ReimbursementConfig }) {
 
   const defaultSelectRef = useRef(true);
   const draftAttemptRef = useRef<{ fingerprint: string; key: string } | null>(null);
-  const openedRecordRef = useRef(false);
   const controlsRef = useRef(new Map<string, FieldHandle>());
   const nameRef = useRef<FieldHandle | null>(null);
   const phoneRef = useRef<FieldHandle | null>(null);
@@ -266,21 +289,20 @@ function SummaryWorkspace({ config }: { config: ReimbursementConfig }) {
 
   /** Activity select: keep the current choice, then the URL, then the first. */
   useEffect(() => {
-    if (!payload) return;
     const previous = activityId || params.get('activity') || '';
     const next = activities.some((item) => item.id === previous) ? previous : (activities[0]?.id ?? '');
     if (next !== activityId) {
       defaultSelectRef.current = true;
       setActivityId(next);
     }
-  }, [payload, activities, activityId, params]);
+  }, [activities, activityId, params]);
 
   /** Default-select the first 20 candidates' rows once; otherwise prune. */
   useEffect(() => {
     // Wait until the activity choice lands: on first load the activity effect sets
     // activityId in the same commit, so entries are still empty here. Consuming the
     // flag now would select nothing and never retry.
-    if (!payload || !currentActivity) return;
+    if (!currentActivity) return;
     const selectDefault = defaultSelectRef.current;
     defaultSelectRef.current = false;
     if (selectDefault) {
@@ -293,7 +315,7 @@ function SummaryWorkspace({ config }: { config: ReimbursementConfig }) {
       const next = new Set([...previous].filter((key) => allowed.has(key)));
       return next.size === previous.size ? previous : next;
     });
-  }, [payload, currentActivity, entries, candidates]);
+  }, [currentActivity, entries, candidates]);
 
   /** Order survives reloads: keep valid keys in place, append new rows. */
   useEffect(() => {
@@ -307,21 +329,21 @@ function SummaryWorkspace({ config }: { config: ReimbursementConfig }) {
     });
   }, [entries]);
 
-  const operatorName = payload?.operator.name;
-  const operatorPhone = payload?.operator.phone;
+  const operatorName = payload.operator.name;
+  const operatorPhone = payload.operator.phone;
   useEffect(() => {
     if (operatorName) setHandlerName(operatorName);
     if (operatorPhone) setHandlerPhone(operatorPhone);
   }, [operatorName, operatorPhone]);
 
   useEffect(() => {
-    if (openedRecordRef.current || !payload) return;
+    if (openedRecordRef.current) return;
     const linked = params.get('summary');
     if (!linked) return;
     openedRecordRef.current = true;
     const found = history.find((item) => item.id === linked);
     if (found) setRecord(found);
-  }, [payload, history, params]);
+  }, [openedRecordRef, history, params]);
 
   useEffect(() => {
     if (!editHint) return;
@@ -522,211 +544,205 @@ function SummaryWorkspace({ config }: { config: ReimbursementConfig }) {
   return (
     <>
       <div className="stack-6" data-slot="region" aria-busy={region.loading || undefined}>
-        {region.loading && !region.loaded ? <SkeletonRows count={6} /> : null}
-        {payload ? (
-          <>
-            <Panel
-              className="rb-summary__panel"
-              footer={
-                mayGenerate ? (
-                  <div className="rb-summary__footer">
-                    <div className="stack-1">
-                      <p className="t-secondary" aria-live="polite">
-                        {selectionCount}
-                      </p>
-                      <p className="t-caption">
-                        {activityReview ? '先生成草稿预览，再确认终审通过。退回按整笔申请处理。' : '核对支出及材料顺序后生成报销单。'}
-                      </p>
-                    </div>
-                    <div className="rb-summary__tools">
-                      {activityReview && itemOrder.length ? (
-                        <Button variant="secondary" disabled={!pending || generating} onClick={() => setReturning(chosenEntries)}>
-                          {pending ? `退回本批 ${pending} 笔申请` : '退回所选申请'}
-                        </Button>
-                      ) : null}
-                      <Button variant="primary" disabled={!chosenEntries.length || generating} loading={generating} onClick={generate}>
-                        生成报销单和合并材料
-                      </Button>
-                    </div>
-                  </div>
-                ) : undefined
-              }
-            >
-              <div className="stack-5">
-                <div className="rb-summary__toolbar">
-                  <Field
-                    className="rb-summary__activity"
-                    label="选择活动"
-                    name="summaryActivity"
-                    searchable
-                    options={activityOptions}
-                    value={activityId}
-                    onInput={(event) => selectActivity(event.target.value)}
-                  />
-                  {mayGenerate ? (
-                    <div className="rb-summary__tools">
-                      <Button
-                        ref={editButtonRef}
-                        variant="primary"
-                        className={editHint ? 'is-attention' : undefined}
-                        aria-describedby={editHint ? 'summary-activity-edit-hint' : undefined}
-                        disabled={!currentActivity}
-                        onClick={() => {
-                          if (!currentActivity) return;
-                          setEditHint(false);
-                          setActivityEditor({ open: true, item: currentActivity });
-                        }}
-                      >
-                        编辑活动资料
-                      </Button>
-                      <Button variant="ghost" icon={PlusIcon} onClick={() => setActivityEditor({ open: true, item: null })}>
-                        新建活动资料
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-                {editHint ? (
-                  <p id="summary-activity-edit-hint" className="rb-summary__edit-hint" aria-live="polite">
-                    从这里补齐活动资料，再预览汇总表。
+        <Panel
+          className="rb-summary__panel"
+          footer={
+            mayGenerate ? (
+              <div className="rb-summary__footer">
+                <div className="stack-1">
+                  <p className="t-secondary" aria-live="polite">
+                    {selectionCount}
                   </p>
-                ) : null}
-                {currentActivity ? (
-                  <details className="rb-summary__details rb-summary__activity-info">
-                    <summary className="t-h4">{`${currentActivity.name} · ${currentActivity.category || '未分类'} · 活动资料`}</summary>
-                    <dl className="rb-summary__dl">
-                      <div>
-                        <dt>活动名称</dt>
-                        <dd>{currentActivity.name}</dd>
-                      </div>
-                      <div>
-                        <dt>举办校区</dt>
-                        <dd>{currentActivity.campus || '待补充'}</dd>
-                      </div>
-                      <div>
-                        <dt>日期 / 地点</dt>
-                        <dd>{`${currentActivity.date || '待补充'} · ${currentActivity.location || '待补充'}`}</dd>
-                      </div>
-                      <div>
-                        <dt>活动人数</dt>
-                        <dd>{currentActivity.participantCount ?? '待补充'}</dd>
-                      </div>
-                      <div>
-                        <dt>目的与内容</dt>
-                        <dd>{currentActivity.description || '待补充'}</dd>
-                      </div>
-                    </dl>
-                  </details>
-                ) : (
-                  <Notice tone="neutral">请先创建活动资料，后续申请使用同一个活动关联。</Notice>
-                )}
-                {mayGenerate ? (
-                  <SectionHead title="支出条目与材料顺序" description="勾选要纳入的支出，排序同时应用于报销表和附件。调整核定金额须填写原因。" />
-                ) : null}
-                {mayGenerate ? (
-                  <div className="stack-3">
-                    {!candidates.length ? (
-                      <EmptyState
-                        icon={FileIcon}
-                        title={currentActivity ? '暂无可汇总申请' : '先选择活动'}
-                        description={currentActivity ? '本活动尚无审核通过且明细完整、未纳入汇总的申请。' : '创建或选择活动后查看可汇总申请。'}
-                      />
-                    ) : null}
-                    {unlinked ? <Notice tone="neutral">{`${unlinked} 笔申请缺少活动关联或明细，待用户端对接后再参与汇总。`}</Notice> : null}
-                    {candidates.length > 20 ? <Notice tone="neutral">可汇总申请超过 20 笔，本次默认勾选前 20 笔。</Notice> : null}
-                    {unfinished.length ? (
-                      <Notice tone="warning">{`本活动另有 ${unfinished.length} 项尚未完成初审，本批不会纳入，请确认是否等待材料齐全后再生成。`}</Notice>
-                    ) : null}
-                    {separate.length ? (
-                      <Notice tone="warning">{`非南京大学抬头，请按实际渠道另行报销：${separate.map((row) => `${row.applicant} · ${row.label}`).join('、')}`}</Notice>
-                    ) : null}
-                  </div>
-                ) : (
-                  <Notice tone="neutral">当前权限可查看活动资料和已生成的汇总。</Notice>
-                )}
-                {mayGenerate && itemOrder.length ? (
-                  <div className="stack-3">
-                    <p className="t-caption rb-summary__scroll-hint">横向滑动表格可查看核验、材料与退回操作。</p>
-                    <OrderTable
-                      rows={itemOrder}
-                      requests={candidates}
-                      crossChecks={crossChecks}
-                      selected={selected}
-                      drafts={drafts}
-                      useWorkspace={useWorkspace}
-                      activityReview={activityReview}
-                      mayGenerate={mayGenerate}
-                      onToggle={toggleRow}
-                      onSettlement={patchSettlement}
-                      onMove={moveRow}
-                      onMaterials={setMaterialsRow}
-                      onReturn={(row) => setReturning([row])}
-                      onEditRequest={(row) => setEditingRequest((requests.find((request) => request.id === row.requestId) as FinanceRequest | undefined) ?? null)}
-                      registerControl={registerControl}
-                    />
-                  </div>
-                ) : null}
-                {mayGenerate ? (
-                  <div className="rb-summary__handler">
-                    <Field
-                      ref={nameRef}
-                      label="经办人"
-                      name="summaryHandlerName"
-                      required
-                      maxLength={50}
-                      value={handlerName}
-                      readOnly={Boolean(operatorName)}
-                      onInput={(event) => setHandlerName(event.target.value)}
-                    />
-                    <Field
-                      ref={phoneRef}
-                      label="联系电话"
-                      name="summaryHandlerPhone"
-                      required
-                      maxLength={50}
-                      hint="自动使用终审账号联系电话；账号未填写时可在此补齐。"
-                      value={handlerPhone}
-                      readOnly={Boolean(operatorPhone)}
-                      onInput={(event) => setHandlerPhone(event.target.value)}
-                    />
-                    <Field ref={dateRef} label="填报日期" name="summaryFillDate" type="date" required value={fillDate} onInput={(event) => setFillDate(event.target.value)} />
-                  </div>
-                ) : null}
-                {!activityReview ? (
-                  <Checkbox label="合并相同项目与备注" description="保留每行对应的原申请；不同备注仍分行。" checked={merge} onCheckedChange={(value) => setMerge(value === true)} />
-                ) : null}
-                <div aria-live="polite">{feedback ? <Notice tone={feedback.tone} title={feedback.title}>{feedback.message}</Notice> : null}</div>
-                <div aria-live="polite">
-                  {decisionFeedback ? (
-                    <Notice tone={decisionFeedback.tone} title={decisionFeedback.title}>
-                      {decisionFeedback.message}
-                    </Notice>
+                  <p className="t-caption">
+                    {activityReview ? '先生成草稿预览，再确认终审通过。退回按整笔申请处理。' : '核对支出及材料顺序后生成报销单。'}
+                  </p>
+                </div>
+                <div className="rb-summary__tools">
+                  {activityReview && itemOrder.length ? (
+                    <Button variant="secondary" disabled={!pending || generating} onClick={() => setReturning(chosenEntries)}>
+                      {pending ? `退回本批 ${pending} 笔申请` : '退回所选申请'}
+                    </Button>
                   ) : null}
+                  <Button variant="primary" disabled={!chosenEntries.length || generating} loading={generating} onClick={generate}>
+                    生成报销单和合并材料
+                  </Button>
                 </div>
               </div>
-            </Panel>
-            <section className="stack-4">
-              <SectionHead title="已生成的汇总" description="草稿可继续终审，终审通过后进入待打款。" />
+            ) : undefined
+          }
+        >
+          <div className="stack-5">
+            <div className="rb-summary__toolbar">
+              <Field
+                className="rb-summary__activity"
+                label="选择活动"
+                name="summaryActivity"
+                searchable
+                options={activityOptions}
+                value={activityId}
+                onInput={(event) => selectActivity(event.target.value)}
+              />
+              {mayGenerate ? (
+                <div className="rb-summary__tools">
+                  <Button
+                    ref={editButtonRef}
+                    variant="primary"
+                    className={editHint ? 'is-attention' : undefined}
+                    aria-describedby={editHint ? 'summary-activity-edit-hint' : undefined}
+                    disabled={!currentActivity}
+                    onClick={() => {
+                      if (!currentActivity) return;
+                      setEditHint(false);
+                      setActivityEditor({ open: true, item: currentActivity });
+                    }}
+                  >
+                    编辑活动资料
+                  </Button>
+                  <Button variant="ghost" icon={PlusIcon} onClick={() => setActivityEditor({ open: true, item: null })}>
+                    新建活动资料
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+            {editHint ? (
+              <p id="summary-activity-edit-hint" className="rb-summary__edit-hint" aria-live="polite">
+                从这里补齐活动资料，再预览汇总表。
+              </p>
+            ) : null}
+            {currentActivity ? (
+              <details className="rb-summary__details rb-summary__activity-info">
+                <summary className="t-h4">{`${currentActivity.name} · ${currentActivity.category || '未分类'} · 活动资料`}</summary>
+                <dl className="rb-summary__dl">
+                  <div>
+                    <dt>活动名称</dt>
+                    <dd>{currentActivity.name}</dd>
+                  </div>
+                  <div>
+                    <dt>举办校区</dt>
+                    <dd>{currentActivity.campus || '待补充'}</dd>
+                  </div>
+                  <div>
+                    <dt>日期 / 地点</dt>
+                    <dd>{`${currentActivity.date || '待补充'} · ${currentActivity.location || '待补充'}`}</dd>
+                  </div>
+                  <div>
+                    <dt>活动人数</dt>
+                    <dd>{currentActivity.participantCount ?? '待补充'}</dd>
+                  </div>
+                  <div>
+                    <dt>目的与内容</dt>
+                    <dd>{currentActivity.description || '待补充'}</dd>
+                  </div>
+                </dl>
+              </details>
+            ) : (
+              <Notice tone="neutral">请先创建活动资料，后续申请使用同一个活动关联。</Notice>
+            )}
+            {mayGenerate ? (
+              <SectionHead title="支出条目与材料顺序" description="勾选要纳入的支出，排序同时应用于报销表和附件。调整核定金额须填写原因。" />
+            ) : null}
+            {mayGenerate ? (
               <div className="stack-3">
-                {historyRows.length ? (
-                  historyRows.map((item) => (
-                    <div key={item.id} className="rb-summary__history-row">
-                      <div className="rb-summary__history-body">
-                        <b>{`${item.activity.name} · ${reimbursementAmount(item.totalCents)}`}</b>
-                        <p className="t-caption">{`${item.code} · ${item.selections.length} 笔申请 · ${item.rows.length} 行支出`}</p>
-                      </div>
-                      <Button variant="secondary" onClick={() => setRecord(item)}>
-                        {item.status === 'draft' && mayGenerate ? '预览与终审' : '查看与下载'}
-                      </Button>
-                    </div>
-                  ))
-                ) : (
-                  <p className="t-secondary">尚未生成汇总表。</p>
-                )}
+                {!candidates.length ? (
+                  <EmptyState
+                    icon={FileIcon}
+                    title={currentActivity ? '暂无可汇总申请' : '先选择活动'}
+                    description={currentActivity ? '本活动尚无审核通过且明细完整、未纳入汇总的申请。' : '创建或选择活动后查看可汇总申请。'}
+                  />
+                ) : null}
+                {unlinked ? <Notice tone="neutral">{`${unlinked} 笔申请缺少活动关联或明细，待用户端对接后再参与汇总。`}</Notice> : null}
+                {candidates.length > 20 ? <Notice tone="neutral">可汇总申请超过 20 笔，本次默认勾选前 20 笔。</Notice> : null}
+                {unfinished.length ? (
+                  <Notice tone="warning">{`本活动另有 ${unfinished.length} 项尚未完成初审，本批不会纳入，请确认是否等待材料齐全后再生成。`}</Notice>
+                ) : null}
+                {separate.length ? (
+                  <Notice tone="warning">{`非南京大学抬头，请按实际渠道另行报销：${separate.map((row) => `${row.applicant} · ${row.label}`).join('、')}`}</Notice>
+                ) : null}
               </div>
-            </section>
-          </>
-        ) : null}
-        {region.error ? <ErrorState title="活动汇总暂不可用" error={region.error} onRetry={region.reload} /> : null}
+            ) : (
+              <Notice tone="neutral">当前权限可查看活动资料和已生成的汇总。</Notice>
+            )}
+            {mayGenerate && itemOrder.length ? (
+              <div className="stack-3">
+                <p className="t-caption rb-summary__scroll-hint">横向滑动表格可查看核验、材料与退回操作。</p>
+                <OrderTable
+                  rows={itemOrder}
+                  requests={candidates}
+                  crossChecks={crossChecks}
+                  selected={selected}
+                  drafts={drafts}
+                  useWorkspace={useWorkspace}
+                  activityReview={activityReview}
+                  mayGenerate={mayGenerate}
+                  onToggle={toggleRow}
+                  onSettlement={patchSettlement}
+                  onMove={moveRow}
+                  onMaterials={setMaterialsRow}
+                  onReturn={(row) => setReturning([row])}
+                  onEditRequest={(row) => setEditingRequest((requests.find((request) => request.id === row.requestId) as FinanceRequest | undefined) ?? null)}
+                  registerControl={registerControl}
+                />
+              </div>
+            ) : null}
+            {mayGenerate ? (
+              <div className="rb-summary__handler">
+                <Field
+                  ref={nameRef}
+                  label="经办人"
+                  name="summaryHandlerName"
+                  required
+                  maxLength={50}
+                  value={handlerName}
+                  readOnly={Boolean(operatorName)}
+                  onInput={(event) => setHandlerName(event.target.value)}
+                />
+                <Field
+                  ref={phoneRef}
+                  label="联系电话"
+                  name="summaryHandlerPhone"
+                  required
+                  maxLength={50}
+                  hint="自动使用终审账号联系电话；账号未填写时可在此补齐。"
+                  value={handlerPhone}
+                  readOnly={Boolean(operatorPhone)}
+                  onInput={(event) => setHandlerPhone(event.target.value)}
+                />
+                <Field ref={dateRef} label="填报日期" name="summaryFillDate" type="date" required value={fillDate} onInput={(event) => setFillDate(event.target.value)} />
+              </div>
+            ) : null}
+            {!activityReview ? (
+              <Checkbox label="合并相同项目与备注" description="保留每行对应的原申请；不同备注仍分行。" checked={merge} onCheckedChange={(value) => setMerge(value === true)} />
+            ) : null}
+            <div aria-live="polite">{feedback ? <Notice tone={feedback.tone} title={feedback.title}>{feedback.message}</Notice> : null}</div>
+            <div aria-live="polite">
+              {decisionFeedback ? (
+                <Notice tone={decisionFeedback.tone} title={decisionFeedback.title}>
+                  {decisionFeedback.message}
+                </Notice>
+              ) : null}
+            </div>
+          </div>
+        </Panel>
+        <section className="stack-4">
+          <SectionHead title="已生成的汇总" description="草稿可继续终审，终审通过后进入待打款。" />
+          <div className="stack-3">
+            {historyRows.length ? (
+              historyRows.map((item) => (
+                <div key={item.id} className="rb-summary__history-row">
+                  <div className="rb-summary__history-body">
+                    <b>{`${item.activity.name} · ${reimbursementAmount(item.totalCents)}`}</b>
+                    <p className="t-caption">{`${item.code} · ${item.selections.length} 笔申请 · ${item.rows.length} 行支出`}</p>
+                  </div>
+                  <Button variant="secondary" onClick={() => setRecord(item)}>
+                    {item.status === 'draft' && mayGenerate ? '预览与终审' : '查看与下载'}
+                  </Button>
+                </div>
+              ))
+            ) : (
+              <p className="t-secondary">尚未生成汇总表。</p>
+            )}
+          </div>
+        </section>
         {region.refreshError ? (
           <div data-slot="region-refresh-error">
             <ErrorState title="活动汇总暂不可用" error={region.refreshError} onRetry={region.reload} />

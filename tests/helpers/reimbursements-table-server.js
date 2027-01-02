@@ -14,6 +14,9 @@ export async function reimbursementTableServer({ workflowVersion = 3, analyzePag
   const fixture = reimbursementTableFixture(), csrf = 'synthetic-finance-csrf';
   const config = { enabled: true, allowWrites: true, table: { token: 'synthetic-token', uuid: 'synthetic-base' }, box: { ...fixture.box.config } };
   const bindings = { 'initial-suzhou': 'synthetic-initial-suzhou', 'initial-other': 'synthetic-initial-other', final: 'synthetic-final' };
+  // The event starts once. Letting it follow the clock changes the catalogue
+  // revision each minute and creates spurious conflicts during long reviews.
+  const eventStart = new Date().toISOString();
   const state = { username: 'owner', signedIn: true };
   const accounts = new Map([
     ['owner', { username: 'owner', accountId: 'synthetic-owner', role: 'member', realName: '合成申请人', studentId: 'SYNTHETIC', email: 'synthetic@example.invalid', emailVerified: true }],
@@ -25,7 +28,7 @@ export async function reimbursementTableServer({ workflowVersion = 3, analyzePag
   ]);
   const service = () => fixture.makeService({ workflowVersion, requireMaterialRules, ...(liveClock ? { now: () => new Date().toISOString() } : {}), generateSummary: renderTestSummary,
     ...(analyzePage ? { analyzePage } : {}),
-    activityProvider: activityProvider || (async () => [{ eventId: 'synthetic-event', name: '合成活动', startAt: new Date().toISOString(), campus: '苏州', location: '合成地点' }]) });
+    activityProvider: activityProvider || (async () => [{ eventId: 'synthetic-event', name: '合成活动', startAt: eventStart, campus: '苏州', location: '合成地点' }]) });
   const authenticate = (req, res) => {
     const username = req.headers['x-synthetic-user'] || state.username;
     if (state.signedIn && accounts.has(username)) return { username };

@@ -51,6 +51,74 @@ export async function reviewRefresh(page, origin) {
   assert.deepEqual(sent, ['请补充票据', '请补充票据', '请补充票据']);
 }
 
+/** A PDF and its pending confirmation belong to the current grant. */
+export async function summaryRefresh(page, origin, checkScope) {
+  const note = page.locator('[name="activityFinalNote"]');
+  const summaryPath = root + '/summaries';
+  let response = 503, readOnly = false, writes = 0;
+  const countReviews = request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/review')) writes++;
+  };
+  page.on('request', countReviews);
+  await page.route(origin + root + '/config', route => readOnly ? route.fulfill({
+    json: { ok: true, workflow: { version: 3, financeWorkspace: true, activityReview: true, permissions: ['view'] } },
+  }) : route.fallback());
+  await page.route(origin + summaryPath, route => {
+    if (route.request().method() !== 'GET' || response === 200) return route.fallback();
+    return route.fulfill({ status: response, json: { ok: false, message: '模拟活动终审刷新失败' } });
+  });
+  await note.fill('审核意见须保留');
+  await refresh(page, summaryPath, 503);
+  await page.getByText('活动汇总暂不可用', { exact: true }).first().waitFor();
+  assert.equal(await note.inputValue(), '审核意见须保留');
+  await checkScope();
+  await byName(page, '终审通过，进入待打款').click();
+  await byName(page, '确认终审通过').waitFor();
+
+  response = 200;
+  readOnly = true;
+  await refresh(page, summaryPath, 200);
+  await page.locator('[role=dialog]').first().waitFor({ state: 'detached' });
+  assert.equal(await note.count(), 0);
+  await byName(page, '查看与下载').click();
+  await page.getByText('完整 PDF 已生成供核对，尚未终审通过。', { exact: true }).first().waitFor();
+  assert.equal(await byName(page, '终审通过，进入待打款').count(), 0);
+
+  response = 403;
+  await refresh(page, summaryPath, 403);
+  await page.locator('[role=dialog]').first().waitFor({ state: 'detached' });
+  await byName(page, '重新加载').waitFor();
+  assert.equal(await byName(page, '查看与下载').count(), 0);
+  readOnly = false;
+  response = 200;
+  await byName(page, '重新加载').click();
+  await byName(page, '预览与终审').waitFor();
+  assert.equal(await page.locator('[role=dialog]').count(), 0);
+  assert.equal(writes, 0);
+  page.off('request', countReviews);
+}
+
+export async function summaryBatchDenied(page, origin) {
+  const reviews = [], pattern = origin + root + '/requests/*/review';
+  const deny = route => {
+    reviews.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 403, json: { ok: false, message: '本次操作的权限已变更' } });
+  };
+  await page.route(pattern, deny);
+  try {
+    await byName(page, '退回本批 2 笔申请').click();
+    await page.locator('[name=activityReturnNote]').fill('测试退回');
+    const send = byName(page, '确认退回 2 笔申请');
+    await send.click();
+    await page.getByText('部分申请未退回', { exact: true }).waitFor();
+    assert.equal(reviews.length, 1);
+    assert.match(await page.getByRole('dialog').innerText(), /权限变化，未提交/);
+    assert.equal(await send.isDisabled(), true);
+  } finally {
+    await page.unroute(pattern, deny);
+  }
+}
+
 export async function workspaceRefresh(page, origin, label = '查看材料') {
   await byName(page, label).waitFor();
   const path = root + '/finance';

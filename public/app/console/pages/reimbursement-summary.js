@@ -4,7 +4,9 @@ import { editFinanceRequest } from '../reimbursement-request-edit.js';
 import { reimbursementCategoryOptions, reimbursementActivityCategory } from '../../shared/reimbursement-activities.js';
 import { getAccountProfile } from '../../core/api.js';
 import { button, field, checkbox, pageHead, notice, definitionList } from '../../ui/primitives.js';
-import { openDrawer, confirmAction } from '../../ui/overlay.js';
+import { openDrawer as mountDrawer, confirmAction } from '../../ui/overlay.js';
+import { createFinanceDrawers } from '../reimbursement-drawers.js';
+import { watchMaterialChanges } from '../../shared/materials-sync.js';
 import { materialEmpty, materialSection } from '../../shared/material-ui.js';
 import { reimbursementsApi as api, reimbursementAmount, operationKey } from '../../shared/reimbursements-api.js';
 import { pdfPreview } from '../../shared/pdf-preview.js';
@@ -50,7 +52,20 @@ export default async function summaryPage() {
   const activityInfo = h('div');
   const historySlot = h('div', { class: 'material-finance-list' });
   let activities = [], requests = [], history = [], selected = new Set(), candidates = [], disposed = false;
-  let mayGenerate = false, loaded = false;
+  let mayGenerate = false, loaded = false, accessVersion = 0;
+  const drawers = createFinanceDrawers();
+  const openDrawer = options => drawers.track(mountDrawer(options));
+  function clearWorkspace() {
+    accessVersion++;
+    drawers.closeAll();
+    loaded = false; openedRecord = true; mayGenerate = false;
+    draftAttempt = null; settlements.clear(); selected.clear();
+    itemOrder = []; financeItems = []; activities = []; candidates = []; requests = []; history = []; operator = {};
+    handlerName.control.value = handlerPhone.control.value = '';
+    fillDate.control.value = localDate(); merge.control.checked = false;
+    for (const node of [activity.control, feedback, decisionFeedback, candidatesSlot, orderSlot, historySlot, activityInfo]) node.replaceChildren();
+    clearEditHint();
+  }
   const preview = button({ label: '生成报销单和合并材料', variant: 'primary', onClick: openPreview });
   const returnAll = button({ label: '退回本批待终审', variant: 'secondary', onClick: () => returnToInitial(itemOrder.filter(row => selected.has(financeRowKey(row)))) });
   returnAll.hidden = true;
@@ -69,23 +84,36 @@ export default async function summaryPage() {
     edit.classList.add('is-attention'); edit.setAttribute('aria-describedby', editHint.id);
     edit.scrollIntoView({ behavior: 'smooth', block: 'center' }); edit.focus({ preventScroll: true });
   }
-  const data = asyncRegion({ load: async () => {
-    const [a, r, s, config] = await Promise.all([api.activities(), api.list(), api.summaries(), api.config()]);
+  async function loadSummary() {
+    const config = await api.config();
+    const blocked = financeAccessNotice(config, 'summary');
+    if (blocked) throw Object.assign(new Error(blocked), { status: 403 });
+    const [a, r, s] = await Promise.all([api.activities(), api.list(), api.summaries()]);
     const finance = useWorkspace ? await api.finance() : { operator: {}, items: r.requests.flatMap(request => request.expenseItems.map(item => ({
       requestId: request.id, itemId: item.id, label: item.label, amountCents: item.amountCents, applicant: request.name,
       activityId: request.activityId, status: request.status, canSummarize: request.summaryEligibility?.eligible,
     }))) };
-    financeItems = finance.items; operator = finance.operator;
-    mayGenerate = config.workflow?.permissions?.includes('final') === true; activityReview = config.workflow?.activityReview === true;
-    if (useWorkspace && mayGenerate && !operator.phone) {
-      try { operator.phone = (await getAccountProfile()).account?.phone || ''; } catch { /* Missing profile stays an explicit required field. */ }
+    const canGenerate = config.workflow?.permissions?.includes('final') === true;
+    if (useWorkspace && canGenerate && !finance.operator.phone) {
+      try { finance.operator.phone = (await getAccountProfile()).account?.phone || ''; } catch { /* Keep the phone editable. */ }
     }
+    return { activities: a.activities, requests: r.requests, summaries: s.summaries, finance, canGenerate, activityReview: config.workflow?.activityReview === true };
+  }
+  const data = asyncRegion({ load: async () => {
+    try { return await loadSummary(); }
+    catch (error) {
+      if (error.code === 'finance_obsolete') throw Object.assign(new Error(error.message), { status: 403 });
+      throw error;
+    }
+  }, onAccessLost: clearWorkspace, errorTitle: '活动汇总暂不可用', render: payload => {
+    if (disposed) return null;
+    if (loaded && mayGenerate !== payload.canGenerate) clearWorkspace();
+    mayGenerate = payload.canGenerate; activityReview = payload.activityReview;
+    financeItems = payload.finance.items; operator = payload.finance.operator;
     handlerName.control.value = operator.name || handlerName.control.value; handlerName.control.readOnly = Boolean(operator.name);
     handlerPhone.control.value = operator.phone || handlerPhone.control.value; handlerPhone.control.readOnly = Boolean(operator.phone);
     merge.hidden = activityReview; if (activityReview) merge.control.checked = false;
     preview.hidden = !mayGenerate; edit.hidden = !mayGenerate;
-    return { activities: a.activities, requests: r.requests, summaries: s.summaries };
-  }, errorTitle: '活动汇总暂不可用', render: payload => {
     activities = payload.activities; requests = payload.requests; history = payload.summaries;
     const previousId = activity.control.value || new URLSearchParams(location.search).get('activity') || '';
     activity.control.replaceChildren(h('option', { value: '', text: '请选择活动' }),
@@ -93,7 +121,7 @@ export default async function summaryPage() {
     activity.control.value = activities.some(item => item.id === previousId) ? previousId : activities[0]?.id || '';
     renderCandidates(!loaded); loaded = true;
     const linkedRecord = new URLSearchParams(location.search).get('summary');
-    if (!openedRecord && linkedRecord) { openedRecord = true; const record = history.find(r => r.id === linkedRecord); if (record) queueMicrotask(() => showRecord(record)); }
+    if (!openedRecord && linkedRecord) { openedRecord = true; const record = history.find(r => r.id === linkedRecord); if (record) queueMicrotask(() => { if (!disposed && history.includes(record)) showRecord(record); }); }
     return [h('section', { class: 'panel material-summary-panel' },
       h('div', { class: 'panel__body stack-5' },
         h('div', { class: 'material-summary-toolbar' }, activity, mayGenerate ? h('div', { class: 'material-summary-tools' },
@@ -186,14 +214,16 @@ export default async function summaryPage() {
       return h('tr', { data: { summaryItem: item.itemId } }, h('td', {}, choose), h('td', { text: index + 1 }), h('td', { text: item.label }),
         h('td', { text: item.applicant }), h('td', { text: reimbursementAmount(item.amountCents) }), h('td', {}, amount), h('td', {}, reason), h('td', {}, checks),
         h('td', {}, button({ label: '查看材料', variant: 'ghost', size: 'sm', onClick: async () => {
+          const version = accessVersion;
           const { bundleDetails } = await import('../../shared/reimbursement-details.js');
+          if (disposed || version !== accessVersion) return;
           const request = requests.find(r => r.id === item.requestId), detail = bundleDetails(request.bundle, { request, originalsFirst: true, withPreview: true });
           openDrawer({ title: item.label, width: 1000, body: [detail], onClose: () => detail.dispose?.() });
         } })), h('td', {}, h('div', { class: 'material-summary-row-tools' }, h('div', { class: 'row-1' }, up, down),
           h('div', { class: 'row-1' },
           activityReview && mayGenerate ? button({ label: '退回初审', variant: 'secondary', size: 'sm', onClick: () => returnToInitial([item]) }) : null,
           useWorkspace && mayGenerate ? button({ label: '修改信息', variant: 'ghost', size: 'sm', onClick: () => {
-            editFinanceRequest(request, { onDone: async () => { settlements.clear(); await data.reload(); } });
+            drawers.track(editFinanceRequest(request, { onDone: async () => { settlements.clear(); await data.reload(); } }));
           } }) : null))));
     });
     orderSlot.replaceChildren(scrollHint, financeTable(['纳入', '顺序', '支出项目', '申请人', '原申请金额', '核定金额（元）', '核定原因', '核验提示', '材料', '条目操作'], rows));
@@ -229,13 +259,21 @@ export default async function summaryPage() {
       if (!value) { note.setError('请填写退回原因'); note.control.focus(); return; }
       attempted = true; decisionFeedback.replaceChildren(); submit.disabled = true; note.control.disabled = true; feedback.replaceChildren();
       const failed = [];
-      for (const group of groups) {
+      for (const [index, group] of groups.entries()) {
+        if (drawer.signal.aborted) return;
         const entry = entries.find(row => row.requestId === group.requestId);
         try {
           await api.review(group.requestId, { action: 'final-return', revision: entry.revision, stateVersion: entry.stateVersion, note: value });
           for (const row of financeItems) if (row.requestId === group.requestId) settlements.delete(financeRowKey(row));
-        } catch (error) { failed.push(`${group.applicant}：${error.message}`); }
+        } catch (error) {
+          failed.push(`${group.applicant}：${error.message}`);
+          if (error.status === 401 || error.status === 403) {
+            for (const other of groups.slice(index + 1)) failed.push(`${other.applicant}：权限变化，未提交`);
+            break;
+          }
+        }
       }
+      if (drawer.signal.aborted) return;
       if (failed.length) {
         feedback.append(notice(`已退回 ${groups.length - failed.length} 笔。未完成：${failed.join('；')}。关闭窗口后可按最新状态重新选择。`, { tone: 'error', title: '部分申请未退回' }));
         await data.reload();
@@ -267,7 +305,7 @@ export default async function summaryPage() {
         if (!useWorkspace) delete body.category;
         body.participantCount = body.participantCount === '' ? null : Number(body.participantCount);
         const result = await api.saveActivity({ ...body, ...(item ? { id: item.id, revision: item.revision } : {}) });
-        if (disposed) return; activity.control.append(h('option', { value: result.activity.id, text: result.activity.name })); activity.control.value = result.activity.id;
+        if (disposed || drawer.signal.aborted) return; activity.control.append(h('option', { value: result.activity.id, text: result.activity.name })); activity.control.value = result.activity.id;
         selected = new Set(); clearEditHint(); feedback.replaceChildren(); drawer.close(); await data.reload(); renderCandidates(true);
       } catch (error) { errorSlot.replaceChildren(notice(error.message, { tone: 'error' })); }
       finally { save.disabled = false; Object.values(fields).forEach(entry => { entry.control.disabled = false; }); }
@@ -277,7 +315,8 @@ export default async function summaryPage() {
       h('div', { class: 'formgrid' }, fields.category, fields.campus, fields.date, fields.location, fields.participantCount), fields.description, errorSlot)], footer: [save] });
   }
   async function openPreview() {
-    if (preview.disabled) return;
+    if (preview.disabled || !mayGenerate) return;
+    const version = accessVersion;
     const item = currentActivity(); if (!item) return;
     for (const entry of [handlerName, handlerPhone, fillDate]) {
       entry.setError(null); if (!entry.control.value.trim()) { entry.setError('请填写此项'); entry.control.focus(); return; }
@@ -311,9 +350,9 @@ export default async function summaryPage() {
         const fingerprint = JSON.stringify({ ...body, idempotencyKey: '' });
         if (draftAttempt?.fingerprint !== fingerprint) draftAttempt = { fingerprint, key: body.idempotencyKey };
         const result = await api.createSummary({ ...body, idempotencyKey: draftAttempt.key, duplicateMaterialsConfirmed: false });
-        if (!disposed) { showRecord(result.summary); await data.reload(); } return;
+        if (!disposed && version === accessVersion) { showRecord(result.summary); await data.reload(); } return;
       }
-      const result = await api.previewSummary(body); if (disposed) return;
+      const result = await api.previewSummary(body); if (disposed || version !== accessVersion) return;
       const summary = result.summary, warnings = h('div', { aria: { live: 'polite' } });
       let closed = false;
       const duplicateCheck = checkbox({ name: 'summaryDuplicateCheck', label: '已人工核对相同材料，没有重复申报金额' });
@@ -322,7 +361,7 @@ export default async function summaryPage() {
         if (summary.duplicateMaterials.length && !duplicateCheck.control.checked) { warnings.replaceChildren(notice('请先核对重复材料并勾选确认。', { tone: 'warning' })); duplicateCheck.control.focus(); return; }
         create.disabled = true; create.dataset.loading = 'true'; duplicateCheck.control.disabled = true;
         try {
-          const confirmed = await confirmAction({ title: '确认生成活动汇总？', description: `${summary.activity.name} · ${summary.selections.length} 笔 · ${reimbursementAmount(summary.totalCents)}。生成后标记为已纳入汇总，不表示付款完成。`, confirmLabel: '确认生成' });
+          const confirmed = await confirmAction({ signal: drawer.signal, title: '确认生成活动汇总？', description: `${summary.activity.name} · ${summary.selections.length} 笔 · ${reimbursementAmount(summary.totalCents)}。生成后标记为已纳入汇总，不表示付款完成。`, confirmLabel: '确认生成' });
           if (!confirmed || closed || disposed) return;
           const generated = await api.createSummary({ ...body, duplicateMaterialsConfirmed: duplicateCheck.control.checked });
           if (closed || disposed) { if (!disposed) await data.reload(); return; }
@@ -338,6 +377,7 @@ export default async function summaryPage() {
         h('p', { class: 't-secondary', text: `后附 ${summary.selections.length} 笔申请材料，共 ${summary.attachmentPages} 页。审批签字与公章栏留空。` }), materialDirectory(summary), unmergedLinks(summary), warnings],
       footer: [create], onClose: () => { closed = true; disposePreview(); } });
     } catch (error) {
+      if (disposed || version !== accessVersion) return;
       if (error.message.includes('请先补齐活动')) promptActivityEdit(error.message);
       else feedback.replaceChildren(notice(error.message, { tone: 'error', title: '暂不能生成汇总' }));
     }
@@ -360,7 +400,7 @@ export default async function summaryPage() {
       if (!passing && !note.control.value.trim()) { note.setError('请填写退回初审的原因'); note.control.focus(); return; }
       approve.disabled = back.disabled = true;
       try {
-        if (!await confirmAction({ title: passing ? '确认本次活动终审通过？' : '将本批申请退回各自初审人？', description: `${record.selections.length} 笔申请 · ${reimbursementAmount(record.totalCents)}。${passing ? '通过后进入待打款。' : '相关申请将重新进入初审。'}`, confirmLabel: passing ? '确认终审通过' : '确认退回' })) return;
+        if (!await confirmAction({ signal: drawer.signal, title: passing ? '确认本次活动终审通过？' : '将本批申请退回各自初审人？', description: `${record.selections.length} 笔申请 · ${reimbursementAmount(record.totalCents)}。${passing ? '通过后进入待打款。' : '相关申请将重新进入初审。'}`, confirmLabel: passing ? '确认终审通过' : '确认退回' }) || drawer.signal.aborted) return;
         await api.reviewSummary(record.id, { action: passing ? 'approve' : 'return', stateVersion: record.stateVersion,
           materialsChecked: checked.control.checked, scopeConfirmed: scope.control.checked, note: note.control.value.trim() });
         drawer.close(); await data.reload();
@@ -369,9 +409,10 @@ export default async function summaryPage() {
     }
   }
 
+  const stop = watchMaterialChanges(() => loaded && !disposed && data.reload(), { types: ['reimbursement-created'] });
   return { title: '活动报销汇总', crumb: '活动报销汇总', node: h('div', { class: 'view wspad wspad--wide material-summary finance-operations-surface console-operations-redesign' },
     pageHead({ label: '财务报销', title: '活动终审', description: '核定支出并预览报销材料。需要修改的申请可以直接退回初审。',
-      actions: [button({ label: '返回活动列表', variant: 'secondary', href: '/console/reimbursements?view=activities' })] }), useWorkspace ? financeNavigation('activities') : null, data), dispose: () => { disposed = true; } };
+      actions: [button({ label: '返回活动列表', variant: 'secondary', href: '/console/reimbursements?view=activities' })] }), useWorkspace ? financeNavigation('activities') : null, data), dispose: () => { disposed = true; stop(); clearWorkspace(); } };
 }
 
 function formTable(summary) {
