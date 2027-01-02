@@ -32,6 +32,7 @@ import { useMediaQuery } from '@/components/console/use-media';
 import { ReloadAction, useAsyncRegion } from '@/components/ui/async-region';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DownloadButton } from '@/components/console/download-button';
 import { Checkbox } from '@/components/ui/controls';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { ErrorState } from '@/components/ui/error-state';
@@ -567,16 +568,16 @@ export function RegistrationDetail({
     }
   }, [afterWrite, blocked, eventId, manager, notify, refreshDetail, registrations]);
 
-  const exportRoster = useCallback(async () => {
+  const exportRoster = useCallback(async (signal: AbortSignal) => {
     if (blocked || !capabilities.exportRegistration) return;
     setBusy(true);
     try {
-      const { blob } = await downloadRegistrationExport(eventId);
+      const { blob } = await downloadRegistrationExport(eventId, undefined, signal);
       if (!download(blob, `${event?.['活动名称'] ?? '活动'}-报名信息表.xlsx`)) {
         notify({ tone: 'warning', title: '浏览器拦截了下载，请允许弹出后重试' });
       }
     } catch (caught) {
-      notify({ tone: 'error', title: '报名信息表下载失败', message: (caught as Error)?.message });
+      if (!signal.aborted) notify({ tone: 'error', title: '报名信息表下载失败', message: (caught as Error)?.message });
     } finally {
       setBusy(false);
     }
@@ -836,9 +837,9 @@ export function RegistrationDetail({
         <Button variant="primary" disabled={blocked || !manager()} onClick={() => void cutoff()}>
           报名截止
         </Button>
-        <Button disabled={blocked || !capabilities.exportRegistration} onClick={() => void exportRoster()}>
+        <DownloadButton disabled={blocked || !capabilities.exportRegistration} onDownload={exportRoster}>
           下载报名信息表
-        </Button>
+        </DownloadButton>
         <ReloadAction reload={reload} />
         {actionsNode}
       </div>

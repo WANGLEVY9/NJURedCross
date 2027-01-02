@@ -34,6 +34,7 @@ import { useConsoleChrome } from '@/components/console/chrome';
 import { useFlash } from '@/components/console/flash';
 import { useMediaQuery } from '@/components/console/use-media';
 import { Button } from '@/components/ui/button';
+import { DownloadButton } from '@/components/console/download-button';
 import { Checkbox } from '@/components/ui/controls';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { DefinitionList } from './activity-bits';
@@ -452,11 +453,11 @@ export function RunningDetail({
     [editorBase, editorBusy, editorToken, eventId, items, notify],
   );
 
-  const downloadTemplate = useCallback(async () => {
+  const downloadTemplate = useCallback(async (signal: AbortSignal) => {
     if (editorBusy || editorUncertain) return;
     setEditorBusy(true);
     try {
-      const { blob, disposition } = await downloadRunningTemplate(eventId);
+      const { blob, disposition } = await downloadRunningTemplate(eventId, signal);
       const filename = disposition.match(/filename\*=UTF-8''([^;]+)/i);
       let name = '时长初审名单.xlsx';
       if (filename) {
@@ -468,7 +469,7 @@ export function RunningDetail({
       }
       if (!download(blob, name)) notify({ tone: 'warning', title: '浏览器拦截了下载，请允许弹出后重试' });
     } catch (caught) {
-      notify({ tone: 'error', title: '模板下载失败，请重试', message: (caught as Error)?.message });
+      if (!signal.aborted) notify({ tone: 'error', title: '模板下载失败，请重试', message: (caught as Error)?.message });
     } finally {
       setEditorBusy(false);
     }
@@ -998,9 +999,9 @@ export function RunningDetail({
           ) : null}
           {editorMode === 'full' && !proof ? (
             <div className="stack-2">
-              <Button size="sm" variant="ghost" disabled={editorBusy || editorUncertain} onClick={() => void downloadTemplate()}>
+              <DownloadButton size="sm" variant="ghost" disabled={editorBusy || editorUncertain} onDownload={downloadTemplate}>
                 下载名单模板
-              </Button>
+              </DownloadButton>
               <span className="t-caption text-muted">
                 模板已含姓名、学号、岗位、日期、时段与预设时长，只需修改三档时长后原样上传。
               </span>

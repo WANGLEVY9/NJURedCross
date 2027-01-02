@@ -16,7 +16,7 @@ import { useState, type ReactElement } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { scheduledSession } from '@njuredcross/shared/schedule-board-layout';
 import { useFlash } from '@/components/console/flash';
-import { Button } from '@/components/ui/button';
+import { DownloadButton } from '@/components/console/download-button';
 import type { ApiError } from '@/lib/api';
 import type { CatalogEvent } from './workspace-model';
 import { downloadRegistrationExport, textOf, useRosterDownload } from './roster-api';
@@ -45,7 +45,7 @@ export function RegistrationDownloadButton({
   const download = useRosterDownload();
   const [busy, setBusy] = useState(false);
 
-  const run = async () => {
+  const run = async (signal: AbortSignal) => {
     if (busy || !canDownload()) return;
     setBusy(true);
     onBusy(true);
@@ -60,9 +60,10 @@ export function RegistrationDownloadButton({
         if (picked === null) return;
         weeks = picked;
       }
-      const { blob } = await downloadRegistrationExport(event._id, weeks);
+      const { blob } = await downloadRegistrationExport(event._id, weeks, signal);
       download(blob, `${textOf(event['活动名称'])}-报名信息表.xlsx`);
     } catch (error) {
+      if (signal.aborted) return;
       notify({
         tone: 'error',
         title: (error as ApiError)?.isOffline ? '网络连接中断' : '报名信息表下载失败',
@@ -75,8 +76,8 @@ export function RegistrationDownloadButton({
   };
 
   return (
-    <Button variant={variant} size={size} icon={icon} loading={busy} disabled={!canDownload()} onClick={run}>
+    <DownloadButton variant={variant} size={size} icon={icon} loading={busy} disabled={!canDownload()} onDownload={run}>
       下载报名信息表
-    </Button>
+    </DownloadButton>
   );
 }

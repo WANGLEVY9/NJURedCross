@@ -18,7 +18,7 @@
  * Custom requests, private reads, uploads and writes always use the transport.
  */
 import { isVerificationInputError } from '@njuredcross/shared/password-policy';
-import { combineSignals } from '@njuredcross/shared/abort-signals';
+import { combineSignals, downloadBudget } from '@njuredcross/shared/abort-signals';
 import { publicReads } from './public-reads';
 import { reportTiming, type ClientOutcome } from './telemetry';
 
@@ -368,6 +368,7 @@ export interface BlobPayload {
 async function executeBlob(
   path: string,
   options: RequestOptions & { clientTrace?: string },
+  budget: ReturnType<typeof downloadBudget>,
   onResponse: (response: Response) => void,
 ): Promise<BlobPayload> {
   const { method, body, headers = {}, signal, retryCsrf = true, clientTrace } = options;
@@ -400,7 +401,7 @@ async function executeBlob(
     const payload = (await response.clone().json().catch(() => null)) as { code?: string } | null;
     if (payload?.code === 'csrf_failed' && revision === sessionRevision) {
       const refreshed = await refreshSession().catch(() => null);
-      if (refreshed?.authenticated && refreshed.user?.username === username) return requestBlob(path, { method, body, headers, retryCsrf: false, signal });
+      if (refreshed?.authenticated && refreshed.user?.username === username) return requestBlob(path, { method, body, headers, retryCsrf: false, signal, onProgress: budget.progress });
     }
   }
   if (response.status === 401 && revision === sessionRevision) setSession(null);
@@ -413,7 +414,7 @@ async function executeBlob(
       detail: payload,
     });
   }
-  const blob = await response.blob();
+  const blob = await budget.read(response);
   signal?.throwIfAborted();
   return { blob, disposition: response.headers.get('Content-Disposition') || '' };
 }
@@ -429,15 +430,21 @@ export async function requestBlob(path: string, options: RequestOptions = {}): P
   let status = 0;
   let requestId: string | null = null;
   let outcome: ClientOutcome = 'success';
+  const budget = downloadBudget(options.signal, options.onProgress);
   try {
-    return await executeBlob(path, { ...options, clientTrace }, (response) => {
+    return await executeBlob(path, { ...options, signal: budget.signal, clientTrace }, budget, (response) => {
       status = response.status;
       requestId = response.headers.get('x-request-id');
-      options.onProgress?.();
+      budget.progress();
     });
   } catch (error) {
-    const reason = (options.signal as AbortSignal & { reason?: Error })?.reason;
-    outcome = options.signal?.aborted
+    const { signal } = budget;
+    if (signal.aborted && signal.reason?.name === 'TimeoutError' && !options.signal?.aborted) {
+      outcome = 'timeout';
+      throw new ApiError('文件下载超时，请检查网络后重试。', { status: 408, path, code: 'download_timeout' });
+    }
+    const reason = signal.reason;
+    outcome = signal.aborted
       ? reason?.name === 'TimeoutError'
         ? 'timeout'
         : 'aborted'
@@ -450,6 +457,7 @@ export async function requestBlob(path: string, options: RequestOptions = {}): P
             : 'network';
     throw error;
   } finally {
+    budget.dispose();
     reportTiming({
       route: path,
       phase: 'binary',

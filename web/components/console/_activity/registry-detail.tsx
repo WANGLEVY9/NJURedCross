@@ -44,6 +44,7 @@ import { useMediaQuery } from '@/components/console/use-media';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DownloadButton } from '@/components/console/download-button';
 import { Checkbox } from '@/components/ui/controls';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field, type FieldHandle } from '@/components/ui/field';
@@ -504,12 +505,12 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
     void reloadRegistry();
   };
 
-  const exportRegistry = async () => {
+  const exportRegistry = async (signal: AbortSignal) => {
     try {
-      const { blob } = await downloadRegistryExport(eventId);
+      const { blob } = await downloadRegistryExport(eventId, signal);
       download(blob, `${textOf(event['活动名称'])}登记记录.xlsx`);
     } catch (error) {
-      reportFailure(error, '导出失败');
+      if (!signal.aborted) reportFailure(error, '导出失败');
     }
   };
 
@@ -624,9 +625,9 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
                     <Button variant="secondary" size="sm" icon={List} aria-pressed={batch} onClick={toggleBatch}>
                       {batch ? '退出批量操作' : '批量操作'}
                     </Button>
-                    <Button variant="secondary" size="sm" icon={Download} onClick={() => void exportRegistry()}>
+                    <DownloadButton variant="secondary" size="sm" icon={Download} onDownload={exportRegistry}>
                       导出当前项目
-                    </Button>
+                    </DownloadButton>
                   </div>
                   <div className="special-toolbar__filters">
                     <span className="special-toolbar__label t-caption">状态</span>

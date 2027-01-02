@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { downloadBudget } from '../packages/shared/src/abort-signals.js';
 import { isVerificationInputError } from '../packages/shared/src/password-policy.js';
 
 // Exercise the production TS boundary on Node 22+ without a browser, bundler or
@@ -85,7 +86,7 @@ function setup(fetch, clock = {}) {
   const api = moduleUnderTest('api', { window, fetch, ...clock }, {
     './public-reads': cache,
     '@njuredcross/shared/password-policy': { isVerificationInputError },
-    '@njuredcross/shared/abort-signals': { combineSignals: signals => AbortSignal.any(signals) },
+    '@njuredcross/shared/abort-signals': { combineSignals: signals => AbortSignal.any(signals), downloadBudget },
     './telemetry': { reportTiming: span => spans.push(span) },
   });
   return { api, spans, cache: cache.publicReads };
@@ -219,6 +220,46 @@ test('a write that fails also evicts a snapshot fetched while it was in progress
   write.resolve(Response.json({ ok: false }, { status: 409 }));
   await assert.rejects(save, { status: 409 });
   assert.equal(cache.peek(events), null);
+});
+
+test('binary deadlines cover headers and stalled bodies, cancellation is distinct, and retry works', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const path = '/api/console/synthetic-export';
+  let calls = 0;
+  let cancelled = false;
+  const { api, spans } = setup(async (_path, { signal }) => {
+    calls++;
+    if (calls === 2) return new Response(new ReadableStream({
+      start(controller) { controller.enqueue(Uint8Array.of(1)); },
+      cancel() { cancelled = true; },
+    }));
+    if (calls === 4) return new Response('file', { headers: { 'Content-Disposition': 'attachment', 'Content-Type': 'text/csv' } });
+    if (calls === 5) return Response.json({ ok: false, code: 'denied' }, { status: 403 });
+    return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+  });
+  const timeout = { code: 'download_timeout', status: 408 };
+  const headers = assert.rejects(api.requestBlob(path, { method: 'POST', body: {} }), timeout);
+  t.mock.timers.tick(60_000);
+  await headers;
+  const body = assert.rejects(api.requestBlob(path), timeout);
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(30_000);
+  await body;
+  assert.equal(cancelled, true);
+  const controller = new AbortController();
+  const aborted = assert.rejects(api.requestBlob(path, { signal: controller.signal }), { name: 'AbortError' });
+  controller.abort();
+  await aborted;
+  const { blob, disposition } = await api.requestBlob(path);
+  assert.equal(await blob.text(), 'file');
+  assert.equal(blob.type, 'text/csv');
+  assert.equal(disposition, 'attachment');
+  await assert.rejects(api.requestBlob(path), { status: 403 });
+  assert.equal(calls, 5);
+  assert.deepEqual(spans.map(({ phase, outcome, status }) => [phase, outcome, status]), [
+    ['binary', 'timeout', 0], ['binary', 'timeout', 200], ['binary', 'aborted', 0],
+    ['binary', 'success', 200], ['binary', 'http', 403],
+  ]);
 });
 
 test('coalesced timeout has one timed-out trace, no cached failure and a working retry', async () => {

@@ -6,6 +6,7 @@ import { invoiceCheckSummary } from '@njuredcross/shared/invoice-checks';
 import { reimbursementCrossChecks } from '@njuredcross/shared/reimbursement-cross-checks';
 import { CONSOLE_ICONS } from '@/components/console/icons';
 import { Button, ButtonLink } from '@/components/ui/button';
+import { DownloadButton } from '@/components/console/download-button';
 import { Notice } from '@/components/ui/notice';
 import { openModal, type OverlayController } from '@/components/ui/overlay';
 import { requestBlob, type ErrorLike } from '@/lib/api';
@@ -328,7 +329,6 @@ export function BundleDetails({
   const bundle = request.bundle;
   const state = useCheckState(checks, bundle.id);
   const trackUrl = usePreviewResources();
-  const [pending, setPending] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const bundleRef = useRef(bundle);
   useEffect(() => {
@@ -409,11 +409,10 @@ export function BundleDetails({
   );
 
   const renameDownload = useCallback(
-    async (file: MaterialFile, name: string) => {
-      setPending(file.url);
+    async (file: MaterialFile, name: string, signal: AbortSignal) => {
       setFailure(null);
       try {
-        const { blob } = await requestBlob(file.url);
+        const { blob } = await requestBlob(file.url, { signal });
         const url = trackUrl(URL.createObjectURL(blob));
         const anchor = document.createElement('a');
         anchor.href = url;
@@ -422,9 +421,7 @@ export function BundleDetails({
         anchor.click();
         anchor.remove();
       } catch (error) {
-        setFailure((error as ErrorLike)?.message || '材料下载失败，请刷新后重试。');
-      } finally {
-        setPending(null);
+        if (!signal.aborted) setFailure((error as ErrorLike)?.message || '材料下载失败，请刷新后重试。');
       }
     },
     [trackUrl],
@@ -449,9 +446,9 @@ export function BundleDetails({
             查看原件
           </Button>
           {renamed ? (
-            <Button variant="ghost" size="sm" icon={DownloadIcon} loading={pending === file.url} onClick={() => void renameDownload(file, name)}>
+            <DownloadButton variant="ghost" size="sm" icon={DownloadIcon} onDownload={(signal) => renameDownload(file, name, signal)}>
               下载原件
-            </Button>
+            </DownloadButton>
           ) : (
             <ButtonLink href={file.url} variant="ghost" size="sm" icon={DownloadIcon} download={name}>
               下载原件

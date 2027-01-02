@@ -24,6 +24,7 @@ import { useMediaQuery } from '@/components/console/use-media';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useDownloadAction } from '@/components/console/download-button';
 import { Checkbox } from '@/components/ui/controls';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -411,18 +412,15 @@ export const ActivityHoursEmbed = forwardRef<HoursHandle, HoursEmbedProps>(funct
     [reload],
   );
 
-  const downloadWorkbook = useCallback(async () => {
-    const payload = archived ? await downloadBloodWeek(eventId, monthRef.current) : await downloadHoursExport(eventId, monthRef.current);
+  const downloadWorkbook = useCallback(async (signal?: AbortSignal) => {
+    const payload = archived ? await downloadBloodWeek(eventId, monthRef.current, signal) : await downloadHoursExport(eventId, monthRef.current, signal);
     download(payload.blob, dispositionFilename(payload.disposition, hoursExportFilename(event, monthRef.current)));
   }, [archived, download, event, eventId]);
 
-  const exportWorkbook = useCallback(async () => {
-    try {
-      await downloadWorkbook();
-    } catch (caught) {
-      notify({ tone: 'error', title: '暂不可下载', message: (caught as Error)?.message });
-    }
-  }, [downloadWorkbook, notify]);
+  const { start: exportWorkbook, active: exporting, cancel: cancelExport } = useDownloadAction(
+    downloadWorkbook,
+    (message) => notify({ tone: 'error', title: '文件下载未完成', message }),
+  );
 
   const approveSelection = useCallback(async () => {
     if (busy || !review) return;
@@ -879,7 +877,7 @@ export const ActivityHoursEmbed = forwardRef<HoursHandle, HoursEmbedProps>(funct
     </Button>
   );
   const previewButton = <Button onClick={openPreview}>在线预览</Button>;
-  const exportButton = <Button onClick={() => void exportWorkbook()}>{archived ? '下载最终表' : '导出 Excel'}</Button>;
+  const exportButton = exporting ? <Button onClick={cancelExport}>取消下载</Button> : <Button onClick={exportWorkbook}>{archived ? '下载最终表' : '导出 Excel'}</Button>;
   const archiveButton = (
     <Button variant="primary" loading={busy} disabled={busy || !review} onClick={() => void archiveWeek()}>
       导出并结束本周
@@ -926,7 +924,7 @@ export const ActivityHoursEmbed = forwardRef<HoursHandle, HoursEmbedProps>(funct
             <>
               {previewButton}
               {archiveHidden ? null : archiveButton}
-              {moreMenu}
+              {exporting ? exportButton : moreMenu}
             </>
           )}
         </div>

@@ -122,8 +122,8 @@ export function endRegistry(eventId: string, reason: string): Promise<{ ok?: boo
   return request(`${eventBase(eventId)}/registry-end`, { method: 'POST', body: { reason } });
 }
 
-export function downloadRegistryExport(eventId: string): Promise<BlobPayload> {
-  return requestBlob(`${eventBase(eventId)}/registry-export.xlsx`, { method: 'GET' });
+export function downloadRegistryExport(eventId: string, signal?: AbortSignal): Promise<BlobPayload> {
+  return requestBlob(`${eventBase(eventId)}/registry-export.xlsx`, { method: 'GET', signal });
 }
 
 /**
@@ -354,14 +354,14 @@ export function readExportPreview(eventId: string, month?: string): Promise<Hour
   return request<HoursReviewPayload>(`${eventBase(eventId)}/export-preview${query}`);
 }
 
-export function downloadHoursExport(eventId: string, month?: string): Promise<BlobPayload> {
+export function downloadHoursExport(eventId: string, month?: string, signal?: AbortSignal): Promise<BlobPayload> {
   const query = month ? `?month=${encodeURIComponent(month)}` : '';
-  return requestBlob(`${eventBase(eventId)}/hours-export${query}`, { method: 'GET' });
+  return requestBlob(`${eventBase(eventId)}/hours-export${query}`, { method: 'GET', signal });
 }
 
-export function downloadBloodWeek(eventId: string, month?: string): Promise<BlobPayload> {
+export function downloadBloodWeek(eventId: string, month?: string, signal?: AbortSignal): Promise<BlobPayload> {
   const query = month ? `?month=${encodeURIComponent(month)}` : '';
-  return requestBlob(`${eventBase(eventId)}/blood-week-download${query}`, { method: 'GET' });
+  return requestBlob(`${eventBase(eventId)}/blood-week-download${query}`, { method: 'GET', signal });
 }
 
 export function archiveBloodWeek(eventId: string): Promise<{ ok?: boolean; result?: unknown }> {

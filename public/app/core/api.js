@@ -2,7 +2,7 @@ import { isVerificationInputError } from './password-policy.js';
 import { createPublicReadCache } from './public-read-cache.js';
 import { reportTiming } from './telemetry.js';
 import { UPLOAD_TIMEOUT_MS } from './upload-retry.js';
-import { combineSignals } from './abort-signals.js';
+import { combineSignals, downloadBudget } from './abort-signals.js';
 /* ==========================================================================
    api.js — the single network boundary.
    The browser never holds a SeaTable token: every call goes to this origin's
@@ -375,21 +375,29 @@ async function executeRequest(path, { method = 'GET', body, form, headers = {}, 
 export async function requestBlob(path, options = {}) {
   const start=performance.now(),clientTrace=globalThis.crypto?.randomUUID?.();
   let status=0,requestId,outcome='success';
+  const budget = downloadBudget(options.signal, options.onProgress);
   try{
-    return await executeBlob(path,options,clientTrace,response=>{
+    return await executeBlob(path, { ...options, signal: budget.signal }, clientTrace, budget, response=>{
+      budget.progress();
       status=response.status;
       requestId=response.headers.get('x-request-id');
     });
   }catch(error){
+    if (budget.signal.aborted && budget.signal.reason?.name === 'TimeoutError' && !options.signal?.aborted) {
+      outcome = 'timeout';
+      throw new ApiError('文件下载超时，请检查网络后重试。', { status: 408, path, code: 'download_timeout' });
+    }
     outcome=options.signal?.aborted?(options.signal.reason?.name==='TimeoutError'?'timeout':'aborted'):status>=400?'http':status?'incomplete':error?.name==='AbortError'?'aborted':'network';
     throw error;
   }finally{
+    budget.dispose();
     reportTiming({route:path,phase:'binary',method:options.method||(options.body===undefined?'GET':'POST'),status,requestId,clientTrace,durationMs:performance.now()-start,outcome:status>=400?'http':outcome});
   }
 }
 
-async function executeBlob(path, { method, body, headers = {}, retryCsrf = true, signal } = {}, clientTrace, onResponse) {
+async function executeBlob(path, { method, body, headers = {}, retryCsrf = true, signal } = {}, clientTrace, budget, onResponse) {
  const revision = sessionRevision;
+ const username = state.user?.username;
  const verb = method || (body === undefined ? 'GET' : 'POST');
  const init = { method: verb, headers: { ...headers, ...(clientTrace?{'X-Client-Trace-ID':clientTrace}:{}) }, credentials: 'same-origin', signal };
   if (body !== undefined) {
@@ -409,9 +417,11 @@ async function executeBlob(path, { method, body, headers = {}, retryCsrf = true,
   }
   if (response.status === 403 && retryCsrf) {
     const payload = await response.clone().json().catch(() => null);
-    if (payload?.code === 'csrf_failed') {
+    if (payload?.code === 'csrf_failed' && revision === sessionRevision) {
       const refreshed = await refreshSession().catch(() => null);
-      if (refreshed?.authenticated) return requestBlob(path, { method, body, headers, retryCsrf: false, signal });
+      if (refreshed?.authenticated && refreshed.user?.username === username) {
+        return requestBlob(path, { method, body, headers, retryCsrf: false, signal, onProgress: budget.progress });
+      }
     }
   }
   if (response.status === 401 && revision === sessionRevision) setSession(null);
@@ -421,7 +431,7 @@ async function executeBlob(path, { method, body, headers = {}, retryCsrf = true,
       status: response.status, path, code: payload?.code || 'request_failed', payload,
     });
   }
-  const blob = await response.blob();
+  const blob = await budget.read(response);
   signal?.throwIfAborted();
   return { blob, disposition: response.headers.get('Content-Disposition') || '' };
 }

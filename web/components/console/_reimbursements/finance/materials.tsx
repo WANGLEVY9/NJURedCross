@@ -24,6 +24,7 @@ import {
 import { DefinitionList } from '@/components/console/_activity/activity-bits';
 import { CONSOLE_ICONS } from '@/components/console/icons';
 import { Button, ButtonLink } from '@/components/ui/button';
+import { DownloadButton } from '@/components/console/download-button';
 import { Notice } from '@/components/ui/notice';
 import { openModal, type OverlayController } from '@/components/ui/overlay';
 import { requestBlob } from '@/lib/api';
@@ -178,7 +179,6 @@ export function BundleMaterials({ request }: { request: FinanceRequest }) {
   const bundle = request.bundle;
   const files = originalFiles(bundle);
   const sources = (bundle?.sources ?? []) as Array<{ startPage?: number; endPage?: number; kind?: string }>;
-  const [pending, setPending] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const urls = useRef(new Set<string>());
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -200,11 +200,10 @@ export function BundleMaterials({ request }: { request: FinanceRequest }) {
   );
 
   /** Native downloadLink re-saves under the derived name through a blob URL. */
-  const download = useCallback(async (file: OriginalFile, name: string) => {
-    setPending(file.url);
+  const download = useCallback(async (file: OriginalFile, name: string, signal: AbortSignal) => {
     setFailure(null);
     try {
-      const { blob } = await requestBlob(file.url);
+      const { blob } = await requestBlob(file.url, { signal });
       const url = URL.createObjectURL(blob);
       urls.current.add(url);
       const anchor = document.createElement('a');
@@ -220,9 +219,7 @@ export function BundleMaterials({ request }: { request: FinanceRequest }) {
       }, 1000);
       timers.current.add(timer);
     } catch (error) {
-      setFailure((error as Error).message || '材料下载失败，请刷新后重试。');
-    } finally {
-      setPending(null);
+      if (!signal.aborted) setFailure((error as Error).message || '材料下载失败，请刷新后重试。');
     }
   }, []);
 
@@ -249,9 +246,9 @@ export function BundleMaterials({ request }: { request: FinanceRequest }) {
               下载原件
             </ButtonLink>
           ) : (
-            <Button size="sm" variant="ghost" icon={DownloadIcon} loading={pending === file.url} onClick={() => download(file, name)}>
+            <DownloadButton size="sm" variant="ghost" icon={DownloadIcon} onDownload={(signal) => download(file, name, signal)}>
               下载原件
-            </Button>
+            </DownloadButton>
           )}
         </span>
       </li>

@@ -32,8 +32,10 @@ export interface OverlayProps {
 function useOverlayBridge(kind: OverlayKind, props: OverlayProps) {
   const controllerRef = useRef<OverlayController | null>(null);
   const latest = useRef(props);
+  const visibleGuard = useRef(props.beforeClose);
   useEffect(() => {
     latest.current = props;
+    if (props.open) visibleGuard.current = props.beforeClose;
   });
 
   useEffect(() => {
@@ -51,7 +53,12 @@ function useOverlayBridge(kind: OverlayKind, props: OverlayProps) {
         tone: latest.current.tone,
         workspace: latest.current.workspace,
         className: latest.current.className,
-        beforeClose: latest.current.beforeClose ?? null,
+        // A form may install a different guard or release its busy flag
+        // while this same controller is mounted.
+        beforeClose: () => {
+          const guard = visibleGuard.current;
+          return guard ? guard() : true;
+        },
         onClose: () => {
           controllerRef.current = null;
           latest.current.onController?.(null);
@@ -65,21 +72,25 @@ function useOverlayBridge(kind: OverlayKind, props: OverlayProps) {
     const controller = controllerRef.current;
     if (!controller) return;
     void controller.close().then((closed) => {
-      if (closed && controllerRef.current === controller) controllerRef.current = null;
+      if (controllerRef.current !== controller) return;
+      if (closed) controllerRef.current = null;
+      else if (!latest.current.open) latest.current.onOpenChange?.(true);
     });
   }, [props.open, kind]);
 
   useEffect(() => {
-    controllerRef.current?.setHeader({ title: props.title, eyebrow: props.eyebrow, description: props.description });
-  }, [props.title, props.eyebrow, props.description]);
+    // Owners often clear their selection while requesting a close. Keep
+    // the rendered fields and actions intact until both guards accept.
+    if (props.open) controllerRef.current?.setHeader({ title: props.title, eyebrow: props.eyebrow, description: props.description });
+  }, [props.open, props.title, props.eyebrow, props.description]);
 
   useEffect(() => {
-    controllerRef.current?.setBody(props.children);
-  }, [props.children]);
+    if (props.open) controllerRef.current?.setBody(props.children);
+  }, [props.open, props.children]);
 
   useEffect(() => {
-    controllerRef.current?.setFooter(props.footer);
-  }, [props.footer]);
+    if (props.open) controllerRef.current?.setFooter(props.footer);
+  }, [props.open, props.footer]);
 
   useEffect(
     () => () => {

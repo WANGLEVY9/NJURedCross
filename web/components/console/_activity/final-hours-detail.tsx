@@ -26,6 +26,7 @@ import { useConsoleChrome } from '@/components/console/chrome';
 import { useFlash } from '@/components/console/flash';
 import { useMediaQuery } from '@/components/console/use-media';
 import { Button } from '@/components/ui/button';
+import { DownloadButton } from '@/components/console/download-button';
 import { Checkbox } from '@/components/ui/controls';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { DefinitionList } from './activity-bits';
@@ -313,8 +314,8 @@ export function FinalHoursDetail({
     }
   }, [afterWrite, batchBusy, batchDecision, batchGuard, batchReason, eventId, notify, reload, rows, selected, rosterToken]);
 
-  const downloadTable = useCallback(async () => {
-    const { blob, disposition } = await downloadFinalHours(eventId);
+  const downloadTable = useCallback(async (signal?: AbortSignal) => {
+    const { blob, disposition } = await downloadFinalHours(eventId, signal);
     return download(blob, dispositionFilename(disposition, '分工时长表.xlsx'));
   }, [download, eventId]);
 
@@ -551,21 +552,20 @@ export function FinalHoursDetail({
         ) : null}
         <span className="activity-draft-toolbar__divider" aria-hidden />
         {ended ? (
-          <Button
+          <DownloadButton
             variant="primary"
             loading={busy}
-            onClick={() => {
+            onDownload={async (signal) => {
               setBusy(true);
-              void downloadTable()
-                .then((ok) => {
-                  if (!ok) notify({ tone: 'warning', title: '浏览器拦截了下载，请允许弹出后重试' });
-                })
-                .catch((caught: Error) => notify({ tone: 'error', title: '下载失败，请重试', message: caught?.message }))
-                .finally(() => setBusy(false));
+              try {
+                if (!(await downloadTable(signal))) notify({ tone: 'warning', title: '浏览器拦截了下载，请允许弹出后重试' });
+              } finally {
+                setBusy(false);
+              }
             }}
           >
             下载时长表
-          </Button>
+          </DownloadButton>
         ) : (
           <>
             <Button disabled={busy || !canEdit || !positions.length} onClick={() => void openAdd()}>

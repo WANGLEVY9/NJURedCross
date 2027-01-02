@@ -657,18 +657,18 @@ export function saveAdminInformation(
  *  binary exports — requestBlob is the only download boundary
  * ------------------------------------------------------------------ */
 
-export function downloadRunningTemplate(eventId: string): Promise<BlobPayload> {
-  return requestBlob(`${eventBase(eventId)}/running-template`, { method: 'GET' });
+export function downloadRunningTemplate(eventId: string, signal?: AbortSignal): Promise<BlobPayload> {
+  return requestBlob(`${eventBase(eventId)}/running-template`, { method: 'GET', signal });
 }
 
-export function downloadFinalHours(eventId: string): Promise<BlobPayload> {
-  return requestBlob(`${eventBase(eventId)}/final-hours-download`, { method: 'GET' });
+export function downloadFinalHours(eventId: string, signal?: AbortSignal): Promise<BlobPayload> {
+  return requestBlob(`${eventBase(eventId)}/final-hours-download`, { method: 'GET', signal });
 }
 
 /** E27：排班场次先选周；本切片只处理非排班分支，weeks 留空。 */
-export function downloadRegistrationExport(eventId: string, weeks?: readonly string[]): Promise<BlobPayload> {
+export function downloadRegistrationExport(eventId: string, weeks?: readonly string[], signal?: AbortSignal): Promise<BlobPayload> {
   const query = weeks?.length ? `?weeks=${encodeURIComponent(weeks.join(','))}` : '';
-  return requestBlob(`${eventBase(eventId)}/registration-export${query}`, { method: 'GET' });
+  return requestBlob(`${eventBase(eventId)}/registration-export${query}`, { method: 'GET', signal });
 }
 
 /** `filename*=UTF-8''…` 优先；头部异常时保留可读兜底名（原生同款 try/catch）。 */

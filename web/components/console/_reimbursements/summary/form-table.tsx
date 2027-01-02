@@ -8,7 +8,8 @@
 import { useState } from 'react';
 import { REIMBURSEMENT_FORM_FUND_ACCOUNT } from '@njuredcross/shared/reimbursement-form';
 import { CONSOLE_ICONS } from '@/components/console/icons';
-import { Button, ButtonLink } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button';
+import { DownloadButton } from '@/components/console/download-button';
 import { Notice } from '@/components/ui/notice';
 import { reimbursementAmount, type SummaryRecord } from '../api';
 import {
@@ -113,20 +114,21 @@ export function UnmergedLinks({ record }: { record: SummaryRecord }) {
     <section className="stack-3 rb-summary__unmerged">
       <p className="t-secondary">{`另有 ${files.length} 份 Word 原件，不在合并 PDF 内，请分别下载并随汇总材料一同保存。`}</p>
       {files.map((file) => (
-        <Button
+        <DownloadButton
           key={file.url}
           variant="ghost"
           icon={DownloadIcon}
-          onClick={async () => {
+          onDownload={async (signal) => {
+            setFailure(null);
             try {
-              await downloadBinary(file.url, file.name);
+              await downloadBinary(file.url, file.name, signal);
             } catch (error) {
-              setFailure((error as Error).message || '原件下载未完成，请重试。');
+              if (!signal.aborted) setFailure((error as Error).message || '原件下载未完成，请重试。');
             }
           }}
         >
           {file.name}
-        </Button>
+        </DownloadButton>
       ))}
       {failure ? (
         <div aria-live="polite">
@@ -147,23 +149,24 @@ export function RecordBody({ record }: { record: SummaryRecord }) {
           ? '本批材料已退回初审，此文件保留为历史版本。'
           : '完整 PDF 已生成供核对，尚未终审通过。'
       : `汇总已生成：${record.code}，不登记付款。`;
-  const download = async (url: string, name: string) => {
+  const download = async (url: string, name: string, signal: AbortSignal) => {
+    setFailure(null);
     try {
-      await downloadBinary(url, name);
+      await downloadBinary(url, name, signal);
     } catch (error) {
-      setFailure((error as Error).message || '下载未完成，请重试。');
+      if (!signal.aborted) setFailure((error as Error).message || '下载未完成，请重试。');
     }
   };
   return (
     <div className="stack-4">
       <Notice tone={record.status === 'draft' ? 'neutral' : 'success'}>{statusText}</Notice>
       <div className="row-3 row-wrap">
-        <Button variant="secondary" icon={DownloadIcon} onClick={() => download(record.formUrl, `${record.code}-活动报销表.pdf`)}>
+        <DownloadButton variant="secondary" icon={DownloadIcon} onDownload={(signal) => download(record.formUrl, `${record.code}-活动报销表.pdf`, signal)}>
           下载活动报销表
-        </Button>
-        <Button variant="primary" icon={DownloadIcon} onClick={() => download(record.packetUrl, `${record.code}-材料包.pdf`)}>
+        </DownloadButton>
+        <DownloadButton variant="primary" icon={DownloadIcon} onDownload={(signal) => download(record.packetUrl, `${record.code}-材料包.pdf`, signal)}>
           {record.unmergedAttachments?.length ? '下载 PDF 材料合集' : '下载完整材料包'}
-        </Button>
+        </DownloadButton>
       </div>
       {record.outstanding?.length ? (
         <Notice tone="warning">{`本批未纳入：${record.outstanding.map((item) => item.code).join('、')}。请确认这些申请的处理进度。`}</Notice>

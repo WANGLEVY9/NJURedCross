@@ -198,8 +198,8 @@ export function dispositionFilename(disposition: string | null, fallback: string
 }
 
 /** Binary download through requestBlob (telemetry `binary` phase, CSRF handled). */
-export async function downloadBinary(url: string, fallbackName: string): Promise<void> {
-  const { blob, disposition } = await requestBlob(url);
+export async function downloadBinary(url: string, fallbackName: string, signal?: AbortSignal): Promise<void> {
+  const { blob, disposition } = await requestBlob(url, { signal });
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;

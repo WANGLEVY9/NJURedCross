@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
 import { materialProductionServer } from './helpers/material-production-server.js';
 import { taskRoute } from '../public/app/console/task-route.js';
+import { exerciseOverlayBridge } from './helpers/overlay-bridge.mjs';
 
 const port = Number(process.env.SAMPLE_PORT || 3177);
 assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535);
@@ -639,8 +640,13 @@ async function checkAuditFailureFilter() {
     const payload = await (await query).json();
     assert.deepEqual([...new Set(payload.entries.map(entry => entry.result))].sort(), ['failed', 'failure', 'mail-failed']);
     const table = page.getByRole('table');
+    // The unfiltered table already has all three failure codes. Wait for
+    // React to replace those rows before checking the new result counts.
+    await table.getByText('success', { exact: true }).first().waitFor({ state: 'detached' });
     for (const code of ['failed', 'failure', 'mail-failed']) {
-      await table.getByText(code, { exact: true }).first().waitFor();
+      const matches = table.getByText(code, { exact: true });
+      await matches.first().waitFor();
+      assert.equal(await matches.count(), payload.entries.filter(entry => entry.result === code).length);
     }
     assert.equal(await table.getByText('success', { exact: true }).count(), 0);
   } finally {
@@ -945,6 +951,27 @@ async function checkRunningSubset() {
   await work.getByRole('button', { name: '上传及预览时长表' }).click();
   await dialog.getByText('合成乙', { exact: true }).first().waitFor();
   await dialog.getByRole('button', { name: '预览时长表' }).waitFor();
+  // The overlay is mounted outside ConsoleShell. Its download button must
+  // remain usable after cancelling, without writing another review.
+  const template = dialog.getByRole('button', { name: '下载名单模板' });
+  const requests = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route(origin + base + '/running-template', async route => {
+    requests.push(route.request().method());
+    if (requests.length === 1) {
+      await pending;
+      return route.abort().catch(() => {});
+    }
+    return route.fulfill({ contentType: 'application/octet-stream', body: 'synthetic template' });
+  });
+  await Promise.all([page.waitForRequest(origin + base + '/running-template'), template.click()]);
+  await dialog.getByRole('button', { name: '取消下载' }).click();
+  await template.click({ trial: true });
+  release();
+  const [file] = await Promise.all([page.waitForEvent('download'), template.click()]);
+  assert.equal(file.suggestedFilename(), '时长初审名单.xlsx');
+  assert.deepEqual(requests, ['GET', 'GET']);
   assert.equal(calls.length, 2);
   await page.close();
 }
@@ -1289,13 +1316,35 @@ async function checkRunningRegistrationExport() {
     assert.ok(await workspace.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Running controls overflow at ' + width);
   }
   const methods = [];
-  await page.route(origin + base + '/registration-export', route => {
+  const release = Promise.withResolvers();
+  const endpoint = origin + base + '/registration-export';
+  let files = 0;
+  page.on('download', () => { files += 1; });
+  await page.route(endpoint, async route => {
     methods.push(route.request().method());
+    if (methods.length === 1) {
+      await release.promise;
+      await route.abort().catch(() => {});
+      return;
+    }
     return route.fulfill({ contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: 'synthetic workbook' });
   });
+  const first = page.waitForRequest(req => req.url() === endpoint);
+  try {
+    await button.click();
+    await first;
+    const cancel = workspace.getByRole('button', { name: '取消下载', exact: true });
+    await cancel.click();
+    await button.waitFor();
+    assert.equal(files, 0);
+    assert.equal(await page.getByText('报名信息表下载失败', { exact: true }).count(), 0);
+  } finally {
+    release.resolve();
+  }
   const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
   assert.equal(file.suggestedFilename(), event.活动名称 + '-报名信息表.xlsx');
-  assert.deepEqual(methods, ['GET']);
+  assert.deepEqual(methods, ['GET', 'GET']);
+  assert.equal(files, 1);
   await page.close();
 
   event.approvalAccess.canManageRegistration = false;
@@ -1360,6 +1409,16 @@ async function newScheduleDraft(page) {
   await workspace.locator('.activity-schedule-editor').waitFor();
   assert.equal(new URL(page.url()).searchParams.get('draft'), id);
   return { name, id, workspace, endpoint: origin + draftRoot + '/' + id };
+}
+
+async function checkOverlayBridge() {
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  page.on('pageerror', error => errors.push('overlay: ' + error.message));
+  try {
+    await exerciseOverlayBridge(page, origin);
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkConsoleDraftExit() {
@@ -1882,7 +1941,7 @@ try {
     checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications, checkActivitySourceNotification,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
-    checkConsoleDraftExit, checkTaskExit, checkSessionValidation, checkAuditFailureFilter,
+    checkConsoleDraftExit, checkTaskExit, checkSessionValidation, checkAuditFailureFilter, checkOverlayBridge,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
   for (const check of checks) {

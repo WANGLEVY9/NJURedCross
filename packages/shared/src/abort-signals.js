@@ -4,4 +4,4 @@
  * surfaces (the fallback matters: the reason of the first aborted input is what
  * telemetry reads to tell `timeout` from `aborted`).
  */
-export { combineSignals } from '../../../public/app/core/abort-signals.js';
+export { combineSignals, downloadBudget } from '../../../public/app/core/abort-signals.js';
