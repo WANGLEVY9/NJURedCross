@@ -3,4 +3,4 @@
  *
  * Depends on activity-capacity, so the two forwards ship together.
  */
-export { registrationCapacity } from '../../../public/app/shared/activity-registration.js';
+export { REGISTRATION_STATUS_ITEMS, blocksRegistrationCutoff, registrationCapacity } from '../../../public/app/shared/activity-registration.js';

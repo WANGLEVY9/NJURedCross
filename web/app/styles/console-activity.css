@@ -2710,6 +2710,7 @@
   min-width: 0;
   overflow-x: auto;
   padding-bottom: 2px;
+  container: registration-filter / inline-size;
 }
 .activity-registration-filterbar__scroll [data-slot='segmented'] button {
   white-space: nowrap;
@@ -2733,6 +2734,25 @@
 }
 .activity-registration-segment--status [aria-checked='true'] {
   color: var(--accent);
+}
+/* 名单可能位于分栏中。根据筛选栏实际宽度换行，选中底色跟随按钮所在行。 */
+@container registration-filter (max-width: 610px) {
+  .activity-registration-segment--status[data-slot='segmented'] {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  }
+  .activity-registration-segment--status [data-slot='segmented-thumb'] { display: none; }
+  .activity-registration-segment--status button { padding-inline: 2px; }
+  .activity-registration-segment--status [aria-checked='true'] {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+@container registration-filter (max-width: 235px) {
+  .activity-registration-segment--status[data-slot='segmented'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .segmented-badge {
   display: inline-flex;
@@ -7370,6 +7390,10 @@ button.blood-week-calendar__row.is-archived.is-selected {
     padding: 4px 10px;
     font-size: 12px;
     scroll-snap-align: center;
+  }
+  @media (max-width: 430px) {
+    .activity-v2-heading ol { gap: 2px; }
+    .activity-v2-heading li { flex-grow: 1; padding-inline: 3px; }
   }
 
   /* Mobile detail action toolbar: clean uniform controls. */

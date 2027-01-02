@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { flexibleCapacity, activityRegistrationLimit } from '../src/activity-capacity.js';
-import { registrationCapacity } from '../src/activity-registration.js';
+import { REGISTRATION_STATUS_ITEMS, blocksRegistrationCutoff, registrationCapacity } from '../src/activity-registration.js';
 import { eventResponsibleIds, canReviewActivityLeave } from '../src/activity-responsibility.js';
 import { positionLeaveSummary } from '../src/activity-leave-attention.js';
 import { FINAL_HOURS_COLUMNS, FINAL_HOURS_INSTRUCTIONS, finalTrainingHours } from '../src/activity-final-hours.js';
@@ -19,6 +19,8 @@ test('the six forwards are the native modules, not copies', () => {
   assert.equal(flexibleCapacity, nativeCapacity.flexibleCapacity);
   assert.equal(activityRegistrationLimit, nativeCapacity.activityRegistrationLimit);
   assert.equal(registrationCapacity, nativeRegistration.registrationCapacity);
+  assert.equal(blocksRegistrationCutoff, nativeRegistration.blocksRegistrationCutoff);
+  assert.equal(REGISTRATION_STATUS_ITEMS, nativeRegistration.REGISTRATION_STATUS_ITEMS);
   assert.equal(eventResponsibleIds, nativeResponsibility.eventResponsibleIds);
   assert.equal(canReviewActivityLeave, nativeResponsibility.canReviewActivityLeave);
   assert.equal(positionLeaveSummary, nativeLeave.positionLeaveSummary);
@@ -54,6 +56,16 @@ test('the booking limit widens only for approved flexibility', () => {
     }),
     9,
   );
+});
+
+test('signup cutoff accepts resolved rows and keeps every pending leave or unknown state blocking', () => {
+  for (const 报名状态 of ['已确认', '已签到', '未入选', '已请假', '已撤回', '已取消']) {
+    assert.equal(blocksRegistrationCutoff({ 报名状态 }), false);
+    assert.equal(blocksRegistrationCutoff({ 报名状态, 请假状态: '待审批' }), true);
+  }
+  for (const 报名状态 of ['待筛选', '候补', '未知', '', undefined]) {
+    assert.equal(blocksRegistrationCutoff({ 报名状态 }), true);
+  }
 });
 
 test('registrationCapacity counts only live statuses and honours source occupancy', () => {
