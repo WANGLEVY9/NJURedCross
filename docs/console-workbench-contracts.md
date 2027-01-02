@@ -7,11 +7,16 @@
 
 ---
 
-- 仓库：`/Users/laurantwang/Documents/ChatGPT/NJURedCross`，分支 `main`，基线 `345508ea`
+- 源码引用以仓库根目录为起点。旧行号沿用初稿基线 `345508ea`，以同路径函数或 HTTP 入口查找现行实现。
 - 审计方式：只读静态核查，所有 `file:line` 均对照当前工作树实读核实；未修改仓库任何文件。
 - 语义基准：Next 实现（`web/`）为当前 strangler 迁移面；原生 `public/app/**` 为业务语义单源（`packages/shared` 原样转发纯函数）。注意：原生壳仅在 nginx 把路由交给原生时服务；`web/components/console/routes.ts:21-62` 的 `CONSOLE_MIGRATED_ROUTES` 中**全部**现有管理端路由（含 `/console/overview`、`/console/feedback`、`/console/agent`、`/console/events`、`/console/materials`、`/console/outreach`、`/console/community`、`/console/volunteers` 等）均已登记为 Next 迁移路由，因此从这些页面内部触发的站内跳转几乎都走 Next 客户端路由，原生页面代码不会执行。
 
 ---
+
+## 当前实现要点（`eb7c66da`）
+
+- **问题反馈**　打开、取消或保存失败均保留原状态。保存和重开带 `expectedVersion`，新回执更新卡片和计数；409 先重读。投递状态与解决状态分别展示，只有明确回执才标已发送。
+- **全局刷新**　Next 页头按钮和命令面板改 `refreshToken` 强制重挂，由此可能绕过页面级未保存守卫。当前已复现丢草稿，见[复核台账](../reports/console-regression-review-2027-01-02.md)。
 
 ## 1. 范围与入口
 
@@ -117,12 +122,12 @@
 | 反馈状态筛选 | 状态 Segmented（全部状态/待解决/已解决） | `feedback-view.tsx:33, 36, 44, 91-97, 189` | 无 | — | 默认 `state='待解决'`；过滤条件 `item.status === state`（后端只产出 `'待解决'`/`'已解决'`，`lib/feedback/index.js:218`） | 默认「待解决」筛选下，把一条标为已解决后它会**立即从当前列表消失**；恢复待解决则立即出现 |
 | 反馈查看详情 / 联系人 | 列表卡片本身展示 | `feedback-card.tsx:23-63` | 无（数据来自列表） | `lib/feedback/index.js:213-229` | 卡片展示分类、状态、提交时间、正文（结构化活动模板已解码为「字段：答案」多行文本，`lib/feedback/index.js:157-167`）、关联活动名、联系人姓名与邮箱 | **没有独立的详情抽屉/详情路由**；没有手动「指派负责人」控件（负责人归属由活动负责人/主席团关系在后端隐式决定，见 §3）；未留邮箱时显示「未留邮箱」，但解决时后端又会强制要求有效邮箱 |
 | 负责人通知异常徽标 | 卡片上「负责人通知未完成」徽标 | `feedback-card.tsx:40-47` | 无（展示 `ownerMailStatus`） | `lib/feedback/index.js:224, 476-489, 268-303` | `ownerMailStatus && ownerMailStatus !== '已发送'` 即红标（含 `'待发送'`、`'部分发送'`、`'发送失败'`） | 无「重新通知负责人」按钮，管理员看到红标只能线下处理；非活动类反馈 `activityName` 为空时整块不显示 |
-| 标记已解决（打开抽屉） | 卡片底部「标记已解决」按钮 | `feedback-view.tsx:125-128, 202`；`feedback-card.tsx:70-77` | 无（尚未写库） | — | `resolving` 置为该行；`checked` 计算为 `resolving?.id===item.id ? true : ...` | **副作用视觉假象**：抽屉刚打开还没保存，背景卡片立刻变成「已解决」徽标并显示「解决方案：未填写解决方案 / 解决方案已发送给反馈人」 |
-| 填写解决方案 | 解决方案多行输入 | `resolution-drawer.tsx:111-127` | 无 | — | `maxLength=500`，`Field` 受控于本地 `solution` | 提交进行中输入框未 `disabled`（`busyRef` 只挡重复 submit）；若用户提交后等待期间继续打字，完成后 `markSaved` 以最新文本为基线并直接关窗，后敲的字静默丢失且不在邮件里 |
-| 保存并发送结果 | 抽屉「保存并发送结果」按钮 | `resolution-drawer.tsx:55-81, 100-102`；`feedback-api.ts:76-90`；`feedback-view.tsx:130-134` | PATCH `/api/console/feedback/:id`，body `{resolved:true, solution}` | `lib/feedback/index.js:534-631`（`feedbackTarget` `:338-355`；`cleanSolution` `:112-117`；`deliverResolutionFeedback` `:305-332`） | 服务端校验 `rowId` 正则、行存在且 `canViewActivity` 通过（否则 404）、`solution` 清洗后非空且 ≤500 字、回复邮箱有效（否则 **409 且不落库**）；先写 `已解决`+`解决通知状态:'待发送'`，同步发邮件后第二次 `updateRow` 写最终邮件状态；记录审计 `feedback.resolve` | 保存按钮无视觉 disabled（仅靠 `busyRef` 拦截）；成功后只本地 patch 该行 6 个字段不重拉列表；邮件失败时状态仍保存为 `已解决`，toast 黄色警告「反馈已解决，结果邮件未送达」；邮件幂等键含方案哈希，同方案重发会被静默跳过（见 §5）；无专门「重发结果邮件」按钮 |
-| 抽屉「取消」 | 抽屉 footer「取消」按钮（区别于 Esc/遮罩/X） | `resolution-drawer.tsx:96-98` → `feedback-view.tsx:228` `setResolving(null)` → `declarative.tsx:65-69` | 正常取消无 API（若触发确认弹窗则仅前端） | — | 父组件直接把 `open` 受控源 `resolving` 置空，`useOverlayBridge` 再调 `controller.close()` 走 `requestClose` 守卫 | **守卫拒绝后与父状态脱钩**：填写内容非空时弹「放弃未保存的修改？」，若用户点取消或正在 busy，抽屉不关但 `resolving` 已是 `null`，「取消」按钮随后永久失灵（详见 §5 高置信 bug） |
-| 恢复待解决 | 已解决卡片「恢复待解决」按钮 | `feedback-view.tsx:103-123, 125-128`；`feedback-api.ts:93-100` `REOPENED` | PATCH `/api/console/feedback/:id`，body `{resolved:false}` | `lib/feedback/index.js:566-582, 599-605` | 同样受 `canViewActivity` 对象级校验；清空 `状态/解决人/解决时间/解决方案/解决通知状态`；不发邮件给反馈人；审计 `feedback.reopen` | 前端没用接口返回投影而是硬编码 `REOPENED`（当前与后端字段恰好一致）；按钮 busy 时前端把 `checked` 乐观置 false，失败再回弹；恢复会**永久抹掉上次解决方案文本**，无法再查看或重发 |
-| 邮件状态展示 | 卡片底部邮件文案与徽标 | `feedback-card.tsx:24, 56-66` | 无 | `lib/feedback/index.js:592-597`（第二次写状态失败被 `.catch(()=>{})` 吞掉） | 前端只把 `resolutionMailStatus === '发送失败'` 视为失败 | `resolutionMailStatus` 为 `'待发送'`（第二次写表失败残留）或其他非 `'发送失败'` 值时，卡片照样写「解决方案已发送给反馈人」，误导运营人员 |
+| 标记已解决（打开抽屉） | 卡片「标记已解决」 | `feedback-view.tsx` → `resolution-drawer.tsx` | 无 | — | 选择当前反馈作为编辑目标 | 卡片继续显示服务端已确认状态 |
+| 填写解决方案 | 解决方案多行输入 | `resolution-drawer.tsx` | 无 | — | 最长 500 字，保存中禁用编辑 | 取消按关闭守卫保留或丢弃内容 |
+| 保存并发送结果 | 抽屉「保存并发送结果」 | `resolution-drawer.tsx` → `patchFeedback` | PATCH `/api/console/feedback/:id`，`{resolved:true, solution, expectedVersion}` | `lib/feedback/index.js` 的反馈 PATCH 和投递流程 | 检查对象权限、版本、方案和接收邮箱；结果已解决与邮件状态分别返回 | 409 时可重新读取；检查较早的列表响应不能覆盖已确认回执 |
+| 抽屉「取消」 | footer「取消」、Esc、遮罩、关闭按钮 | `resolution-drawer.tsx` → 覆盖层 controller | 无 | — | 先走关闭守卫，关闭成功后再清 `resolving` | 放弃确认被取消后文字和后续关闭能力保持可用 |
+| 恢复待解决 | 卡片「恢复待解决」 | `feedback-view.tsx` → `patchFeedback` | PATCH `/api/console/feedback/:id`，`{resolved:false, expectedVersion}` | `lib/feedback/index.js` | 清方案、解决时间、解决人及解决通知字段；不发结果邮件 | 用回执更新卡片与计数，失败保留原状态 |
+| 邮件状态展示 | 卡片下方投递状态 | `feedback-card.tsx` → `feedback-resolution.js` | 无，消费反馈投影 | `lib/feedback/index.js` 记录投递状态 | 有明确「已发送」回执才显示已发送 | 待发送、未送达和待核实有独立提示 |
 | 反馈对象级权限（隐式） | 列表读取 / PATCH 的内部过滤 | 前端无感知（后端数据已过滤） | 隐含在 GET/PATCH `/api/console/feedback` | `server.js:3814-3838` `canViewFeedbackActivity`；`lib/feedback/index.js:209-212, 548-551, 636` | `关联活动ID` 非空的行：仅 `super_admin`、名册 `presidium`（主席团）或该活动负责人（`feedbackActivityOwnerRefs` 汇总项目表 `负责人` / workflow `eventResponsibleIds`，`server.js:3781-3812`）可见/可改；`activityId` 为空的行对所有 console 账号开放；越权 PATCH 返回 **404**（防探测）而非 403 | 这就是「指派负责人」的真实机制：不是指派表字段，而是活动负责人映射。若活动负责人邮箱未配置，公众提交活动反馈在 `lib/feedback/index.js:453-455` 就被 409 拒绝，管理端根本收不到 |
 | 上游公众提交反馈（关联入口） | 活动平台页头/公众反馈表单提交 | （门户/公众侧，不在本 3 页内） | POST `/api/public/feedback`；GET `/api/public/feedback/activities` | `lib/feedback/index.js:428-517`；`resolveFeedbackActivity` `server.js:3839-3891` | 同源 Origin 校验；限流 `feedback` **5 次/小时**（`rate-limit.js:32-47`，窗口 1h，按账号名或 IP）；分类限 5 类；普通反馈 ≤200 字或结构化活动模板校验；`contactEmail` 需有效（登录成员用 `mailRecipient`）；活动类必须有负责人邮箱否则 409 | 先 `appendRow` 落库再同步发负责人邮件，发信失败不回滚反馈（`201` 但 `notification.ok:false`，`负责人邮件状态` 标 `发送失败/部分发送`）；负责人邮件里的管理端链接只是裸 `/console/feedback`（`server.js:5840`），无定位参数 |
 | 上游成员本人改反馈（关联入口） | 会员中心修改本人反馈 | （会员中心侧） | GET `/api/public/feedback/mine`；PATCH `/api/public/feedback/mine/:id` | `lib/feedback/index.js:386-426` | 需已验证邮箱登录成员 + CSRF + 同源；`feedback-update` 限 20 次/小时；`expectedVersion` 哈希乐观锁；只能改内容，**只能在 `提交人标识===account.accountId` 且 `来源==='活动平台成员'` 的行上操作** | 此处的 `id` 是业务 `反馈ID`（`FDB-...`），而管理端列表/PATCH 的 `id` 是 SeaTable `_id`（`lib/feedback/index.js:214`），两套 id 命名不同，对接/排障易混；成员编辑已解决反馈不会自动重置为待解决（patch 只改 `反馈内容` 不动 `状态`） |
@@ -170,7 +175,7 @@
 | （不存在）→ `待解决` | 公众或成员 `POST /api/public/feedback`（`lib/feedback/index.js:433-517`） | `appendRow` 创建行：`状态='待解决'`，`解决人/解决时间/解决方案/解决通知状态` 空；活动类 `负责人邮件状态='待发送'`；`反馈人邮箱` 取登录账号投递邮箱或访客填写邮箱 | 非 5 类分类 400；内容空或 >200 字（码点）400；活动 ID 格式非法或活动不存在 400；活动负责人无有效通知邮箱 **409 `feedback_owner_email_unavailable`**；模板与活动当前模板不一致 409；接收邮箱非法 400；限流 5 次/小时 → 429；表未就绪 503 | 活动类同步给所有负责人发 `feedback-activity-owner`（幂等键 `FEEDBACK:<反馈ID>:<邮箱hash>`），随后二次写 `负责人邮件状态`（`已发送`/`部分发送`/`发送失败`）和时间，二次写失败被 `.catch` 吞掉。审计 `feedback.submit`。即使邮件失败也返回 201 且反馈已入池 |
 | `待解决` → `已解决`（解决并通知） | 管理端「标记已解决」→ 抽屉「保存并发送结果」：`PATCH /api/console/feedback/:rowId` `{resolved:true, solution}` | 先 `updateRow`：`状态='已解决'`、`解决人`（实名/显示名/用户名）、`解决时间=now`、`解决方案`、`解决通知状态='待发送'`、`解决通知时间=''`；再发结果邮件；再 `updateRow` 写 `解决通知状态`（`已发送`/`发送失败`）和 `解决通知时间`（`lib/feedback/index.js:566-598`） | 非 `consoleRoles` 403；CSRF 错 403；`rowId` 非 `^[A-Za-z0-9_-]{1,128}$` 400；行不存在或越权 **404**；`solution` 清洗控制字符后为空 400 `feedback_solution_required`；>500 字（码点）400 `feedback_solution_too_long`；回复邮箱（优先已验证成员邮箱，回退行内 `反馈人邮箱`）无效 **409 `feedback_reply_email_unavailable`（不写库）**；表未就绪 503 | 结果邮件 `kind='feedback-resolution'`，幂等键 `FEEDBACK-RESOLUTION:<反馈ID>:<收件人hash>:<方案hash>`。若 `result.ok` 则 `已发送` 否则 `发送失败`（发信抛错也 catch 为 `发送失败`）。审计 `feedback.resolve`（含 `solutionLength`、`resolutionMailStatus`）。**已解决后重开不会通知反馈人，邮件失败也不自动重试** |
 | `已解决` → `待解决`（重开） | 管理端「恢复待解决」：`PATCH ...` `{resolved:false}` | `updateRow`：`状态='待解决'`，`解决人=''`、`解决时间=''`、`解决方案=''`、`解决通知状态=''`、`解决通知时间=''`（`lib/feedback/index.js:575-582`） | 同上的角色、CSRF、`rowId`、存在性/`canViewActivity`（404）、表就绪检查；**不要求填 solution，也不查邮箱** | **不发任何邮件**给反馈人或负责人；审计 `feedback.reopen`。前端直接套本地常量 `REOPENED` 覆盖行视图 |
-| `已解决` 内部再解决（同状态覆盖） | 在「全部状态/已解决」筛选下对已解决卡片虽显示「恢复待解决」，直接 API 可对已解决行再发 `{resolved:true, solution}` | 覆盖 `解决人`、`解决时间`、`解决方案`，重新走 `待发送` → 发信 → 最终状态 | 同 `待解决→已解决`；**服务端不检查当前状态是否已是 `已解决`**（无状态迁移守卫，也不做 `expectedVersion` 乐观锁，管理端 PATCH 无版本字段） | 每次覆盖都写审计 `feedback.resolve`；若 `solution` 文本未变，幂等键相同 → 邮件层 `skipped` 不重发但接口返回 `ok:true` |
+| `已解决` 内部再解决（同状态覆盖） | 重复解决 | 服务端拒绝已解决记录的再次解决 | 409；刷新后核对现状 | 已解决记录的后续处理走「恢复待解决」 |
 | 成员修改本人内容（不变更解决状态） | 成员端 PATCH `/api/public/feedback/mine/:feedbackId`（`lib/feedback/index.js:408-425`） | 仅更新 `反馈内容` 列（原普通文本或原结构化模板封装 `[NJU-ACTIVITY-FEEDBACK:1]\n...`） | `expectedVersion`（由 `反馈ID/反馈内容/状态/解决时间` 哈希）不符 → 409「反馈已更新」；模板类型不可切换；限流 20 次/小时 | **不修改 `状态`、不清空 `解决方案`**：已解决反馈被成员改了内容后依然显示「已解决」并保留旧解决方案（且 `ownMatch` 过滤只认 `来源==='活动平台成员'` 且 `提交人标识===account.accountId`）；审计 `feedback.update-own` |
 
 **反馈业务不变量小结**：

@@ -7,13 +7,21 @@
 
 ---
 
-- 仓库：`/Users/laurantwang/Documents/ChatGPT/NJURedCross`（`main`，HEAD `345508eafa9ef36144997267272e285c7228d0fe`）
+- 源码引用以仓库根目录为起点。旧行号沿用初稿基线 `345508ea`，以同路径函数或 HTTP 入口查找现行实现。
 - 审计日期：2027-01-02；范围：`scope=materials`（`/console/materials`、`/returns`、`/intake`、`/inbound`、`/rooms`，以及原生独有的 `/console/materials/capacity`）
 - 方式：只读静态核对 + 本地纯内存 Node 验证脚本（不访问远端 SeaTable、不写业务表、不改仓库文件）。
 - 下文路径缩写：仓库根相对路径全称或省略 `` 前缀；`MP` = `public/app/console/pages/materials-preview.js`（**原生 `/console/materials` 真正的路由页**），`MI` = `public/app/console/pages/materials-intake.js`，`MR` = `public/app/console/pages/materials-return-review.js`，`MB` = `public/app/console/pages/materials-inbound-review.js`，`MRooms` = `public/app/console/pages/materials-rooms.js`。
   - **极易踩坑**：`public/app/console/pages/materials.js`（964 行）**不是**线上原生 `/console/materials` 页面。`public/app/main.js:87` 的 `materialsConsole` 加载的是 `materials-preview.js`；`materials.js` 仅被 `public/app/console/shell.js:51` 的悬停预热 import（只缓存模块不执行页面），以及若干测试直接引用，属于**未被路由渲染的孤儿文件**。文件头注释写 `console/pages/materials.js` 的两份文件都有，`MP:2` 只是历史注释。
 
 ---
+
+## 当前实现要点（`eb7c66da`）
+
+- **生产归还入口**　管理端 overview 用已脱敏的完整申请投影给出 `assetCode` 与归还进度。前端 `applicationActions` 按下发字段判断；关联缺失的旧借用申请可进入核验提示，不能直接出库。
+- **全损与部分归还**　可登记实还为 0、损耗大于 0；实还加损耗必须大于 0 且不超过待核销数量。实物归仓只加实还数量；损耗计入借用单核销。借用详情和出入库登记需同测。
+- **归还/入库核对**　只读校验在保留 `processing` 之前；进入待确认后用原审核人、原意见和固定键恢复。两套 UI 预填原意见，禁用退回和修改说明。原审核人不可用、凭证永久不匹配仍需受控恢复方案。
+- **待办深链**　`application` 打开借用申请，`inventory` 打开库存条目。目标页保留对象定位能力，缺记录时给反馈；不要根据标签页默认选一条。
+- **凭证与库存选择**　时间比较走语义归一化，核对需匹配足够的业务字段；同一键未核实前不换键。打开编辑/扫码后从库存现行状态核对目标，避免误对另一条。
 
 ## 1. 范围与入口
 
@@ -177,7 +185,7 @@
 | 借用出库（核销审批 → 借出） | ① 无未完成 receipt（同资产/同申请）；② 资产未停用（`assertActive('出库')`）；③ 同幂等键流水不存在或走同 receipt 恢复；④ 申请存在、资产码存在；⑤ `可借用物资` link 恰好 1 个且等于所选资产、数量严格等于 `借用件数`；⑥ `借出审批==='审批通过'`；⑦ `状态` 不含 `'借出'`；⑧ 有照片且通过 `validateAttendancePhoto` 与 SeaTable 上传 | `状态:'借出（物资）'`、`实际借用日期: today()`、追加 `物资出库照片`（`application-plan.js:14-17,50-56`）；`before` 快照含 `状态/借出审批/借用件数/可借用物资/归还件数` 等 watched 键（`:58-68`） | 追加一条 `操作类型:'出库'`、`数量:q`、`损耗数量:0`、`幂等键:key` 流水；库存 `quantity = 现有数量 + Σdelta` **减少 q**；恢复执行保证流水与申请先后落地且回读匹配（`recovery.js`、`execute-recovery.js`） | `POST /checkout`（`server.js:6234-6238`）或 `POST /movements` reason=`借用备货`（`local-movements.js:20-22`）→ `performMaterialApplication`（`server.js:483-643`） |
 | 管理员直接归还（实还+损耗核销） | ① `状态` 含 `'借出'`；② `applicationProgress` `verified`（关联出库流水恰好 1 条、`checkoutQuantity` 为正整数、所有归还流水同资产码、`归还件数 <= 流水实还合计`、`实还+损耗 <= 出库量`）且 `progress.checkoutQuantity === 借用件数`（`application-plan.js:34`）；③ `assetCode === progress.assetCode`；④ `quantity + lossQuantity <= outstandingQuantity`；⑤ **`quantity >= 1` 且 `lossQuantity <= quantity`**（`operation.js:38-47`、`server.js:4150-4152`） | `归还件数 = 累计实还`（不含损耗）；`full = (累计实还 + 累计损耗 >= 借用件数)`：`full` → `状态:'已归还'`、`实际归还日期:today()`，否则保留原 `状态`（`借出（物资）`）；`归还状态 = full && totalLoss===0 ? '已全部归还' : '物品缺失/数量减少'`；有照片则追加 `物资归还照片` | 追加 `操作类型:'归还'`、`数量:quantity`（实物）、`损耗数量:lossQuantity` 流水；**库存只增加 `quantity`**，损耗件数不回库存、只抵减待核销责任 | `POST /return`（`server.js:6234-6238`）→ `performMaterialApplication` + `materialApplicationPlan`（`application-plan.js:18-45`） |
 | 门户用户发起归还登记（待核对） | 登录会话 + CSRF（`requirePortalWrite`），限流 20；本人名下 `listLoans` 命中的已核验借出单（`emailVerified` + 6..20 位学号 + 姓名匹配，`production-workflow.js:26-33`）；`quantity` 正整数（`:55` **不允许 0**）且 `<= outstanding`；该申请没有另一笔 `status==='pending'` 的归还登记（`:72` `pendingReturn`）；照片可选但须 ≤8MB、JPG/PNG/WebP 且内容匹配 | 不改 `物资管理` 行；在 `平台物资登记表` 新增 `kind:'return'` 文档：`status:'pending', revision:1`，`code:'RT-'+hash后10位`，存照片到 NJUBOX 并记录 sha256/size | **不改库存、不写流水**（只是预登记） | `POST /api/public/materials/returns`（`public-api.js:6-22`）→ `production-workflow.submit`（`:52-80`） |
-| 归还核对·通过并入账 | 管理员 `manager` + CSRF；`record.kind==='return'`、`status==='pending'`、`revision` 匹配、`physicalChecked===true`；若 `record.processing` 已为真，要求仍是原 `processingActor` 且 `note` 与已存 `reviewNote` 逐字相同（`:95`） | 先把 `processing:true` 等写入登记表（版本+1），再调 `performMaterialApplication('return')`（沿用上面“管理员直接归还”全部校验，但 `quantity=record.quantity, lossQuantity:0, photo=null`，幂等键固定 `material-review:<sha256(id)>`）；成功后回写登记表 `processing:false, status:'approved', revision+1, flowId, reviewer, reviewNote, reviewedAt` | 通过则写一条 `归还` 流水并恢复库存 `record.quantity`、更新申请归还字段；**失败则 `processing:true` 残留且库存/流水按 receipt 恢复到完成或未完成态** | `POST /api/materials/returns/:id/review` → `production-workflow.review`（`:88-113`） |
+| 归还核对·通过并入账 | 管理员 `manager` + CSRF；`record.kind==='return'`、`status==='pending'`、`revision` 匹配、`physicalChecked===true`；若 `record.processing` 已为真，要求仍是原 `processingActor` 且 `note` 与已存 `reviewNote` 逐字相同（`:95`） | 执行 `performMaterialApplication('return')` 的前置校验后、第一次写入前，保留 `processing:true` 与原意见（沿用上面“管理员直接归还”全部校验，但 `quantity=record.quantity, lossQuantity:0, photo=null`，幂等键固定 `material-review:<sha256(id)>`）；成功后回写登记表 `processing:false, status:'approved', revision+1, flowId, reviewer, reviewNote, reviewedAt` | 通过则写一条 `归还` 流水并恢复库存 `record.quantity`、更新申请归还字段；保留状态之后失败时，以同键核对既有流水；只读校验拒绝会保留普通待审核状态 | `POST /api/materials/returns/:id/review` → `production-workflow.review`（`:88-113`） |
 | 归还核对·退回 | `status==='pending'`、`revision` 匹配、`note` 非空（1..500）、`!record.processing`（`:95`） | 登记表写 `status:'rejected', processing:false, revision+1, reviewNote...`；原 `物资管理` 行不变 | 不动库存与流水；因 `pendingReturn` 消失，用户可重新提交归还登记 | 同上，`action:'reject'` |
 | 已结清核销判定（读取时） | `service.applicationProgress`（`service.js:110-123`）重算流水：`outstandingQuantity = max(0, checkoutQuantity - returnedQuantity - lossQuantity)`；`returnProgress = invalid ? (hasHistory?'unverified':'not-borrowed') : returned+loss >= checkout ? 'completed' : returned+loss > 0 ? 'partial' : 'not-returned'` | `service.applicationSummary` 的 `returned` = `verified ? outstanding===0 : 按日期/文本兜底`（`:126`） | 核销只看流水账与字段一致性；若同一申请出现 2 条出库流水（`checkouts.length !== 1`）或多资产归还流水，`verified=false` 永久无法通过归还校验 | `lib/materials/service.js:110-131`（**注意：生产 overview 不走这段，见 B1**） |
 
@@ -203,12 +211,12 @@ stateDiagram-v2
 
     note right of 审批通过待出库
         隐藏子状态: 可借用物资 link 缺失/多值时
-        前端 canCheckout 仍为 true,
+        前端标记待核验，禁直接出库,
         提交被 assertMaterialRequestAsset 409 拦截
     end note
     note right of 借出中
         归还核销受 operation.js 约束:
-        quantity > 0 且 lossQuantity <= quantity
+        quantity + lossQuantity > 0
         纯损耗/损耗>实还被 400 拒绝
         若出现2条出库流水则 verified=false 死锁
     end note
@@ -219,14 +227,14 @@ stateDiagram-v2
 | 当前状态 | 用户/管理员可见表现 | 可执行转移 | 卡点风险 |
 |---|---|---|---|
 | `status='pending', processing=false`（初始，`revision=1`） | 列表「待核对」；抽屉可勾实物、填说明；退回按钮可用 | → `approve`（需勾选）或 `reject`（需说明） | 用户在同一借用单有 pending 登记期间无法提交第二张归还登记（`production-workflow.js:72`） |
-| `status='pending', processing=true`（点击 approve 后先落库的中间态） | 前端若刷新：状态仍「待核对」，退回按钮 `rejectDisabled` 为 true | 正常路径下函数几秒内继续到 approved；**异常路径下永久停在这里** | `review:95` 规定：只允许原 `processingActor` 用**完全相同的 `note`** 再发 `approve`；任何 `reject` 409；换审核人 409；note 不同 409。若失败原因是「库存已被管理员直还结清（超待还 409）」，approve 也永远失败 → **不可批准也不可退回的僵尸单** |
+| `status='pending', processing=true`（点击 approve 后先落库的中间态） | 仍在核对队列；两壳预填原审核意见，禁止修改说明或退回 | 仅原审核人用固定业务键继续核对，相同流水不重复入账 | 原审核人无法操作或凭证始终不匹配时需受控恢复；详见复核台账 |
 | `status='approved'` | 列表「已归还入账」；抽屉无操作按钮（`footer` 仅 pending 渲染） | 终态（重试靠同 `key` 命中幂等，不会重复加库存） | `record.syncPending` 从不设置 → 原生/React 设计的「重试归还状态同步」态在生产不会出现 |
 | `status='rejected'` | 列表「已退回」；详情显示 `reviewNote` | 终态；用户可重新提交新登记（新 `idempotencyKey`） | — |
 
 ```mermaid
 stateDiagram-v2
     [*] --> Pending: 用户提交归还登记\n(status=pending, processing=false)
-    Pending --> Processing: 管理员 approve\n(先落 processing=true 与 reviewNote)
+    Pending --> Processing: 只读校验通过后保留核对状态与原意见
     Pending --> Rejected: 管理员 reject\n(理由非空且 !processing)
     Processing --> Approved: performApplication 归还成功\n(固定 key 不重复加库存)\n(写 status=approved, processing=false)
     Processing --> Processing: 抛错中断\n(processing=true 残留)\n拒绝 reject / 换人或改 note
@@ -257,7 +265,7 @@ operationDelta:
 | 操作类别 | 允许的 `operation` | 关键字段约束 | 库存 delta | 状态/流水备注规则 |
 |---|---|---|---|---|
 | 申请单出库 | `出库`（固定） | link 单资产 + `quantity === 借用件数` + 照片必填 + 审批通过 + 未借出 + 未停用 | `-quantity` | 写 `申请单ID`，申请 `状态→借出（物资）`；备注 `note` 直接进 `异常说明`（不附 annotation sync） |
-| 申请单归还 | `归还`（固定） | 已借出 + `progress.verified` + 原资产 + `quantity>0`、`loss<=quantity`、`q+loss<=outstanding` | `+quantity`（损耗不加） | 写 `申请单ID`、`损耗数量`；申请 `归还件数` 只加 `quantity`；有损耗标 `物品缺失/数量减少` |
+| 申请单归还 | `归还`（固定） | 已借出、原资产、可核验；实还与损耗均为非负整数且合计介于 1 与待核销量之间 | 库存加实还数 | 流水记损耗并参与核销，申请归还件数只加实还数 |
 | 非申请库存出入（`/transactions` 或 `/movements` 非借还 reason） | `入库`、`出库`、`盘点增加`、`盘点减少`、`报损`（`stockOperations`，`service.js:10`） | **禁止 `归还`**、禁止非空 `applicationId`（`service.js:361`）；`出库` 必填去向 ≤2000 字；`盘点增加/减少/报损` 备注必填；`quantity` 正整数；`lossQuantity` 只能为 0（`transactionRow` `:199`）；`after >= 0` | 按符号表 `±quantity` | 不触碰任何申请单；`/movements` 的 `note` 为 `${reason}：${reference}`，`destination` 为 `reference`；`/transactions` 直接用表单 `note`/`destination` |
 | 新增物资首入 | `入库`（内部调 `transaction`） | 先建 `初始数量=initial, 现有数量=0` 行，再用 `create-inbound:<hash>` 键调 `transaction`（`note:'新物资首次入库'`, `destination:'新物资存放位置'`） | `+initial`（所以新物资 `difference = initial - quantity = 0`） | 若 `initial=0` 不写流水（`production-workflow.js:203`），但会落 `threshold=0` 时触发 `thresholdStatus='notice'`（阈值待校准，`service.js:82-83`） |
 
@@ -387,7 +395,7 @@ stateDiagram-v2
 | POST `/api/materials/applications/:id/approve` | `server.js:6220-6232`（直连） | 状态含「待审批」→ `借出审批:'审批通过', 状态:'开始'` | 200 `{ok, result, message}` | `application-inspector.tsx:160`；**`service.reviewApplication` 未被挂载到生产 HTTP** |
 | POST `/api/materials/applications/:id/reject` | `server.js:6220-6232`（直连） | 理由非空 → `审批不通过` | 200 `{ok, result, message}` | `reject-drawer.tsx:69` |
 | POST `/api/materials/applications/:id/checkout` | `server.js:6234-6238` → `readMaterialAction` → `performMaterialApplication`（`:483-643`） | 借用出库，凭证恢复模式，照片必填 | 200 `{ok, result:{_id}, flowId, item, recovered, message}` | `fulfilment-drawer.tsx:198`；返回**无 `application` 字段**（`FulfilmentDrawer` 对 checkout 也不读它） |
-| POST `/api/materials/applications/:id/return` | `server.js:6234-6238` → `performMaterialApplication` | 借用归还，支持 `lossQuantity`（受 `0<=loss<=quantity` 限） | 200 `{ok, result:{_id}, flowId, item, recovered, message}` | `fulfilment-drawer.tsx:199`（当前 UI 因 B1 不可达） |
+| POST `/api/materials/applications/:id/return` | `server.js:6234-6238` → `performMaterialApplication` | 借用归还，支持纯损耗；实还加损耗为 1 到待核销数量 | 200 `{ok, result:{_id}, flowId, item, recovered, message}` | `fulfilment-drawer.tsx:199`（当前 UI 因 B1 不可达） |
 | POST `/api/materials/operations/:operationKey/recover` | `server.js:6133-6192` → `executeMaterialRecovery` | 按已存 receipt 恢复；仅原 `session.username` 可操作 | 200 `{ok, result:{_id}, message:'原操作已核对并完成。'}` | **无 UI 调用方**；README 确认未做按钮 |
 | GET `/api/materials/capacity` | `management-api.js:32` → `core.capacity` → `readMaterialCapacity`（`archive.js:40`） | 8 张固定业务/备份/场地表的 COUNT 汇总 | `{ok, totalTables, measuredTables, totalRows, tables, top5}` | 原生 `/console/materials/capacity` 使用 |
 | GET `/api/materials/archive?before=` | `management-api.js:33` → `archivePreview`（`archive.js:110-116`） | 预览早于 `before` 且未归档、非待同步的最多 100 条 | `{ok, before, count, remaining, previewToken, samples}` | 仅原生 `materials-archive.js` 调用 |

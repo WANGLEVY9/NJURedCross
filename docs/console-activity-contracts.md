@@ -17,6 +17,13 @@
 
 ---
 
+## 当前实现要点（`eb7c66da`）
+
+- **排班专项**　`draft-form.tsx` 的 `ScheduleEditor` 接回日期、时段、地点/容量、工作内容和截止规则。用 `activity-api.ts` 的草稿接口保存，再执行 `preview → confirm-preview → submit`。切换活动类别会清理不兼容的安排，清理前按表单条件确认。
+- **草稿同步**　保存、复制、删除、恢复和退回重提后核对目录与详情快照；写入失败或版本已变化时用「核对最新版本」恢复。外层工具条的整页刷新仍可能丢弃未保存编辑，详见[复核台账](../reports/console-regression-review-2027-01-02.md)。
+- **来源提醒**　旧版「活动待发布」的 `source` 链接仍可能落到默认行，详见复核台账 CUR-12；修改活动导航时同时核对有效目标、找不到目标与回收站参数。
+- **旧记录导出**　省血液献血车、成分献血的登记导出已同时接受同权限的 GET 和 HEAD；HEAD 只写响应头。Next 使用 GET。
+
 ## 1. 范围与入口
 
 ### 1.1 路由、页面与原生语义源对照
@@ -255,7 +262,7 @@
 | 新版最终时长表（归档冻结文件） | `GET /events/:id/final-hours-download` | `FinalHoursDetail` `ended` 时的「下载时长表」（`final-hours-detail.tsx:553-568`）与导出后自动下载 | 仅 `finalHours.status==='exported'`（`final-hours.js:502`）；`context` 的 `authorizeRead`（负责人或主席） | 导出时冻结的行集（内存中按 `stored` 行存档/编码在归档状态内，`archivedBuffer(ctx.rows)`），后续源表变化不影响该文件 |
 | Legacy 时长录入表 / 复核预览（十列 xlsx） | `GET /events/:id/hours-export`（及 `GET /export-preview` 在线预览 JSON） | `ActivityHoursEmbed`「导出 Excel」「在线预览」（`hours-embed.tsx:881-882`） | 导出需 `requireHoursReviewer`（`workflow-api.js:659`）+ `assertHoursMonth`；`exportHours(includePending=false)` 只取 `已批准/已入账` 且非 `RUNNING:` 的台账行，至少一条且十列工作簿非空，逐条过 `evidence` 证据校验（`workflow.js:729-735, 742-753`） | 实时重算而非冻结（`writes:false`），每次下载读当前已批准台账；所以若后来又有新批准行，未归档活动的再次导出内容会变 |
 | 献血/排班周归档最终表 | `GET /events/:id/blood-week-download` | `ActivityHoursEmbed` 已归档后按钮文案变「下载最终表」（`hours-embed.tsx:414-415, 882`） | 必须已 `bloodWeekArchived(event)`（私有回执存在）且 `assertRegistrar`（`workflow.js:1822`） | 从私有 `activity_final_hours_states` 读取归档时冻结的 `frozen` 快照生成（`workflow.js:725-726`）——不受后续源表清理影响；归档动作由 `POST /blood-week-archive` 完成（条件见 §3.2 / `workflow.js:1823-1855`） |
-| 登记总表记录 xlsx | `GET /events/:id/registry-export.xlsx` | `ActivityRegistryDetail`「导出记录/导出」按钮（`registry-detail.tsx:627`，`registry-api.ts:125`） | 路由内 `w.registryList(id)` + `authority?.assertEvent`（`special-registry-api.js:55`） | 直接按登记行 `registry` 元数据生成（`special-registry-api.js:55-60`） |
+| 登记总表记录 xlsx | `GET/HEAD /events/:id/registry-export.xlsx` | `ActivityRegistryDetail`「导出记录/导出」按钮（`registry-detail.tsx:627`，`registry-api.ts:125`） | 路由内 `w.registryList(id)` + `authority?.assertEvent`（`special-registry-api.js:55`） | 直接按登记行 `registry` 元数据生成（`special-registry-api.js:55-60`） |
 | 初审名单导入模板 xlsx | `GET /events/:id/running-template` | `RunningDetail` 初审抽屉「下载名单模板」（`running-detail.tsx:987-989`） | `ctx.canRecord`（负责人初审权且初审未提交），否则 403（`running-review.js:322`） | 按当前参与名单预填姓名/学号/岗位/日期/时段/已有时长或岗位默认时长（`running-review.js:307-315`） |
 
 ### 3.4 核心状态机图（Mermaid `stateDiagram-v2`）

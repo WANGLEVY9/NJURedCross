@@ -2,8 +2,8 @@
 
 > **适用范围**：南京大学红十字会管理平台（`/console/*`、`/admin`）全部业务模块的前端功能、按钮、后端接口与底层状态机。
 > **定位**：本文件是**持续维护的唯一契约指南**（living document）。新增或修改管理端功能/按钮/接口时，必须同步更新对应表格与状态机，防止「改 A 漏 B」「已有功能被新开发悄悄改坏」。
-> **配套审计**：潜在缺陷与中断风险的分级清单见 `CONSOLE_POTENTIAL_BUGS_AUDIT_2027-01-02`。
-> **基线版本**：`main`（`345508ea`，2027-01-02 同步）。文件引用均为 `路径:行号`，行号随代码演进可能漂移，**函数名与路径为稳定锚点**。
+> **审计入口**：[当前复核与验证台账](../reports/console-regression-review-2027-01-02.md) · [历史审计与三册明细](../reports/CONSOLE-POTENTIAL-BUGS-AUDIT-2027-01-02.md)。
+> **代码基线**：`main` 的 `eb7c66da`。分册保留了历史行号，定位时优先使用路径、函数名和接口方法。生产实际路由与版本以运行环境为准。
 
 ---
 
@@ -17,6 +17,7 @@
 6. **八大模块分册导航与核心不变量速览**
 7. **已解决典型事故复盘与防回归矩阵**
 8. **AI 开发者防引入 Bug 操作清单**
+9. **入口覆盖表与交付验收**
 
 ---
 
@@ -27,11 +28,11 @@
 | # | 铁律 | 违反后果（真实案例） | 正确做法与出处 |
 | --- | --- | --- | --- |
 | 1 | **单一网络边界**：Next 前端所有请求只走同源 `/api/*`（`web/lib/api.ts:341`），不直接持库 token、不另造 fetch 封装绕过 CSRF/会话竞态 | 绕过 CSRF 重刷、401 会话清理或请求追踪，出现跨账号串数据 | 用 `request()`；二进制下载用 `requestBlob()`（`web/lib/api.ts:421`） |
-| 2 | **写操作不设前端超时、不重试；GET 才有 12s 预算 + 一次瞬断重试**（`web/lib/api.ts:341` 起） | 服务端已落库但前端 abort 后重试 → 重复提交/重复扣库存 | 写失败后进入「待核对」语义，重试前拉取权威状态 |
+| 2 | **普通读取与写入分别处理**：`request` 的 GET 有总预算和有限瞬断重试；写请求的 CSRF 拒绝可在确认同一账号后刷新并重送一次 | 服务端可能已落库，换键重试会重复提交或扣库存 | 不确定写入时保留原始内容、操作键与目标，核对权威结果后再操作 |
 | 3 | **权限由服务端裁决，前端 gate 只决定显隐**（`web/lib/console-access.ts:11`）；但前端显隐条件必须与后端状态机矩阵一致 | 「按钮不显示但后端允许」或「显示入口却 403」→ 用户以为系统坏了（本次群反馈核心） | 修改后端状态门槛时同步改前端按钮显隐表，并在本文件登记矩阵 |
 | 4 | **状态机中的「已移除岗位/已停点场次」必须区分「真异常」与「计划删岗」** | 报名中增删岗位后，已删空岗卡在「项目状态不一致」→ 全项目初审/终审/回退不可用（`7b9237ad`、`eb77de2a`） | 时长/回退统一用 `hoursProjectEvents()`（`public/app/shared/activity-running.js:10`），不要回退用裸 `projectEvents()` |
 | 5 | **关键写链路幂等与版本校验**：草稿提交链 `preview → confirm-preview(digest) → submit` | 跳过预览或复用旧 digest 直接提交 → 409 或提交错版本 | 走 `web/components/console/_activity/draft-form.tsx` 既有链路 |
-| 6 | **Overlay 契约**：`beforeClose`/busy 守卫抛错或 reject 时**必须保持打开**；busy 必须在 `finally` 复位 | 提交失败后抽屉永久关不掉、按钮永久 disabled | 遵循 `web/NOTES.md` §3 Overlay 契约；`try/catch/finally` 成对 |
+| 6 | **Overlay 契约**：关闭守卫拒绝时保留抽屉内容，成功关闭后再清目标；busy 在 `finally` 复位 | React 父状态已清空却留下实际覆盖层，会出现白屏或失效按钮 | 遵循 `web/NOTES.md` §3。已修调用点使用提交守卫，声明式桥的通用边界仍见[复核台账](../reports/console-regression-review-2027-01-02.md) |
 | 7 | **布局高度链**：在固定高度详情 pane 内嵌入滚动表单时，中间包裹层必须参与 flex 伸缩 | grid auto 行高使 `height:100%`/`flex:1` 失效 → 表单压成 40px 空框（`51f4d1e7`） | 新增分支包装层后实测 `form.getBoundingClientRect().height > 200` 且可见 |
 | 8 | **写后缓存失效与表名标签**：展示读缓存按表 tag 失效；`invalidateWrittenSnapshots` 的写 journal 表名须与真实写表一致 | 保存成功但界面/导出立刻读旧快照 → 用户误以为没保存又点一次 | 写接口显式声明写表；核对 `lib/http/display-reads.js:74` 与 request-middleware 的 journal |
 | 9 | **观测与审计命名**：审计动作用 `<domain>.<entity>.<action>`；新外部依赖/后台任务/接口走 `observer.dependency` 并遵守脱敏白名单 | 审计页再次出现「other 操作」；失败无法归因 | 新 action 同步加入 `web/components/console/_ops/audit-labels.ts`；遵守 [TELEMETRY.md](TELEMETRY.md) |
@@ -180,6 +181,8 @@ CI（`ci.yml` / `deploy.yml`）已暂停；`njuredcross-main-sync.timer` 每 15 
 
 另有跨模块横向缺陷证据（权限 gate 不一致、乐观锁/缓存、Overlay 与竞态）见 [跨域缺陷明细库](../reports/CONSOLE-CROSS-BUGS-2027-01-02.md)。
 
+当前行为与旧审计措辞冲突时，先用 [当前复核台账](../reports/console-regression-review-2027-01-02.md) 定位变更，再看下列分册及源码。不要把历史风险记分牌当作当前待修清单。
+
 ### 6.1 各模块最容易被改坏的核心不变量（开发速记）
 
 - **活动管理**：①草稿 `preview→confirm-preview→submit` 三链不可跳，脏判定分清 `saved` 与 `pristine`；②计划删岗用 `positionPlan` + `hoursProjectEvents` 口径，部分场次停点不阻断其余场次名单；③详情的分支判定顺序（`detail.tsx`）决定草稿/审批/名单/时长渲染哪个组件，改顺序等于改入口。
@@ -244,3 +247,36 @@ CI（`ci.yml` / `deploy.yml`）已暂停；`njuredcross-main-sync.timer` 每 15 
 | 文案与状态验收 | 用真实中文按钮名/列名核对 | 写 spec 断言时优先断「角色+可见名称」和状态结果（表格行内容、接口写入值），不要只断「DOM 存在」——DOM 存在不等于可见（R3 假绿教训） |
 
 ---
+
+## 9. 入口覆盖表与交付验收
+
+本表覆盖 `CONSOLE_MIGRATED_ROUTES` 的 **29 条路径**，含登录、跳转别名和占位页；左栏中的菜单归属沿用原生导航的 **15 个菜单项**。逐按钮明细见第 6 节的分册；Next 页面存在、菜单可见、生产分流、业务可操作分别核对。
+
+| 管理端入口 | 路径（各模块均以 `/console` 为前缀） | 首要边界 | 出问题时先定位 |
+| --- | --- | --- | --- |
+| 登录与入口 | `/admin`、`/console`、`/console/login` | 别名、登录返回地址、会话 | [Gate](../web/components/console/gate.tsx) → `GET /api/auth/session`；[工作台](console-workbench-contracts.md) |
+| 总览、反馈、助手 | `/overview`、`/feedback`、`/agent` | 控制台会话；反馈还按活动对象授权 | 通知目标 URL → 模块参数；[反馈/助手](console-workbench-contracts.md) |
+| 活动管理 | `/events`、`/workflow` | 目录、工作区分支、负责人或审批名册 | 按钮 → `activity-api.ts`、`roster-api.ts` → [workflow 路由](../lib/events/workflow-api.js)；[活动分册](console-activity-contracts.md) |
+| 时长、排班与日历 | `/volunteers`、`/calendar` | 按人员、项目或校区判定可见范围 | [时长分册](console-hours-calendar-contracts.md)；初审、终审、正式入账使用不同接口 |
+| 宣传与展示 | `/outreach`、`/showcase` | `outreach` 与栏目审核职责 | [宣传分册](console-outreach-contracts.md)；区分看板 `campaign`、投稿 `submission` 和展示条目 ID |
+| 内建、留言与照片 | `/community`、`/community/birthday`、`/community/morning`、`/messages`、`/gallery` | 按子模块核对 scope、项目开关与历史数据分支 | [社区分册](console-community-contracts.md)；逐条、批量、入库与投递分别看 |
+| 物资与场地 | `/materials`、`/materials/intake`、`/materials/returns`、`/materials/inbound`、`/materials/rooms` | `materials`；库存、借用核销与核对回执；场地分流 | [物资分册](console-materials-contracts.md)；按钮从 overview 投影出发核对字段，写入跟到流水与状态同步 |
+| 财务 | `/reimbursements`、`/reimbursements/ledger`、`/reimbursements/summary` | 财务职责与各接口权限分别核对 | [财务分册](console-finance-contracts.md)；材料、审核、台账、打款和归档分别追踪 |
+| 管理员中心与日志 | `/console/admin`、`/settings`、`/data`、`/audit` | `accounts`、`settings`、`data` 和超管权限 | [设置分册](console-admin-settings-contracts.md)；设置保存走对象版本，操作日志分页走复合游标 |
+
+### 9.1 一条变更怎样写进契约
+
+| 需要登记 | 开发者或 AI 应交付的证据 |
+| --- | --- |
+| 按钮与入口 | 页面、子页、按钮名、可见/禁用条件、键盘行为、目标记录 ID 的类型；仅前端操作写明「无 HTTP」 |
+| 请求与响应 | HTTP 方法、路径、请求字段、版本/幂等字段、成功包络、可恢复错误；下载注明 GET/HEAD、文件类型和失败时的恢复入口 |
+| 权限与数据 | 页面准入、后端 scope、对象级授权、管理读投影字段、旧记录兼容；会话变化时不得复用上一账号的结果 |
+| 持久化与联动 | handler → service → 业务表或本地状态；写入顺序、半失败恢复、列表重读、缓存失效、通知和审计 |
+| 失败后下一步 | 弹窗取消后仍可编辑；失败后按钮可继续操作；409 有重读；结果不确定时可用原操作标识核对；同页连续两次跳转命中各自记录 |
+
+### 9.2 合并前验证顺序
+
+1. 从按钮追到真实 handler、投影和持久化。字段名或状态改动同时检查原生和 Next 两个消费者，以及已有记录。
+2. 用生产路径函数加合成数据覆盖一次「读投影 → 算按钮 → 点按钮 → 回读」。同时验一次权限拒绝或旧版本冲突。模拟写入完成但回执丢失时，核对原业务标识未产生重复写入。
+3. 用浏览器至少覆盖一个桌面宽度和一个窄屏。检查两次同页深链、拒绝关闭后的弹窗内容、刷新前未保存数据、错误提示和焦点恢复。合成测试使用隔离预览。
+4. 通用命令为 `npm run verify`、`npm run check:web`、`npm run test:responsive`。按模块选择原生浏览器 spec；当前执行记录与剩余风险见[复核台账](../reports/console-regression-review-2027-01-02.md)。
