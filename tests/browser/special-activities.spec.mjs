@@ -137,12 +137,18 @@ test('all scheduling types use public weekly calendars and keep only useful posi
  }
 });
 
-test('every scheduling type defaults to calendar boards for signup, attendance and final hours',async({page})=>{
+test('all schedules open in list view and support boards for signup, attendance and final hours',async({page})=>{
  test.setTimeout(90_000);
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  const manifest=await (await page.request.get('/preview/special-manifest')).json();
  for(const example of [...manifest.scheduleExamples,...manifest.scheduleReadOnlyExamples]){
   await page.goto('/console/events?event='+example.id+(example.status==='已结束'?'&history=1':''));
+  // Registration and attendance share the compact list preference. Hours
+  // for scheduled sessions still default to their own weekly board.
+  const toggle=page.getByRole('button',{name:'切换为排班看板',exact:true});
+  await expect(toggle).toBeVisible();
+  await expect(page.locator('.special-schedule-grid')).toHaveCount(0);
+  await toggle.click();
   await expect(page.locator('.special-schedule-grid')).toBeVisible();
   await expect(page.locator('.special-schedule-grid .blood-card-grid__heading')).toHaveCount(7);
   await page.getByRole('button',{name:'签到与初审',exact:true}).click();

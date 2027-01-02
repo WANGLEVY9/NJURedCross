@@ -25,6 +25,8 @@ test('approved activity calendar has ordered navigation, shared colours and mont
 
 test('multi-day activities span columns and continue into the next week',async({page})=>{
  test.skip(process.env.PREVIEW_SPECIAL_ACTIVITIES!=='1','Requires synthetic multi-day examples');
+ // The special fixture spans Thursday 12 to Monday 16 November 2026.
+ await page.clock.setFixedTime(new Date('2026-11-13T12:00:00+08:00'));
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});await page.goto('/console/calendar');
  const bars=page.locator('.activity-calendar-span').filter({hasText:'校园公益文化周（合成）'});
  await expect(bars).toHaveCount(2);
