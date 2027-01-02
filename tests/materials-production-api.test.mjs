@@ -28,6 +28,62 @@ test('formal loans, return submission, manager review and stock movements form a
   assert.ok(f.requests.every(r => !r.path.startsWith('/api/preview/')));
 });
 
+test('production direct and movement returns settle full or majority losses without inflating stock', async t => {
+  for (const direct of [true, false]) {
+    const f = await fixture(t);
+    const assetCode = 'NJU-RC-synthetic-pressure', applicationId = 'synthetic-overdue';
+    const quantity = direct ? 0 : 1, lossQuantity = 5 - quantity;
+    const endpoint = f.origin + (direct ? '/api/materials/applications/' + applicationId + '/return' : '/api/materials/movements');
+    const submit = (patch = {}, csrf = true) => {
+      const form = new FormData();
+      const extras = direct ? { note: '合成损耗说明' } : { direction: 'in', reason: '借用归还', applicationId, reference: '合成损耗说明' };
+      const input = { assetCode, quantity, lossQuantity, idempotencyKey: 'synthetic-loss', ...extras, ...patch };
+      for (const [key, value] of Object.entries(input)) form.set(key, String(value));
+      return fetch(endpoint, { method: 'POST', headers: csrf ? { 'X-CSRF-Token': f.csrf } : {}, body: form });
+    };
+    assert.equal((await submit()).status, 403);
+    f.state.role = 'manager';
+    assert.equal((await submit({}, false)).status, 403);
+    for (const changes of [{ quantity: 0, lossQuantity: 0 }, { quantity: '' }, { quantity: '1.25' }, { lossQuantity: -1 }]) {
+      assert.equal((await submit(changes)).status, 400);
+    }
+    assert.equal((await submit({ lossQuantity: 6 })).status, 409);
+    assert.equal(f.writes.length, 0);
+    const first = await submit();
+    assert.equal(first.status, 200);
+    const flowId = (await first.json()).flowId;
+    assert.ok(flowId);
+    assert.equal((await (await submit()).json()).flowId, flowId);
+    assert.equal((await submit({ idempotencyKey: 'second-return' })).status, 409);
+    const flows = f.data['物资流水表'].filter(row => row['幂等键'] === 'synthetic-loss');
+    assert.equal(flows.length, 1);
+    assert.equal(flows[0]['操作后数量'] - flows[0]['操作前数量'], quantity);
+    assert.equal(flows[0]['损耗数量'], lossQuantity);
+    const loan = f.data['物资管理'].find(row => row._id === applicationId);
+    assert.equal(loan['归还件数'], quantity);
+    assert.equal(loan['状态'], '已归还');
+    assert.equal(loan['归还状态'], '物品缺失/数量减少');
+  }
+});
+
+test('application review confirms persistence before success and only accepts a pending loan', async t => {
+  const f = await fixture(t);
+  const row = { _id: 'review-once', 状态: '待审批', 借用件数: 1 };
+  f.data['物资管理'].push(row);
+  const apply = action => fetch(f.origin + '/api/materials/applications/review-once/' + action, jsonBody(f, 'POST', { reason: '合成理由' }));
+  assert.equal((await apply('approve')).status, 403);
+  f.state.role = 'manager';
+  const write = f.client.updateRow;
+  f.client.updateRow = async () => ({ success: true });
+  assert.equal((await apply('approve')).status, 502);
+  assert.equal(row['状态'], '待审批');
+  f.client.updateRow = write;
+  assert.equal((await apply('reject')).status, 200);
+  assert.equal((await apply('approve')).status, 409);
+  assert.equal(row['不通过理由'], '合成理由');
+  assert.equal(f.writes.length, 1);
+});
+
 test('return photos are validated, lazy, owned, privately served and unavailable to another borrower', async t => {
   const f = await fixture(t), canvas = createCanvas(80, 80); canvas.getContext('2d').fillRect(0, 0, 80, 80);
   const form = new FormData(); for (const [key, value] of Object.entries(body)) form.set(key, String(value));

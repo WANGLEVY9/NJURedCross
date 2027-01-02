@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
+import { materialProductionServer } from './helpers/material-production-server.js';
 
 const port = Number(process.env.SAMPLE_PORT || 3177);
 assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535);
@@ -874,6 +875,118 @@ async function checkRunningSubset() {
   await page.close();
 }
 
+async function checkMaterialLoss() {
+  const fixture = await materialProductionServer();
+  fixture.state.role = 'manager';
+  const loan = fixture.data['物资管理'].find(row => row._id === 'synthetic-overdue');
+  loan['借用用途'] = '合成归还核查';
+  const overview = '/api/materials/overview';
+  const read = () => fetch(fixture.origin + overview).then(response => response.json());
+  const stock = data => data.inventory.find(item => item.code === 'NJU-RC-synthetic-pressure').quantity;
+  const writes = [];
+  let page;
+  try {
+    const before = stock(await read());
+    page = await open('/console/materials?tab=applications', ':visible:text-is("合成归还核查")', false,
+      { viewport: { width: 390, height: 844 } }, {
+        [overview]: async route => {
+          const data = await read();
+          const unlinked = data.applications.find(row => row.id === 'synthetic-approved');
+          Object.assign(unlinked, { purpose: '合成缺失关联记录', requestedAssetCode: null, needsVerification: true });
+          return route.fulfill({ json: data });
+        },
+      });
+    await page.route(origin + '/api/materials/applications/synthetic-overdue/return', async route => {
+      const request = route.request();
+      const response = await fetch(fixture.origin + new URL(request.url()).pathname, {
+        method: request.method(), body: request.postDataBuffer(),
+        headers: { 'content-type': request.headers()['content-type'], 'x-csrf-token': fixture.csrf },
+      });
+      writes.push(response.status);
+      return route.fulfill({ status: response.status, json: await response.json() });
+    });
+    const row = text => page.getByText(text, { exact: true }).filter({ visible: true }).last();
+    const button = name => page.getByRole('button', { name, exact: true }).last();
+    await row('合成归还核查').click();
+    await button('登记归还').click();
+    await page.locator('[name=quantity]').fill('0');
+    await page.locator('[name=lossQuantity]').fill('5');
+    await page.locator('[name=note]').fill('合成全部损耗核查');
+    await button('确认归还').click();
+    await button('确认归还').click();
+    await row('归还已写入流水').waitFor();
+    await button('完成').click();
+    await page.getByRole('dialog').first().waitFor({ state: 'hidden' });
+    assert.deepEqual(writes, [200]);
+    assert.equal(stock(await read()), before);
+    assert.equal(loan['状态'], '已归还');
+    assert.equal(loan['归还件数'], 0);
+    const flows = fixture.data['物资流水表'].filter(r => r['申请单ID'] === loan._id && r['操作类型'] === '归还');
+    assert.deepEqual(flows.map(r => [r['数量'], r['损耗数量']]), [[0, 5]]);
+    await row('合成缺失关联记录').click();
+    await row('申请物资待核实').waitFor();
+    const inspector = page.locator('aside.inspector, [role=dialog]').filter({ hasText: '申请物资待核实' }).last();
+    await inspector.waitFor();
+    assert.equal(await inspector.getByRole('button', { name: '登记出库' }).count(), 0);
+  } finally {
+    await page?.close();
+    await fixture.close();
+  }
+}
+
+async function checkAssetScan() {
+  const fixture = await materialProductionServer();
+  fixture.state.role = 'manager';
+  const inventory = fixture.data['工位物资表'];
+  inventory.find(r => r._id === 'synthetic-kit')['资产编码'] = 'Legacy-Kit-042';
+  const overview = '/api/materials/overview';
+  const release = Promise.withResolvers();
+  let page;
+  try {
+    page = await open('/console/materials?tab=inventory', 'button:visible:has-text("扫码定位")', false, {}, {
+      [overview]: await fetch(fixture.origin + overview).then(r => r.json()),
+      '/api/materials/scan': async route => {
+        const url = new URL(route.request().url());
+        const slow = url.searchParams.get('code') === 'synthetic-kit';
+        if (slow) await release.promise;
+        const response = await fetch(fixture.origin + url.pathname + url.search);
+        await route.fulfill({ status: response.status, json: await response.json() });
+      },
+    });
+    const button = name => page.getByRole('button', { name, exact: true }).last();
+    await button('扫码定位').click();
+    const drawer = page.getByRole('dialog').last();
+    const code = drawer.locator('[name=code]');
+    const lookup = async value => {
+      await code.fill(value);
+      await button('定位物资').click();
+    };
+    await lookup('Legacy-Kit-042');
+    await drawer.getByText('NJU-RC-synthetic-kit', { exact: true }).waitFor();
+    const slow = origin + '/api/materials/scan?code=synthetic-kit';
+    await Promise.all([page.waitForRequest(slow), lookup('synthetic-kit')]);
+    await lookup('NJU-RC-synthetic-pressure');
+    await drawer.getByText('NJU-RC-synthetic-pressure', { exact: true }).waitFor();
+    const returned = page.waitForResponse(slow);
+    release.resolve();
+    await (await returned).finished();
+    await resize(page, 1280, 800);
+    assert.equal(await drawer.getByText('NJU-RC-synthetic-kit', { exact: true }).count(), 0);
+    await code.fill('synthetic-kit');
+    await drawer.getByRole('button', { name: '入库', exact: true }).waitFor({ state: 'hidden' });
+    await lookup('NJU-RC-synthetic-pressure');
+    await drawer.getByRole('button', { name: '入库', exact: true }).click();
+    await button('预览并确认写入').waitFor();
+    await code.waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('dialog').count(), 1);
+    assert.equal(await page.getByText('放弃未保存的修改？').count(), 0);
+  } finally {
+    release.resolve();
+    await page?.close();
+    await fixture.close();
+  }
+}
+
 async function checkMaterialRecovery() {
   for (const inbound of [false, true]) {
     const queue = inbound ? 'inbound' : 'returns';
@@ -1447,7 +1560,7 @@ try {
   const checks = [
     checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
-    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery,
+    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];

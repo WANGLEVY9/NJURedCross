@@ -1,11 +1,12 @@
 // Fully isolated formal service, including the server's real receipt/recovery function.
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { serverFunctions } from './server-functions.mjs';
 import { Buffer } from 'node:buffer';
 import { URL } from 'node:url';
 import { createMaterialsFixtures } from '../../lib/materials/fixtures.js';
-import { createMaterialsService, inventorySummaries, applicationProgress } from '../../lib/materials/service.js';
+import { createMaterialsService, inventorySummaries, applicationProgress, integer as materialInteger, materialTransactionQuantities } from '../../lib/materials/service.js';
 import { createMutationQueue, assertCompleteRows } from '../../lib/events/safety.js';
 import { openMaterialWorkflowStore, MATERIAL_WORKFLOW_TABLE, MATERIAL_WORKFLOW_COLUMNS } from '../../lib/materials/workflow-store.js';
 import { createProductionMaterialWorkflow } from '../../lib/materials/production-workflow.js';
@@ -69,9 +70,8 @@ export async function materialProductionFixture({ intentFile = ':memory:', schem
     materialApplicationProgress: applicationProgress, assertMaterialRequestAsset, materialApplicationPlan, executeMaterialRecovery,
     httpError: (statusCode, message) => Object.assign(Error(message), { statusCode }), assertRequestActive: () => {}, today: () => '2026-10-28',
     maskedApplicant: value => value.slice(0, 1) + '＊', uploadSeaTableImage: async () => null,
-    transactionPayload: (body, session, item) => ({ row: { 幂等键: body.idempotencyKey, 申请单ID: body.applicationId, 资产编码: item.code,
-      物资名称: item.name, 数量: body.quantity, 损耗数量: body.lossQuantity, 操作类型: body.operation, 操作前数量: item.quantity,
-      操作后数量: item.quantity + (body.operation === '归还' ? body.quantity : -body.quantity), 操作人: session.username, 操作时间: '2026-10-28', 异常说明: body.note } }),
+    materialInteger,
+    ...serverFunctions(['transactionPayload', 'operationDelta'], { materialTransactionQuantities, randomBytes, today: () => '2026-10-28' }),
     recordAudit: async (...args) => { audit.push(args); },
   };
   perform = vm.runInNewContext(`(${source.slice(start, end).trim()})`, box);

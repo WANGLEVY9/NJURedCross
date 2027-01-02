@@ -98,7 +98,9 @@ export function FulfilmentDrawer({
   const photoRef = useRef<HTMLDivElement | null>(null);
 
   const guard = useDrawerDraft(controller, {
-    readExtraState: () => ({ assetCode, quantity, loss, destination, photo: photo?.name ?? null, receipt: Boolean(receipt) }),
+    // 回执会替换整个表单。只比较实际编辑值，避免把 DOM 切换误认成新修改。
+    readFields: () => ({ quantity, loss, destination, note }),
+    readExtraState: () => ({ assetCode, photo: photo && [photo.name, photo.size, photo.lastModified] }),
     isBusy: () => busyRef.current,
   });
 

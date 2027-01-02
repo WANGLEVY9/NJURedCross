@@ -79,6 +79,13 @@ function nextStep(application: MaterialApplication, canApprove: boolean, canChec
       </Notice>
     );
   }
+  if (applicationActions(application).needsCheckoutVerification) {
+    return (
+      <Notice tone="warning" title="申请物资待核实">
+        原申请没有唯一的关联物资，请先核对申请记录，再登记出库。
+      </Notice>
+    );
+  }
   if (canCheckout) {
     return (
       <Notice tone="info" title="下一步：登记出库">

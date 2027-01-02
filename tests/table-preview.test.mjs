@@ -62,9 +62,9 @@ function fixture(count) {
   };
 }
 
-test('venue and backup rows cannot be previewed or edited via generic data access', async () => {
+test('material registrations, venue and backup rows cannot be previewed or edited via generic data access', async () => {
   const f = fixture(1);
-  for (const table of ['物资流水归档备份表', '场地表', '场地借用申请表']) {
+  for (const table of ['物资流水归档备份表', '平台物资登记表', '场地表', '场地借用申请表']) {
     f.box.tableFrom = () => table;
     await assert.rejects(f.load(), { statusCode: 403, code: 'business_route_required' });
     assert.throws(() => f.box.assertGenericWriteAllowed(table), { statusCode: 403, code: 'business_route_required' });

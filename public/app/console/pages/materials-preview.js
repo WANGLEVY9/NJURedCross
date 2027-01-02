@@ -820,6 +820,8 @@ export default async function materialsPage(context, shell) {
             ? notice('这张历史申请的出库资产或归还数量无法完整核实，无法安全登记归还，请先核查流水。', { tone: 'warning', title: '历史借还资料待核实' })
           : canApprove
           ? notice('审批通过后才能出库。通过不需要填写理由；不通过必须说明原因，理由会写回 SeaTable。', { tone: 'info', title: '下一步：审批' })
+          : applicationActions(application).needsCheckoutVerification
+            ? notice('原申请没有唯一的关联物资，请先核对申请记录，再登记出库。', { tone: 'warning', title: '申请物资待核实' })
           : canCheckout
             ? notice('出库需要绑定库存资产编码并上传现场照片，系统会同时写入流水与申请状态。', { tone: 'info', title: '下一步：登记出库' })
             : canReturn

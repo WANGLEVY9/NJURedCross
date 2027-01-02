@@ -177,6 +177,9 @@ import {
   createMaterialsService,
   applicationProgress as materialApplicationProgress,
   applicationSummary as materialApplicationSummary,
+  materialInventoryItem,
+  integer as materialInteger,
+  materialTransactionQuantities,
   flowsByApplication,
 } from './lib/materials/service.js';
 import { MATERIAL_WORKFLOW_TABLE, openMaterialWorkflowStore } from './lib/materials/workflow-store.js';
@@ -495,8 +498,8 @@ async function performMaterialApplication({ req, session, client }, applicationI
         applicationId,
         assetCode,
         operation,
-        quantity: Number(body.quantity),
-        lossQuantity: Number(body.lossQuantity || 0),
+        quantity: materialInteger(body.quantity, '数量'),
+        lossQuantity: materialInteger(body.lossQuantity, '损耗数量', { optional: true }),
         actor: session.username,
         destination: String(body.destination || '').trim(),
         note: String(body.note || '').trim(),
@@ -554,11 +557,12 @@ async function performMaterialApplication({ req, session, client }, applicationI
           ) {
             throw httpError(409, 'Application must be approved before checkout');
           }
-          if (
-            operation === '出库'
-            && String(application['状态'] || '').includes('借出')
-          ) {
-            throw httpError(409, 'Application has already been checked out');
+          if (operation === '出库' && (
+            materialApplicationProgress(application, bundle.flows).hasHistory
+            || String(application['状态'] || '').includes('已归还')
+            || Boolean(application['实际归还日期'])
+          )) {
+            throw httpError(409, '申请单已有出库或借还记录，不能重复出库。');
           }
           if (
             operation === '归还'
@@ -3036,10 +3040,6 @@ function isFlagOn(value) {
   if (value === false || value === null || value === undefined) return false;
   return /^(true|是|yes|y|1|开启|成功|通过|已报名|已核对|已录入)$/i.test(String(value).trim());
 }
-function isFlagOff(value) {
-  if (value === false) return true;
-  return /^(false|否|no|n|0|禁用|关闭)$/i.test(String(value ?? '').trim());
-}
 function cellText(value, fallback = '') {
   if (value === null || value === undefined) return fallback;
   if (Array.isArray(value)) {
@@ -3054,28 +3054,7 @@ function cellText(value, fallback = '') {
   return text || fallback;
 }
 function inventorySummary(row, config = {}) {
-  const initial = toFiniteNumber(row['初始数量']);
-  const baselineQuantity = toFiniteNumber(row['现有数量']);
-  const quantity = baselineQuantity + toFiniteNumber(config.__ledgerDelta);
-  const configuredThreshold = toFiniteNumber(config['预警阈值']);
-  const fallbackThreshold = initial > 0 ? Math.min(initial, Math.max(1, Math.ceil(initial * 0.2))) : 0;
-  const threshold = isFlagOff(config['阈值启用'])
-    ? null
-    : Math.min(initial > 0 ? initial : Number.POSITIVE_INFINITY, configuredThreshold > 0 ? configuredThreshold : fallbackThreshold);
-  const flow = config.__flowStats || {};
-  const difference = initial - quantity;
-  const baselineBorrowed = toFiniteNumber(row['借出数量']);
-  const baselineReturned = toFiniteNumber(row['归还数量']);
-  const baselineOutstanding = Math.max(0, baselineBorrowed - baselineReturned);
-  const untrackedDifference = Math.max(0, Math.abs(initial - baselineQuantity) - baselineOutstanding - Math.max(0, toFiniteNumber(flow.outbound) - toFiniteNumber(flow.returned)));
-  const thresholdStatus = threshold !== null && quantity <= threshold
-    ? (quantity < initial ? 'critical' : 'notice')
-    : null;
-  return {
-    id: row._id, code: materialCode(row), name: String(row['物资名称'] || '未命名物资'), center: String(row['中心'] || '未分类'), unit: String(row['单位'] || '件'), cabinet: String(row['柜号'] || '未标注'), level: String(row['层数'] || '未标注'), initial, baselineQuantity, quantity, difference, baselineDifference: initial - baselineQuantity, baselineBorrowed, baselineReturned, baselineOutstanding, untrackedDifference, threshold,
-    outbound: toFiniteNumber(flow.outbound), returned: toFiniteNumber(flow.returned), inbound: toFiniteNumber(flow.inbound), loss: toFiniteNumber(flow.loss), adjustment: toFiniteNumber(flow.adjustment), destinations: flow.destinations || [], sourceStatuses: Array.isArray(row['物资管理']) ? row['物资管理'].map(String) : [],
-    lowStock: thresholdStatus === 'critical', thresholdStatus,
-  };
+  return materialInventoryItem(row, config, { ...config.__flowStats, delta: config.__ledgerDelta });
 }
 function applicationSummary(row, flows, currentDay) {
   const linked = materialLinkedIds(row['可借用物资']);
@@ -3930,7 +3909,7 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
   const inventory = inventoryRaw.map((row) => inventorySummary(row, { ...(configMap.get(materialCode(row)) || {}), __ledgerDelta: flowDelta.get(materialCode(row)) || 0, __flowStats: flowStats.get(materialCode(row)) || {} }));
   const pending = applications.filter((item) => item.status.includes('待审批') || item.approval === '待审核');
   const overdue = applications.filter((item) => item.overdueDays > 0);
-  const abnormalReturns = applications.filter((item) => item.returnStatus.includes('物品缺失'));
+  const abnormalReturns = applications.filter((item) => item.lossQuantity > 0 || item.returnStatus.includes('物品缺失') || item.syncPending);
   const lowStock = inventory.filter((item) => item.lowStock);
   const thresholdNotices = inventory.filter((item) => item.thresholdStatus === 'notice');
   const totalInitialQuantity = inventory.reduce((sum, item) => sum + item.initial, 0);
@@ -4095,12 +4074,13 @@ function transactionPayload(body, session, item) {
   const operation = String(body.operation || '').trim();
   const allowed = ['入库', '出库', '归还', '盘点增加', '盘点减少', '报损'];
   if (!allowed.includes(operation)) { const error = new Error('Unsupported material operation'); error.statusCode = 400; throw error; }
-  const quantity = Math.round(toFiniteNumber(body.quantity));
-  if (!Number.isInteger(quantity) || quantity <= 0) { const error = new Error('Quantity must be a positive integer'); error.statusCode = 400; throw error; }
-  const lossQuantity = Math.round(toFiniteNumber(body.lossQuantity));
-  if (!Number.isInteger(lossQuantity) || lossQuantity < 0 || lossQuantity > quantity) { const error = new Error('Loss quantity must be between 0 and the transaction quantity'); error.statusCode = 400; throw error; }
+  const { quantity, lossQuantity } = materialTransactionQuantities(body, operation);
   const after = item.quantity + operationDelta(operation, quantity);
-  if (after < 0) { const error = new Error(`Insufficient stock: available ${item.quantity} ${item.unit}`); error.statusCode = 409; throw error; }
+  if (!Number.isSafeInteger(item.quantity) || !Number.isSafeInteger(after) || after < 0) {
+    const error = new Error(`库存数量无效或不足，当前可用 ${item.quantity} ${item.unit}`);
+    error.statusCode = 409;
+    throw error;
+  }
   const idempotencyKey = String(body.idempotencyKey || '').trim() || randomBytes(16).toString('hex');
   return {
     row: { '流水编号': `TX-${randomBytes(7).toString('hex').toUpperCase()}`, '申请单ID': String(body.applicationId || ''), '资产编码': item.code, '物资名称': item.name, '操作类型': operation, '数量': quantity, '操作前数量': item.quantity, '操作后数量': after, '操作人': session.username, '操作时间': today(), '异常说明': String(body.note || '').trim(), '流转去向': String(body.destination || '').trim(), '损耗数量': lossQuantity, '幂等键': idempotencyKey },
@@ -6168,15 +6148,9 @@ if (url.pathname.startsWith('/api/public/')) {
     const applicationAction = url.pathname.match(/^\/api\/materials\/applications\/([^/]+)\/(approve|reject)$/);
     if (applicationAction && req.method === 'POST') {
       const applicationId = decodeURIComponent(applicationAction[1]);
-      const rows = await listAllRows(client, materialsTable);
-      const application = rows.find((row) => row._id === applicationId);
-      if (!application) return json(res, 404, { ok: false, message: 'Application not found' });
-      if (!String(application['状态'] || '').includes('待审批')) return json(res, 409, { ok: false, message: 'Only pending applications can be reviewed' });
       const body = await readJson(req);
       const approved = applicationAction[2] === 'approve';
-      if (!approved && !String(body.reason || '').trim()) return json(res, 400, { ok: false, message: 'Rejection reason is required' });
-      const patch = approved ? { '借出审批': '审批通过', '状态': '开始' } : { '借出审批': '审批不通过', '状态': '审批不通过', '不通过理由': String(body.reason).trim() };
-      const result = await client.updateRow(materialsTable, applicationId, patch);
+      const { result } = await materialCore(materialPortalActor(session)).reviewApplication(applicationId, approved, body);
       await recordAudit(req, session, approved ? 'materials.application.approve' : 'materials.application.reject', applicationId, 'success', { reason: approved ? '' : String(body.reason).trim() });
       return json(res, 200, { ok: true, result, message: approved ? 'Application approved' : 'Application rejected' });
     }

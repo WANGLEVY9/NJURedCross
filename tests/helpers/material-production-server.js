@@ -1,4 +1,6 @@
 import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import { once } from 'node:events';
 import { fileURLToPath, URL } from 'node:url';
 import { materialProductionFixture, productionOwner, productionManager } from './material-production-fixture.js';
@@ -36,6 +38,16 @@ export async function materialProductionServer(options = {}) {
     enforceLimit: () => { if (state.limited) throw Object.assign(Error('Synthetic rate limit'), { statusCode: 429 }); }, recordAudit: async () => {} };
   const adminCtx = { workflow: f.workflow, core: f.core, client: f.client, json, actorFor: user, requireConsoleAccess: requireConsole, requireCsrf, readAction, readJson,
     performApplication: f.perform, audit: async () => {} };
+  // Use the real approval and checkout/return handlers, in addition to the
+  // shared management router. The only storage here is the in-memory fixture.
+  const source = (await readFile(new URL('../../server.js', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
+  const start = source.indexOf('    const applicationAction = url.pathname.match(');
+  const end = source.indexOf("    if (req.method === 'POST' && url.pathname === '/api/materials/transactions')", start);
+  if (start < 0 || end <= start) throw Error('Missing formal material application routes');
+  const applicationRoutes = runInNewContext(`(async (req, res, url, session, client) => { ${source.slice(start, end)} })`, {
+    readJson, readMaterialAction: readAction, json, materialCore: f.core, materialPortalActor: user,
+    performMaterialApplication: f.perform, recordAudit: async () => {},
+  });
   const financeConfig = { enabled: false, allowWrites: false, table: {}, box: {} };
   const finance = createProductionReimbursementApi({ config: financeConfig, service: {}, store: {}, actorFor: () => ({ ...user(), financePermissions: [] }), requirePortalSession: requireSession, requirePortalWrite: requireWrite });
   const staticHandler = createStaticHandler(fileURLToPath(new URL('../../public/', import.meta.url))), queue = createMutationQueue();
@@ -46,6 +58,11 @@ export async function materialProductionServer(options = {}) {
         ...user(), username: user().id, role: state.role === 'manager' ? 'platform_admin' : 'member', consoleAccess: state.role === 'manager', permissions: state.role === 'manager' ? ['materials'] : [], localPreview: false } : null });
       if (await publicMaterialRoutes(req, res, url, publicCtx) !== false) return;
       if (await materialManagementRoutes(req, res, url, adminCtx) !== false) return;
+      if (req.method === 'POST' && /^\/api\/materials\/applications\/[^/]+\/(approve|reject|checkout|return)$/.test(url.pathname)) {
+        const admin = requireConsole(req, res);
+        if (!admin || !requireCsrf(req, res)) return;
+        return await applicationRoutes(req, res, url, admin, f.client);
+      }
       if (await finance(req, res, url) !== false) return;
       if (url.pathname === '/api/public/warmth/capabilities') return json(res, 200, { ok: true, morning: { enabled: false }, birthday: { enabled: false } });
       if (url.pathname.startsWith('/api/')) return json(res, 404, { ok: false, message: 'Isolated route not mounted' });

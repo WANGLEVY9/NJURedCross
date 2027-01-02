@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { integer as materialInteger } from '../lib/materials/service.js';
 import { scopeForConsolePath } from '../lib/permissions.js';
 
 const source = (await readFile(
@@ -197,6 +198,7 @@ function inventoryGuardFixture({ pending = true } = {}) {
     }),
     readJson: async () => body,
     readMaterialAction: async () => ({ body, photo: null }),
+    materialInteger,
     materialOperationIdentity: value => ({
       key: value.idempotencyKey,
       payload: value,

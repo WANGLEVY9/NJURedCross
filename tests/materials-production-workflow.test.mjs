@@ -168,6 +168,42 @@ test('creation validates warning-field schema before writing any new asset, and 
   assert.equal(f.writes.length, 0);
 });
 
+test('stock acknowledgements accept equivalent Shanghai dates, preserving original evidence on retry', async t => {
+  for (const field of ['equivalent', '操作时间', '流水编号', '操作前数量', '操作后数量']) {
+    const f = await fixture(t), append = f.client.appendRow;
+    f.client.appendRow = async (table, row) => {
+      const result = await append(table, row);
+      if (table !== '物资流水表') return result;
+      const stored = f.data[table].find(r => r._id === result._id);
+      if (field === 'equivalent') stored['操作时间'] += 'T00:00:00.000+08:00';
+      else if (field === '操作时间') stored[field] = '1990-01-01';
+      else if (field === '流水编号') stored[field] = 'other-serial';
+      else stored[field] += 1;
+      throw Error('Synthetic lost acknowledgement');
+    };
+    const body = { assetCode: 'NJU-RC-synthetic-stickers', operation: '入库', quantity: 1, note: '合成入库', idempotencyKey: 'stock-once' };
+    const run = () => f.workflow.transaction(admin, body);
+    if (field === 'equivalent') {
+      const result = await run();
+      assert.equal(result.duplicate, true);
+      assert.equal((await run()).flowId, result.flowId);
+    } else {
+      await assert.rejects(run(), { statusCode: 503, code: 'materials_write_uncertain' });
+      await assert.rejects(run(), { statusCode: 409, code: 'materials_write_uncertain' });
+    }
+    assert.equal(f.data['物资流水表'].filter(row => row['幂等键'] === body.idempotencyKey).length, 1);
+  }
+});
+
+test('stale checkout state cannot start another loan against existing history', async t => {
+  const f = await fixture(t);
+  const row = f.data['物资管理'].find(r => r._id === 'synthetic-overdue');
+  Object.assign(row, { 状态: '开始', 借出审批: '审批通过', 实际借用日期: '' });
+  const body = { assetCode: 'NJU-RC-synthetic-pressure', quantity: 5, idempotencyKey: 'checkout-again' };
+  await assert.rejects(f.perform(f.context, row._id, 'checkout', body, null), { statusCode: 409 });
+  assert.equal(f.writes.length, 0);
+});
+
 test('lost acknowledgement only reconciles the exact stock row, not a row with changed notes or destination', async t => {
   const f = await fixture(t), append = f.client.appendRow;
   f.client.appendRow = async (table, row) => {

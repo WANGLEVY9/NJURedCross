@@ -63,6 +63,25 @@ test('settled or ambiguous history cannot expose the register-return action', as
   }
 });
 
+test('missing or ambiguous requested assets block checkout, but a verified return remains possible', async () => {
+  for (const links of [[], ['one', 'two']]) {
+    const row = { ...loan, 状态: '开始', 实际借用日期: '', 可借用物资: links };
+    const [waiting] = (await overview([row], []).load()).applications;
+    assert.equal(applicationActions(waiting).canCheckout, false);
+    assert.equal(applicationActions(waiting).needsCheckoutVerification, true);
+    const [borrowed] = (await overview([{ ...loan, 可借用物资: links }], [checkout]).load()).applications;
+    assert.equal(applicationActions(borrowed).canReturn, true);
+    assert.equal(applicationActions(borrowed).needsCheckoutVerification, false);
+  }
+  const [ok] = (await overview([{ ...loan, 状态: '开始', 实际借用日期: '' }], []).load()).applications;
+  assert.equal(applicationActions(ok).canCheckout, true);
+});
+
+test('return losses remain in the exception queue even before the application label is synchronized', async () => {
+  const snapshot = await overview([loan], [checkout, back]).load();
+  assert.deepEqual([...snapshot.abnormalReturns].map(row => row.id), [loan._id]);
+});
+
 test('a missing application link never invents a requested code or requires a ledger read for reminders', async () => {
   const f = overview([{ ...loan, 可借用物资: [] }], [checkout]);
   const [item] = (await f.load({ notificationsOnly: true })).applications;

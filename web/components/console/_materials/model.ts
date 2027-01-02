@@ -83,7 +83,8 @@ export interface MaterialApplication {
   /** `REQ-${id}` */
   code: string;
   approvalMode: 'automatic' | 'manual';
-  requestedAssetCode: string;
+  requestedAssetCode: string | null;
+  needsVerification?: boolean;
   materialId: string;
   applicant: string;
   purpose: string;

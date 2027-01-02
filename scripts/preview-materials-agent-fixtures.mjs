@@ -26,7 +26,7 @@ import vm from 'node:vm';
 import { createHash, randomBytes } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import {
-  MATERIAL_TABLES, createMaterialsService, inventorySummaries, applicationProgress, operationDelta,
+  MATERIAL_TABLES, createMaterialsService, inventorySummaries, applicationProgress, operationDelta, integer as materialInteger, materialTransactionQuantities,
 } from '../lib/materials/service.js';
 import { createProductionMaterialWorkflow } from '../lib/materials/production-workflow.js';
 import {
@@ -93,7 +93,6 @@ const maskedApplicant = value => {
   const name = String(value || '').trim();
   return name ? `${name.slice(0, 1)}${'＊'.repeat(Math.min(Math.max(name.length - 1, 0), 3))}` : '未填写';
 };
-const toFiniteNumber = value => { const number = Number(value); return Number.isFinite(number) ? number : 0; };
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
 /** 库存目录：名称、单位、中心、柜号、层数与初始/现有数量都是合成值。 */
@@ -296,10 +295,10 @@ export async function createMaterialsAgentPreview(deps) {
 
   const serverSource = (await readFile(new URL('../server.js', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
   const transactionPayload = productionFunction(serverSource, 'function transactionPayload(', 'function materialRequestPayload(', {
-    toFiniteNumber, randomBytes, today, operationDelta,
+    materialTransactionQuantities, randomBytes, today, operationDelta,
   });
   performApplication = productionFunction(serverSource, 'async function performMaterialApplication(', 'function materialPortalActor(', {
-    materialOperationIdentity, createHash, Buffer, withMaterialLock, materialReceiptStore: receipts,
+    materialInteger, materialOperationIdentity, createHash, Buffer, withMaterialLock, materialReceiptStore: receipts,
     materialWorkflow: workflow, materialsTable: MATERIAL_TABLES.applications, listAllRows, materialBundle,
     assertCompleteRows, materialApplicationProgress: applicationProgress, assertMaterialRequestAsset,
     materialApplicationPlan, executeMaterialRecovery, httpError, assertRequestActive, today, maskedApplicant,

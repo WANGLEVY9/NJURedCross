@@ -1,19 +1,19 @@
 import test from 'node:test';
-import { flowsByApplication } from '../lib/materials/service.js';
+import { flowsByApplication, materialInventoryItem, inventorySummaries } from '../lib/materials/service.js';
 import assert from 'node:assert/strict';
 import { assertCompleteRows } from '../lib/events/safety.js';
 import { serverFunctions } from './helpers/server-functions.mjs';
 
 const methods = [
   'getEventsOverview', 'eventSummary', 'dailySeries', 'recentDays', 'shanghaiDay', 'toFiniteNumber',
-  'readMeta', 'maskedApplicant', 'getMaterialsOverview', 'inventorySummary', 'materialCode', 'isFlagOff',
+  'readMeta', 'maskedApplicant', 'getMaterialsOverview', 'inventorySummary', 'materialCode',
 ];
 class Clock extends Date {
   static now() { return Date.parse('2026-12-27T16:01:00Z'); }
 }
 const load = (tables = {}, bindings = {}) => serverFunctions(methods, {
   eventProjectTable: 'projects', eventSessionTable: 'sessions', eventRegistrationTable: 'registrations',
-  flowsByApplication, today: () => '2027-01-02',
+  flowsByApplication, materialInventoryItem, today: () => '2027-01-02',
   inventoryTable: 'inventory', materialsTable: 'applications', applicationSummary: () => ({
     status: '', returnStatus: '', overdueDays: 0,
   }),
@@ -52,6 +52,23 @@ test('overview groups registrations and sessions once without changing totals, d
     [1, 1, 0, 0, []], [0, 0, 0, 0, []],
   ]);
   assert.deepEqual([registrationIds, sessionIds], [5, 3]);
+});
+
+test('material overview and scan honor the same zero, disabled and above-initial thresholds', async () => {
+  const inventory = [{ _id: 'x', 初始数量: 5, 现有数量: 2 }];
+  const flows = [{ _id: 'out', 操作类型: '出库', 数量: 1, 资产编码: 'NJU-RC-x' }];
+  for (const [threshold, enabled, expected, status] of [
+    [0, true, 0, null], [10, true, 10, 'critical'], [2, false, null, null], ['', true, 1, 'critical'],
+  ]) {
+    const config = [{ 资产编码: 'NJU-RC-x', 预警阈值: threshold, 阈值启用: enabled }];
+    const [scan] = inventorySummaries(inventory, config, flows);
+    const snapshot = await load({ inventory, 物资配置表: config, 物资流水表: flows }).getMaterialsOverview({});
+    const [item] = snapshot.inventory;
+    assert.deepEqual([item.threshold, item.thresholdEnabled, item.thresholdStatus], [expected, enabled, status]);
+    for (const key of ['quantity', 'threshold', 'thresholdStatus', 'thresholdEnabled', 'lowStock', 'untrackedDifference']) {
+      assert.equal(item[key], scan[key], key);
+    }
+  }
 });
 
 test('destinations keep the first matching application per asset and never leak their internal index', async () => {

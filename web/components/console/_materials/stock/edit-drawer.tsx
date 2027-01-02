@@ -67,7 +67,8 @@ export function EditDrawer({ open, item, onDone, onOpenChange }: EditDrawerProps
   const refs = useRef<Record<string, FieldHandle | null>>({});
 
   const guard = useDrawerDraft(controller, {
-    readExtraState: () => ({ values, loaded: Boolean(schema) }),
+    // 字段配置返回后加载的库存原值不属于用户修改。
+    readFields: () => Object.entries(values).filter(([key, value]) => value !== initial[key]),
     isBusy: () => busyRef.current,
   });
 

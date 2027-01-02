@@ -15,6 +15,7 @@ export interface MaterialApplicationLike {
   actualBorrowDate?: string | null;
   assetCode?: string | null;
   requestedAssetCode?: string | null;
+  needsVerification?: boolean;
 }
 
 export interface ReturnTotals {
@@ -31,6 +32,7 @@ export interface ReturnTotalsPreview extends ReturnTotals {
 export interface MaterialApplicationActions {
   canApprove: boolean;
   canCheckout: boolean;
+  needsCheckoutVerification: boolean;
   canReturn: boolean;
 }
 

@@ -1,6 +1,7 @@
 /** Exercise the server's real read wiring without starting the server or opening a business Base. */
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { materialInventoryItem } from '../../lib/materials/service.js';
 import { createPublicMaterialsPortal } from '../../lib/materials/public-portal.js';
 import { publicMaterialRoutes } from '../../lib/materials/public-api.js';
 import { createProductionMaterialWorkflow } from '../../lib/materials/production-workflow.js';
@@ -21,7 +22,7 @@ function definition(name) {
 }
 const wiring = [
   'listAllRows', 'loadAllRows', 'materialBundle', 'inventorySummary', 'toFiniteNumber',
-  'materialCode', 'operationDelta', 'isFlagOff',
+  'materialCode', 'operationDelta',
   ...['rowsReadMs', 'loadCatalogInventory', 'inventorySummaries'].filter(name => server.includes('function ' + name + '(')),
 ].map(definition).join('\n') + '\n' + server.match(/const publicMaterialsPortal = createPublicMaterialsPortal\(\{[\s\S]*?\n\}\);/)[0]
   + '\n;({ listAllRows, materialBundle, portal: publicMaterialsPortal })';
@@ -73,7 +74,7 @@ export function portalReadFixture({ ttlMs = 30_000, wait = async () => {}, inven
     },
   }, { onWrite: table => invalidateDisplayReads([table]) });
   const box = {
-    createPublicMaterialsPortal, displayRead, withoutReadContext, assertCompleteRows,
+    createPublicMaterialsPortal, materialInventoryItem, displayRead, withoutReadContext, assertCompleteRows,
     inventoryTable: STOCK, MATERIAL_WORKFLOW_TABLE, readPagedRows, catalogSummaries: new WeakMap(),
     getProfileBase: () => { throw new Error('Unexpected private read'); },
     publicMaterialRequests: null, process: { env: { PLATFORM_ROWS_READ_MS: String(ttlMs) } },

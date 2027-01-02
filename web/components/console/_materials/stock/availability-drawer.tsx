@@ -44,7 +44,7 @@ export function AvailabilityDrawer({ open, item, capabilities, onDone, onOpenCha
   const [idempotencyKey] = useState(() => newLifecycleKey(availability === 'disabled' ? 'DISABLE' : 'RESTORE'));
 
   const guard = useDrawerDraft(controller, {
-    readExtraState: () => ({ receipt: Boolean(receipt), availability }),
+    readFields: () => ({ reason, availability }),
     isBusy: () => busyRef.current,
   });
 

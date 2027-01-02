@@ -78,7 +78,8 @@ export function TransactionDrawer({
   const impactRef = useRef<HTMLDivElement | null>(null);
 
   const guard = useDrawerDraft(controller, {
-    readExtraState: () => ({ operation, receipt: Boolean(receipt) }),
+    readFields: () => ({ quantity, destination, note }),
+    readExtraState: () => operation,
     isBusy: () => busyRef.current,
   });
 

@@ -25,8 +25,6 @@ const SearchIcon = CONSOLE_ICONS.search ?? FALLBACK_ICON;
 const PlusIcon = CONSOLE_ICONS.plus ?? FALLBACK_ICON;
 const UploadIcon = CONSOLE_ICONS.upload ?? FALLBACK_ICON;
 
-const CODE_PATTERN = /^NJU-RC-[A-Za-z0-9_-]+$/;
-
 export interface ScanDrawerProps {
   open: boolean;
   onDone: () => void;
@@ -41,40 +39,46 @@ export function ScanDrawer({ open, onDone, onInspect, onOpenChange }: ScanDrawer
   const [item, setItem] = useState<InventoryItem | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const lookupVersion = useRef(0);
   const [controller, setController] = useState<OverlayController | null>(null);
   const codeRef = useRef<FieldHandle | null>(null);
 
   const guard = useDrawerDraft(controller, {
-    readExtraState: () => ({ located: item?.code ?? null }),
     isBusy: () => busyRef.current,
   });
 
-  const close = useCallback(() => {
-    if (controller) void controller.close();
-    else onOpenChange(false);
+  const close = useCallback(async () => {
+    if (controller) return controller.close();
+    onOpenChange(false);
+    return true;
   }, [controller, onOpenChange]);
 
   const lookup = useCallback(async () => {
+    if (busyRef.current) return;
+    const version = ++lookupVersion.current;
     const value = code.trim();
+    setItem(null);
     setError(null);
     setFailure(null);
-    if (!CODE_PATTERN.test(value)) {
-      setError('编码格式应为 NJU-RC- 开头');
+    if (!value || value.length > 256) {
+      setError(value ? '编码不能超过 256 个字符' : '请输入资产编码');
       shake(codeRef.current?.control ?? null);
       return;
     }
     busyRef.current = true;
     setBusy(true);
-    setItem(null);
     try {
       const payload = await scan(value);
+      if (version !== lookupVersion.current) return;
       setItem(payload.item);
       guard?.markSaved();
     } catch (error) {
-      setFailure((error as Error)?.message || '未能定位该编码。');
+      if (version === lookupVersion.current) setFailure((error as Error)?.message || '未能定位该编码。');
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      if (version === lookupVersion.current) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   }, [code, guard]);
 
@@ -88,11 +92,9 @@ export function ScanDrawer({ open, onDone, onInspect, onOpenChange }: ScanDrawer
   );
 
   const next = useCallback(
-    (operation: '入库' | '出库') => {
-      if (!item) return;
-      const target = item;
-      close();
-      openTransactionDrawer(target, { defaultOperation: operation, onDone });
+    async (operation: '入库' | '出库') => {
+      if (!item || !(await close())) return;
+      openTransactionDrawer(item, { defaultOperation: operation, onDone });
     },
     [close, item, onDone],
   );
@@ -125,11 +127,20 @@ export function ScanDrawer({ open, onDone, onInspect, onOpenChange }: ScanDrawer
             label="资产编码"
             name="code"
             placeholder="NJU-RC-XXXXXXXX"
-            hint="可用扫码枪直接输入，或手工录入二维码内容。"
+            hint="可扫码或输入完整资产编码，也支持已登记的旧编码和原始行 ID。"
             icon={QrIcon}
             value={code}
             error={error}
-            onInput={(event) => setCode(event.target.value)}
+            onInput={(event) => {
+              // 新编码必须重新定位，旧请求的成功或错误都不能覆盖当前结果。
+              ++lookupVersion.current;
+              busyRef.current = false;
+              setBusy(false);
+              setItem(null);
+              setError(null);
+              setFailure(null);
+              setCode(event.target.value);
+            }}
           />
         </div>
         {busy ? <SkeletonBlock /> : null}
@@ -174,11 +185,9 @@ export function ScanDrawer({ open, onDone, onInspect, onOpenChange }: ScanDrawer
                 size="sm"
                 disabled={!onInspect}
                 title={onInspect ? undefined : '请回到库存台账查看详情'}
-                onClick={() => {
-                  if (!item || !onInspect) return;
-                  const target = item;
-                  close();
-                  onInspect(target);
+                onClick={async () => {
+                  if (!item || !onInspect || !(await close())) return;
+                  onInspect(item);
                 }}
               >
                 查看详情

@@ -59,7 +59,10 @@ export function CreateDrawer({ open, capabilities, inbound = false, onDone, onOp
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(() => ({
+    name: '', unit: '', center: '', cabinet: '', level: '',
+    initialQuantity: inbound ? '1' : '0', threshold: '0', thresholdEnabled: 'false',
+  }));
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [failure, setFailure] = useState<{ message: string; idempotency: boolean } | null>(null);
   const [receipt, setReceipt] = useState<{ title: string; item?: InventoryItem; body: CreateInventoryBody } | null>(null);
@@ -70,7 +73,7 @@ export function CreateDrawer({ open, capabilities, inbound = false, onDone, onOp
   const [idempotencyKey] = useState(() => newLifecycleKey('NEW'));
 
   const guard = useDrawerDraft(controller, {
-    readExtraState: () => ({ values, receipt: Boolean(receipt), inbound }),
+    readFields: () => values,
     isBusy: () => busyRef.current,
   });
 
@@ -86,26 +89,14 @@ export function CreateDrawer({ open, capabilities, inbound = false, onDone, onOp
         setSchema(payload);
         return;
       }
-      const next: Record<string, string> = {};
-      for (const { key } of LABELS) {
-        next[key] =
-          key === 'thresholdEnabled'
-            ? 'false'
-            : key === 'initialQuantity'
-              ? inbound ? '1' : '0'
-              : key === 'threshold'
-                ? '0'
-                : '';
-      }
       setSchema(payload);
-      setValues(next);
       setErrors({});
     } catch (error) {
       setLoadError((error as Error)?.message || '请重试加载字段配置。');
     } finally {
       setLoading(false);
     }
-  }, [inbound]);
+  }, []);
 
   useEffect(() => {
     void load();

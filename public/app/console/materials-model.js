@@ -43,9 +43,14 @@ export function csvCell(value) {
 export function applicationActions(application) {
   const borrowed = Boolean(application.checkoutQuantity || application.actualBorrowDate || String(application.status).includes('借出'));
   const unverified = application.returnProgress === 'unverified';
+  const checkout = !application.syncPending && !unverified && !borrowed && !application.returned && application.approval === '审批通过';
+  // The production projection flags missing or ambiguous links. Older import
+  // fixtures without a link projection continue to use manual matching.
+  const missingLink = application.needsVerification === true || application.requestedAssetCode === null;
   return {
     canApprove: !application.syncPending && !unverified && !borrowed && !application.returned && String(application.status).includes('待审批'),
-    canCheckout: !application.syncPending && !unverified && !borrowed && !application.returned && application.approval === '审批通过',
+    canCheckout: checkout && !missingLink,
+    needsCheckoutVerification: checkout && missingLink,
     canReturn: !application.syncPending && !unverified && borrowed && String(application.status).includes('借出') && !application.returned
       && returnProgress(application).outstanding > 0 && Boolean(application.assetCode),
   };
