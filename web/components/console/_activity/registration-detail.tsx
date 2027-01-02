@@ -38,7 +38,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Modal, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, Modal, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { getSessionState } from '@/lib/api';
@@ -147,7 +147,6 @@ export function RegistrationDetail({
   const { refreshTodos } = useConsoleChrome();
   const narrow = useMediaQuery('(max-width: 720px)');
   const download = useRosterDownload();
-  const Surface = narrow ? Sheet : Drawer;
   const openInfoPreview = useInformationPreview(eventId, event);
 
   const load = useCallback(({ fresh }: { fresh: boolean }) => readActivityDetail(eventId, { fresh }), [eventId]);
@@ -1170,7 +1169,8 @@ export function RegistrationDetail({
       ) : null}
 
       {/* 报名失败原因：可编辑表单 → Drawer（§5.4），不是原生 openModal。 */}
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={rejectRows !== null}
         title="报名失败"
         width={560}
@@ -1217,10 +1217,11 @@ export function RegistrationDetail({
             onInput={(change) => setRejectReason(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
 
       {/* 请假审批：可编辑表单 → Drawer。 */}
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={leaveTarget !== null}
         title={leaveTarget?.approved ? '批准请假' : '驳回请假'}
         width={560}
@@ -1255,10 +1256,11 @@ export function RegistrationDetail({
             onInput={(change) => setLeaveReason(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
 
       {/* 批量请假审批：独立选择，与录取选择互不影响（原生 :17 注释）。 */}
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={batchLeaveOpen}
         title="批量请假审批"
         width={720}
@@ -1365,7 +1367,7 @@ export function RegistrationDetail({
             onInput={(change) => setLeaveBatchReason(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
 
       {/* 再次通知：只读收件核验 + 不可逆发送确认 → 合规 Modal（§5.4）。 */}
       <Modal

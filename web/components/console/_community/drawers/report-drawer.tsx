@@ -27,7 +27,7 @@ import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Segmented } from '@/components/ui/segmented';
 import { StatusFor } from '@/components/ui/status-indicator';
-import { Drawer, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { useMediaQuery } from '@/components/console/use-media';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '@/components/console/icons';
 import { shake } from '@/lib/motion';
@@ -118,7 +118,6 @@ export interface ReportDrawerProps {
 
 export function ReportDrawer({ report, onDone, onOpenChange, onOpenMember, onNext }: ReportDrawerProps) {
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   /** 原生就地改 report（:1510-1514）；React 的 region.data 不可变，故持一份本地副本。 */
   const [view, setView] = useState<ReportRow>(report);
   const [phase, setPhase] = useState<ReportPhase>(report.status === '待处理' ? 'pending' : 'processed');
@@ -422,7 +421,8 @@ export function ReportDrawer({ report, onDone, onOpenChange, onOpenMember, onNex
   }
 
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open
       eyebrow="生日祝福 · 举报处理"
       title={`举报 ${view.id}`}
@@ -433,6 +433,6 @@ export function ReportDrawer({ report, onDone, onOpenChange, onOpenMember, onNex
       footer={footer}
     >
       {body}
-    </Surface>
+    </Drawer>
   );
 }

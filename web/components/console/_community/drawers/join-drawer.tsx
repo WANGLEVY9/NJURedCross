@@ -32,7 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Segmented } from '@/components/ui/segmented';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { useMediaQuery } from '@/components/console/use-media';
 import { isConsoleMigrated } from '@/components/console/routes';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '@/components/console/icons';
@@ -70,7 +70,6 @@ export interface JoinDrawerProps {
 export function JoinDrawer({ onDone, onOpenChange }: JoinDrawerProps) {
   const router = useRouter();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   const [program, setProgram] = useState<JoinProgram>('birthday');
   const [frequency, setFrequency] = useState<JoinFrequency>('weekly');
   const [calendar, setCalendar] = useState('solar');
@@ -202,7 +201,8 @@ export function JoinDrawer({ onDone, onOpenChange }: JoinDrawerProps) {
   );
 
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open
       eyebrow="温暖连接 · 管理员试点"
       title="加入项目"
@@ -315,6 +315,6 @@ export function JoinDrawer({ onDone, onOpenChange }: JoinDrawerProps) {
           />
         </div>
       </div>
-    </Surface>
+    </Drawer>
   );
 }

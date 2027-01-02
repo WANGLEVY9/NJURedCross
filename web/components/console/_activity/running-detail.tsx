@@ -42,7 +42,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Field } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Segmented } from '@/components/ui/segmented';
-import { Drawer, Modal, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, Modal, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { ReloadAction, useAsyncRegion } from '@/components/ui/async-region';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { getSessionState, type ErrorLike } from '@/lib/api';
@@ -136,7 +136,6 @@ export function RunningDetail({
   const { refreshTodos } = useConsoleChrome();
   const narrow = useMediaQuery('(max-width: 720px)');
   const download = useRosterDownload();
-  const Surface = narrow ? Sheet : Drawer;
   const previewInformation = useInformationPreview(eventId, event);
 
   const load = useCallback(({ fresh }: { fresh: boolean }) => readActivityDetail(eventId, { fresh }), [eventId]);
@@ -953,7 +952,8 @@ export function RunningDetail({
       ) : null}
 
       {/* 初审编辑：可编辑表单 → Drawer（原生 openModal 属 §5.4 违规）。 */}
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={editorOpen}
         title={editorMode === 'full' ? '上传与预览时长表' : editorMode === 'batch' ? '批量负责人初审' : '负责人初审'}
         width={1400}
@@ -1134,9 +1134,10 @@ export function RunningDetail({
             </div>
           </div>
         </div>
-      </Surface>
+      </Drawer>
 
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={leaveTarget !== null}
         title={leaveTarget?.approved ? '批准请假' : '驳回请假'}
         width={560}
@@ -1171,9 +1172,10 @@ export function RunningDetail({
             onInput={(change) => setLeaveReason(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
 
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={reasonKind !== null}
         title={reasonKind === 'reopen' ? '回退到报名中' : '重新打开时长初审'}
         width={560}
@@ -1209,7 +1211,7 @@ export function RunningDetail({
             onInput={(change) => setReasonText(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
 
       {/* 签到记录：临时只读预览 → 合规 Modal（NOTES §11.12）。 */}
       <Modal

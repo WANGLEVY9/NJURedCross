@@ -32,7 +32,7 @@ import { useMediaQuery } from '@/components/console/use-media';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { confirmAction, Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { confirmAction, Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { ApiError, request } from '@/lib/api';
 import { shake } from '@/lib/motion';
 import { eventBase, rosterTokenOf, textOf } from './roster-api';
@@ -264,8 +264,6 @@ export function SuccessMailDrawer({
 }: SuccessMailDrawerProps): ReactElement {
   const { notify } = useFlash();
   const narrow = useMediaQuery('(max-width: 800px)');
-  const Surface = narrow ? Sheet : Drawer;
-
   const review = rosterReview(event);
   const frozen = Boolean(review?.confirmedAt);
   const editable = event['状态'] === '报名中' && !frozen && (!review || review.phase === 'draft');
@@ -592,7 +590,8 @@ export function SuccessMailDrawer({
   const countClass = 'text-caption font-normal text-muted tabular-nums';
 
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={open}
       eyebrow="事务通知"
       title="报名成功邮件"
@@ -799,6 +798,6 @@ export function SuccessMailDrawer({
           </aside>
         </div>
       </div>
-    </Surface>
+    </Drawer>
   );
 }

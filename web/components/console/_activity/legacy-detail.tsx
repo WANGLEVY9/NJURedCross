@@ -48,7 +48,6 @@ import { SkeletonRows } from '@/components/ui/skeleton';
 import {
   Drawer,
   Modal,
-  Sheet,
   confirmAction,
   openModal,
   useDrawerDraft,
@@ -251,8 +250,6 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
   const { setLeaveGuard } = useActivityWorkspace();
   const searchParams = useWorkspaceSearchParams();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
-
   /* ---------------- 取数（registration-detail.tsx:142 同款） ---------------- */
   const load = useCallback(({ fresh }: { fresh: boolean }) => readActivityDetail(row.id, { fresh }), [row.id]);
   const { data, error, loading, loaded, refreshError, reload } = useAsyncRegion<ActivityDetailPayload>({ load });
@@ -1744,7 +1741,8 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
       </Modal>
 
       {/* 活动信息修改：可编辑表单 → Drawer + useDrawerDraft；reportValidity 保留原生浏览器校验。 */}
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={editOpen}
         title="活动信息修改"
         width={820}
@@ -1792,10 +1790,11 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
             </>
           ) : null}
         </form>
-      </Surface>
+      </Drawer>
 
       {/* 停点 / 审批退回 / 单条处理 / 批量请假：共用的处理说明抽屉（原生四个 openDrawer）。 */}
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={reasonTarget !== null}
         title={reasonTarget?.title ?? ''}
         description={reasonTarget?.description}
@@ -1840,7 +1839,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
             />
           ) : null}
         </div>
-      </Surface>
+      </Drawer>
 
       {/* 通知核验未通过：只读清单（原生 openDrawer，无 footer）。 */}
       <Modal

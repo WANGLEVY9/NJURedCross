@@ -49,7 +49,7 @@ import { Checkbox } from '@/components/ui/controls';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Modal, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, Modal, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import type { ApiError } from '@/lib/api';
@@ -241,7 +241,6 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
   const { notify } = useFlash();
   const { setLeaveGuard, superAdmin } = useActivityWorkspace();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   const download = useRosterDownload();
   const changeDrawer = useActivityChangeDrawer();
   const adminDrawer = useAdminInformationDrawer({ openChangeRequest: changeDrawer.open });
@@ -789,7 +788,8 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
       {detailRefreshError ? <ErrorState title="登记总表刷新失败" error={detailRefreshError} onRetry={() => void reloadDetail()} /> : null}
 
       {/* reasonDialog（:42-46）：可编辑表单 → Drawer（窄屏 Sheet）。 */}
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={reasonRequest !== null}
         title={reasonRequest?.title ?? ''}
         width={480}
@@ -823,7 +823,7 @@ export function ActivityRegistryDetail({ row, sequence, onDirectorySync, actions
             onInput={(change) => setReasonText(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
 
       {/* 活动信息（:47）：临时只读预览 → Modal（房屋浮层选型）。 */}
       <Modal open={informationOpen} title="活动信息" width={480} onOpenChange={setInformationOpen}>

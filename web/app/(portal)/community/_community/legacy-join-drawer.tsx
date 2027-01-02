@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { Segmented } from '@/components/ui/segmented';
 import { shellIcon } from '@/components/shell/icons';
 import { ApiError, request } from '@/lib/api';
@@ -202,10 +202,9 @@ export function LegacyJoinDrawer({ program, open, onOpenChange, onDone, feedback
     }
   };
 
-  const Surface = narrow ? Sheet : Drawer;
-
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={open}
       onOpenChange={onOpenChange}
       onController={setController}
@@ -330,6 +329,6 @@ export function LegacyJoinDrawer({ program, open, onOpenChange, onDone, feedback
           </div>
         </div>
       )}
-    </Surface>
+    </Drawer>
   );
 }

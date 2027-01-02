@@ -25,8 +25,20 @@
 
 .rb-form__section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s4);
   min-width: 0;
+}
+
+/* Keep the original activity and date readable when a claim is returned. */
+.rb-form [data-field-name='reimbursementActivity'] .select-menu__trigger {
+  min-height: 2.5rem;
+  height: auto;
+  padding-block: var(--s2);
+}
+.rb-form [data-field-name='reimbursementActivity'] .select-menu__value {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .rb-form__uploads {

@@ -13,7 +13,7 @@ import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
 import { reimbursementAmount, reimbursementsApi } from '../api';
 import { financeApi } from './finance-api';
@@ -57,10 +57,9 @@ export function RequestSourceDrawer({
 
   const request = region.data?.request;
   const ready = request && request.id === requestId ? request : null;
-  const Surface = narrow ? Sheet : Drawer;
-
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={requestId !== null}
       onOpenChange={onOpenChange}
       title={ready ? `条目来源 · ${ready.code}` : '条目来源'}
@@ -91,7 +90,7 @@ export function RequestSourceDrawer({
         ) : null}
         {region.error ? <ErrorState title="条目来源暂时无法加载" error={region.error} onRetry={() => void reload()} /> : null}
       </div>
-    </Surface>
+    </Drawer>
   );
 }
 
@@ -156,10 +155,9 @@ export function ReturnRequestDrawer({
     }
   };
 
-  const Surface = narrow ? Sheet : Drawer;
-
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={request !== null}
       onOpenChange={onOpenChange}
       onController={setController}
@@ -198,7 +196,7 @@ export function ReturnRequestDrawer({
         />
         <div aria-live="polite">{formError ? <Notice tone="error" title="退回未完成">{formError}</Notice> : null}</div>
       </div>
-    </Surface>
+    </Drawer>
   );
 }
 
@@ -246,10 +244,9 @@ export function EditRequestDrawer({
     }
   };
 
-  const Surface = narrow ? Sheet : Drawer;
-
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={request !== null}
       onOpenChange={onOpenChange}
       onController={setController}
@@ -267,6 +264,6 @@ export function EditRequestDrawer({
         {subject ? <RequestEditor ref={editorRef} request={subject} value={value} onChange={setValue} /> : null}
         <div aria-live="polite">{formError ? <Notice tone="error" title="保存未完成">{formError}</Notice> : null}</div>
       </div>
-    </Surface>
+    </Drawer>
   );
 }

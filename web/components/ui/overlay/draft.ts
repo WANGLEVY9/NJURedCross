@@ -51,27 +51,34 @@ export interface DraftGuard {
   release: () => void;
 }
 
-export function protectDrawerDraft(drawer: OverlayController, { readExtraState = () => null, readFields, isBusy = () => false }: DraftGuardOptions = {}): DraftGuard {
+export function protectDrawerDraft(drawer: OverlayController, options: DraftGuardOptions = {}): DraftGuard {
+  return installGuard(drawer, options, { saved: null });
+}
+
+function installGuard(
+  drawer: OverlayController,
+  { readExtraState = () => null, readFields, isBusy = () => false }: DraftGuardOptions,
+  baseline: { saved: string | null },
+): DraftGuard {
   const read = readFields ?? (() => fieldSnapshot(document.getElementById(drawer.id)));
   const capture = () => JSON.stringify({ fields: read(), extra: readExtraState() });
 
   // The body is React content: it is committed after mountOverlay returns, so
   // the baseline is taken on the next frame rather than against an empty DOM
   // (which would make every pristine drawer look dirty).
-  let saved: string | null = null;
+  const owner = new AbortController();
   const baselined = new Promise<void>((resolve) => {
     requestAnimationFrame(() => {
-      saved = capture();
+      if (!owner.signal.aborted) baseline.saved ??= capture();
       resolve();
     });
   });
 
-  const owner = new AbortController();
   const canLeave = async () => {
     if (isBusy()) return false;
     await baselined;
-    if (isBusy()) return false;
-    if (capture() === saved) return true;
+    if (owner.signal.aborted || isBusy()) return false;
+    if (capture() === baseline.saved) return true;
     const discard = await confirmAction({
       signal: owner.signal,
       title: '放弃未保存的修改？',
@@ -79,7 +86,7 @@ export function protectDrawerDraft(drawer: OverlayController, { readExtraState =
       confirmLabel: '放弃修改',
     });
     // Submission may have started while confirmation was open.
-    return discard === true && !isBusy();
+    return discard === true && !owner.signal.aborted && !isBusy();
   };
 
   drawer.setCloseGuard(canLeave);
@@ -87,7 +94,7 @@ export function protectDrawerDraft(drawer: OverlayController, { readExtraState =
   return {
     canLeave,
     markSaved() {
-      saved = capture();
+      baseline.saved = capture();
     },
     release() {
       owner.abort();
@@ -106,6 +113,8 @@ export function protectDrawerDraft(drawer: OverlayController, { readExtraState =
  */
 export function useDrawerDraft(drawer: OverlayController | null, options: DraftGuardOptions = {}): DraftGuard | null {
   const latest = useRef(options);
+  const active = useRef(drawer);
+  const session = useRef<{ saved: string | null } | null>(null);
   const [guard, setGuard] = useState<DraftGuard | null>(null);
 
   // Callers pass inline closures. Refreshing them after each commit keeps the
@@ -115,15 +124,26 @@ export function useDrawerDraft(drawer: OverlayController | null, options: DraftG
   // Publish the new busy state before that effect, including on a successful save.
   useLayoutEffect(() => {
     latest.current = options;
+    active.current = drawer;
   });
 
   useEffect(() => {
-    if (!drawer) return;
-    const installed = protectDrawerDraft(drawer, {
+    // A responsive form may replace its controller without ending the edit.
+    // Keep the initial snapshot until the owner actually closes the form.
+    if (!drawer) {
+      session.current = null;
+      return;
+    }
+    session.current ??= { saved: null };
+    const installed = installGuard(drawer, {
       readExtraState: () => latest.current.readExtraState?.() ?? null,
-      readFields: latest.current.readFields ? () => latest.current.readFields?.() : undefined,
+      readFields: () => {
+        if (latest.current.readFields) return latest.current.readFields();
+        const current = active.current;
+        return fieldSnapshot(current ? document.getElementById(current.id) : null);
+      },
       isBusy: () => latest.current.isBusy?.() ?? false,
-    });
+    }, session.current);
     setGuard(installed);
     return () => {
       installed.release();

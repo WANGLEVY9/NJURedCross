@@ -36,7 +36,7 @@ import { SkeletonMetrics, SkeletonRows } from '@/components/ui/skeleton';
 import { StatusIndicator } from '@/components/ui/status-indicator';
 import { MetricRow } from '@/components/ui/metric';
 import { ReloadAction, SummaryMetric, useAsyncRegion } from '@/components/ui/async-region';
-import { confirmAction, Drawer, Sheet, type MenuItem } from '@/components/ui/overlay';
+import { confirmAction, Drawer, type MenuItem } from '@/components/ui/overlay';
 import { truncate } from '@njuredcross/shared/format';
 import { ApiError } from '@/lib/api';
 import { useFlash } from '../flash';
@@ -508,10 +508,9 @@ function DataRowDrawer({
     }
   };
 
-  const Surface = narrow ? Sheet : Drawer;
-
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={open}
       onOpenChange={onOpenChange}
       eyebrow={table.name}
@@ -549,6 +548,6 @@ function DataRowDrawer({
           />
         ))}
       </div>
-    </Surface>
+    </Drawer>
   );
 }

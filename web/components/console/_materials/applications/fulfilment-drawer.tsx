@@ -22,7 +22,7 @@ import { useMediaQuery } from '@/components/console/use-media';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle, type FieldOption } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { ApiError } from '@/lib/api';
 import { shake } from '@/lib/motion';
 import { checkout, returnItems, type ApplicationPayload } from '../api';
@@ -74,7 +74,6 @@ export function FulfilmentDrawer({
   const isCheckout = mode === 'checkout';
   const { notify } = useFlash();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   const previous = returnProgress(application);
 
   const [assetCode, setAssetCode] = useState(isCheckout ? '' : application.assetCode);
@@ -380,7 +379,8 @@ export function FulfilmentDrawer({
   );
 
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={open}
       eyebrow={isCheckout ? '登记出库' : '登记归还'}
       title={application.purpose}
@@ -407,6 +407,6 @@ export function FulfilmentDrawer({
       }
     >
       {body}
-    </Surface>
+    </Drawer>
   );
 }

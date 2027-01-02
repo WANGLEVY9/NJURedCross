@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ReviewConfig } from './review-config';
 import type { MaterialsReviewRecord } from '../api';
 
@@ -37,7 +37,6 @@ export interface ReviewDrawerProps {
 export function ReviewDrawer({ open, record, config, onDone, onOpenChange }: ReviewDrawerProps): ReactElement {
   const { refreshTodos } = useConsoleChrome();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   const pending = record.status === 'pending';
   const retrySync = Boolean(record.syncPending && config.retryConfirm);
 
@@ -131,7 +130,8 @@ export function ReviewDrawer({ open, record, config, onDone, onOpenChange }: Rev
   );
 
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={open}
       title={config.drawerTitle(record)}
       width={620}
@@ -200,6 +200,6 @@ export function ReviewDrawer({ open, record, config, onDone, onOpenChange }: Rev
           </div>
         ) : null}
       </div>
-    </Surface>
+    </Drawer>
   );
 }

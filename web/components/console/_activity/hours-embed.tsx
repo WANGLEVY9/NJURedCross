@@ -32,7 +32,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Field } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { ObjectMenu } from '@/components/ui/object-menu';
-import { Modal, Sheet, Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Modal, Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { type ErrorLike } from '@/lib/api';
 import { BloodPhaseBoard } from './blood-phase-board';
 import { ServiceRecordTable } from './service-record-table';
@@ -248,7 +248,6 @@ export const ActivityHoursEmbed = forwardRef<HoursHandle, HoursEmbedProps>(funct
   const { notify } = useFlash();
   const download = useRosterDownload();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   const manualHours = useManualHoursDialog();
 
   const archived = bloodWeekArchived(event);
@@ -1101,7 +1100,8 @@ export const ActivityHoursEmbed = forwardRef<HoursHandle, HoursEmbedProps>(funct
         ) : null}
       </div>
 
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={editing !== null}
         title={`${editing?.row.姓名 ?? ''} · 服务明细`}
         width={960}
@@ -1219,9 +1219,10 @@ export const ActivityHoursEmbed = forwardRef<HoursHandle, HoursEmbedProps>(funct
             </div>
           </div>
         ) : null}
-      </Surface>
+      </Drawer>
 
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={bulkOpen}
         title={`批量修改 ${bulkItems.length} 条服务记录`}
         description={BULK_DESCRIPTION}
@@ -1247,7 +1248,7 @@ export const ActivityHoursEmbed = forwardRef<HoursHandle, HoursEmbedProps>(funct
             setBulkError(null);
           }}
         />
-      </Surface>
+      </Drawer>
 
       <Modal
         open={previewOpen}

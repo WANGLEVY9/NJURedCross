@@ -16,7 +16,7 @@ import { CONSOLE_ICONS, FALLBACK_ICON } from '@/components/console/icons';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { ApiError } from '@/lib/api';
 import { shake } from '@/lib/motion';
 import { reject } from '../api';
@@ -34,7 +34,6 @@ export interface RejectDrawerProps {
 export function RejectDrawer({ open, application, onDone, onOpenChange }: RejectDrawerProps): ReactElement {
   const { notify } = useFlash();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -89,7 +88,8 @@ export function RejectDrawer({ open, application, onDone, onOpenChange }: Reject
   }, [application.id, application.purpose, close, guard, notify, onDone, reason]);
 
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={open}
       eyebrow="借用审批"
       title={`不通过：${application.purpose}`}
@@ -130,6 +130,6 @@ export function RejectDrawer({ open, application, onDone, onOpenChange }: Reject
           </div>
         ) : null}
       </div>
-    </Surface>
+    </Drawer>
   );
 }

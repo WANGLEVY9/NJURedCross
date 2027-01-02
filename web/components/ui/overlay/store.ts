@@ -144,12 +144,16 @@ export async function requestClose(id: string): Promise<boolean> {
   }
 }
 
-/**
- * Drop an entry whose owner has unmounted. Deliberately bypasses guards and
- * `onClose`: a declarative surface that swaps type at a breakpoint
- * (`narrow ? Sheet : Drawer`) unmounts while still open, and running teardown
- * here would call `onOpenChange(false)` and close the surface that replaced it.
- */
+/** Resize in place so nested confirmations, field focus and the original
+ * draft snapshot all keep the same owner and stacking order. */
+export function setDrawerLayout(id: string, kind: 'drawer' | 'sheet'): void {
+  const entry = find(id);
+  if (!entry || entry.closed || entry.kind === kind || (entry.kind !== 'drawer' && entry.kind !== 'sheet')) return;
+  entry.kind = kind;
+  notify();
+}
+
+/** The owner unmounted. Discard its entry without calling back into it. */
 export function detachOverlay(id: string): void {
   const entry = find(id);
   if (!entry || entry.closed) return;

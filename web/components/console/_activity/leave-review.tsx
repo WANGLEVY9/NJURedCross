@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { getSessionState, type ApiError } from '@/lib/api';
 import { batchRegistrations, REGISTRATION_BATCH_LIMIT, textOf, type RegistrationRow } from './roster-api';
 import { useUncertainAction } from './uncertain-action';
@@ -71,7 +71,6 @@ export interface LeaveReviewActionsProps {
 export function LeaveReviewActions({ row, enabled, decide, refresh }: LeaveReviewActionsProps): ReactElement | null {
   const { notify } = useFlash();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   const [approved, setApproved] = useState<boolean | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -125,7 +124,8 @@ export function LeaveReviewActions({ row, enabled, decide, refresh }: LeaveRevie
           不通过
         </Button>
       </div>
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={approved !== null}
         title={approved ? '批准请假' : '驳回请假'}
         width={560}
@@ -160,7 +160,7 @@ export function LeaveReviewActions({ row, enabled, decide, refresh }: LeaveRevie
             onInput={(change) => setReason(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
     </>
   );
 }
@@ -197,7 +197,6 @@ function leaveGroups(rows: readonly RegistrationRow[], selected: ReadonlySet<str
 export function BatchLeaveButton({ getRows, refresh, onBusy = () => {} }: BatchLeaveButtonProps): ReactElement {
   const { notify } = useFlash();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
   const action = useUncertainAction<LeaveBatchPayload>({
     confirmLabel: '审核通过',
     uncertainTitle: '请假审批结果待核对',
@@ -296,7 +295,8 @@ export function BatchLeaveButton({ getRows, refresh, onBusy = () => {} }: BatchL
       <Button size="sm" icon={CheckCheck} onClick={openDialog}>
         批量请假审批
       </Button>
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={open}
         title="批量请假审批"
         width={720}
@@ -387,7 +387,7 @@ export function BatchLeaveButton({ getRows, refresh, onBusy = () => {} }: BatchL
             onInput={(change) => setReason(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
     </>
   );
 }

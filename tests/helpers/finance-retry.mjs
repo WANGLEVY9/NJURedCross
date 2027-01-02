@@ -172,7 +172,7 @@ export async function checkApplicantRetry(open, origin) {
   const activity = { id: 'synthetic-event', name: '合成活动', campus: '苏州', category: '未分类', date: new Date().toISOString().slice(0, 10) };
   let reads = 0, uploads = 0;
   const returned = {
-    id: 'old', code: 'BX-OLD', name: '合成申请人', purpose: '原申请事由', activityName: activity.name,
+    id: 'old', code: 'BX-OLD', name: '合成申请人', purpose: '原申请事由', activityName: '原申请的长活动名称和时间应能在窄屏完整显示',
     activityId: activity.id, status: 'returned', statusLabel: '待补充', revision: 1, stateVersion: 2,
     expenseDate: activity.date, expenseItems: [{ id: 'paper', category: '其他', label: '纸张', amountCents: 1500 }],
     amountCents: 1500, history: [{ note: '请补充凭证' }], bundle: { id: 'old-bundle', originalUrls: [] },
@@ -271,6 +271,15 @@ async function checkFirstSupplementInput(page, returned) {
     globalThis.setTimeout(() => { observer.disconnect(); resolve(null); }, 5000);
   }));
   assert.deepEqual(first, [returned.purpose, '刚输入的新事由']);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const selected = page.locator('[data-field-name="reimbursementActivity"] .select-menu__value');
+  await selected.waitFor();
+  const layout = await selected.evaluate(async el => {
+    const doc = el.ownerDocument;
+    await doc.fonts.ready;
+    return [doc.documentElement.scrollWidth, el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight];
+  });
+  assert.ok(layout[0] <= 321 && layout[1] <= 1 && layout[2] <= 1, 'Clipped supplement activity ' + layout);
   await byName(page, '取消补充').click();
   assert.equal(await page.locator('[name="reimbursementPurpose"]').inputValue(), '');
   assert.ok(await byName(page, '提交审核申请').isDisabled());

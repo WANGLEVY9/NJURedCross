@@ -9,7 +9,7 @@
  * `onOpenChange` is the source of truth for the parent's `open` state.
  */
 import { useEffect, useRef, type ReactNode } from 'react';
-import { detachOverlay, mountOverlay, type CloseGuard, type OverlayController, type OverlayKind, type OverlayTone } from './store';
+import { detachOverlay, mountOverlay, setDrawerLayout, type CloseGuard, type OverlayController, type OverlayKind, type OverlayTone } from './store';
 
 export interface OverlayProps {
   open: boolean;
@@ -40,7 +40,10 @@ function useOverlayBridge(kind: OverlayKind, props: OverlayProps) {
 
   useEffect(() => {
     if (props.open) {
-      if (controllerRef.current) return;
+      if (controllerRef.current) {
+        if (kind === 'sheet' || kind === 'drawer') setDrawerLayout(controllerRef.current.id, kind);
+        return;
+      }
       const controller = mountOverlay({
         kind,
         title: latest.current.title,
@@ -105,8 +108,8 @@ function useOverlayBridge(kind: OverlayKind, props: OverlayProps) {
 }
 
 /** Contextual create/edit flow that keeps the list in view. */
-export function Drawer(props: OverlayProps) {
-  useOverlayBridge('drawer', props);
+export function Drawer(props: OverlayProps & { sheet?: boolean }) {
+  useOverlayBridge(props.sheet ? 'sheet' : 'drawer', props);
   return null;
 }
 

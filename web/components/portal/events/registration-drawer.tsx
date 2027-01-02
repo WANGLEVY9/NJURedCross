@@ -17,7 +17,7 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { shellIcon } from '@/components/shell/icons';
 import { request, type ApiError } from '@/lib/api';
 import { useMediaQuery } from '@/components/console/use-media';
@@ -198,10 +198,9 @@ export function RegistrationDrawer({
 
   const registration = result?.registration;
   const calendar = registration ? bookingCalendar(event, selected, registration) : null;
-  const Overlay = narrow ? Sheet : Drawer;
-
   return (
-    <Overlay
+    <Drawer
+      sheet={narrow}
       open={open}
       onOpenChange={onOpenChange}
       onController={setController}
@@ -362,6 +361,6 @@ export function RegistrationDrawer({
           </>
         )}
       </div>
-    </Overlay>
+    </Drawer>
   );
 }

@@ -23,7 +23,7 @@ import { DefinitionList } from '@/components/console/_activity/activity-bits';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { retrySync, reviewFlow } from '../api';
 import { CopyableCode } from '../bits';
 import type { MaterialFlow } from '../model';
@@ -48,8 +48,6 @@ export function FlowReviewDrawer({ open, flow, onDone, onOpenChange }: FlowRevie
   const { notify } = useFlash();
   const { refreshTodos } = useConsoleChrome();
   const narrow = useMediaQuery('(max-width: 720px)');
-  const Surface = narrow ? Sheet : Drawer;
-
   const initialNote = flow.resolution?.note || '';
   const [note, setNote] = useState(initialNote);
   const [noteError, setNoteError] = useState<string | null>(null);
@@ -151,7 +149,8 @@ export function FlowReviewDrawer({ open, flow, onDone, onOpenChange }: FlowRevie
     : '未填写';
 
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={open}
       eyebrow="物资流水核查"
       title={`${flow.operation} · ${flow.material}`}
@@ -229,6 +228,6 @@ export function FlowReviewDrawer({ open, flow, onDone, onOpenChange }: FlowRevie
           }}
         />
       </div>
-    </Surface>
+    </Drawer>
   );
 }

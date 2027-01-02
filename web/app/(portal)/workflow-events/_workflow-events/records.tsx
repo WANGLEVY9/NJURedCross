@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Panel } from '@/components/ui/panel';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { useMediaQuery } from '@/components/console/use-media';
 import { shellIcon } from '@/components/shell/icons';
 import { request, type ErrorLike } from '@/lib/api';
@@ -337,9 +337,9 @@ function LeaveDrawer({
     }
   };
 
-  const Overlay = narrow ? Sheet : Drawer;
   return (
-    <Overlay
+    <Drawer
+      sheet={narrow}
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -373,7 +373,7 @@ function LeaveDrawer({
           maxLength={500}
         />
       </div>
-    </Overlay>
+    </Drawer>
   );
 }
 
@@ -449,9 +449,9 @@ function AttendanceDrawer({
     }
   }, [record.code, onFeedback, guard, refreshAll]);
 
-  const Overlay = narrow ? Sheet : Drawer;
   return (
-    <Overlay
+    <Drawer
+      sheet={narrow}
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -510,6 +510,6 @@ function AttendanceDrawer({
           </div>
         </div>
       </div>
-    </Overlay>
+    </Drawer>
   );
 }

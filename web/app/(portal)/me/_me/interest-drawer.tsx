@@ -21,7 +21,7 @@ import { ApiError } from '@/lib/api';
 import { shellIcon } from '@/components/shell/icons';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
-import { Drawer, Sheet, protectDrawerDraft, type DraftGuard, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, protectDrawerDraft, type DraftGuard, type OverlayController } from '@/components/ui/overlay';
 import { blessingErrorFeedback, type BlessingFeedbackSink } from '@/components/portal/blessing-letter';
 import { text, updateWarmthInterest, type EnrollmentRow } from './me-data';
 import { useNarrow } from './use-narrow';
@@ -113,11 +113,11 @@ export function InterestDrawer({ item, open, onOpenChange, onDone, push }: Inter
     }
   };
 
-  const Overlay = narrow ? Sheet : Drawer;
   const dayOptions = birthdayDayOptions(month, calendar);
 
   return (
-    <Overlay
+    <Drawer
+      sheet={narrow}
       open={open && Boolean(item)}
       eyebrow="生日祝福"
       title="修改生日资料"
@@ -178,6 +178,6 @@ export function InterestDrawer({ item, open, onOpenChange, onDone, push }: Inter
           onInput={(event) => setCampus(event.target.value)}
         />
       </div>
-    </Overlay>
+    </Drawer>
   );
 }

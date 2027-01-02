@@ -7,7 +7,7 @@ import { useMediaQuery } from '@/components/console/use-media';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
 import { resolutionOf, type FeedbackResolution } from '@njuredcross/shared/feedback-resolution';
 import { patchFeedback, type FeedbackItem } from './feedback-api';
@@ -84,10 +84,9 @@ export function ResolutionDrawer({ item, onOpenChange, onSaved }: ResolutionDraw
     }
   };
 
-  const Surface = narrow ? Sheet : Drawer;
-
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={item !== null}
       onOpenChange={onOpenChange}
       onController={setController}
@@ -138,6 +137,6 @@ export function ResolutionDrawer({ item, onOpenChange, onSaved }: ResolutionDraw
           ) : null}
         </div>
       </div>
-    </Surface>
+    </Drawer>
   );
 }

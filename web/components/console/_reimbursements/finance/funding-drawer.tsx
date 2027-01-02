@@ -10,7 +10,7 @@ import { useMediaQuery } from '@/components/console/use-media';
 import { Button } from '@/components/ui/button';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
 import { reimbursementAmount } from '../api';
 import { financeApi } from './finance-api';
@@ -132,10 +132,9 @@ export function FundingDrawer({
     }
   };
 
-  const Surface = narrow ? Sheet : Drawer;
-
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={batch !== null}
       onOpenChange={onOpenChange}
       onController={setController}
@@ -241,6 +240,6 @@ export function FundingDrawer({
         <Field label="登记备注" name="financeFundingNote" multiline rows={2} maxLength={500} value={note} disabled={disabled} onInput={(event) => setNote(event.target.value)} />
         <div aria-live="polite">{formError ? <Notice tone="error">{formError}</Notice> : null}</div>
       </div>
-    </Surface>
+    </Drawer>
   );
 }

@@ -33,7 +33,7 @@ import { DefinitionList } from './activity-bits';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Modal, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, Modal, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import { ReloadAction, useAsyncRegion } from '@/components/ui/async-region';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { StatusIndicator } from '@/components/ui/status-indicator';
@@ -115,7 +115,6 @@ export function FinalHoursDetail({
   const { refreshTodos } = useConsoleChrome();
   const narrow = useMediaQuery('(max-width: 720px)');
   const download = useRosterDownload();
-  const Surface = narrow ? Sheet : Drawer;
   const previewInformation = useInformationPreview(eventId, event);
 
   const load = useCallback(({ fresh }: { fresh: boolean }) => readFinalHours(eventId, { fresh }), [eventId]);
@@ -819,7 +818,8 @@ export function FinalHoursDetail({
       </Modal>
 
       {/* 修改时长明细：可编辑表单 → Drawer（原生 openModal 属 §5.4 违规）。 */}
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={editing !== null}
         title="修改时长明细"
         width={1000}
@@ -893,9 +893,10 @@ export function FinalHoursDetail({
             onCheckedChange={(checked) => setEditEvidence(checked === true)}
           />
         </div>
-      </Surface>
+      </Drawer>
 
-      <Surface
+      <Drawer
+        sheet={narrow}
         open={batchOpen}
         title="批量时长终审"
         width={640}
@@ -942,7 +943,7 @@ export function FinalHoursDetail({
             onInput={(change) => setBatchReason(change.target.value)}
           />
         </div>
-      </Surface>
+      </Drawer>
     </div>
   );
 }

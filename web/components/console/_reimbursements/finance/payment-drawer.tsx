@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, useDrawerConfirmation, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerConfirmation, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
 import { reimbursementAmount } from '../api';
 import { financeApi, operationKey } from './finance-api';
@@ -126,10 +126,9 @@ export function PaymentDrawer({
     }
   };
 
-  const Surface = narrow ? Sheet : Drawer;
-
   return (
-    <Surface
+    <Drawer
+      sheet={narrow}
       open={rows !== null}
       onOpenChange={onOpenChange}
       onController={setController}
@@ -211,6 +210,6 @@ export function PaymentDrawer({
         />
         <div aria-live="polite">{formError ? <Notice tone="error">{formError}</Notice> : null}</div>
       </div>
-    </Surface>
+    </Drawer>
   );
 }

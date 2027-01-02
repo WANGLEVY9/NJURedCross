@@ -420,6 +420,86 @@ async function checkFinanceWriteState() {
   }
 }
 
+async function checkDraftRotation() {
+  const page = await open('/console/reimbursements?view=activities', 'body');
+  try {
+    const create = page.getByRole('button', { name: '新建报销活动', exact: true });
+    const input = page.locator('[name=financeActivityName]');
+    const discard = page.getByRole('button', { name: '放弃修改', exact: true });
+    await create.click();
+    await input.waitFor();
+    await resize(page, 1280, 800);
+    await input.fill('合成未保存活动');
+    await resize(page, 390, 844);
+    await page.locator('.overlay-sheet').waitFor();
+    await page.keyboard.press('Escape');
+    await discard.waitFor();
+    await page.getByRole('button', { name: '取消', exact: true }).click();
+    await discard.waitFor({ state: 'hidden' });
+    assert.equal(await input.inputValue(), '合成未保存活动');
+    await resize(page, 844, 390);
+    await page.locator('.overlay-drawer').waitFor();
+    await page.keyboard.press('Escape');
+    await discard.click();
+    await input.waitFor({ state: 'hidden' });
+    await create.click();
+    await input.waitFor();
+    assert.equal(await input.inputValue(), '');
+    await resize(page, 390, 844);
+    await page.locator('.overlay-sheet').waitFor();
+    await page.keyboard.press('Escape');
+    await input.waitFor({ state: 'hidden' });
+    assert.equal(await discard.count(), 0);
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkPaymentRotation() {
+  const item = {
+    requestId: 'req-rotation', itemId: 'cost-1', code: 'BX-1', owner: 'applicant', applicant: '合成申请人',
+    revision: 1, stateVersion: 3, status: 'approved', statusLabel: '待打款', label: '合成材料',
+    activityId: 'activity', activity: '合成活动', activityCategory: '其他', amountCents: 1400, payableCents: 1400, canPay: true, fundingRegistered: true,
+  };
+  const page = await open('/console/reimbursements?view=payments', '[data-finance-item]', false, {}, {
+    '/api/reimbursements/config': { ok: true, workflow: { version: 3, financeWorkspace: true, activityReview: true, permissions: ['initial', 'final', 'payment'] } },
+    '/api/reimbursements/finance': { ok: true, items: [item], batches: [], activities: [], operator: { name: '合成审核人' }, permissions: { pay: true } },
+  });
+  const writes = [];
+  try {
+    await page.route(origin + '/api/reimbursements/finance/payments', route => {
+      writes.push(route.request().method());
+      return route.fulfill({ status: 400, json: { ok: false, message: '合成登记拦截' } });
+    });
+    const button = name => page.getByRole('button', { name, exact: true }).first();
+    await resize(page, 1280, 800);
+    await button('登记打款').click();
+    await page.locator('[name=financePaymentAmount]').fill('14.00');
+    const reference = page.locator('[name=financePaymentReference]');
+    await reference.fill('MOCK-ROTATION');
+    await page.getByRole('dialog').getByRole('checkbox').first().click();
+    await button('确认登记打款').click();
+    const confirm = button('确认登记');
+    await confirm.waitFor();
+    for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
+      await resize(page, width, height);
+      await page.locator(width <= 720 ? '.overlay-sheet.rb-finance' : '.overlay-drawer.rb-finance').waitFor();
+      await confirm.click({ trial: true, timeout: 3500 });
+      assert.equal(await page.locator('[role=dialog]').count(), 2);
+    }
+    await button('取消').click();
+    await confirm.waitFor({ state: 'hidden' });
+    assert.equal(await reference.inputValue(), 'MOCK-ROTATION');
+    assert.deepEqual(writes, []);
+    await button('确认登记打款').click();
+    await button('确认登记').click();
+    await page.getByText('合成登记拦截', { exact: true }).first().waitFor();
+    assert.deepEqual(writes, ['POST']);
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkSummaryAccess() {
   const activity = { id: 'sample-event', name: '合成活动', campus: '苏州', date: '2026-10-20' };
   const summary = {
@@ -814,10 +894,20 @@ async function checkFeedbackCancel() {
   await field.waitFor();
   await resize(page, 1280, 800);
   await field.fill('合成回复');
+  // Switching between drawer and sheet must not mark a dirty reply as saved.
+  const initial = await page.getByRole('dialog').getAttribute('id');
+  await resize(page, 390, 844);
+  await page.locator('.overlay-sheet').waitFor();
+  assert.equal(await page.getByRole('dialog').getAttribute('id'), initial);
+  assert.equal(await field.inputValue(), '合成回复');
   await button('取消').click();
   const discard = page.getByRole('dialog', { name: '放弃未保存的修改？' });
+  await discard.waitFor();
+  await resize(page, 844, 390);
+  await page.locator('.overlay-drawer').waitFor();
   await discard.getByRole('button', { name: '取消', exact: true }).click();
   await discard.waitFor({ state: 'hidden' });
+  assert.deepEqual(writes, []);
   assert.equal(await field.inputValue(), '合成回复');
   const submit = button('保存并发送结果');
   await Promise.all([page.waitForRequest(url), submit.click()]);
@@ -2040,7 +2130,7 @@ async function checkClimate() {
 
 try {
   const checks = [
-    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkFinanceWriteState, checkFinanceSubmission, checkReimbursementFiles, checkSummaryAccess, checkSummaryBatch, checkLedgerSearch, checkCommunityRecords,
+    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkFinanceWriteState, checkFinanceSubmission, checkPaymentRotation, checkDraftRotation, checkReimbursementFiles, checkSummaryAccess, checkSummaryBatch, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications, checkActivitySourceNotification,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
