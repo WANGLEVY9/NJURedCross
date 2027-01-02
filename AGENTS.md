@@ -8,4 +8,5 @@
 - 部署流程及回滚见 docs/OPERATIONS.md。
 - UI 架构：Owner 于 2026-12-11 授权全站前端现代化，栈为 Next.js（App Router）+ React + TypeScript + Tailwind v4 + shadcn/Radix + Motion/GSAP，按 strangler 逐路由迁移，新实现落在 `web/`，约定见 [前端设计系统](docs/FRONTEND_DESIGN.md) 与 `web/NOTES.md`。`public/app/**` 仍是业务语义单源，纯逻辑经 `packages/shared` 按身份转发给两端，不得在 `web/` 重抄；未迁移路由继续由原生壳服务。生产切换（nginx 路径映射、systemd 兄弟服务、服务器侧 receiver）须 Owner 手工执行，仓库内映射表出厂为空。
 
+- 管理端功能、按钮、后端接口与状态机契约见 [管理端契约手册](docs/console-functions-contracts.md)（含 8 册模块分册）与潜在缺陷审计 [审计报告](reports/CONSOLE-POTENTIAL-BUGS-AUDIT-2027-01-02.md)；修改管理端按钮、接口路径、状态门槛或权限判断前先读对应契约并同步更新文档，防止跨壳/权限/守卫回归。
 - 新增或修改接口、外部依赖、后台任务与页面加载时，使用统一观测入口，验证成功、失败、超时及脱敏。要求见 [链路观测与保留策略](docs/TELEMETRY.md)。

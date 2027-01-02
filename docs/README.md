@@ -27,7 +27,7 @@
 
 - [测试指南](TESTING.md)：测试套件与真实系统冒烟边界。
 - [部署与回滚](OPERATIONS.md)：发布流程、CI/CD、验证与故障处理。
-- [main 十分钟同步](MAIN_SYNC_AUTOMATION.md)：Quality gate 后的服务器兜底部署。
+- [main 15 分钟同步](MAIN_SYNC_AUTOMATION.md)：CI 暂停后每 15 分钟从 main 全量同步部署。
 - [线上部署现状](PRODUCTION_BASELINE.md)：运行拓扑、核对方式与数据边界。
 - [NJUTable 空表清理与日志保留](NJUTABLE_HYGIENE.md)：60 天 TTL、默认预览、显式确认与 systemd timer。
 - [发布准备](RELEASE_READINESS.md)：开源分发与发布前自查表。
@@ -47,6 +47,8 @@
 **管理端与设计**
 
 - [管理端板块](ADMIN_PLATFORM.md)：控制台七个板块、权限与旧链接兼容。
+- [管理端契约手册](console-functions-contracts.md)：全部模块的按钮 × 接口 × 底层逻辑与状态机契约（8 册分册索引）、已解决事故复盘与 AI 防回归守则。
+- [管理端潜在缺陷审计（2027-01-02）](../reports/CONSOLE-POTENTIAL-BUGS-AUDIT-2027-01-02.md)：分级问题导读、症状速查矩阵、修复路线图与明细证据库。
 - [设计系统](../DESIGN.md)：美术方向、样式归属、尺度与字体。
 - [红格格片头与三维模型](honggege-assets.md)提供成片、角色姿势、连续动作和北大楼场景的下载入口。
 
