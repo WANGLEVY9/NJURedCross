@@ -205,16 +205,17 @@ interface IntakeBodyProps {
   events: CatalogEvent[];
   onAdopted: (result: CatalogEvent) => void | Promise<void>;
   notify: Notify;
-  holder: { current: OverlayController | null };
+  holder?: { current: OverlayController | null };
+  sourceKey?: string;
 }
 
-function SourceIntakeBody({ events, onAdopted, notify, holder }: IntakeBodyProps): ReactElement {
+function SourceIntakeBody({ events, onAdopted, notify, holder, sourceKey }: IntakeBodyProps): ReactElement {
   const [controller, setController] = useState<OverlayController | null>(null);
   const [query, setQuery] = useState('');
   const { data, error, loading, loaded, reload } = useAsyncRegion<SourcesPayload>({ load: readSources });
 
   useEffect(() => {
-    setController(holder.current);
+    setController(holder?.current ?? null);
   }, [holder]);
 
   const adopted = useMemo(() => {
@@ -230,10 +231,14 @@ function SourceIntakeBody({ events, onAdopted, notify, holder }: IntakeBodyProps
   const warnings = useMemo(() => data?.warnings ?? [], [data]);
 
   const rows = useMemo(() => {
+    if (sourceKey) {
+      const matches = available.filter((source) => source.key === sourceKey);
+      return matches.length === 1 ? matches : [];
+    }
     const text = query.trim().toLowerCase();
     const matched = available.filter((source) => !text || `${source.name || ''} ${source.position || ''} ${source.date || ''}`.toLowerCase().includes(text));
     return matched.slice(0, MAX_ROWS);
-  }, [available, query]);
+  }, [available, query, sourceKey]);
 
   const openForm = useCallback(
     (source: SourceRow) => {
@@ -270,7 +275,7 @@ function SourceIntakeBody({ events, onAdopted, notify, holder }: IntakeBodyProps
           {text}
         </Notice>
       ))}
-      <div className="activity-registration-filters">
+      {sourceKey ? null : <div className="activity-registration-filters">
         <Field
           name="source-search"
           label="搜索来源活动"
@@ -280,7 +285,7 @@ function SourceIntakeBody({ events, onAdopted, notify, holder }: IntakeBodyProps
           onInput={(event) => setQuery(event.target.value)}
         />
         <span className="t-caption t-muted">{`待纳入 ${available.length} 条 · 当前显示 ${rows.length} 条`}</span>
-      </div>
+      </div>}
       <div className="activity-source-list">
         {rows.length ? (
           rows.map((source) => (
@@ -303,17 +308,26 @@ function SourceIntakeBody({ events, onAdopted, notify, holder }: IntakeBodyProps
           ))
         ) : (
           <EmptyState
-            title={available.length ? '没有匹配的来源活动' : '来源活动均已纳入'}
-            description={available.length ? '尝试调整搜索词。' : '来源表发生变化后可重新打开此面板核对。'}
+            title={sourceKey ? '无法定位对应来源活动' : available.length ? '没有匹配的来源活动' : '来源活动均已纳入'}
+            description={sourceKey ? '请核对来源是否仍存在、已纳入或在当前权限范围内。' : available.length ? '尝试调整搜索词。' : '来源表发生变化后可重新打开此面板核对。'}
           />
         )}
       </div>
-      <div className="row-2 row-wrap">
+      {controller ? <div className="row-2 row-wrap">
         <Button variant="ghost" onClick={() => void controller?.close()}>
           关闭
         </Button>
-      </div>
+      </div> : null}
     </div>
+  );
+}
+
+export function LinkedActivitySource({ events, onAdopted, sourceKey }: Pick<IntakeBodyProps, 'events' | 'onAdopted'> & { sourceKey: string }) {
+  const { notify } = useFlash();
+  return (
+    <section className="activity-v2-message stack-2" aria-label="待办来源活动">
+      <SourceIntakeBody events={events} onAdopted={onAdopted} notify={notify} sourceKey={sourceKey} />
+    </section>
   );
 }
 

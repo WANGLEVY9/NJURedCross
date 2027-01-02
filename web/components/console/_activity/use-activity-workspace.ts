@@ -23,7 +23,8 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { activityStage, stageLabel } from '@njuredcross/shared/activity-stage';
-import { activityProjects, weekRowContainingDate, type ProjectEvent, type WeekGroupRow } from '@njuredcross/shared/activity-projects';
+import { activityProjects, activitySourceRow, weekRowContainingDate, type ProjectEvent, type WeekGroupRow } from '@njuredcross/shared/activity-projects';
+import { activitySourceKey } from '@njuredcross/shared/task-route';
 import { canonicalActivityCategory } from '@njuredcross/shared/activity-taxonomy';
 import { isManagedDutyContent } from '@njuredcross/shared/special-activity';
 import { scheduledSession } from '@njuredcross/shared/schedule-board-layout';
@@ -61,6 +62,7 @@ export interface WorkspaceQuery {
   history: '' | '1' | 'trash';
   draft: string;
   event: string;
+  source: string | null;
   tab: string;
   scheduleTask: string;
   rosterView: string;
@@ -126,6 +128,7 @@ export function parseWorkspaceQuery(search: string): WorkspaceQuery {
     // Native :62 is `draft || event` — a draft wins when both are present.
     draft: query.get('draft') || '',
     event: query.get('event') || '',
+    source: activitySourceKey(query),
     tab: query.get('tab') || '',
     scheduleTask: query.get('scheduleTask') || '',
     rosterView: query.get('rosterView') || '',
@@ -535,7 +538,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
   const [created, setCreated] = useState<{ kind: 'draft' | 'event'; id: string }>();
 
   const query = useMemo(() => parseWorkspaceQuery(urlKey), [urlKey]);
-  const { history: historyMode, draft: requestedDraft, event: requestedEvent, q, stage, region, category } = query;
+  const { history: historyMode, draft: requestedDraft, event: requestedEvent, source, q, stage, region, category } = query;
   const recycling = historyMode === 'trash';
   const history = historyMode === '1';
   const requested = requestedDraft || requestedEvent;
@@ -699,7 +702,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
   useEffect(() => {
     // A deep-linked draft can arrive after the event catalog. Do not normalise
     // its URL to an unrelated event while the draft request is still pending.
-    if (!enabled || !catalogLoaded || (requestedDraft && !draftsLoaded)) return;
+    if (!enabled || !catalogLoaded || (source === null && requestedDraft && !draftsLoaded)) return;
     // A resolved reload promise means the network round completed. It does
     // not mean React has committed the new rows yet. Updating the external
     // URL store too early lets the previous list discard a just-created id.
@@ -711,6 +714,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
         patchWorkspaceQuery({
           draft: draft ? target.id : null,
           event: draft ? null : target.id,
+          source: null,
           stage: draft ? '草稿' : 'all',
           q: null, region: null, category: null, tab: null,
         });
@@ -720,7 +724,8 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
       setCreated(undefined);
       notify({ tone: 'warning', title: '已创建，列表暂未更新', message: '请稍后刷新列表核对，不要重复创建。' });
     }
-    const next = resolveSelection({
+    const sourceRow = source === null ? null : activitySourceRow(rows, source);
+    const next = source === null ? resolveSelection({
       rows,
       selected: requested,
       history,
@@ -729,7 +734,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
       explicit: Boolean(requested),
       drafts,
       events,
-    });
+    }) : sourceRow?.id ?? '';
     if (next !== selectedRef.current) {
       selectedRef.current = next;
       setSelected(next);
@@ -741,9 +746,10 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
     patchWorkspaceQuery({
       draft: row?.draft ? next : null,
       event: row?.event ? next : null,
+      ...(sourceRow ? { source: null, q: null, region: null, category: null, stage: 'all' } : {}),
       ...(linked && stage === '草稿' && row?.stage ? { stage: row.stage } : {}),
     });
-  }, [enabled, catalogLoaded, draftsLoaded, requestedDraft, rows, requested, history, stage, desktop, drafts, events, created, catalogLoading, draftsLoading, notify]);
+  }, [enabled, catalogLoaded, draftsLoaded, requestedDraft, rows, requested, source, history, stage, desktop, drafts, events, created, catalogLoading, draftsLoading, notify]);
 
   const setOccupancy = useCallback((id: string, value: Occupancy | null) => {
     setOccupancyState((previous) => {
@@ -791,7 +797,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
       void canLeave().then((allowed) => {
         if (!allowed) return;
         const row = rowsRef.current.find((item) => item.id === id);
-        const patch = { draft: row?.draft ? id : null, event: row?.event ? id : null };
+        const patch = { draft: row?.draft ? id : null, event: row?.event ? id : null, source: null };
         if (mobileQuery) {
           // A phone navigates: Back must return to the directory (native :80-83).
           navigatedRef.current = true;
@@ -811,7 +817,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
       router.back();
       return;
     }
-    patchWorkspaceQuery({ draft: null, event: null, tab: null });
+    patchWorkspaceQuery({ draft: null, event: null, source: null, tab: null });
   }, [enabled, canLeave, router]);
 
   const refreshDirectory = useCallback(async () => {

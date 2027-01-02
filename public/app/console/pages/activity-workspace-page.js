@@ -22,7 +22,8 @@ import {notify,reportError} from '../../core/toast.js';
 import {workspaceCategories,WORKSPACE_STAGES,workspaceStage,workspaceDraftSessionCount} from '../../shared/activity-workspace.js';
 import {activityDraftWorkspace} from './activity-draft-workspace.js';
 import {activityStage,stageLabel} from '../../shared/activity-stage.js';
-import {activityProjects, weekRowContainingDate} from '../../shared/activity-projects.js';
+import {activityProjects, activitySourceRow, weekRowContainingDate} from '../../shared/activity-projects.js';
+import {activitySourceKey} from '../task-route.js';
 import {editAdminActivityInformation} from './activity-admin-information.js';
 import {eventResponsibleIds} from '../../shared/activity-responsibility.js';
 import {activityRegionTitle,activityRegionTag} from '../../shared/activity-region-tag.js';
@@ -73,21 +74,22 @@ export default async function activityWorkspacePage(context){
   }
   function syncLayout(){node.dataset.mobileView=selected?'detail':'list';}
   function resizeLayout(){
-    if(!mobile.matches&&!selected){selected=records().filter(row=>context.query.get('history')==='1'?row.stage==='已结束':row.stage!=='已结束')[0]?.id||'';renderList();renderDetail();}
+    if(!mobile.matches&&!selected&&!context.query.has('source')){selected=records().filter(row=>context.query.get('history')==='1'?row.stage==='已结束':row.stage!=='已结束')[0]?.id||'';renderList();renderDetail();}
     syncLayout();
   }
   async function openActivity(row){
     if(mobile.matches){
       rememberDirectory();directoryState ||= {};directoryState.focusId=row.id;
-      await navigate(buildPath(context.path,{...Object.fromEntries(context.query),draft:row.draft?row.id:null,event:row.event?row.id:null}),{state:{activityDirectory:true}});
+      await navigate(buildPath(context.path,{...Object.fromEntries(context.query),draft:row.draft?row.id:null,event:row.event?row.id:null,source:null}),{state:{activityDirectory:true}});
       return;
     }
     if(row.id===selected||!await leave())return;
+    patchQuery({source:null});
     selected=row.id;renderList();renderDetail();
   }
   function returnToDirectory(){
     if(context.state?.activityDirectory){history.back();return;}
-    return navigate(buildPath(context.path,{...Object.fromEntries(context.query),draft:null,event:null,tab:null}),{replace:true});
+    return navigate(buildPath(context.path,{...Object.fromEntries(context.query),draft:null,event:null,source:null,tab:null}),{replace:true});
   }
   function toggleDirectory(){directoryCollapsed=!directoryCollapsed;workspace.classList.toggle('is-directory-collapsed',directoryCollapsed);directoryWidth?.sync();for(const control of pane.querySelectorAll('.activity-v2-collapse')){control.textContent=directoryCollapsed?'›':'‹';control.setAttribute('aria-label',directoryCollapsed?'展开活动列表':'收起活动列表');control.setAttribute('aria-expanded',String(!directoryCollapsed));}}
   const currentActor=getSessionState().user?.accountId||getSessionState().user?.username;
@@ -237,6 +239,7 @@ export default async function activityWorkspacePage(context){
     const sequence=++detailSequence;editor?.dispose();editor=null;pane.replaceChildren();const row=records().find(r=>r.id===selected);
     syncLayout();
     patchQuery({draft:row?.draft?row.id:null,event:row?.event?row.id:null});
+    if(!context.query.has('source'))message.querySelector('[data-source-target]')?.remove();
     if(!row){pane.append(emptyState({title:'选择活动开始管理'}));return;}
     const back=button({label:'返回活动列表',variant:'ghost',iconName:'chevronLeft',onClick:returnToDirectory});back.classList.add('activity-v2-back');
     const heading=h('header',{class:'activity-v2-heading'},button({label:directoryCollapsed?'›':'‹',variant:'ghost',onClick:toggleDirectory}),back,h('h2',{},activityRegionTitle(row.name,row)),h('ol',{'aria-label':'活动阶段'},...WORKSPACE_STAGES.map(text=>h('li',{text,data:{stage:text},class:text===row.stage?'is-current':'','aria-current':text===row.stage?'step':null}))));pane.append(heading);const collapse=heading.querySelector('button');collapse.classList.add('activity-v2-collapse');collapse.setAttribute('aria-label',directoryCollapsed?'展开活动列表':'收起活动列表');collapse.setAttribute('aria-expanded',String(!directoryCollapsed));
@@ -536,6 +539,36 @@ export default async function activityWorkspacePage(context){
     if(row.event&&['草稿','待审批','报名中'].includes(row.stage)){const contact=button({label:'通知信息编辑',onClick:()=>editRegistrationContact(row.id).catch(error=>reportError(error,'联系信息加载失败'))});menu.append(contact);}
     return details;
   }
+  function renderSourceTarget() {
+    const source = activitySourceKey(context.query);
+    if (source === null) return;
+    const target = h('div', { class: 'stack-2', data: { sourceTarget: '' } });
+    message.append(target);
+    if (!source) {
+      target.append(notice('无法定位对应来源活动，链接中的来源编号不正确。', { tone: 'warning' }));
+      return;
+    }
+    const stillSelected = () => !disposed && activitySourceKey(context.query) === source;
+    const viewSource = button({ label: '查看来源记录', onClick: async () => {
+      viewSource.disabled = true;
+      try {
+        const { openSourceIntake } = await import('./activity-source-intake.js');
+        if (!stillSelected()) return;
+        await openSourceIntake({ events, sourceKey: source, stillSelected, onAdopted: async result => {
+          if (!stillSelected()) return;
+          patchQuery({ source: null, event: result._id });
+          selected = result._id;
+          setStage('');
+          await load();
+        } });
+      } catch (error) {
+        reportError(error, '来源活动暂时无法加载');
+      } finally {
+        viewSource.disabled = false;
+      }
+    } });
+    target.append(notice('当前目录未找到已纳入的活动，可查看这条来源记录。', { tone: 'info' }), viewSource);
+  }
   // 模块间往返走 30 秒读缓存（写入会自动失效）；"刷新"按钮传 fresh:true 强制回源。
   async function runLoad({fresh=false}={}){
     const sequence=++loadSequence;
@@ -550,7 +583,7 @@ export default async function activityWorkspacePage(context){
       return;
     }
     events=catalogResult.value.events||[];
-    const waitForSelection=selected&&!records().some(row=>row.event&&(row.id===selected||row.sessions.some(session=>session._id===selected)));
+    const waitForSelection=!context.query.has('source')&&selected&&!records().some(row=>row.event&&(row.id===selected||row.sessions.some(session=>session._id===selected)));
     if(!waitForSelection)resolveSelection();
     renderList();
     if(!waitForSelection)renderDetail();
@@ -572,6 +605,7 @@ export default async function activityWorkspacePage(context){
     createButton.title=canCreate?'':capabilities?.canCreate===false?'当前账号未配置可创建的中心权限':'新版草稿服务暂不可用';
     const priorSelection=selected;
     resolveSelection();
+    renderSourceTarget();
     renderList();
     if(selected!==priorSelection||(waitForSelection&&detailSequence===shownDetail))renderDetail();
     warmLegacyWorkspace();
@@ -585,6 +619,13 @@ export default async function activityWorkspacePage(context){
     const all=records();
     const history=context.query.get('history')==='1';
     const available=all.filter(row=>!history||row.stage==='已结束');
+    const source=activitySourceKey(context.query);
+    if(source!==null){
+      const row=activitySourceRow(all,source);
+      selected=row?.id||'';
+      if(row)patchQuery({source:null,draft:null,event:row.id});
+      return available;
+    }
     if(!selected&&!mobile.matches)selected=available[0]?.id||'';
     // 桌面端未指定活动时同样停在本周：排班与献血车按周成组，首项往往是最早一周。
     if(!context.query.get('event')&&!context.query.get('draft')){

@@ -183,6 +183,8 @@ CI（`ci.yml` / `deploy.yml`）已暂停；`njuredcross-main-sync.timer` 每 15 
 
 当前行为与旧审计措辞冲突时，先用 [当前复核台账](../reports/console-regression-review-2027-01-02.md) 定位变更，再看下列分册及源码。不要把历史风险记分牌当作当前待修清单。
 
+全局刷新、活动来源通知和操作日志结果筛选的最新行为，分别记录在工作台、活动管理和管理员中心分册。修改时先核对未保存守卫、来源键与业务 ID 的边界、日志原始结果码三个契约。
+
 ### 6.1 各模块最容易被改坏的核心不变量（开发速记）
 
 - **活动管理**：①草稿 `preview→confirm-preview→submit` 三链不可跳，脏判定分清 `saved` 与 `pristine`；②计划删岗用 `positionPlan` + `hoursProjectEvents` 口径，部分场次停点不阻断其余场次名单；③详情的分支判定顺序（`detail.tsx`）决定草稿/审批/名单/时长渲染哪个组件，改顺序等于改入口。

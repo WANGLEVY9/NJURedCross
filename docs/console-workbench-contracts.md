@@ -16,7 +16,7 @@
 ## 当前实现要点（`eb7c66da`）
 
 - **问题反馈**　打开、取消或保存失败均保留原状态。保存和重开带 `expectedVersion`，新回执更新卡片和计数；409 先重读。投递状态与解决状态分别展示，只有明确回执才标已发送。
-- **全局刷新**　Next 页头按钮和命令面板改 `refreshToken` 强制重挂，由此可能绕过页面级未保存守卫。当前已复现丢草稿，见[复核台账](../reports/console-regression-review-2027-01-02.md)。
+- **全局刷新**　Next 页头和命令面板共享 `refreshPage → runAfterLeave`。有草稿或任务输入时先咨询编辑器，取消保留原内容和当前记录，保存进行中等待现有操作完成。原生 `refreshCurrent` 同样经过离开守卫。
 
 ## 1. 范围与入口
 
@@ -63,7 +63,7 @@
 | 连接状态指示（左下） | `console-shell.tsx:121, 142-164, 375-381`；`console-nav.tsx:253-273` | 只请求一次 `/api/health?summary=true` + 非 fresh 通知读；成功后不再轮询、不联动后续 API 失败；失败给「重试数据连接」按钮 |
 | 面包屑「管理端」 | `console-shell.tsx:396-402`；`chrome.tsx:59-68` | 点根 crumb 回 `/console/overview`；末级 crumb 由页面 `<ConsoleMeta>` 设置（卸载时清 `null`，回退到 `consoleSection(pathname)?.label`） |
 | Omni 搜索框 / 命令面板（⌘K、Ctrl+K、`/`） | `console-shell.tsx:404-411, 452-468`；`command-palette.tsx:113-166` | 所有页面全局键盘监听。⌘K 在所有目标（含输入框）可开；`/` 仅在非输入目标且不带修饰键时开。面板自身用独立 Radix `Dialog.Root`（`command-palette.tsx:263`），**不走 `OverlayHost` 栈** |
-| 顶栏刷新「重新加载当前页面数据」 | `console-shell.tsx:245, 412, 434`；`chrome.tsx:30-35` | `refreshToken + 1` 改变 `<div className="wsview" key={`${pathname}:${refreshToken}`}>`，**强 remount 当前业务子树**（清空组件内所有本地 state/草稿/未保存编辑，不调用业务 leave guard）；不刷新 rail 角标 `todos`，也不重跑 `health` |
+| 顶栏刷新「重新加载当前页面数据」 | `console-shell.tsx` 的 `refreshPage`、`runAfterLeave` | 编辑器确认离开后才清详情并更换 `refreshToken`。干净页面可直接重读。 |
 | 切换信息密度（⌘⇧D / Ctrl+Shift+D） | `console-shell.tsx:235-243, 270-274, 413-421`；`themes.tsx` `setDensity` | 写共享偏好键 `density`（compact / comfortable），写 `<html data-density>`，toast 提示 |
 | 通知铃铛 + 高优先级红点 | `console-shell.tsx:137, 422-425`；`todos.ts:96-107` | 铃铛打开全局通知抽屉；红点取决于 `todos?.stats?.high`（全量高优数），rail 角标按 `payload.items`（服务端最多 24 条）映射 `CONSOLE_VIEW_ROUTES` 计数 |
 | 全局快捷键（⌘I 通知、Esc 关 inspector/移动导航） | `console-shell.tsx:256-291` | 挂在 `window` 的 bubble `keydown` 上，**未过滤输入目标、未检查 `event.defaultPrevented`、未检查命令面板/模态打开状态**，影响所有页面 |
@@ -93,7 +93,7 @@
 | 折叠侧栏 | 左下折叠按钮 / ⌘B / Ctrl+B | `console-shell.tsx:199-204, 265-269` | 无 | — | 持久化 `navCollapsed` | `window` 监听未排除输入框：在输入框按 Ctrl/⌘+B 会折叠侧栏并阻止默认行为 |
 | 移动导航 | 顶栏菜单图标 / 移动端「全部模块」/ 遮罩 / Esc | `console-shell.tsx:207-232, 275-280, 386-395, 441-448` | 无 | — | 仅 ≤960px 生效（`MOBILE_QUERY`），打开时 trapFocus + 背景 inert | 移动端 modal 抽屉打开时按 Esc 关通知/确认弹窗也可能连带触发 shell 的 `closeMobile` |
 | 工作区菜单 | 左上「当前工作区」→「查看数据源与连接状态」/「进入用户端页面」 | `console-shell.tsx:326-339` | 无直接 API（目标页自加载） | 目标页 API | 「进入用户端页面」强制 `leaveTo('/')` 整页跳转 | 「查看数据源与连接状态」文案指向 `/console/settings`，实际服务端重定向到 `/console/admin?view=status` |
-| 顶栏刷新 | 顶栏「重新加载当前页面数据」图标按钮 | `console-shell.tsx:245, 412, 434` `refreshPage` | 由重挂后的页面自行重发 GET | 目标页 API | 通过 `key` 改值 remount `.wsview` | 绕过所有页面的脏表单确认（Agent 未保存配置、修改意见直接丢）；不刷新 rail 角标 `todos`；总览重挂后因 `fresh=false` 可能命中陈旧 `cache` 根本不发请求 |
+| 顶栏刷新 | 顶栏按钮、命令面板同名操作 | `refreshPage → runAfterLeave` | 获准后页面自行重读 GET | 目标页 API | 取消保留当前记录与输入，保存中延后 | 等待期间换路由或账号时忽略旧确认；刷新本身不会提交草稿 |
 | 切换信息密度 | 顶栏密度按钮 / ⌘⇧D / ⌘K 面板「切换信息密度」 | `console-shell.tsx:235-243, 270-274, 413-421`；`web/lib/themes.tsx` `setDensity` | 无 | — | 值域 `compact` / `comfortable`，写 `nju-rc.preferences.v1.density` | 快捷键未排除输入目标与多余修饰键（如 Ctrl+Shift+D 默认书签行为被吞） |
 | 外观主题 | 顶栏调色盘按钮 → 选配色 / 开关动效 / 完成 | `console-shell.tsx:426, 470-483`；`theme-picker.tsx:45-70` | 无 | — | 按 surface（console）存 `theme.console` 与 `motion.console`；关闭动效立即 finish 所有动画 | 抽屉描述「下次打开时保留」，实际配色选择即刻写 localStorage（非仅预览临时态） |
 | 通知抽屉打开 | 顶栏铃铛 / ⌘I / 总览页「通知中心」 / ⌘K「打开通知中心」 | `console-shell.tsx:260-263, 423, 347`；`notifications-drawer.tsx:43-67` | GET `/api/notifications/overview`（首次打开非 fresh） | `server.js:5987-5988, 6825-6831`；`getNotificationsOverview` `server.js:3443-3652` | 后端按 `normalizePermissions` 聚合 7 源；需 `consoleAccess`（无 scope 门槛） | 常驻组件只在第一次打开自动加载（`lazy` 由 true 变 false 一次）；之后关闭再打开不重取；若模块 `cache` 有值首次打开直接读 `cache` 不发请求 |

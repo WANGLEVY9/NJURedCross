@@ -19,6 +19,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import { WORKSPACE_STAGES, workspaceCategories } from '@njuredcross/shared/activity-workspace';
+import { activitySourceRow } from '@njuredcross/shared/activity-projects';
 import { SCHEDULE_ACTIVITY_NAMES } from '@njuredcross/shared/special-activity';
 import type { WorkspaceDraft } from '@njuredcross/shared/activity-workspace';
 import { cn } from '@/lib/cn';
@@ -37,7 +38,7 @@ import { ActivityDirectory } from './directory';
 import { ActivityRegionTitle } from './activity-bits';
 import { ActivityStatisticsView } from './statistics-view';
 import { useRoleSettingsDrawer } from './role-settings-drawer';
-import { useSourceIntakeDrawer } from './source-intake-drawer';
+import { LinkedActivitySource, useSourceIntakeDrawer } from './source-intake-drawer';
 import { createDraft } from './draft-api';
 import { useUncertainAction } from './uncertain-action';
 import type { CreationScope } from './activity-api';
@@ -524,7 +525,8 @@ export function ActivityWorkspace() {
   } = useDirectoryWidth(desktop, collapsed);
   const roleSettings = useRoleSettingsDrawer();
 
-  const row = rows.find((item) => item.id === selected) ?? null;
+  const row = query.source === null ? rows.find((item) => item.id === selected) ?? null : null;
+  const showLinkedSource = value.loaded && query.source !== null && !activitySourceRow(rows, query.source);
 
   const onCreated = useCallback(
     async (id: string) => {
@@ -591,6 +593,9 @@ export function ActivityWorkspace() {
             ))}
           </div>
         ) : null}
+        {showLinkedSource && (query.source ? (
+          <LinkedActivitySource key={query.source} sourceKey={query.source} events={events} onAdopted={onAdopted} />
+        ) : <Notice tone="warning">无法定位对应来源活动，链接中的来源编号不正确。</Notice>)}
         <div
           ref={workspaceRef}
           className={cn('activity-v2-workspace', resizerVisible && 'has-directory-resizer', collapsed && 'is-directory-collapsed')}

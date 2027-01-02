@@ -5,6 +5,14 @@ function legacyProjectConfig(event) {
     return config && typeof config === 'object' && !Array.isArray(config) ? config : null;
   } catch { return null; }
 }
+
+/** Only an explicit adopted source link can identify a project across the two activity tables. */
+export function activitySourceRow(rows, key) {
+  if (!key) return null;
+  const matches = rows.filter(row => [row.event, ...(row.sessions || [])].some(event =>
+    event && !event.sourceSuperseded && legacyProjectConfig(event)?.source?.key === key));
+  return matches.length === 1 ? matches[0] : null;
+}
 export function legacyActivityRelation(event, legacy=legacyProjectConfig(event)) {
   return {
     groupId:String(legacy?.ordinary?.groupId || legacy?.positionPlan?.groupId || '').trim(),

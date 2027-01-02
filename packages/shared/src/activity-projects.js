@@ -10,6 +10,7 @@ export {
   activityProjectId,
   activityProjectKey,
   activityProjects,
+  activitySourceRow,
   bloodWeekEnd,
   bloodWeekKey,
   bloodWeekLabel,

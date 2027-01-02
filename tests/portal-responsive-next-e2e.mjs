@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
 import { materialProductionServer } from './helpers/material-production-server.js';
+import { taskRoute } from '../public/app/console/task-route.js';
 
 const port = Number(process.env.SAMPLE_PORT || 3177);
 assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535);
@@ -629,6 +630,24 @@ async function checkAuditHistory() {
   await page.close();
 }
 
+async function checkAuditFailureFilter() {
+  const page = await open('/console/audit', '.ops-audit__pager');
+  try {
+    await page.getByRole('combobox', { name: '结果', exact: true }).click();
+    const query = page.waitForResponse(response => new URL(response.url()).searchParams.get('result') === 'failed');
+    await page.getByRole('option', { name: '失败', exact: true }).click();
+    const payload = await (await query).json();
+    assert.deepEqual([...new Set(payload.entries.map(entry => entry.result))].sort(), ['failed', 'failure', 'mail-failed']);
+    const table = page.getByRole('table');
+    for (const code of ['failed', 'failure', 'mail-failed']) {
+      await table.getByText(code, { exact: true }).first().waitFor();
+    }
+    assert.equal(await table.getByText('success', { exact: true }).count(), 0);
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkFeedbackRefresh() {
   const item = { id: 'feedback-local', category: '活动', resolved: true, status: '已解决', version: 'original',
     content: '合成反馈', solution: '合成回复', resolutionMailStatus: '待发送' };
@@ -1003,6 +1022,58 @@ async function checkRecordNotifications() {
   }
 }
 
+async function checkActivitySourceNotification() {
+  const root = '/api/volunteer/workflow';
+  const base = { 活动地区: '南京地区', 组织类别: '生命中心', 状态: '报名中', 报名日期: '2030-04-20' };
+  const other = { ...base, _id: 'unrelated', 活动ID: 'source-a', 活动名称: '合成默认活动', 报名页配置: '{}' };
+  const adopted = {
+    ...base, _id: 'right', 活动ID: 'workflow-a', 活动名称: '合成已纳入的目标活动',
+    报名页配置: JSON.stringify({ source: { key: 'managed:source-a', kind: 'managed' } }),
+  };
+  const notify = (id, title) => ({ view: 'activities', title, priority: 'high', target: { kind: 'source', id } });
+  const items = [notify('managed:source-a', '合成提醒一'), notify('managed:source-b', '合成提醒二'), notify('managed:missing', '合成提醒三')];
+  const samples = {
+    [root + '/catalog']: { ok: true, lazyDetails: true, canManageActivities: true, events: [other, adopted] },
+    [root + '/workspace-drafts']: { ok: true, drafts: [] },
+    [root + '/events/right/detail']: { ok: true, events: [adopted], registrations: [], ledger: [], checkins: [] },
+    [root + '/sources']: { ok: true, sources: [
+      { key: 'managed:other', name: '合成其他来源' },
+      { key: 'managed:source-b', name: '合成尚未纳入的目标来源' },
+    ] },
+    '/api/notifications/overview': { ok: true, items, stats: { high: 3, medium: 0, low: 0, total: 3 } },
+  };
+  const page = await open('/console/overview', 'button[aria-label="通知中心"]', false, {}, samples);
+  const detail = page.locator('.activity-v2-detail .activity-v2-heading');
+  const source = page.getByRole('region', { name: '待办来源活动' });
+  const clickNotification = async index => {
+    await page.locator('button[aria-label="通知中心"]').click();
+    const drawer = page.getByRole('dialog').filter({ hasText: '合成提醒一' });
+    await drawer.getByRole('button', { name: '处理', exact: true }).nth(index).click();
+    await drawer.waitFor({ state: 'hidden' });
+  };
+  try {
+    await clickNotification(0);
+    await detail.getByText(adopted.活动名称, { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('event'), adopted._id);
+    assert.equal(new URL(page.url()).searchParams.has('source'), false);
+    await resize(page, 390, 844);
+    await clickNotification(1);
+    await source.getByText('合成尚未纳入的目标来源', { exact: true }).waitFor();
+    assert.equal(await source.getByText('合成其他来源', { exact: true }).count(), 0);
+    assert.equal(await detail.count(), 0);
+    await resize(page, 1366, 768);
+    await clickNotification(2);
+    await source.getByText('无法定位对应来源活动', { exact: true }).waitFor();
+    assert.equal(await detail.count(), 0);
+    assert.equal(new URL(page.url()).searchParams.get('source'), 'managed:missing');
+    await page.goto(taskRoute(items[0]) + '&source=managed:other');
+    await page.getByText('无法定位对应来源活动，链接中的来源编号不正确。').waitFor();
+    assert.equal(await detail.count(), 0);
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkMaterialLoss() {
   const fixture = await materialProductionServer();
   fixture.state.role = 'manager';
@@ -1352,6 +1423,12 @@ async function checkConsoleDraftExit() {
     await refresh.click();
     await draftButton(confirm, '放弃修改').click();
     await page.waitForFunction(value => globalThis.document.querySelector('.activity-draft-workspace input[name=name]')?.value === value, local);
+    assert.equal(writes, 1);
+    const read = page.waitForResponse(response => response.url() === endpoint && response.request().method() === 'GET');
+    await refresh.click();
+    assert.equal((await read).status(), 200);
+    assert.equal(await input.inputValue(), local);
+    assert.equal(await confirm.count(), 0);
     assert.equal(writes, 1);
   } finally {
     release.resolve();
@@ -1803,9 +1880,9 @@ try {
   const checks = [
     checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
-    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications,
+    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications, checkActivitySourceNotification,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
-    checkConsoleDraftExit, checkTaskExit, checkSessionValidation,
+    checkConsoleDraftExit, checkTaskExit, checkSessionValidation, checkAuditFailureFilter,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
   for (const check of checks) {

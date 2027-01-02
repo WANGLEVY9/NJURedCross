@@ -15,6 +15,14 @@ export function taskTarget(query, kinds) {
   return entries.length === 1 && entries[0].id ? entries[0] : { kind: 'invalid', id: '' };
 }
 
+const isManagedSourceKey = key => typeof key === 'string' && key.startsWith('managed:') && Boolean(key.slice('managed:'.length).trim());
+
+/** null means no source selection; an empty string is an invalid explicit selection. */
+export function activitySourceKey(query) {
+  const target = taskTarget(query, ['source']);
+  return target === null ? null : isManagedSourceKey(target.id) ? target.id : '';
+}
+
 export function taskRoute(item) {
   const route = ROUTES.get(item?.view);
   if (!route) return null;
@@ -95,9 +103,7 @@ export function taskRoute(item) {
 
     if (
       target?.kind !== 'source' ||
-      typeof target.id !== 'string' ||
-      !target.id.startsWith('managed:') ||
-      !target.id.slice('managed:'.length).trim()
+      !isManagedSourceKey(target.id)
     ) {
       return route;
     }

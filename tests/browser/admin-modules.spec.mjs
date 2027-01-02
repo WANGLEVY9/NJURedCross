@@ -146,3 +146,37 @@ test('P06 module themes widths and keyboard focus',async({page},info)=>{
  }
  await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement!==document.body)).toBe(true);expect(errors).toEqual([]);
 });
+
+test('managed activity reminders select only the linked project or source in the native console', async ({page}) => {
+  await login(page);
+  const root = '**/api/volunteer/workflow';
+  const base = { 状态: '报名中', 报名日期: '2030-04-20', 活动地区: '南京地区', 组织类别: '生命中心' };
+  const other = { ...base, _id: 'other', 活动ID: 'source-a', 活动名称: '合成其他项目', 报名页配置: '{}' };
+  const target = {
+    ...base, _id: 'actual', 活动ID: 'workflow-a', 活动名称: '合成已纳入项目',
+    报名页配置: JSON.stringify({ source: { key: 'managed:source-a', kind: 'managed' } }),
+  };
+  await page.route(root + '/catalog', route => route.fulfill({json:{ok:true, events:[other, target]}}));
+  await page.route(root + '/events/actual/detail', route => route.fulfill({json:{ok:true, events:[target], registrations:[], ledger:[], checkins:[]}}));
+  await page.route(root + '/sources', route => route.fulfill({json:{ok:true, sources:[
+    {key:'managed:source-b', name:'合成未纳入项目'},
+    {key:'managed:source-c', name:'合成无关来源'},
+  ]}}));
+  const detail = page.locator('.activity-v2-detail');
+  await page.goto('/console/events?source=managed%3Asource-a&mode=sources');
+  await expect(detail.getByRole('heading', {name:'合成已纳入项目'})).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get('event')).toBe('actual');
+
+  await page.goto('/console/events?source=managed%3Asource-b&mode=sources');
+  const viewSource = page.getByRole('button', {name:'查看来源记录'});
+  await viewSource.click();
+  const drawer = page.getByRole('dialog', {name:'来源活动纳入'});
+  await expect(drawer.getByText('合成未纳入项目', {exact:true})).toBeVisible();
+  await expect(drawer.getByText('合成无关来源', {exact:true})).toHaveCount(0);
+  await expect(detail.getByRole('heading', {name:'合成其他项目'})).toHaveCount(0);
+
+  await page.goto('/console/events?source=managed%3Aunknown&mode=sources');
+  await viewSource.click();
+  await expect(drawer.getByText('无法定位对应来源活动', {exact:true})).toBeVisible();
+  await expect(detail.getByRole('heading', {name:'合成其他项目'})).toHaveCount(0);
+});

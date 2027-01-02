@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { taskRoute, taskTarget } from '../public/app/console/task-route.js';
+import { activitySourceKey, taskRoute, taskTarget } from '../public/app/console/task-route.js';
 import { taskTarget as sharedTaskTarget } from '../packages/shared/src/task-route.js';
+import { activitySourceRow } from '../public/app/shared/activity-projects.js';
 
 test('record links distinguish absent, unambiguous and invalid targets without changing filters', () => {
   assert.equal(sharedTaskTarget, taskTarget);
@@ -157,7 +158,22 @@ test('activity source routes preserve the source identifier', () => {
     assert.equal(url.searchParams.get('source'), id);
     assert.equal(url.searchParams.get('mode'), 'sources');
     assert.equal(url.searchParams.get('tab'), 'overview');
+    assert.equal(activitySourceKey(url.searchParams), id);
   }
+});
+
+test('managed source lookup uses the explicit relationship, including grouped sessions', () => {
+  const key = 'managed:source-123';
+  const unrelated = { id: 'default', event: { 活动ID: 'source-123', 报名页配置: '{}' } };
+  const adopted = { id: 'adopted', sessions: [{ 报名页配置: JSON.stringify({ source: { key } }) }] };
+  assert.equal(activitySourceRow([unrelated, adopted], key), adopted);
+  assert.equal(activitySourceRow([unrelated], key), null);
+  assert.equal(activitySourceRow([adopted, { ...adopted, id: 'duplicate' }], key), null);
+  assert.equal(activitySourceRow([{ ...adopted, sessions: [{ ...adopted.sessions[0], sourceSuperseded: true }] }], key), null);
+  for (const query of ['source=', 'source=managed:', 'source=other:key', 'source=managed:a&source=managed:b']) {
+    assert.equal(activitySourceKey(new URLSearchParams(query)), '');
+  }
+  assert.equal(activitySourceKey(new URLSearchParams('event=regular')), null);
 });
 
 test('invalid activity targets fall back to the activity page', () => {

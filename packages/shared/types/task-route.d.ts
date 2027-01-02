@@ -19,6 +19,9 @@ export declare function taskTarget(
   query: Pick<URLSearchParams, 'getAll'>, kinds: readonly string[],
 ): { kind: string; id: string } | null;
 
+/** null when absent; empty when the supplied managed source is invalid or ambiguous. */
+export declare function activitySourceKey(query: Pick<URLSearchParams, 'getAll'>): string | null;
+
 export interface TaskRouteItem {
   view?: string;
   target?: TaskRouteTarget | null;

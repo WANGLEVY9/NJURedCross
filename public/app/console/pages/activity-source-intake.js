@@ -9,10 +9,11 @@ const root='/api/volunteer/workflow';
 const config=event=>{try{return JSON.parse(event?.['报名页配置']||'{}');}catch{return {};}};
 
 /** Load source rows on demand and turn one into a normal legacy draft inside the unified directory. */
-export async function openSourceIntake({events,onAdopted}){
+export async function openSourceIntake({events,onAdopted,sourceKey,stillSelected}){
  let response;
  try{response=await request(`${root}/sources`,{fresh:true});}
  catch(error){reportError(error,'来源活动暂时无法加载');return;}
+ if(stillSelected?.()===false)return;
  const adopted=new Set(events.map(event=>config(event).source?.key).filter(Boolean));
  const available=(response.sources||[]).filter(source=>!adopted.has(source.key));
  const list=h('div',{class:'activity-source-list'}),count=h('span',{class:'t-caption'});
@@ -20,16 +21,17 @@ export async function openSourceIntake({events,onAdopted}){
  const drawer=openDrawer({title:'来源活动纳入',description:'来源记录会生成活动草稿；原有报名和签到记录不会被迁移或改写。',width:960,
   body:h('div',{class:'stack-4'},
    ...(response.warnings||[]).map(text=>notice(text,{tone:'warning'})),
-   h('div',{class:'activity-registration-filters'},search,count),list),
+   sourceKey?null:h('div',{class:'activity-registration-filters'},search,count),list),
   footer:[button({label:'关闭',onClick:()=>drawer.close()})]});
  function render(){
   const query=search.control.value.trim().toLowerCase();
-  const rows=available.filter(source=>!query||`${source.name||''} ${source.position||''} ${source.date||''}`.toLowerCase().includes(query));
+  const matches=sourceKey?available.filter(source=>source.key===sourceKey):null;
+  const rows=matches?(matches.length===1?matches:[]):available.filter(source=>!query||`${source.name||''} ${source.position||''} ${source.date||''}`.toLowerCase().includes(query));
   count.textContent=`待纳入 ${available.length} 条 · 当前显示 ${Math.min(rows.length,50)} 条`;
   list.replaceChildren(...(rows.length?rows.slice(0,50).map(source=>h('article',{class:'activity-source-row stack-3'},
    h('div',{class:'row-between row-wrap'},h('strong',{text:source.name||'未命名来源活动'}),button({label:'纳入活动',variant:'primary',size:'sm',onClick:()=>openForm(source)})),
    definitionList([['来源表',source.table||'未提供'],['日期',source.date||'待填写'],['时段 / 岗位',[source.slot,source.position].filter(Boolean).join(' · ')||'待填写'],['地点',source.location||'待填写']])
-  )):[emptyState({title:available.length?'没有匹配的来源活动':'来源活动均已纳入',description:available.length?'尝试调整搜索词。':'来源表发生变化后可重新打开此面板核对。'})]));
+  )):[emptyState(sourceKey?{title:'无法定位对应来源活动',description:'请核对来源是否仍存在、已纳入或在当前权限范围内。'}:{title:available.length?'没有匹配的来源活动':'来源活动均已纳入',description:available.length?'尝试调整搜索词。':'来源表发生变化后可重新打开此面板核对。'})]));
  }
  async function openForm(source){
   const categoryOptions=[{value:'',label:'请选择活动类别'},...ACTIVITY_CENTERS.map(value=>({value,label:value}))];

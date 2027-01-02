@@ -27,6 +27,15 @@ export interface WeekGroupRow {
   [key: string]: unknown;
 }
 
+interface ActivitySourceEvent {
+  报名页配置?: string;
+  sourceSuperseded?: unknown;
+}
+export declare function activitySourceRow<T extends {
+  event?: ActivitySourceEvent;
+  sessions?: readonly ActivitySourceEvent[];
+}>(rows: readonly T[], key: string): T | null;
+
 export type ActivityProject<T extends ProjectEvent = ProjectEvent> = T & {
   sessions: T[];
   projectName: string;
