@@ -401,6 +401,66 @@ async function checkRoster() {
   await page.close();
 }
 
+async function checkRegistrationAfterJobRemoval() {
+  const root = '/api/volunteer/workflow';
+  const id = 'synthetic-registration-group';
+  const parent = {
+    _id: id, 活动ID: id, 活动名称: '合成报名岗位测试', 状态: '报名中', 活动地区: '南京地区', 组织类别: '生命中心',
+    报名页配置: JSON.stringify({
+      workspaceSubmission: { origin: true }, approval: { mode: 'workspace-regional' }, bookingMode: 'grouped',
+      positionPlan: { complete: true, groupId: 'group', eventIds: ['current'] },
+    }),
+    approvalAccess: { canManageRegistration: true },
+  };
+  const child = {
+    ...parent, _id: 'current', 活动ID: 'current', 岗位: '现有服务岗',
+    报名页配置: JSON.stringify({ parentActivityId: id, ordinary: { groupId: 'group' } }),
+  };
+  const retired = { ...child, _id: 'retired', 活动ID: 'retired', 岗位: '已移除摄影岗', 状态: '已归档' };
+  const detail = {
+    ok: true, events: [parent, retired, child], ledger: [],
+    registrations: [
+      { _id: 'current-booking', 活动ID: 'current', 姓名: '合成服务同学', 学号: '20300001', 报名状态: '已确认' },
+      { _id: 'cancelled', 活动ID: 'current', 姓名: '合成取消同学', 学号: '20300002', 报名状态: '已取消' },
+      { _id: 'withdrawn', 活动ID: 'current', 姓名: '合成撤回同学', 学号: '20300003', 报名状态: '已撤回' },
+    ],
+  };
+  const samples = {
+    [root + '/catalog']: { ok: true, lazyDetails: true, canManageActivities: true, events: [parent] },
+    [root + '/events/' + id + '/detail']: detail,
+  };
+  const page = await open('/console/events?event=' + id, '.activity-registration-workspace', false, {}, samples);
+  const workspace = page.locator('.activity-registration-workspace');
+  const statuses = workspace.getByRole('radiogroup', { name: '报名状态' });
+  for (const width of [1440, 1280, 1024, 1008, 1000, 961, 960, 768, 720, 430, 390, 320]) {
+    await resize(page, width, 800);
+    const stages = page.locator('.activity-v2-stages').first();
+    assert.ok(await stages.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Activity stages cut off at ' + width + 'px');
+    assert.equal(await workspace.getByText(/已移除摄影岗/).count(), 0, 'Removed position is still in the registration selector');
+    await workspace.getByText('合成服务同学', { exact: true }).first().waitFor();
+    const clipped = await statuses.evaluate(node => {
+      const frame = node.parentElement.getBoundingClientRect();
+      return [...node.querySelectorAll('button')].filter(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.left < frame.left - 1 || rect.right > frame.right + 1 || button.scrollWidth > button.clientWidth + 1;
+      }).map(button => button.textContent);
+    });
+    assert.deepEqual(clipped, [], 'Registration filters cut off at ' + width + 'px');
+  }
+  for (const label of ['全部状态', '待判定', '报名成功', '报名失败', '已请假', '已取消', '请假待审批', '已撤回']) {
+    const choice = statuses.getByRole('radio', { name: label, exact: true });
+    await choice.click();
+    assert.equal(await choice.getAttribute('aria-checked'), 'true');
+  }
+  await workspace.getByText('合成撤回同学', { exact: true }).first().waitFor();
+  assert.equal(await workspace.getByText('合成服务同学', { exact: true }).count(), 0);
+  await statuses.getByRole('radio', { name: '已撤回' }).press('Home');
+  await workspace.getByText('合成服务同学', { exact: true }).first().waitFor();
+  await workspace.getByRole('button', { name: '报名截止', exact: true }).click();
+  await page.getByRole('button', { name: '确认截止', exact: true }).waitFor();
+  await page.close();
+}
+
 async function checkRunningRegistrationExport() {
   const root = '/api/volunteer/workflow';
   const id = 'synthetic-running-export';
@@ -722,7 +782,7 @@ async function checkClimate() {
 try {
   const checks = [
     checkHome, checkLabels, checkEventFirstPaint, checkFormHints, checkFinance, checkCommunityRecords, checkShowcaseDetail,
-    checkRoster, checkRunningRegistrationExport, checkDraftLayout, checkConsoleLabels,
+    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkDraftLayout, checkConsoleLabels,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
   for (const check of checks) {

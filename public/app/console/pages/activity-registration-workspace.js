@@ -8,7 +8,8 @@ import {h} from '../../core/dom.js';
 import {button,field,definitionList,badge,segmented} from '../../ui/primitives.js';
 import {openModal,confirmAction} from '../../ui/overlay.js';
 import {notify,reportError} from '../../core/toast.js';
-import {registrationCapacity} from '../../shared/activity-registration.js';
+import {REGISTRATION_STATUS_ITEMS,blocksRegistrationCutoff,registrationCapacity} from '../../shared/activity-registration.js';
+import {hoursProjectEvents} from '../../shared/activity-running.js';
 
 /** Registration-only workspace. The host supplies fresh scoped detail and mutations. */
 export function activityRegistrationWorkspace({adminEditInformation,event,data,actionsNode,decide,decideLeave,close,reload,editInformation,loadInformation,loadMailStatuses,onChanged=()=>{}}){
@@ -20,7 +21,7 @@ export function activityRegistrationWorkspace({adminEditInformation,event,data,a
  const columns=rosterColumns({columns:['序号','选择','姓名','学号','部门','校区','岗位与时间','报名状态','操作'],key:'registration-'+event._id,defaultHidden:['部门']});
  const tableHead=h('tr'),batchCount=h('span',{class:'t-caption','aria-live':'polite'});
  const positionTabs=h('div',{class:'activity-registration-positions',role:'tablist','aria-label':'活动岗位'});
- function positions(){return snapshot.events.filter(e=>{try{return JSON.parse(e['报名页配置']||'{}').bookingMode!=='grouped';}catch{return false;}});}
+ function positions(){return hoursProjectEvents(snapshot).filter(e=>{try{return JSON.parse(e['报名页配置']||'{}').bookingMode!=='grouped';}catch{return false;}});}
  const rowsForPosition=id=>snapshot.registrations.filter(r=>parent(r)?.['活动ID']===id);
  const positionRows=()=>rowsForPosition(activePosition);
  const leaveHintText=h('span'),leaveHint=h('div',{class:'activity-registration-leave-hint',role:'status'});
@@ -29,7 +30,7 @@ export function activityRegistrationWorkspace({adminEditInformation,event,data,a
  function switchPosition(id){if(busy)return;activePosition=id;selected.clear();render();}
 
  let statusValue='';
- const status=segmented({role:'radiogroup',ariaLabel:'报名状态',items:[{value:'',label:'全部状态'},{value:'待筛选',label:'待判定'},{value:'已确认',label:'报名成功'},{value:'未入选',label:'报名失败'},{value:'已请假',label:'已请假'},{value:'已取消',label:'已取消'},{value:'leave-pending',label:'请假待审批'}],value:statusValue,
+ const status=segmented({role:'radiogroup',ariaLabel:'报名状态',items:REGISTRATION_STATUS_ITEMS,value:statusValue,
   onChange:value=>{setStatus(value);selected.clear();render();}});
  const setStatus=(value,focus=false)=>{statusValue=value;status.setValue(value,{focus});};
  const search=field({label:'搜索报名',placeholder:'姓名或学号',type:'search'});
@@ -138,7 +139,7 @@ export function activityRegistrationWorkspace({adminEditInformation,event,data,a
  const failure=button({label:'批量报名失败',onClick:()=>submit(snapshot.registrations.filter(r=>selected.has(r._id)),'reject')});
  const cutoff=button({label:'报名截止',variant:'primary',onClick:async()=>{
   if(busy||uncertain||!manager())return;
-  if(snapshot.registrations.some(r=>r['请假状态']==='待审批'||!['已确认','已签到','未入选','已请假'].includes(r['报名状态']))){openModal({title:'暂不能截止报名',body:h('p',{text:'请先完成所有有效报名的成功／失败判定，并处理待审批请假。'}),footer:[]});return;}
+  if(snapshot.registrations.some(blocksRegistrationCutoff)){openModal({title:'暂不能截止报名',body:h('p',{text:'请先完成所有有效报名的成功／失败判定，并处理待审批请假。'}),footer:[]});return;}
   if(!await confirmAction({title:'截止报名？',description:'截止后进入进行中。',confirmLabel:'确认截止'}))return;
   busy=true;render();try{await close();await fresh();}catch(error){reportError(error,'截止结果请刷新核对');}finally{busy=false;if(!disposed)render();}
  }});

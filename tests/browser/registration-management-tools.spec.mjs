@@ -1,10 +1,10 @@
 import {test,expect} from '@playwright/test';
 
-async function mount(page,mail=false){
+async function mount(page,mail=false,removedFirst=false){
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  await page.goto('/console/events');
  await expect(page.locator('.activity-v2-card').first()).toBeVisible();
- await page.evaluate(async mail=>{
+ await page.evaluate(async ({mail,removedFirst})=>{
   const {h}=await import('/app/core/dom.js'),{activityRegistrationWorkspace}=await import('/app/console/pages/activity-registration-workspace.js');
   const event={_id:'tools-event',活动ID:'tools-id',活动名称:'合成报名名单',状态:'报名中',报名页配置:'{}',approvalAccess:{canManageRegistration:true}};
   const registrations=[
@@ -15,11 +15,29 @@ async function mount(page,mail=false){
    {_id:'other',活动ID:'other-id',姓名:'其他岗位',学号:'0001',校区:'仙林',报名状态:'待筛选'},
   ].map(row=>({活动ID:'tools-id',...row}));
   const data={events:[event,{...event,_id:'other',活动ID:'other-id',岗位:'其他岗'}],registrations,participants:[{accountId:'account-a',organizationDepartment:'办公室'}]};
+  if(removedFirst){
+   const parent={...event,_id:'project',活动ID:'project',报名页配置:JSON.stringify({workspaceSubmission:{origin:true},bookingMode:'grouped',positionPlan:{complete:true,groupId:'g',eventIds:['tools-id','other-id']}})};
+   const removed={...event,_id:'removed',活动ID:'removed',岗位:'撤掉的摄影岗',状态:'已归档'};
+   for(const child of [removed,...data.events])child.报名页配置=JSON.stringify({parentActivityId:'project',ordinary:{groupId:'g'}});
+   data.events.unshift(parent,removed);
+   for(const row of registrations)if(row.报名状态==='待筛选')row.报名状态=row._id==='other'?'已撤回':'已确认';
+  }
   window.registrationWrites=[];
-  const ui=activityRegistrationWorkspace({event,data,reload:async()=>data,decide:async(...args)=>window.registrationWrites.push(args),close:async()=>{},loadMailStatuses:mail?async()=>[{id:'c',status:'failed',reason:'合成邮箱暂不可达'}]:undefined});
+  const ui=activityRegistrationWorkspace({event:data.events[0],data,reload:async()=>data,decide:async(...args)=>window.registrationWrites.push(args),close:async()=>{},loadMailStatuses:mail?async()=>[{id:'c',status:'failed',reason:'合成邮箱暂不可达'}]:undefined});
   document.getElementById('main').replaceChildren(h('div',{class:'view wspad activity-v2'},ui.node));
- },mail);
+ },{mail,removedFirst});
 }
+
+test('registration opens on the first remaining job after an empty job was removed',async({page})=>{
+ await mount(page,false,true);
+ await expect(page.getByRole('tab',{name:'撤掉的摄影岗'})).toHaveCount(0);
+ await expect(page.getByText('合成甲',{exact:true})).toBeVisible();
+ await page.getByRole('tab',{name:'其他岗'}).click();
+ await chooseStatus(page,'已撤回');
+ await expect(page.getByText('其他岗位',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'报名截止',exact:true}).click();
+ await expect(page.getByRole('button',{name:'确认截止',exact:true})).toBeVisible();
+});
 async function choose(page,label,option){await page.getByRole('combobox',{name:label,exact:true}).click();await page.getByRole('option',{name:option,exact:true}).click();}
 function chooseStatus(page, name){return page.getByRole('radiogroup',{name:'报名状态'}).getByRole('radio',{name,exact:true}).click();}
 const names=page=>page.locator('.activity-registration-table tbody [data-roster-column="姓名"]').allTextContents();

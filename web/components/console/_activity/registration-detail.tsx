@@ -23,7 +23,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { CheckCheck, SlidersHorizontal } from 'lucide-react';
 import { registrationCapabilities } from '@njuredcross/shared/registration-capabilities';
-import { registrationCapacity } from '@njuredcross/shared/activity-registration';
+import { REGISTRATION_STATUS_ITEMS, blocksRegistrationCutoff, registrationCapacity } from '@njuredcross/shared/activity-registration';
+import { runningPositions } from '@njuredcross/shared/activity-running';
 import { canReviewActivityLeave } from '@njuredcross/shared/activity-responsibility';
 import { useConsoleChrome } from '@/components/console/chrome';
 import { useFlash } from '@/components/console/flash';
@@ -74,16 +75,6 @@ export interface RegistrationDetailProps extends ActivityDetailProps {
   /** 只读信息预览（合规 Modal，SPEC §5.4 第四行）。 */
   onPreviewInformation?: (event: CatalogEvent) => void;
 }
-
-const STATUS_ITEMS = [
-  { value: '', label: '全部状态' },
-  { value: '待筛选', label: '待判定' },
-  { value: '已确认', label: '报名成功' },
-  { value: '未入选', label: '报名失败' },
-  { value: '已请假', label: '已请假' },
-  { value: '已取消', label: '已取消' },
-  { value: 'leave-pending', label: '请假待审批' },
-];
 
 const DEFAULT_REJECT_REASON = '很遗憾的通知您，您报名的活动已满';
 const CONFIRMED = ['已确认', '已签到'];
@@ -236,7 +227,7 @@ export function RegistrationDetail({
   const registrations = useMemo(() => snapshot?.registrations ?? [], [snapshot]);
   const participants = useMemo(() => snapshot?.participants ?? [], [snapshot]);
 
-  const jobs = useMemo(() => events.filter((item) => rosterConfig(item).bookingMode !== 'grouped'), [events]);
+  const jobs = useMemo(() => (snapshot ? runningPositions(snapshot) : []), [snapshot]);
   const current = useCallback(() => events.find((item) => item._id === eventId) ?? event, [events, eventId, event]);
   const manager = useCallback(
     () => approvalAccessOf(current()).canManageRegistration === true && current()?.['状态'] === '报名中',
@@ -558,11 +549,7 @@ export function RegistrationDetail({
 
   const cutoff = useCallback(async () => {
     if (blocked || !manager()) return;
-    if (
-      registrations.some(
-        (item) => item['请假状态'] === '待审批' || !['已确认', '已签到', '未入选', '已请假'].includes(item['报名状态'] ?? ''),
-      )
-    ) {
+    if (registrations.some(blocksRegistrationCutoff)) {
       setCutoffBlocked(true);
       return;
     }
@@ -983,7 +970,7 @@ export function RegistrationDetail({
                   role="radiogroup"
                   ariaLabel="报名状态"
                   className="activity-registration-segment activity-registration-segment--status"
-                  items={STATUS_ITEMS}
+                  items={REGISTRATION_STATUS_ITEMS}
                   value={statusValue}
                   onChange={(value) => {
                     setStatusValue(value);

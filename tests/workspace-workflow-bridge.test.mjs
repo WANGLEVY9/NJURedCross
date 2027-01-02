@@ -336,6 +336,72 @@ test('grouped early end archives every job projection while retaining source rec
  let sent=0;await assert.rejects(f.workflow.deliverRoster(child._id,{send:async()=>{sent++;return {ok:true};}}),/活动已移除/);assert.equal(sent,0);
 });
 
+test('cutoff keeps cancelled and withdrawn records without requiring another decision',async t=>{
+ const f=await fixture(t),parent=await publishFixture(f);
+ const [job]=f.tables[WF.events].filter(row=>JSON.parse(row['报名页配置']).parentActivityId===parent['活动ID']);
+ const rows=f.tables[WF.registrations];
+ for(const status of ['已取消','已撤回'])rows.push({_id:status,活动ID:job['活动ID'],报名状态:status});
+ const close=()=>f.workflow.close(parent._id,{actor:'director',scope:'project'});
+ const before=structuredClone(f.tables);
+ rows[0]['请假状态']='待审批';
+ await assert.rejects(close(),/处理请假申请/);
+ delete rows[0]['请假状态'];
+ assert.deepEqual(f.tables,before);
+ await close();
+ assert.equal(parent['状态'],'进行中');
+ assert.deepEqual(rows,before[WF.registrations]);
+ assert.equal((await f.workflow.runningReview(parent._id,'director')).canRecord,true);
+});
+
+for(const timing of ['before','after'])test(`reopening skips only empty jobs removed ${timing} manual cutoff`,async t=>{
+ const f=await fixture(t),parent=await publishFixture(f),id=parent._id;
+ const [removed,kept]=f.tables[WF.events].filter(row=>JSON.parse(row['报名页配置']).parentActivityId===parent['活动ID']);
+ f.tables[WF.registrations].push({_id:'kept-row',报名ID:'WR-kept',活动ID:kept['活动ID'],账号ID:'attendee',学号:'20300001',姓名:'合成同学',报名状态:'已确认'});
+ const close=()=>f.workflow.close(id,{scope:'project',actor:'director'});
+ if(timing==='after')await close();
+ const before=await f.bridge.content(id);
+ await f.bridge.save(id,{expectedVersion:before.version,token:before.token,content:{...before.content,positions:before.content.positions.slice(1)}},'sz-chair');
+ if(timing==='before')await close();
+ const reopen=(eventId=id,actor='sz-chair')=>f.workflow.reopenRegistration(eventId,{actor,reason:'提前截止后补招'});
+ const snapshot=structuredClone(f.tables);
+ assert.equal(removed['状态'],'已归档');
+ await assert.rejects(reopen(id,'director'),{statusCode:403});
+ await assert.rejects(reopen(removed._id),/岗位已移除/);
+ for(const table of [WF.registrations,WF.checkins,WF.ledger]){
+  f.tables[table].push({_id:'unresolved',活动ID:removed['活动ID']});
+  await assert.rejects(reopen(),{statusCode:409});
+  f.tables[table].pop();
+ }
+ assert.deepEqual(f.tables,snapshot);
+ assert.equal((await reopen()).count,2);
+ assert.equal(f.tables[ORDINARY_GROUP_TABLE][0]['报名开关'],'开放');
+ assert.equal(parent['状态'],'报名中');
+ assert.equal(kept['状态'],'报名中');
+ assert.deepEqual(removed,snapshot[WF.events].find(row=>row._id===removed._id));
+ assert.deepEqual(f.tables[WF.registrations],snapshot[WF.registrations]);
+ await close();
+ assert.equal((await f.workflow.runningReview(id,'director')).canRecord,true);
+});
+
+test('reopening a single position respects the same signup deadline as the public page',async t=>{
+ const input={...content,bookingMode:'unified',positions:[],start:'09:15',end:'11:45',location:'合成场地',capacity:'5',serviceHours:'3',trainingHours:'0',travelHours:'1',work:'合成服务'};
+ const deadline=Date.parse(input.deadline+':00+08:00');
+ let instant=deadline-1000;
+ const f=await fixture(t,{input,now:()=>instant}),event=await publishFixture(f);
+ const close=()=>f.workflow.close(event._id,{actor:'director'});
+ const reopen=()=>f.workflow.reopenRegistration(event._id,{actor:'sz-chair',reason:'提前截止后补招'});
+ await close();
+ await reopen();
+ assert.equal(registrationOpen(event,instant),true);
+ await close();
+ const closed=structuredClone(f.tables);
+ for(instant of [deadline,deadline+1000]){
+  assert.equal(registrationOpen({...event,状态:'报名中'},instant),false);
+  await assert.rejects(reopen(),/原报名截止时间已过/);
+  assert.deepEqual(f.tables,closed);
+ }
+});
+
 test('cutoff after removing an empty job keeps registration export and the full hours workflow available',async t=>{
  const f=await fixture(t),parent=await publishFixture(f),id=parent._id;
  const [kept,removed]=f.tables[WF.events].filter(row=>JSON.parse(row['报名页配置']).parentActivityId===parent['活动ID']);
@@ -451,7 +517,7 @@ test('multiple responsible directors survive submit, publication and copy, with 
  f.roster.rows.find(row=>row.accountId==='creator').active=false;
  await assert.rejects(routing.assertRegistrar(parent,'creator'),{statusCode:403});await routing.assertRegistrar(parent,'director');
 });
-async function fixture(t,{input=content}={}){
+async function fixture(t,{input=content,now}={}){
  const store=openWorkspaceDraftStore(':memory:');t.after(()=>store.close());const queue=createMutationQueue();let seq=0;
  const tables=Object.fromEntries([...Object.values(WF),ORDINARY_GROUP_TABLE].map(name=>[name,[]]));
  const base={getMetadata:async()=>({tables:Object.keys(tables).map(name=>({name}))}),listRows:async(name,_v,_o,_c,start=0,count=500)=>structuredClone(tables[name].slice(start,start+count)),appendRow:async(name,row)=>{const saved={...row,_id:`synthetic-${++seq}`};tables[name].push(saved);return {_id:saved._id};},updateRow:async(name,id,patch)=>Object.assign(tables[name].find(row=>row._id===id),patch)};
@@ -460,7 +526,7 @@ async function fixture(t,{input=content}={}){
  const keyedStore={...store,read:()=>{throw Error('point operations must not scan draft storage');}};
  const drafts=createWorkspaceDrafts({...keyedStore,queue,authorize,validateResponsible:(c,a,o)=>assertWorkspaceResponsible(c,a,roster,o)});
  const activityLifecycleStore=createActivityLifecycleStore();t.after(()=>activityLifecycleStore.close());
- const workflow=createWorkflow(base,{activityLifecycleStore,approvalRouting:createWorkspaceApprovalRouting({getRoster:async()=>roster})}),bridge=createWorkspaceWorkflowBridge({workflow,getRoster:async()=>structuredClone(roster)});
+ const workflow=createWorkflow(base,{now,activityLifecycleStore,approvalRouting:createWorkspaceApprovalRouting({getRoster:async()=>roster})}),bridge=createWorkspaceWorkflowBridge({workflow,getRoster:async()=>structuredClone(roster)});
  const submissions=createWorkspaceSubmissions({...keyedStore,queue,drafts,authorize,...bridge});
  const row=await drafts.create({requestId:'synthetic-full-handoff',content:input},'creator');
  const preview=await drafts.preview(row.id,{expectedVersion:1},'creator');await drafts.confirmPreview(row.id,{expectedVersion:1,digest:preview.digest},'creator');
