@@ -45,6 +45,27 @@
   vertical-align: middle;
 }
 
+/* The review editor is portaled outside the activity workspace. Reset the
+   desktop column widths here as well as the table width in card mode. */
+@media (max-width: 720px) {
+  .activity-running-review-table[data-mobile-cards='true'] table {
+    min-width: 0;
+  }
+  .activity-running-review-table[data-mobile-cards='true'] tbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .activity-running-review-table[data-mobile-cards='true'] tr,
+  .activity-running-review-table[data-mobile-cards='true'] td[data-label],
+  .activity-running-review-table[data-mobile-cards='true'] td input:not([type='checkbox']) {
+    min-width: 0;
+    max-width: none;
+  }
+  .activity-running-review-table[data-mobile-cards='true'] td[data-label] {
+    padding-inline: 0;
+    white-space: normal;
+  }
+}
+
 /* Registry overrides follow the registration table baseline. */
 .registry-table {
   max-height: none;

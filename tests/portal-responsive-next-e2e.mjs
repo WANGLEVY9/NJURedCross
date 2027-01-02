@@ -1133,6 +1133,38 @@ async function checkRunningSubset() {
   await dialog.getByText('合成甲', { exact: true }).first().waitFor();
   assert.equal(await dialog.getByText('合成乙', { exact: true }).count(), 0);
   assert.equal(await dialog.getByRole('button', { name: '预览时长表' }).count(), 0);
+  // The editor is mounted outside the activity workspace. Page width alone
+  // cannot detect a desktop-sized table scrolling inside the mobile sheet.
+  const reviewTable = dialog.locator('.activity-running-review-table');
+  for (const [width, height] of [[320, 568], [390, 844], [568, 320], [720, 540]]) {
+    await resize(page, width, height);
+    await page.locator('.overlay-sheet').waitFor();
+    const result = await reviewTable.evaluate(panel => {
+      const rect = panel.getBoundingClientRect();
+      const cells = [...panel.querySelectorAll('td[data-label]')];
+      const controls = [...panel.querySelectorAll('input:not([type="hidden"]), button')].filter(control => control.offsetWidth);
+      return {
+        overflow: panel.scrollWidth - panel.clientWidth,
+        labels: cells.length,
+        fields: controls.length,
+        clipped: [...cells, ...controls].some(node => {
+          const box = node.getBoundingClientRect();
+          return box.left < rect.left - 1 || box.right > rect.right + 1;
+        }),
+      };
+    });
+    assert.ok(result.labels >= 10 && result.fields >= 6 && result.overflow <= 1 && !result.clipped,
+      'Review form at ' + width + 'px ' + JSON.stringify(result));
+  }
+  await resize(page, 320, 568);
+  const hours = reviewTable.getByRole('spinbutton', { name: '合成甲 服务时长' });
+  const initialHours = await hours.inputValue();
+  await hours.fill('3');
+  await resize(page, 844, 390);
+  assert.equal(await hours.inputValue(), '3');
+  await hours.fill(initialHours);
+  await resize(page, 1280, 800);
+  assert.equal(calls.length, 0);
   const save = dialog.getByRole('button', { name: '保存初审' });
   await save.click();
   await dialog.getByText('请核对初审记录').waitFor();
