@@ -26,10 +26,12 @@ import {
   normalizeWorkspaceDraft,
   workspaceCategories,
   workspaceNotice,
+  workspaceNoticeWhileEditing,
   workspaceResponsibleIds,
   type WorkspaceDraft,
   type WorkspacePosition,
 } from '@njuredcross/shared/activity-workspace';
+import { SCHEDULE_ACTIVITY_NAMES, type ScheduleDraft } from '@njuredcross/shared/special-activity';
 import { positionLabel } from '@njuredcross/shared/position-labels';
 import { ApiError, getSessionState } from '@/lib/api';
 import { setCssVars } from '@/lib/use-css-vars';
@@ -51,15 +53,9 @@ import {
   type ResponsibleOption,
 } from './draft-api';
 import { ActivityInformationPreview, isScheduleSpecial } from './information-detail';
+import { ScheduleEditor } from './schedule-editor';
 
 type Notify = (flash: ConsoleFlash) => void;
-
-/**
- * `SCHEDULE_ACTIVITY_NAMES` 不在 shared 转发清单里（§7.1），逐字转录自
- * public/app/shared/special-activity.js:43。`scheduleType` 同样未转发，
- * 用 information-detail.tsx 里已取证的 `isScheduleSpecial`。
- */
-const SCHEDULE_ACTIVITY_NAMES: readonly string[] = ['校医院体检', '校医院疫苗接种'];
 
 const REGION_OPTIONS = [
   { value: '', label: '请选择' },
@@ -187,6 +183,8 @@ export interface DraftFormProps {
   onSubmitted?: (id: string) => void | Promise<void>;
   onSaved?: (result: DraftFormSaveResult) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onPendingChange?: (pending: boolean, busy: boolean) => void;
+  onRecheck?: (version: number, local: WorkspaceDraft, dirty: boolean) => Promise<boolean>;
 }
 
 function errorStatus(error: unknown): number {
@@ -227,6 +225,8 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
     onSubmitted,
     onSaved,
     onDirtyChange,
+    onPendingChange,
+    onRecheck,
   },
   ref,
 ): ReactElement {
@@ -243,7 +243,6 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
   const [version, setVersion] = useState(initial.version);
   const [draftId, setDraftId] = useState(initial.id);
   const [saved, setSaved] = useState(() => JSON.stringify(seed.content ?? {}));
-  const [pristine, setPristine] = useState(() => JSON.stringify(seed.content ?? {}));
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -282,8 +281,8 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
   const ownerId = initial.ownerId || seed.content?.projectOwnerId || '';
   const usesPeople = Boolean(ownerId);
   const canEdit = editable && !locked;
-  const special = isScheduleSpecial(content.special as { type?: string } | undefined);
-  const dirty = JSON.stringify(content) !== pristine;
+  // normalizeWorkspaceDraft has already validated the special's shape.
+  const special = isScheduleSpecial(content.special) ? content.special as ScheduleDraft : null;
   // 徽章与预览/提交门禁同用 saved 基线（原生 :21/:44）：自动通知/名单回填虽不算
   // 手改（pristine 前进），但服务端尚未持有该内容，须先保存才能预览提交。
   const unsaved = JSON.stringify(content) !== saved;
@@ -304,8 +303,9 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
     if (feedback) feedbackRef.current?.focus();
   }, [feedback]);
   useEffect(() => {
-    onLockedChange?.(busy || uncertain);
-  }, [busy, onLockedChange, uncertain]);
+    onLockedChange?.(busy || uncertain || !canEdit);
+    onPendingChange?.(busy || uncertain, busy);
+  }, [busy, canEdit, onLockedChange, onPendingChange, uncertain]);
 
   /**
    * 原生 update(key)：自动通知跟随、pristine 基线、状态文案、预览失效。
@@ -317,14 +317,13 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
     let auto = autoNoticeRef.current;
     let value = next;
     if (key === 'notice') auto = false;
-    else if (auto && (next.bookingMode || next.notice)) value = { ...next, notice: workspaceNotice(next) };
+    else if (auto && (next.bookingMode || next.notice)) value = { ...next, notice: workspaceNoticeWhileEditing(next) };
     autoNoticeRef.current = auto;
     contentRef.current = value;
     setContent(value);
     if (automatic && !manualRef.current) {
       const snapshot = JSON.stringify(value);
       pristineRef.current = snapshot;
-      setPristine(snapshot);
     }
     setPreviewStale(true);
     setBlocking(null);
@@ -349,13 +348,15 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
         setFeedback(null);
       } catch (error) {
         const message = errorText(error, '操作未完成');
-        const code = (error as { code?: string } | null)?.code;
-        const conflict = code === 'workspace_schedule_conflict' || code === 'registration_schedule_conflict' || /重叠|冲突/.test(message);
-        setFeedback(conflict ? message : null);
-        if (!readOnly && !errorStatus(error)) {
+        const status = errorStatus(error);
+        const conflicted = status === 409 && !/重叠|岗位时段冲突/.test(message);
+        const unknown = !readOnly && (!status || status >= 500 || status === 408);
+        setFeedback(message);
+        setPreview(null);
+        if (unknown || conflicted) {
           uncertainRef.current = true;
           setUncertain(true);
-          notify({ tone: 'warning', title: '操作结果待核对', message: '请重新加载活动确认结果，不要重复提交。' });
+          notify({ tone: 'warning', title: unknown ? '操作结果待核对' : '活动状态已变化', message: '请先核对最新版本，填写内容已保留。' });
         } else {
           notify({ tone: 'error', title: readOnly ? '信息加载失败，请重试' : '操作未完成，输入已保留', message });
         }
@@ -367,6 +368,25 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
     },
     [canEdit, notify],
   );
+
+  const recheck = useCallback(async () => {
+    if (!onRecheck || busyRef.current || !uncertainRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const resume = await onRecheck(versionRef.current, contentRef.current, JSON.stringify(contentRef.current) !== pristineRef.current);
+      if (resume) {
+        uncertainRef.current = false;
+        setUncertain(false);
+        setFeedback(null);
+      }
+    } catch (error) {
+      setFeedback(errorText(error, '核对失败，请稍后重试'));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [onRecheck]);
 
   /* ---------------------------------------------------------------- 人员名单 */
 
@@ -522,7 +542,9 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
         normalized = normalizeWorkspaceDraft(contentRef.current);
       } catch (error) {
         // Tier A：连保存都硬阻断，单条错误显示在表单顶部（§4.3）。
-        setBlocking(errorText(error, '草稿字段无效'));
+        const message = errorText(error, '草稿字段无效');
+        setBlocking(message);
+        notify({ tone: 'error', title: '请先修正草稿内容', message });
         return;
       }
       const result = await endpoints.save({ id: idRef.current, expectedVersion: versionRef.current, content: normalized });
@@ -539,13 +561,15 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
       savedRef.current = snapshot;
       setSaved(snapshot);
       pristineRef.current = snapshot;
-      setPristine(snapshot);
       manualRef.current = false;
-      if (result.access?.canEdit === false) setLocked(true);
+      if (result.access?.canEdit === false) {
+        setLocked(true);
+        notify({ tone: 'warning', title: '已保存，当前状态暂不能继续编辑', message: '请重新打开活动核对最新权限和状态。' });
+      }
       setBlocking(null);
       onSaved?.(result);
     });
-  }, [endpoints, onSaved, run]);
+  }, [endpoints, notify, onSaved, run]);
 
   const openPreview = useCallback(
     (confirmable: boolean) => {
@@ -579,7 +603,9 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
         savedRef.current = snapshot;
         setSaved(snapshot);
         pristineRef.current = snapshot;
-        setPristine(snapshot);
+        setLocked(true);
+        // The write is acknowledged. The outer approval drawer can now close.
+        busyRef.current = false;
         submittingRef.current = false;
         setSubmitting(false);
         setPreview(null);
@@ -591,28 +617,32 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
     });
   }, [endpoints, onSubmitted, preview, run]);
 
-  const changeRegion = useCallback(
-    (value: string) => {
-      const values = workspaceCategories(value);
-      const next = { ...contentRef.current, region: value };
-      if (!values.includes(next.category)) next.category = '';
-      commit(next);
-      resetPeople();
-    },
-    [commit, resetPeople],
-  );
-
-  const changeCategory = useCallback(
-    (value: string) => {
-      let next: WorkspaceDraft = { ...contentRef.current, category: value };
-      if (value === '排班专项' && !next.special) {
+  const changeScope = useCallback(
+    async (region: string, category: string) => {
+      const current = contentRef.current;
+      const enteringSchedule = category === '排班专项' && !current.special;
+      const leavingSchedule = category !== '排班专项' && current.special;
+      if (leavingSchedule || (enteringSchedule && (current.positions.length || current.bookingMode === 'unified'))) {
+        const ok = await confirmAction({
+          title: '切换活动类别？',
+          description: '切换后会清空当前岗位和排班安排。',
+          confirmLabel: '切换',
+        });
+        if (!ok) return;
+      }
+      const next: WorkspaceDraft = { ...contentRef.current, region, category };
+      if (enteringSchedule) {
         next.special = { v: 1, type: 'schedule', dates: [], places: [], cutoffMinutes: 1440 };
         next.bookingMode = 'grouped';
         next.positions = [];
+        if (current.bookingMode === 'unified') {
+          for (const key of MODE_CLEAR_KEYS) {
+            if (key !== 'work') next[key] = '';
+          }
+        }
         previousModeRef.current = 'grouped';
-      } else if (value !== '排班专项' && next.special) {
-        const { special: _special, ...rest } = next;
-        next = rest as WorkspaceDraft;
+      } else if (leavingSchedule) {
+        delete next.special;
       }
       commit(next);
       resetPeople();
@@ -687,9 +717,16 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
       const ok = await confirmAction({ title: '替换通知正文？', description: '根据当前活动和岗位安排重新生成。', confirmLabel: '替换' });
       if (!ok) return;
     }
-    autoNoticeRef.current = true;
-    commit({ ...current, notice: workspaceNotice(current) });
-  }, [commit]);
+    try {
+      const notice = workspaceNotice(current);
+      autoNoticeRef.current = true;
+      commit({ ...current, notice });
+    } catch (error) {
+      const message = errorText(error, '请先检查草稿内容');
+      setBlocking(message);
+      notify({ tone: 'error', title: '通知暂时无法生成', message });
+    }
+  }, [commit, notify]);
 
   const toggleResponsible = useCallback(
     (id: string, checked: boolean) => {
@@ -787,8 +824,8 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
     );
   }
 
-  const conflict = feedback ? /冲突|重叠/.test(feedback) : false;
-  const confirmDisabled = !preview || preview.data.errors.length > 0 || !allowSubmit || !canEdit || uncertain || dirty || previewStale || submitting;
+  const conflict = feedback ? /重叠|岗位时段冲突/.test(feedback) : false;
+  const confirmDisabled = !preview || preview.data.errors.length > 0 || !allowSubmit || !canEdit || uncertain || unsaved || previewStale || submitting;
   const toolbarDisabled = busy || uncertain;
 
   const arrange = (
@@ -871,19 +908,23 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
       ) : null}
       {feedback ? (
         <div className="activity-draft-feedback" role="alert" tabIndex={-1} ref={feedbackRef}>
-          <Notice tone="error" title={`${conflict ? '保存未生效：岗位时段与已有报名重叠' : '保存未生效，填写内容已保留'} · ${feedback}`}>
-            {conflict ? '请保留原岗位时段；如只修改报名截止时间，直接重新保存即可。请按提示修正后重试。' : '请按提示修正后重试。'}
+          <Notice tone={uncertain ? 'warning' : 'error'} title={uncertain ? '请先核对最新版本' : conflict ? '岗位时段与已有报名重叠' : '操作未完成，填写内容已保留'}>
+            {feedback}
+            {uncertain && !onRecheck ? ' 请关闭后重新打开活动核对结果，避免重复提交。' : null}
           </Notice>
+          {uncertain && onRecheck ? (
+            <Button variant="secondary" disabled={busy} loading={busy} onClick={() => void recheck()}>核对最新版本</Button>
+          ) : null}
         </div>
       ) : null}
 
       <div className="activity-draft-workspace__form">
-        <fieldset className="activity-draft-workspace__fields" disabled={!canEdit || busy}>
+        <fieldset className="activity-draft-workspace__fields" disabled={!canEdit || toolbarDisabled}>
           <Panel title="基本信息">
             <div className="activity-draft-grid">
               <Field ref={nameRef} name="name" label="活动名称" value={content.name} onInput={(event) => patch('name', event.target.value)} />
-              <Field name="region" label="活动地区" options={regionOptions} value={content.region} onInput={(event) => changeRegion(event.target.value)} />
-              <Field name="category" label="活动类别" options={categoryOptions} value={content.category} onInput={(event) => changeCategory(event.target.value)} />
+              <Field name="region" label="活动地区" options={regionOptions} value={content.region} onInput={({ target }) => void changeScope(target.value, workspaceCategories(target.value).includes(content.category) ? content.category : '')} />
+              <Field name="category" label="活动类别" options={categoryOptions} value={content.category} onInput={({ target }) => void changeScope(content.region, target.value)} />
               {usesPeople ? (
                 <div className="activity-draft-field-wide activity-project-people stack-2">
                   <ReadonlyField label="立项负责人（本人）" name="projectOwnerId" value={personName(ownerId)} />
@@ -955,12 +996,14 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
           {content.bookingMode ? (
             <>
               {special ? (
-                <Panel title="排班专项安排">
-                  <div className="activity-special-summary stack-3">
-                    <Notice tone="info">排班专项的日期、地点与时段编辑由登记总表切片提供；当前配置按原样保留，保存与提交不会改写它。</Notice>
-                    <SpecialSummary special={content.special as Record<string, unknown>} />
-                  </div>
-                </Panel>
+                canEdit ? (
+                  <ScheduleEditor content={content} schedule={special} onChange={commit} />
+                ) : (
+                  <Panel title="排班专项安排">
+                    <SpecialSummary special={special} />
+                    <p className="t-secondary">{content.work || '工作内容待填写'}</p>
+                  </Panel>
+                )
               ) : (
                 <Panel title="活动安排">{arrange}</Panel>
               )}
@@ -1142,11 +1185,11 @@ function PeopleChoices({
   );
 }
 
-/** 排班专项只读摘要：编辑器本体归切片 E（§6.4 :840），这里只呈现已保存的配置。 */
+/** 已提交或只读的排班活动只展示已保存的配置。 */
 function SpecialSummary({ special }: { special: Record<string, unknown> }): ReactElement {
   const dates = (special?.dates as string[] | undefined) ?? [];
   const places = (special?.places as { location?: string; periods?: { start: string; end: string; capacity: string }[] }[] | undefined) ?? [];
-  const cutoff = Number(special?.cutoffMinutes ?? 0);
+  const cutoff = Math.max(1440, Number(special?.cutoffMinutes) || 0);
   return (
     <dl className="dl">
       <div>
@@ -1155,7 +1198,7 @@ function SpecialSummary({ special }: { special: Record<string, unknown> }): Reac
       </div>
       <div>
         <dt>报名截止</dt>
-        <dd>{cutoff ? `开始前 ${cutoff} 分钟` : '未配置'}</dd>
+        <dd>开始前 {cutoff} 分钟</dd>
       </div>
       {places.map((place, index) => (
         <div key={`${place.location ?? 'place'}-${index}`}>

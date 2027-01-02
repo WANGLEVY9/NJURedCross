@@ -201,6 +201,8 @@ function DirectoryCard({ entry, onSelect }: { entry: CardEntry; onSelect: (id: s
           <span className="activity-v2-card__count">{weeks} 周排班</span>
         ) : registry ? (
           <span className="activity-v2-card__count">自主登记</span>
+        ) : sessions === 0 && row.draft ? (
+          <span className="activity-v2-card__count">场次待定</span>
         ) : sessions > 1 ? (
           <small className="activity-v2-card__count">{sessions} 个场次</small>
         ) : (

@@ -21,6 +21,8 @@ export {
   workspaceCategories,
   workspaceDraftErrors,
   workspaceNotice,
+  workspaceNoticeWhileEditing,
+  workspaceDraftSessionCount,
   workspacePermissions,
   workspaceResponsibleIds,
   workspaceReviewerIds,

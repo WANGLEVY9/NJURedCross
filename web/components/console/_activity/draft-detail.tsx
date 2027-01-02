@@ -15,8 +15,8 @@
  * 只暴露「核对提交结果」（W7，body 必须恰好 `{}`），**不再给提交按钮**；
  * `access.canRestore` 时追加「恢复为可编辑草稿」（W8）。
  */
-import { useCallback, useState, type ReactElement, type ReactNode } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { normalizeWorkspaceDraft } from '@njuredcross/shared/activity-workspace';
 import { getSessionState } from '@/lib/api';
 import { useFlash } from '@/components/console/flash';
 import { useConsoleChrome } from '@/components/console/chrome';
@@ -46,6 +46,8 @@ export interface DraftDetailProps extends ActivityDetailProps {
   actionsNode?: ReactNode;
   /** 未保存编辑上报给 detail.tsx 的离开守卫（原生 leave()）。 */
   onDirtyChange?: (dirty: boolean) => void;
+  onPendingChange?: (pending: boolean, busy: boolean) => void;
+  onRecordChange: (draft: DraftPayload) => void;
 }
 
 interface DraftState {
@@ -66,11 +68,9 @@ function currentActor(): string {
   return user?.accountId || user?.username || '';
 }
 
-export function DraftDetail({ row, onDirectorySync, capabilities, actionsNode, onDirtyChange }: DraftDetailProps): ReactElement {
+export function DraftDetail({ row, onDirectorySync, capabilities, actionsNode, onDirtyChange, onPendingChange, onRecordChange }: DraftDetailProps): ReactElement {
   const { notify } = useFlash();
   const { refreshTodos } = useConsoleChrome();
-  const router = useRouter();
-  const pathname = usePathname();
   const draftId = row.draft?.id || row.id;
   const [reconcileBusy, setReconcileBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
@@ -84,28 +84,49 @@ export function DraftDetail({ row, onDirectorySync, capabilities, actionsNode, o
   }, [draftId]);
 
   const { data, error, loaded, refreshError, reload } = useAsyncRegion<DraftState>({ load });
-  const draft = data?.draft;
+  const [checked, setChecked] = useState<DraftPayload>();
+  const draft = checked && checked.version >= (data?.draft.version ?? 0) ? checked : data?.draft;
+  useEffect(() => {
+    if (draft) onRecordChange(draft);
+  }, [draft, onRecordChange]);
   const canSubmit = capabilities?.canSubmit === true || data?.capabilities?.canSubmit === true;
   const actor = currentActor();
   const editable = Boolean(draft && (draft.access?.canEdit ?? draft.ownerId === actor) && draft.stage === '草稿' && !draft.submissionStatus);
   const pending = Boolean(draft?.submissionStatus === 'pending' && (draft.access?.canReconcile ?? canSubmit));
 
-  const openActivity = useCallback(
-    (activityId: string) => {
-      router.replace(`${pathname}?event=${encodeURIComponent(activityId)}`, { scroll: false });
-    },
-    [pathname, router],
-  );
+  const recheck = useCallback(async (version: number, local: DraftPayload['content'], dirty: boolean) => {
+    const current = await readDraft(draftId);
+    if (current.version === version && !current.submissionStatus && current.stage === '草稿' && (current.access?.canEdit ?? current.ownerId === actor)) {
+      notify({ tone: 'success', title: '版本未变，填写内容已保留' });
+      return true;
+    }
+    if (dirty) {
+      let matches = false;
+      try {
+        matches = JSON.stringify(normalizeWorkspaceDraft(current.content)) === JSON.stringify(normalizeWorkspaceDraft(local));
+      } catch {
+        // A partial local edit still needs an explicit discard decision.
+      }
+      if (!matches && !(await confirmAction({
+        title: '载入最新版本？',
+        description: '服务器上的草稿与当前填写内容不同。载入后会替换本页未保存的修改，取消可保留当前内容。',
+        confirmLabel: '载入最新版本',
+      }))) return false;
+    }
+    setChecked(current);
+    onRecordChange(current);
+    onDirectorySync();
+    notify({ tone: 'success', title: '已核对最新草稿' });
+    return false;
+  }, [actor, draftId, notify, onDirectorySync, onRecordChange]);
 
-  const afterWrite = useCallback(
-    async (activityId?: string) => {
-      await reload();
-      onDirectorySync();
-      void refreshTodos();
-      if (activityId) openActivity(activityId);
-    },
-    [onDirectorySync, openActivity, refreshTodos, reload],
-  );
+  const afterWrite = useCallback(async () => {
+    await reload();
+    // The business activityId is not the directory row's _id. Re-resolve the
+    // current draft against a freshly loaded catalog instead of guessing a URL.
+    onDirectorySync();
+    void refreshTodos();
+  }, [onDirectorySync, refreshTodos, reload]);
 
   const reconcile = useCallback(async () => {
     if (reconcileBusy) return;
@@ -131,7 +152,7 @@ export function DraftDetail({ row, onDirectorySync, capabilities, actionsNode, o
     setRestoreBusy(true);
     try {
       const result = await restoreDraft(draftId, draft.version);
-      await afterWrite(result.restored ? undefined : draft.activityId);
+      await afterWrite();
       notify({ tone: 'success', title: result.restored ? '已恢复为可编辑草稿' : '已找到原活动，提交状态已核对' });
     } catch (caught) {
       notify({ tone: 'error', title: '恢复未完成，原记录已保留', message: caught instanceof Error ? caught.message : undefined });
@@ -176,6 +197,7 @@ export function DraftDetail({ row, onDirectorySync, capabilities, actionsNode, o
   return (
     <div className="activity-detail stack-4">
       <ActivityDraftForm
+        key={`${draft.id}/${draft.version}/${draft.submissionStatus ?? ''}/${editable}`}
         initial={draft}
         notify={notify}
         endpoints={ENDPOINTS}
@@ -185,11 +207,17 @@ export function DraftDetail({ row, onDirectorySync, capabilities, actionsNode, o
         actionsNode={extras}
         onSubmitted={onSubmitted}
         onDirtyChange={onDirtyChange}
+        onPendingChange={onPendingChange}
+        onSaved={(result) => {
+          onRecordChange({ ...draft, ...result, id: draftId });
+          onDirectorySync();
+        }}
+        onRecheck={recheck}
       />
       {pending ? <Notice tone="warning">该草稿上次提交的结果尚待核对，编辑和删除暂时锁定。请点击“核对提交结果”；核对成功后将打开对应正式活动。</Notice> : null}
       {submitted && draft.activityId ? (
         <Notice tone="success" title="已提交审批">
-          <Button variant="secondary" size="sm" onClick={() => openActivity(String(draft.activityId))}>
+          <Button variant="secondary" size="sm" onClick={onDirectorySync}>
             打开对应活动
           </Button>
         </Notice>

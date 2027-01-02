@@ -1026,6 +1026,180 @@ async function checkDraftLayout() {
   await page.close();
 }
 
+// Exercise the real local workflow and its optimistic versions. The integrated
+// preview has no external accounts, mail delivery or production tables.
+const draftRoot = '/api/volunteer/workflow/workspace-drafts';
+const draftButton = (root, name) => root.getByRole('button', { name, exact: true }).first();
+
+async function newScheduleDraft(page) {
+  await draftButton(page, '新建活动').click();
+  const dialog = page.getByRole('dialog').last();
+  const name = '合成排班回归-' + Date.now();
+  await dialog.locator('input[name=name]').fill(name);
+  await dialog.locator('select[name=region]').selectOption('nanjing', { force: true });
+  await dialog.locator('select[name=category]').selectOption('排班专项', { force: true });
+  const created = page.waitForResponse(r => r.url() === origin + draftRoot && r.request().method() === 'POST');
+  await draftButton(dialog, '开始填写').click();
+  const response = await created;
+  assert.equal(response.status(), 201);
+  const { id } = (await response.json()).result;
+  await dialog.waitFor({ state: 'hidden' });
+  const workspace = page.locator('.activity-draft-workspace');
+  await workspace.locator('.activity-schedule-editor').waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('draft'), id);
+  return { name, id, workspace, endpoint: origin + draftRoot + '/' + id };
+}
+
+async function checkScheduleDraft() {
+  const page = await open('/console/events', '.activity-v2-stage-scroll');
+  try {
+    const { workspace, name, endpoint } = await newScheduleDraft(page);
+    const field = key => workspace.locator('[name="' + key + '"]');
+    const click = label => draftButton(workspace, label).click();
+    const reviewers = workspace.locator('.activity-people-pair fieldset').last().getByRole('checkbox');
+    await reviewers.first().waitFor();
+    if (!await reviewers.evaluateAll(nodes => nodes.some(node => node.getAttribute('aria-checked') === 'true'))) await reviewers.first().click();
+    await field('date').fill('2030-11-28');
+    await field('endDate').fill('2030-12-10');
+    await click('2030-11-29');
+    await click('下月');
+    await click('2030-12-02');
+    await click('2030-12-10');
+    await field('cutoffMinutes').fill('');
+    assert.equal(await field('cutoffMinutes').inputValue(), '');
+    await click('保存草稿');
+    await workspace.getByText(/提前截止分钟无效/).first().waitFor();
+    await field('cutoffMinutes').fill('2880');
+    await click('添加服务岗位');
+    await field('schedule-location-0').fill('合成咨询岗');
+    await field('schedule-0-0-capacity').fill('6');
+    await click('添加时段');
+    await click('添加服务岗位');
+    await field('schedule-location-1').fill('合成引导岗');
+    await field('work').fill('引导和秩序维护');
+    await field('qqGroup').fill('12345678');
+    assert.match(await field('notice').inputValue(), /2880分钟/);
+    for (const [w, h] of [[320, 568], [844, 390], [1024, 768], [1366, 768]]) {
+      await resize(page, w, h);
+      assert.ok(await workspace.locator('.activity-schedule-editor, .activity-schedule-editor [role=group]').evaluateAll(nodes =>
+        nodes.length > 1 && nodes.every(el => el.scrollWidth <= el.clientWidth + 1)), 'Schedule overflow at ' + w);
+    }
+    await click('保存草稿');
+    const card = page.locator('.activity-v2-card').filter({ hasText: name });
+    await card.getByText('9 个场次').waitFor();
+    const draft = async () => (await (await page.request.get(endpoint)).json()).result;
+    const saved = await draft();
+    assert.equal(saved.version, 2);
+    assert.equal(saved.content.special.cutoffMinutes, 2880);
+    assert.deepEqual(saved.content.special.dates, ['2030-11-29', '2030-12-02', '2030-12-10']);
+    assert.deepEqual(saved.content.special.places.map(place => place.periods.length), [2, 1]);
+    await click('预览并提交');
+    const dialog = page.getByRole('dialog').last();
+    await dialog.getByText(/合成引导岗/).first().waitFor();
+    await draftButton(dialog, '提交审核').click();
+    await draftButton(page, '审批退回').waitFor();
+    assert.equal((await draft()).submissionStatus, 'complete');
+    assert.equal(new URL(page.url()).searchParams.get('stage'), '待审批');
+    await card.getByText('待审批').waitFor();
+    await draftButton(page, '审批退回').click();
+    await dialog.locator('[name=return-reason]').fill('请补充引导内容');
+    await draftButton(dialog, '确认退回').click();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.getByText(/退回原因.*请补充引导内容/).first().waitFor();
+    await draftButton(page, '活动信息修改').click();
+    const edit = page.getByRole('dialog').first();
+    await edit.locator('textarea[name=work]').fill('合成引导，核对物资并协助分组');
+    await draftButton(edit, '保存修改').click();
+    await draftButton(edit, '预览并提交').click();
+    await dialog.getByText(/合成引导，核对物资并协助分组/).first().waitFor();
+    await draftButton(dialog, '提交审核').click();
+    await edit.waitFor({ state: 'hidden' });
+    await draftButton(page, '审批通过').waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0);
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkDraftRecovery() {
+  const page = await open('/console/events', '.activity-v2-stage-scroll');
+  try {
+    const { workspace, name, id, endpoint } = await newScheduleDraft(page);
+    const input = workspace.locator('input[name=name]');
+    const save = draftButton(workspace, '保存草稿');
+    const check = draftButton(workspace, '核对最新版本');
+    const latest = async () => (await (await page.request.get(endpoint)).json()).result;
+    const dialog = page.getByRole('dialog').last();
+    const local = name + '-本页';
+    const remote = name + '-其他窗口';
+    const other = await open('/console/events?draft=' + id, '.activity-schedule-editor');
+    try {
+      await input.fill(local);
+      await other.locator('.activity-draft-workspace input[name=name]').fill(remote);
+      const saved = other.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PATCH');
+      await draftButton(other, '保存草稿').click();
+      assert.equal((await saved).status(), 200);
+    } finally {
+      await other.close();
+    }
+    await save.click();
+    await check.click();
+    await draftButton(dialog, '取消').click();
+    assert.equal(await input.inputValue(), local);
+    assert.equal((await latest()).content.name, remote);
+    assert.ok(await save.isDisabled());
+    await check.click();
+    await draftButton(dialog, '载入最新版本').click();
+    await workspace.locator('input[name=name]:enabled').waitFor();
+    assert.equal(await input.inputValue(), remote);
+    let writes = 0;
+    await page.route(endpoint, async route => {
+      if (route.request().method() !== 'PATCH' || writes >= 2) return route.continue();
+      // First request never reached the server. The next one committed but lost its receipt.
+      if (++writes === 2) assert.equal((await route.fetch()).status(), 200);
+      return route.fulfill({ status: 503, json: { ok: false, message: '合成测试中断' } });
+    });
+    await input.fill(local);
+    for (const version of [2, 3]) {
+      await save.click();
+      await check.waitFor();
+      assert.ok(await save.isDisabled());
+      await check.click();
+      await check.waitFor({ state: 'hidden' });
+      await workspace.locator('input[name=name]:enabled').waitFor();
+      assert.equal(await input.inputValue(), local);
+      assert.equal((await latest()).version, version);
+    }
+    assert.equal(writes, 2);
+    await draftButton(workspace, '更多操作').click();
+    const copied = page.waitForResponse(r => r.url() === endpoint + '/copy' && r.request().method() === 'POST');
+    await page.getByText('复制为新活动', { exact: true }).last().click();
+    const response = await copied;
+    assert.equal(response.status(), 201);
+    const copyId = (await response.json()).result.id;
+    assert.ok(copyId && copyId !== id);
+    await page.waitForURL(url => url.searchParams.get('draft') === copyId);
+    // replaceState runs before the previous form is unmounted. Wait for the
+    // actual copy to render, not just for an already visible input.
+    await page.waitForFunction(value => globalThis.document.querySelector('.activity-draft-workspace input[name=name]')?.value === value, local + '（副本）');
+    assert.equal(await input.inputValue(), local + '（副本）');
+    const copyName = name + '-复制后修改';
+    await input.fill(copyName);
+    await save.click();
+    await page.locator('.activity-v2-card').filter({ hasText: copyName }).waitFor();
+    await draftButton(workspace, '更多操作').click();
+    await page.getByText('删除活动', { exact: true }).last().click();
+    await dialog.getByText(copyName).waitFor();
+    await draftButton(dialog, '删除活动').click();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.waitForURL(url => url.searchParams.get('draft') !== copyId);
+    assert.equal(await page.locator('.activity-v2-card').filter({ hasText: copyName }).count(), 0);
+    assert.equal((await latest()).version, 3);
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkConsoleLabels() {
   for (const [path, name] of [
     ['/console/materials', '物资管理视图'],
@@ -1274,7 +1448,7 @@ try {
     checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery,
-    checkDraftLayout, checkConsoleLabels,
+    checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
   for (const check of checks) {

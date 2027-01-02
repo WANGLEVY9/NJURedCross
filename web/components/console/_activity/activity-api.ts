@@ -252,13 +252,13 @@ const navigationReads = new Map<string, { at: number; promise: Promise<unknown> 
 
 /** 跨页往返的短窗口复用：写后 runLoad({fresh:true}) 仍直读权威源；按账号隔离。 */
 function cachedNavigationRead<T>(key: string, ttlMs: number, load: () => Promise<T>, fresh = false): Promise<T> {
-  if (fresh) return load();
   const actor = getSessionState().user?.username || 'anonymous';
   const cacheKey = `${actor}|${key}`;
   const hit = navigationReads.get(cacheKey);
-  if (hit && Date.now() - hit.at < ttlMs) return hit.promise as Promise<T>;
+  if (!fresh && hit && Date.now() - hit.at < ttlMs) return hit.promise as Promise<T>;
   const promise = load().catch((error) => {
-    navigationReads.delete(cacheKey);
+    // A superseded read must never evict the post-write refresh.
+    if (navigationReads.get(cacheKey)?.promise === promise) navigationReads.delete(cacheKey);
     throw error;
   });
   navigationReads.set(cacheKey, { at: Date.now(), promise });

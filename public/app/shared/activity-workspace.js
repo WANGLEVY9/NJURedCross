@@ -149,6 +149,19 @@ function historicalWorkspaceNotice(input,{legacy=false,previous=false}={}) {
   }else lines.push(`【${label}】${text(d.work)}`,`【活动时间】${text(d.date)} ${text(d.start)}${dash}${d.endDate&&d.endDate!==d.date?d.endDate+' ':''}${text(d.end)}`,`【活动地点】${text(d.location)}`,`【招募人数】${text(d.capacity)}人`,...(legacy?[`【志愿时长】${hours(d)}。`]:[]));
   lines.push(`【报名截止】${text(d.deadline).replace('T',' ')}`,d.bookingMode==='grouped'?'【报名方式】请在平台活动页面选择相应岗位并提交报名。':'【报名方式】请在平台活动页面填写并提交报名。',...(!old?['https://njuredcross.cn/events']:[]),'【结果通知】报名审核结果将通过邮件通知，请留意查收；后续安排以活动通知为准。');return lines.join('\n');
 }
+// A partial edit can temporarily clear a required field. Retain the last
+// notice until the next valid keystroke. Explicit generation and saving
+// still validate the complete draft.
+export function workspaceNoticeWhileEditing(content){
+  try{return workspaceNotice(content);}catch{return content?.notice??'';}
+}
+export function workspaceDraftSessionCount(content){
+  const special=content?.special;
+  if(scheduleType(special?.type)&&Array.isArray(special.dates)&&Array.isArray(special.places)){
+    return special.dates.length*special.places.reduce((n,place)=>n+(Array.isArray(place?.periods)?place.periods.length:0),0);
+  }
+  return content?.bookingMode==='grouped'&&Array.isArray(content.positions)?content.positions.length:1;
+}
 export function workspaceNotice(input,options={}) {
   // Keep the original three renderers for exact recognition of saved notices.
   const d=normalizeWorkspaceDraft(input);

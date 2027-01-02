@@ -44,6 +44,7 @@ import {
   copyDraftFromEvent,
   readRemovalState,
   readRestorationState,
+  type DraftPayload,
   type RemovalState,
   type RestorationState,
 } from './draft-api';
@@ -85,7 +86,7 @@ export function activityBranch(row: ActivityRow, recycling: boolean): Branch {
 
 export function ActivityDetail(props: ActivityDetailProps): ReactElement {
   const { row, sequence, onDirectorySync } = props;
-  const { recycling, history, superAdmin, drafts, events, select, setFilter, refreshDirectory, canLeave, setLeaveGuard } =
+  const { recycling, history, superAdmin, drafts, events, select, setFilter, refreshDirectory, reload, openCreated, canLeave, setLeaveGuard } =
     useActivityWorkspace();
   const { notify } = useFlash();
 
@@ -94,7 +95,14 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
   const generated = config.source?.kind === 'generated_blood';
   const actor = currentActor();
   /** 目录行的 DraftRecord 不带 version/ownerId/access；乐观并发要读 drafts 里的完整记录。 */
-  const draftRecord = row.draft ? drafts.find((draft) => draft.id === row.id) : undefined;
+  const [currentDraft, setCurrentDraft] = useState<DraftPayload>();
+  const [draftPending, setDraftPending] = useState(false);
+  const savingRef = useRef(false);
+  const trackPending = useCallback((pending: boolean, busy: boolean) => {
+    setDraftPending(pending);
+    savingRef.current = busy;
+  }, []);
+  const draftRecord = currentDraft ?? (row.draft ? drafts.find((draft) => draft.id === row.id) : undefined);
 
   const [restoration, setRestoration] = useState<RestorationState | null>(null);
   const [recycleState, setRecycleState] = useState<RemovalState | null>(null);
@@ -133,12 +141,16 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
     if (branch !== 'draft') return;
     setLeaveGuard({
       hasUnsaved: () => dirtyRef.current,
-      canLeave: async () =>
-        !dirtyRef.current ||
-        confirmAction({ title: '放弃未保存的修改？', confirmLabel: '放弃修改' }),
+      canLeave: async () => {
+        if (savingRef.current) {
+          notify({ tone: 'warning', title: '正在处理草稿，请稍后再切换' });
+          return false;
+        }
+        return !dirtyRef.current || confirmAction({ title: '放弃未保存的修改？', confirmLabel: '放弃修改' });
+      },
     });
     return () => setLeaveGuard(null);
-  }, [branch, setLeaveGuard]);
+  }, [branch, notify, setLeaveGuard]);
 
   /* --- 前置插入 1：恢复入口（原生 :251-277） ------------------------------ */
   const restorationEligible =
@@ -210,19 +222,22 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
   const expectedVersion = useMemo(() => {
     if (row.draft) return draftRecord?.version ?? 0;
     const source = events.find((event) => event._id === row.id) ?? row.event;
-    return (source?.['申请版本'] as string | number | undefined) ?? '';
+    return String(source?.['申请版本'] ?? '');
   }, [row.draft, row.id, row.event, draftRecord, events]);
 
   const runCopy = useCallback(async () => {
-    if (copy.busy || !(await canLeave())) return;
+    if (copy.busy || draftPending || !(await canLeave())) return;
+    let created = '';
     const succeeded = await copy.run(
       () => ({ requestId: crypto.randomUUID(), expectedVersion }),
-      (payload) => (row.draft ? copyDraft(row.id, payload) : copyDraftFromEvent(row.id, payload)),
+      async (payload) => {
+        const result = await (row.draft ? copyDraft(row.id, payload) : copyDraftFromEvent(row.id, payload));
+        created = result.id;
+      },
     );
     if (!succeeded) return;
-    setFilter({ stage: '草稿', q: '', region: '', category: '' });
-    await refreshDirectory();
-  }, [copy, canLeave, expectedVersion, row.draft, row.id, setFilter, refreshDirectory]);
+    await openCreated('draft', created);
+  }, [copy, draftPending, canLeave, expectedVersion, row.draft, row.id, openCreated]);
 
   /* --- 活动信息修改入口（对齐原生 activity-workspace-page.js:378-427） -------
      报名中/进行中且具备 workspaceSubmission 权限时优先开完整实时信息修改抽屉
@@ -268,12 +283,13 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
   const draftEditable = Boolean(
     row.draft &&
       (draftRecord?.access?.canEdit ?? draftRecord?.ownerId === actor) &&
-      row.draft.stage === '草稿' &&
-      !row.draft.submissionStatus,
+      draftRecord?.stage === '草稿' &&
+      !draftPending &&
+      !draftRecord.submissionStatus,
   );
 
   const menuItems: MenuItem[] = [];
-  if (!generated) menuItems.push({ label: '复制为新活动', disabled: copy.busy, onSelect: () => void runCopy() });
+  if (!generated) menuItems.push({ label: '复制为新活动', disabled: copy.busy || draftPending, onSelect: () => void runCopy() });
   if (reopenEligible) menuItems.push({ label: '重新打开初审', onSelect: () => setReopenOpen(true) });
   if (row.draft) {
     menuItems.push({ label: '删除活动', variant: 'danger', disabled: !draftEditable, onSelect: () => setDeleteOpen(true) });
@@ -307,7 +323,7 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
           {removalStatus}
         </p>
       ) : null}
-      {row.draft?.submissionStatus ? (
+      {draftRecord?.submissionStatus === 'pending' ? (
         <p className="t-caption t-muted">提交结果待核对，请先核对提交结果。未生成正式活动时，可由负责人或超管恢复为可编辑草稿。</p>
       ) : null}
     </div>
@@ -372,12 +388,9 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
           id={row.id}
-          name={row.name}
+          name={draftRecord?.content.name ?? row.name}
           expectedVersion={draftRecord?.version ?? 0}
-          onDone={async () => {
-            select('');
-            await refreshDirectory();
-          }}
+          onDone={reload}
         />
       ) : null}
       <CancelActivityDialog
@@ -421,7 +434,16 @@ export function ActivityDetail(props: ActivityDetailProps): ReactElement {
       body = <ActivityRegistryDetail {...props} actionsNode={actionsNode} />;
       break;
     case 'draft':
-      body = <DraftDetail {...props} actionsNode={actionsNode} onDirtyChange={setDirty} />;
+      body = (
+        <DraftDetail
+          key={sequence}
+          {...props}
+          actionsNode={actionsNode}
+          onDirtyChange={setDirty}
+          onPendingChange={trackPending}
+          onRecordChange={setCurrentDraft}
+        />
+      );
       break;
     case 'approval':
       body = <ApprovalDetail {...props} actionsNode={actionsNode} onAdminEdit={canAdminEdit ? onAdminEdit : undefined} />;

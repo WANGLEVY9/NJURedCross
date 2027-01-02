@@ -8,7 +8,7 @@ import {
   registrationLeavePolicy,
 } from '../src/registration-leave.js';
 import { successMailDefaults, validateSuccessMail, renderSuccessMail } from '../src/result-mail.js';
-import { REGISTRY_HOURS, registryHours } from '../src/special-activity.js';
+import { REGISTRY_HOURS, registryHours, SCHEDULE_ACTIVITY_NAMES, isManagedDutyContent, newSchedulePeriod, newSchedulePlace, scheduleMonth, scheduleType, validServiceDate } from '../src/special-activity.js';
 import {
   ACTIVITY_TAG_GROUPS,
   ACTIVITY_FEEDBACK_CHOICES,
@@ -18,10 +18,44 @@ import {
 import * as nativePoints from '../../../public/app/shared/blood-points.js';
 import * as nativeLeave from '../../../public/app/shared/registration-leave.js';
 import * as nativeMail from '../../../public/app/shared/result-mail.js';
+import {workspaceDraftSessionCount, workspaceNoticeWhileEditing} from '../src/activity-workspace.js';
+import * as nativeWorkspace from '../../../public/app/shared/activity-workspace.js';
 import * as nativeSpecial from '../../../public/app/shared/special-activity.js';
 import * as nativeTaxonomy from '../../../public/app/shared/activity-taxonomy.js';
 
 const config = (value) => JSON.stringify(value);
+
+test('draft counts and partial notices use the shared implementation', () => {
+  assert.equal(workspaceDraftSessionCount, nativeWorkspace.workspaceDraftSessionCount);
+  assert.equal(workspaceNoticeWhileEditing, nativeWorkspace.workspaceNoticeWhileEditing);
+  const draft = {
+    name: '合成排班', category: '排班专项', bookingMode: 'grouped', notice: '上一次有效通知',
+    special: { v: 1, type: 'schedule', dates: ['2030-11-29', '2030-12-02', '2030-12-10'],
+      places: [newSchedulePlace(), newSchedulePlace()], cutoffMinutes: '' },
+  };
+  draft.special.places[0].periods.push(newSchedulePeriod(true));
+  assert.equal(workspaceDraftSessionCount(draft), 9);
+  assert.equal(workspaceDraftSessionCount({bookingMode:'grouped',positions:[{},{}]}), 2);
+  assert.equal(workspaceNoticeWhileEditing(draft), draft.notice);
+  assert.throws(() => nativeWorkspace.normalizeWorkspaceDraft(draft), /提前截止分钟/);
+  draft.special.cutoffMinutes = 2880;
+  assert.match(workspaceNoticeWhileEditing(draft), /2880分钟/);
+  assert.equal(workspaceNoticeWhileEditing({...draft, name: ''}), draft.notice);
+});
+
+test('schedule controls share the calendar and create independent draft rows', () => {
+  assert.deepEqual(scheduleMonth('2024-02'), { month: '2024-02', offset: 3, days: 29 });
+  assert.equal(scheduleMonth('2025-02').days, 28);
+  assert.equal(scheduleMonth('2030-12', 1).month, '2031-01');
+  assert.equal(scheduleMonth('2030-01', -1).month, '2029-12');
+  assert.equal(scheduleMonth('2030-13'), null);
+  const place = newSchedulePlace();
+  place.periods[0].capacity = '12';
+  assert.equal(newSchedulePlace().periods[0].capacity, '3');
+  assert.equal(newSchedulePeriod(true).start, '13:00');
+  assert.equal(scheduleType('hospital-examination'), true);
+  assert.equal(scheduleType('province-service'), false);
+});
 
 test('the legacy-console forwards are the native modules, not copies', () => {
   assert.equal(BLOOD_POINTS, nativePoints.BLOOD_POINTS);
@@ -39,6 +73,13 @@ test('the legacy-console forwards are the native modules, not copies', () => {
   assert.equal(renderSuccessMail, nativeMail.renderSuccessMail);
   assert.equal(REGISTRY_HOURS, nativeSpecial.REGISTRY_HOURS);
   assert.equal(registryHours, nativeSpecial.registryHours);
+  assert.equal(SCHEDULE_ACTIVITY_NAMES, nativeSpecial.SCHEDULE_ACTIVITY_NAMES);
+  assert.equal(isManagedDutyContent, nativeSpecial.isManagedDutyContent);
+  assert.equal(newSchedulePeriod, nativeSpecial.newSchedulePeriod);
+  assert.equal(newSchedulePlace, nativeSpecial.newSchedulePlace);
+  assert.equal(scheduleMonth, nativeSpecial.scheduleMonth);
+  assert.equal(scheduleType, nativeSpecial.scheduleType);
+  assert.equal(validServiceDate, nativeSpecial.validServiceDate);
   assert.equal(ACTIVITY_TAG_GROUPS, nativeTaxonomy.ACTIVITY_TAG_GROUPS);
   assert.equal(ACTIVITY_FEEDBACK_CHOICES, nativeTaxonomy.ACTIVITY_FEEDBACK_CHOICES);
   assert.equal(activityTagGroup, nativeTaxonomy.activityTagGroup);

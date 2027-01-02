@@ -19,6 +19,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import { WORKSPACE_STAGES, workspaceCategories } from '@njuredcross/shared/activity-workspace';
+import { SCHEDULE_ACTIVITY_NAMES } from '@njuredcross/shared/special-activity';
 import type { WorkspaceDraft } from '@njuredcross/shared/activity-workspace';
 import { cn } from '@/lib/cn';
 import { setCssVars } from '@/lib/use-css-vars';
@@ -46,7 +47,6 @@ import {
   bloodWeekOptions,
   isManagedDutyContent,
   parseWorkspaceQuery,
-  patchWorkspaceQuery,
   useActivityWorkspace,
   workspaceHref,
 } from './use-activity-workspace';
@@ -327,7 +327,7 @@ function CreateActivityDialog({
   const { busy, pending, uncertain, run } = action;
 
   // A refused close keeps the dialog open; the guard must track busy/pending live.
-  useEffect(() => {
+  useLayoutEffect(() => {
     controllerRef.current?.setCloseGuard(() => !busy && !pending);
   }, [busy, pending]);
 
@@ -407,10 +407,10 @@ function CreateActivityDialog({
           <Button variant="secondary" disabled={busy || uncertain} onClick={() => void adopt()}>
             来源活动纳入
           </Button>
-          <Button variant="ghost" disabled={busy || Boolean(pending)} onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" disabled={busy || Boolean(pending)} onClick={() => void controllerRef.current?.close()}>
             取消
           </Button>
-          <Button variant="primary" disabled={busy || !ready || uncertain} onClick={() => void submit()}>
+          <Button variant="primary" disabled={busy || !ready} onClick={() => void submit()}>
             {action.confirmLabel}
           </Button>
         </>
@@ -424,19 +424,18 @@ function CreateActivityDialog({
           required
           maxLength={500}
           value={name}
-          disabled={uncertain}
+          disabled={busy || uncertain}
           onInput={(event) => setName(event.target.value)}
         />
         <datalist id={listId}>
-          <option value="校医院体检" />
-          <option value="校医院疫苗接种" />
+          {SCHEDULE_ACTIVITY_NAMES.map((value) => <option key={value} value={value} />)}
         </datalist>
         <Field
           name="region"
           label="活动地区"
           required
           value={area}
-          disabled={uncertain}
+          disabled={busy || uncertain}
           options={[
             { value: '', label: '请选择' },
             ...['nanjing', 'suzhou'].map((value) => ({
@@ -455,7 +454,7 @@ function CreateActivityDialog({
           label="活动类别"
           required
           value={kind}
-          disabled={uncertain || !area}
+          disabled={busy || uncertain || !area}
           options={[{ value: '', label: area ? '请选择' : '请先选择地区' }, ...categories.map((value) => ({ value, label: value }))]}
           onInput={(event) => setKind(event.target.value)}
         />
@@ -500,6 +499,8 @@ export function ActivityWorkspace() {
     statisticsEnabled,
     events,
     refresh,
+    reload,
+    openCreated,
     refreshDirectory,
     returnToDirectory,
     canLeave,
@@ -525,23 +526,17 @@ export function ActivityWorkspace() {
 
   const row = rows.find((item) => item.id === selected) ?? null;
 
-  // Wait for the authoritative catalog before selecting the new draft, otherwise
-  // resolveSelection would normalise the unknown id away (native :630 prepends it).
   const onCreated = useCallback(
     async (id: string) => {
-      await refresh();
-      patchWorkspaceQuery({ draft: id, event: null, stage: '草稿', q: null, region: null, category: null });
+      await openCreated('draft', id);
       setCollapsed(false);
     },
-    [refresh],
+    [openCreated],
   );
 
   const onAdopted = useCallback(
-    async (event: CatalogEvent) => {
-      await refresh();
-      patchWorkspaceQuery({ event: event._id, draft: null, stage: 'all' });
-    },
-    [refresh],
+    (event: CatalogEvent) => openCreated('event', event._id),
+    [openCreated],
   );
 
   // Every hook above runs unconditionally; the statistics dispatch is a render
@@ -630,7 +625,7 @@ export function ActivityWorkspace() {
                   key={row.id}
                   row={row}
                   sequence={sequence}
-                  onDirectorySync={() => void refreshDirectory()}
+                  onDirectorySync={() => void (row.draft ? reload() : refreshDirectory())}
                   capabilities={capabilities}
                   weekOptions={bloodWeekOptions(rows, row, query.history === '1')}
                   onWeekChange={value.select}

@@ -102,6 +102,8 @@ export declare function workspacePermissions(
   evidence?: WorkspaceEvidence | null,
 ): WorkspacePermissions;
 
+export declare function workspaceDraftSessionCount(content: unknown): number;
+export declare function workspaceNoticeWhileEditing(content: WorkspaceDraft): string;
 export declare function workspaceNotice(
   input: unknown,
   options?: { legacy?: boolean; previous?: boolean },

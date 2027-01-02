@@ -68,6 +68,18 @@ function accessOf(event: CatalogEvent | undefined): ApprovalAccess {
   return (event?.approvalAccess ?? {}) as ApprovalAccess;
 }
 
+// workspace-content.canEdit covers active registration only. In the approval
+// drawer the current stage and its own permission are authoritative.
+function canEditApproval(event: CatalogEvent | undefined): boolean {
+  const access = accessOf(event);
+  switch (event?.['状态']) {
+    case '草稿': return access.canManageRegistration === true;
+    case '待审核': return access.canReview === true;
+    case '可发布': return access.canPublish === true;
+    default: return false;
+  }
+}
+
 function isSuperAdmin(): boolean {
   return (getSessionState().user as { role?: string } | null)?.role === 'super_admin';
 }
@@ -98,7 +110,7 @@ export function ApprovalDetail({ row, onDirectorySync, actionsNode, onAdminEdit 
   const returned = status === '草稿';
   const scheduled = status === '报名中' && Date.parse(publishAt) > (data?.now ?? 0);
   const ready = status === '可发布' || scheduled;
-  const originalMayEdit = !scheduled && (ready ? access.canPublish : returned ? access.canManageRegistration : access.canReview) === true;
+  const originalMayEdit = canEditApproval(event);
   const adminEdit = isSuperAdmin() || (row.stage === '已结束' && access.canManageRegistration === true);
   const mayEdit = adminEdit || originalMayEdit;
 
@@ -304,19 +316,23 @@ function ApprovalEditBody({
     () => ({
       save: async ({ expectedVersion, content }: { id: string; expectedVersion: number; content: WorkspaceDraft }) => {
         await saveWorkspaceContent(eventId, { expectedVersion, content, token: sourceRef.current.token });
-        const next = await readWorkspaceContent(eventId);
+        const [next, detail] = await Promise.all([readWorkspaceContent(eventId), readActivityDetail(eventId)]);
+        const event = detail.events.find((item) => item._id === eventId);
+        const canEdit = canEditApproval(event) && returned === (event?.['状态'] === '草稿') && Number(event?.['申请版本']) === next.version;
         sourceRef.current = next;
-        return { id: next.id, version: next.version, content: next.content, access: { canEdit: next.canEdit } };
+        return { id: next.id, version: next.version, content: next.content, access: { canEdit } };
       },
       preview: async () => {
         const next = await readWorkspaceContent(eventId);
-        sourceRef.current = next;
+        if (next.version !== sourceRef.current.version || next.token !== sourceRef.current.token) {
+          throw Object.assign(new Error('活动已更新，请关闭后重新打开核对。'), { statusCode: 409 });
+        }
         return { content: next.content, errors: workspaceDraftErrors(next.content), digest: next.token };
       },
       confirmPreview: (_id: string, body: { expectedVersion: number; digest: string }) => mutateApproval(eventId, 'workspace-preview', { token: body.digest }),
       submit: (_id: string, body: { expectedVersion: number; digest: string }) => mutateApproval(eventId, 'workspace-resubmit', { token: body.digest }),
     }),
-    [eventId],
+    [eventId, returned],
   );
 
   const seed = useMemo(

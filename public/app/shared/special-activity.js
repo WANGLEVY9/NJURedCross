@@ -67,6 +67,22 @@ export function specialActivity(event){
  try{const c=JSON.parse(event?.['报名页配置']||'{}');return c.special?.v===1&&specialType(c.special?.type)?c.special:null;}catch{return null;}
 }
 export function validServiceDate(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Boolean(shanghaiInstant(value+'T00:00'));}
+/** Calendar and editable defaults shared by both schedule draft editors. */
+export function scheduleMonth(value,delta=0){
+ if(!validServiceDate(value+'-01')||!Number.isSafeInteger(delta))return null;
+ const first=new Date(value+'-01T00:00:00Z');
+ first.setUTCMonth(first.getUTCMonth()+delta);
+ if(!Number.isFinite(first.getTime()))return null;
+ const month=first.toISOString().slice(0,7);
+ if(!validServiceDate(month+'-01'))return null;
+ const days=new Date(first);days.setUTCMonth(days.getUTCMonth()+1,0);
+ return {month,offset:(first.getUTCDay()+6)%7,days:days.getUTCDate()};
+}
+export const newSchedulePeriod=(afternoon=false)=>({
+ start:afternoon?'13:00':'08:00',end:afternoon?'17:00':'12:00',
+ capacity:'3',serviceHours:'4',trainingHours:'0',travelHours:'0',
+});
+export const newSchedulePlace=()=>({location:'',periods:[newSchedulePeriod()]});
 function text(value,label,max=120){if(typeof value!=='string'||!value.trim()||value.length>max||/[\u0000-\u001f]/.test(value))throw fail(label+'无效');return value.trim();}
 function number(value,label,min,max){if(!['number','string'].includes(typeof value)||String(value).trim()===''||!Number.isFinite(Number(value))||Number(value)<min||Number(value)>max)throw fail(label+'无效');return Number(value);}
 const time=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value);

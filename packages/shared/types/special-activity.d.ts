@@ -32,3 +32,31 @@ export declare const REGISTRY_HOURS: Readonly<Record<string, Readonly<RegistryHo
 export declare function registryHours(
   event: { 报名页配置?: string; [key: string]: unknown } | null | undefined,
 ): RegistryHours | null;
+
+export declare const SCHEDULE_ACTIVITY_NAMES: readonly string[];
+export declare function isManagedDutyContent(content: { name?: string; category?: string } | null | undefined): boolean;
+export declare function scheduleType(value: unknown): boolean;
+export declare function validServiceDate(value: unknown): boolean;
+export declare function scheduleMonth(value: string, delta?: number): { month: string; offset: number; days: number } | null;
+
+export interface SchedulePeriod {
+  start: string;
+  end: string;
+  capacity: string;
+  serviceHours: string;
+  trainingHours: string;
+  travelHours: string;
+}
+export interface SchedulePlace {
+  location: string;
+  periods: SchedulePeriod[];
+}
+export interface ScheduleDraft extends Record<string, unknown> {
+  v: 1;
+  type: string;
+  dates: string[];
+  places: SchedulePlace[];
+  cutoffMinutes: string | number;
+}
+export declare function newSchedulePeriod(afternoon?: boolean): SchedulePeriod;
+export declare function newSchedulePlace(): SchedulePlace;

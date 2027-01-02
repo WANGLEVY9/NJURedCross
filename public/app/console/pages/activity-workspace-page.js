@@ -19,7 +19,7 @@ import {activityStatisticsPage} from './activity-statistics.js';
 import {pageHead,button,field,notice,emptyState,skeletonLine,segmented} from '../../ui/primitives.js';
 import {openModal,confirmAction} from '../../ui/overlay.js';
 import {notify,reportError} from '../../core/toast.js';
-import {workspaceCategories,WORKSPACE_STAGES,workspaceStage} from '../../shared/activity-workspace.js';
+import {workspaceCategories,WORKSPACE_STAGES,workspaceStage,workspaceDraftSessionCount} from '../../shared/activity-workspace.js';
 import {activityDraftWorkspace} from './activity-draft-workspace.js';
 import {activityStage,stageLabel} from '../../shared/activity-stage.js';
 import {activityProjects, weekRowContainingDate} from '../../shared/activity-projects.js';
@@ -154,11 +154,11 @@ export default async function activityWorkspacePage(context){
         sessionCount:Array.isArray(c.positionPlan?.positions)?c.positionPlan.positions.length:sessions.filter(session=>!config(session).positionPlan).length,
       };
     });
-    const activityIds=new Set(events.map(event=>event['活动ID']));
+    const activityIds=new Set(events.map(event=>event['活动ID']).filter(Boolean));
     directoryEvents=events;
     directoryDrafts=drafts;
     if(recycling)return directoryRows=projectRows;
-    return directoryRows=[...drafts.filter(d=>!(d.stage==='草稿'&&!d.activityId&&!d.submissionStatus&&isManagedDutyContent(d.content))&&!activityIds.has(d.activityId)).map(d=>({id:d.id,name:d.content.name,stage:d.stage,statusLabel:d.stage,region:d.content.region,category:canonicalActivityCategory(d.content.category),date:d.content.date,endDate:d.content.endDate,draft:d})),...projectRows];
+    return directoryRows=[...drafts.filter(d=>!(d.stage==='草稿'&&!d.activityId&&!d.submissionStatus&&isManagedDutyContent(d.content))&&!activityIds.has(d.activityId)).map(d=>({id:d.id,name:d.content.name,stage:d.stage,statusLabel:d.stage,region:d.content.region,category:canonicalActivityCategory(d.content.category),date:d.content.date,endDate:d.content.endDate,sessionCount:workspaceDraftSessionCount(d.content),draft:d})),...projectRows];
   }
   function renderList(){
     const history=context.query.get('history')==='1';
@@ -596,7 +596,7 @@ export default async function activityWorkspacePage(context){
         if(currentWeek)selected=currentWeek.id;
       }
     }
-    const linkedDraft=drafts.find(d=>d.id===selected),linkedEvent=events.find(e=>e['活动ID']===linkedDraft?.activityId);
+    const linkedDraft=drafts.find(d=>d.id===selected),linkedEvent=linkedDraft?.activityId&&events.find(e=>e['活动ID']===linkedDraft.activityId);
     if(linkedEvent)selected=linkedEvent._id;
     // Hiding ended directory cards must not discard an open detail or a direct link.
     const requested=all.find(row=>row.id===selected||row.sessions?.some(session=>session._id===selected));

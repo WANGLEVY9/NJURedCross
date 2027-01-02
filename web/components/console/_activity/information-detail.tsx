@@ -26,6 +26,7 @@ import { activityRegion } from '@njuredcross/shared/activity-taxonomy';
 import { positionLabel } from '@njuredcross/shared/position-labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { scheduleType } from '@njuredcross/shared/special-activity';
 import { Notice } from '@/components/ui/notice';
 import { AsyncRegion } from '@/components/ui/async-region';
 import { SkeletonRows } from '@/components/ui/skeleton';
@@ -35,17 +36,9 @@ import { DefinitionList, NoticeDocument } from './activity-bits';
 import { useFlash } from '@/components/console/flash';
 import type { ActivityRow, CatalogEvent } from './workspace-model';
 
-/**
- * `scheduleType` is not in the shared forward list (§7.1) and `special-activity`
- * only forwards the duty helpers. The three schedule-mode values are transcribed
- * from public/app/shared/special-activity.js:4-9 so the preview wording matches;
- * validation itself never re-implements this — it stays in `workspaceDraftErrors`.
- */
-const SCHEDULE_SPECIAL_TYPES: readonly string[] = ['schedule', 'hospital-examination', 'hospital-vaccination'];
-
 export function isScheduleSpecial(special: unknown): boolean {
   const type = (special as { type?: unknown } | null | undefined)?.type;
-  return typeof type === 'string' && SCHEDULE_SPECIAL_TYPES.includes(type);
+  return scheduleType(type);
 }
 
 /** activity-region-tag.js:11-30 — the persisted region, including legacy fields. */

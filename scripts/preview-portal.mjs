@@ -73,7 +73,10 @@ const proxy = createServer((req, res) => {
   const target = native.test(path) || path === '/favicon.ico' ? fixturePort : webPort;
   const upstream = request({
     hostname: host, port: target, method: req.method, path: req.url,
-    headers: { ...req.headers, host: host + ':' + target, 'x-forwarded-host': req.headers.host, 'x-forwarded-proto': 'http' },
+    // The synthetic API compares Origin with Host for writes. Retain the
+    // already validated preview host while targeting its own loopback port.
+    headers: { ...req.headers, host: target === fixturePort ? req.headers.host : host + ':' + target,
+      'x-forwarded-host': req.headers.host, 'x-forwarded-proto': 'http' },
   }, reply => {
     const headers = { ...reply.headers };
     if (headers.location) headers.location = headers.location.replace('http://' + host + ':' + target, origin);

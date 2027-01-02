@@ -25,10 +25,11 @@ import { useRouter, usePathname } from 'next/navigation';
 import { activityStage, stageLabel } from '@njuredcross/shared/activity-stage';
 import { activityProjects, weekRowContainingDate, type ProjectEvent, type WeekGroupRow } from '@njuredcross/shared/activity-projects';
 import { canonicalActivityCategory } from '@njuredcross/shared/activity-taxonomy';
-import { DUTY_NAME } from '@njuredcross/shared/special-activity';
+import { isManagedDutyContent } from '@njuredcross/shared/special-activity';
 import { scheduledSession } from '@njuredcross/shared/schedule-board-layout';
-import { WORKSPACE_STAGES, workspaceCategories, workspaceStage } from '@njuredcross/shared/activity-workspace';
+import { WORKSPACE_STAGES, workspaceCategories, workspaceDraftSessionCount, workspaceStage } from '@njuredcross/shared/activity-workspace';
 import { getSessionState, onSessionChange, type ErrorLike } from '@/lib/api';
+import { useFlash } from '@/components/console/flash';
 import { useConsoleChrome } from '@/components/console/chrome';
 import { useMediaQuery } from '@/components/console/use-media';
 import { useAsyncRegion } from '@/components/ui/async-region';
@@ -228,16 +229,7 @@ export function activityConfig(event: CatalogEvent | null | undefined): Workspac
   }
 }
 
-/**
- * `isManagedDutyContent` (public/app/shared/special-activity.js:40) is NOT in the
- * shared forward — packages/shared/src/special-activity.js only re-exports
- * DUTY_CAPACITY/DUTY_NAME/dutyPerSessionCapacity/registryOpenStatus. The predicate
- * is reproduced here against the forwarded DUTY_NAME so the duty draft stays out
- * of the directory exactly as native :161 filters it. Reported as spec drift.
- */
-export function isManagedDutyContent(content: { name?: string; category?: string } | null | undefined): boolean {
-  return content?.category === '排班专项' && content?.name?.trim() === DUTY_NAME;
-}
+export { isManagedDutyContent };
 
 /** 排班与献血车按自然周成组：默认停在本周 (native :33). */
 export function shanghaiToday(): string {
@@ -353,7 +345,7 @@ export function buildActivityRows(
 
   if (recycling) return projectRows;
 
-  const activityIds = new Set(events.map((event) => event['活动ID']));
+  const activityIds = new Set(events.map((event) => event['活动ID']).filter(Boolean));
   const draftRows: ActivityRow[] = drafts
     .filter(
       (draft) =>
@@ -369,6 +361,7 @@ export function buildActivityRows(
       category: canonicalActivityCategory(draft.content.category),
       date: draft.content.date,
       endDate: draft.content.endDate,
+      sessionCount: workspaceDraftSessionCount(draft.content),
       draft,
     }));
 
@@ -439,7 +432,7 @@ export function resolveSelection({
   }
   // 4. A submitted draft that already owns an activity opens that activity.
   const linkedDraft = drafts.find((draft) => draft.id === next);
-  const linkedEvent = events.find((event) => event['活动ID'] === linkedDraft?.activityId);
+  const linkedEvent = linkedDraft?.activityId && events.find((event) => event['活动ID'] === linkedDraft.activityId);
   if (linkedEvent) next = linkedEvent._id;
   // 5. Deep-link protection: a session id normalises to its representative row.
   const requested = rows.find((row) => row.id === next || row.sessions?.some((session) => session._id === next));
@@ -496,6 +489,7 @@ export interface ActivityWorkspaceValue {
   error: ErrorLike | null;
   refreshError: ErrorLike | null;
   reload: () => Promise<void>;
+  openCreated: (kind: 'draft' | 'event', id: string) => Promise<void>;
   refresh: () => Promise<void>;
   notices: WorkspaceNotice[];
   creationScopes: CreationScope[] | null;
@@ -537,6 +531,8 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
   const pathname = usePathname();
   const urlKey = useLocationSearch();
   const { refreshTodos: shellRefreshTodos } = useConsoleChrome();
+  const { notify } = useFlash();
+  const [created, setCreated] = useState<{ kind: 'draft' | 'event'; id: string }>();
 
   const query = useMemo(() => parseWorkspaceQuery(urlKey), [urlKey]);
   const { history: historyMode, draft: requestedDraft, event: requestedEvent, q, stage, region, category } = query;
@@ -569,15 +565,21 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
   const loadDrafts = useCallback(async ({ fresh }: { fresh: boolean }) => {
     if (draftInflight.current && !fresh) return draftInflight.current;
     const task = Promise.allSettled([readWorkspaceDrafts({ fresh }), readDraftCapabilities({ fresh })]).then(
-      ([payloadResult, capabilityResult]): DraftReadResult => ({
-        payload: payloadResult.status === 'fulfilled' ? payloadResult.value : null,
-        capabilities: capabilityResult.status === 'fulfilled' ? (capabilityResult.value.capabilities ?? null) : null,
-      }),
+      ([payloadResult, capabilityResult]): DraftReadResult => {
+        // A temporary read failure after a write must not remove the selected
+        // draft and unmount its editor. useAsyncRegion clears data on 401/403.
+        if (fresh && payloadResult.status === 'rejected') throw payloadResult.reason;
+        return {
+          payload: payloadResult.status === 'fulfilled' ? payloadResult.value : null,
+          capabilities: capabilityResult.status === 'fulfilled' ? (capabilityResult.value.capabilities ?? null) : null,
+        };
+      },
     );
     draftInflight.current = task;
-    void task.finally(() => {
+    const clear = () => {
       if (draftInflight.current === task) draftInflight.current = null;
-    });
+    };
+    void task.then(clear, clear);
     return task;
   }, []);
 
@@ -593,7 +595,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
     loaded: catalogLoaded,
     reload: reloadCatalog,
   } = catalog;
-  const { data: draftData, loaded: draftsLoaded, reload: reloadDrafts } = draftRegion;
+  const { data: draftData, loaded: draftsLoaded, loading: draftsLoading, reload: reloadDrafts, refreshError: draftRefreshError } = draftRegion;
 
   const events = catalogData?.events ?? EMPTY_EVENTS;
   const draftPayload = draftData?.payload ?? null;
@@ -670,6 +672,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
   );
 
   const notices = useMemo<WorkspaceNotice[]>(() => {
+    if (draftRefreshError) return [{ tone: 'warning', text: '草稿列表刷新失败，当前保留上次结果。请稍后刷新核对。' }];
     if (!draftData) return [];
     if (!draftPayload && canManageActivities !== false) {
       return [{ tone: 'warning', text: '新版草稿服务暂不可用；全部历史活动仍可在当前工作区管理。' }];
@@ -683,7 +686,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
       ];
     }
     return [];
-  }, [draftData, draftPayload, draftCapabilities, canManageActivities]);
+  }, [draftData, draftRefreshError, draftPayload, draftCapabilities, canManageActivities]);
 
   const canCreate = capabilities.canCreate === true;
   const createTitle = canCreate
@@ -694,7 +697,29 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
 
   /** Selection resolution + URL normalisation. Never bumps the detail sequence on a pure directory refresh. */
   useEffect(() => {
-    if (!enabled || !catalogLoaded) return;
+    // A deep-linked draft can arrive after the event catalog. Do not normalise
+    // its URL to an unrelated event while the draft request is still pending.
+    if (!enabled || !catalogLoaded || (requestedDraft && !draftsLoaded)) return;
+    // A resolved reload promise means the network round completed. It does
+    // not mean React has committed the new rows yet. Updating the external
+    // URL store too early lets the previous list discard a just-created id.
+    if (created) {
+      const draft = created.kind === 'draft';
+      const target = rows.find((row) => row.id === created.id || (!draft && row.sessions?.some((item) => item._id === created.id)));
+      if (target) {
+        setCreated(undefined);
+        patchWorkspaceQuery({
+          draft: draft ? target.id : null,
+          event: draft ? null : target.id,
+          stage: draft ? '草稿' : 'all',
+          q: null, region: null, category: null, tab: null,
+        });
+        return;
+      }
+      if (draft ? draftsLoading : catalogLoading) return;
+      setCreated(undefined);
+      notify({ tone: 'warning', title: '已创建，列表暂未更新', message: '请稍后刷新列表核对，不要重复创建。' });
+    }
     const next = resolveSelection({
       rows,
       selected: requested,
@@ -711,8 +736,14 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
       setSequence((value) => value + 1);
     }
     const row = rows.find((item) => item.id === next);
-    patchWorkspaceQuery({ draft: row?.draft ? next : null, event: row?.event ? next : null });
-  }, [enabled, catalogLoaded, rows, requested, history, stage, desktop, drafts, events]);
+    const activityId = requestedDraft && drafts.find((draft) => draft.id === requestedDraft)?.activityId;
+    const linked = activityId && row?.event?.['活动ID'] === activityId;
+    patchWorkspaceQuery({
+      draft: row?.draft ? next : null,
+      event: row?.event ? next : null,
+      ...(linked && stage === '草稿' && row?.stage ? { stage: row.stage } : {}),
+    });
+  }, [enabled, catalogLoaded, draftsLoaded, requestedDraft, rows, requested, history, stage, desktop, drafts, events, created, catalogLoading, draftsLoading, notify]);
 
   const setOccupancy = useCallback((id: string, value: Occupancy | null) => {
     setOccupancyState((previous) => {
@@ -791,6 +822,13 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
     await Promise.all([reloadCatalog(), reloadDrafts()]);
   }, [enabled, reloadCatalog, reloadDrafts]);
 
+  const openCreated = useCallback(async (kind: 'draft' | 'event', id: string) => {
+    if (!enabled || !id) return;
+    const previous = window.location.href;
+    await reload();
+    if (previous === window.location.href) setCreated({ kind, id });
+  }, [enabled, reload]);
+
   const refresh = useCallback(async () => {
     if (!enabled || !(await canLeave())) return;
     setSequence((value) => value + 1);
@@ -847,6 +885,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
     error: catalogError,
     refreshError: catalogRefreshError,
     reload,
+    openCreated,
     refresh,
     notices,
     creationScopes,
