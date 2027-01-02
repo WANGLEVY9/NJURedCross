@@ -9,7 +9,7 @@
  *   - a per-request `X-Client-Trace-ID` uuid joins browser spans to server spans,
  *   - the session-bound CSRF token is attached to mutating verbs and refreshed
  *     once when the server rejects a stale token,
- *   - a 401 clears the session that issued the request,
+ *   - a session-related 401 clears the session that issued the request,
  *   - every request reports a timing record through lib/telemetry.ts,
  *   - GET reads carry native's 12s budget, 6s inactivity timer and one retry on a
  *     transient failure, so a hung read becomes a 408 instead of a forever skeleton.
@@ -17,6 +17,7 @@
  * Only an exact list of anonymous, read-only projections is coalesced.
  * Custom requests, private reads, uploads and writes always use the transport.
  */
+import { isVerificationInputError } from '@njuredcross/shared/password-policy';
 import { combineSignals } from '@njuredcross/shared/abort-signals';
 import { publicReads } from './public-reads';
 import { reportTiming, type ClientOutcome } from './telemetry';
@@ -44,7 +45,7 @@ export class ApiError extends Error {
   }
 
   get isAuth() {
-    return this.status === 401;
+    return this.status === 401 && !isVerificationInputError(this.path, this.code);
   }
   get isForbidden() {
     return this.status === 403;
@@ -228,7 +229,10 @@ async function executeRequest<T>(path: string, options: RequestOptions & { clien
   }
   if (response.status === 401) {
     assertReadSession(options);
-    if (revision === sessionRevision) setSession(null);
+    const code = method === 'POST' && path.startsWith('/api/auth/')
+      ? ((await response.clone().json().catch(() => null)) as { code?: unknown } | null)?.code
+      : undefined;
+    if (revision === sessionRevision && !isVerificationInputError(path, code)) setSession(null);
   }
   return parse<T>(response, path, onProgress);
 }

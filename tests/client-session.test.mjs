@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { refreshSession, request, prefetchRead, getSessionState, getAccountProfile, updateAccountProfile, peekAccountProfile, logout, login, consoleApi } from '../public/app/core/api.js';
+import { refreshSession, request, requestBlob, uploadAttachment, prefetchRead, getSessionState, getAccountProfile, updateAccountProfile, peekAccountProfile, logout, login, consoleApi } from '../public/app/core/api.js';
 
 test('upstream outage/permission denial retain session; only CSRF rejection retries; 401 clears session', async t => {
   const original = globalThis.fetch;
@@ -27,6 +27,72 @@ test('upstream outage/permission denial retain session; only CSRF rejection retr
   globalThis.fetch = async () => response({ ok: false }, 401);
   await assert.rejects(request('/synthetic-expired'));
   assert.equal(getSessionState().authenticated, false);
+});
+
+test('verification form rejections preserve the session; other 401s still expire it', async t => {
+  const session = { authenticated: true, csrfToken: 'synthetic', user: { username: 'synthetic-form' } };
+  let code = 'invalid_code';
+  t.mock.method(globalThis, 'fetch', async path => path === '/api/auth/session'
+    ? Response.json(session)
+    : Response.json({ ok: false, code }, { status: 401 }));
+  await refreshSession();
+  const submit = path => request('/api/auth/' + path, { method: 'POST', body: {} });
+  for (const path of ['verify-email', 'reset-password', 'change-password']) {
+    await assert.rejects(submit(path), error => error.status === 401 && !error.isAuth);
+    assert.equal(getSessionState().user.username, session.user.username);
+  }
+  code = 'registration_password_mismatch';
+  await assert.rejects(submit('verify-email'), error => !error.isAuth);
+  assert.equal(getSessionState().authenticated, true);
+  await assert.rejects(submit('change-password'), error => error.isAuth);
+  assert.equal(getSessionState().authenticated, false);
+  await refreshSession();
+  code = 'login_required';
+  await assert.rejects(submit('change-password'), error => error.isAuth);
+  assert.equal(getSessionState().authenticated, false);
+  await refreshSession();
+  code = 'invalid_code';
+  await assert.rejects(request('/synthetic-read'), error => error.isAuth);
+  assert.equal(getSessionState().authenticated, false);
+});
+
+test('only the issuing session can be cleared by a late JSON, download or upload response', async t => {
+  let username = 'synthetic-a';
+  const pending = [];
+  t.mock.method(globalThis, 'fetch', async path => path === '/api/auth/session'
+    ? Response.json({ authenticated: true, csrfToken: username, user: { username } })
+    : new Promise(resolve => pending.push(() => resolve(Response.json({ ok: false }, { status: 401 })))));
+  const previous = globalThis.XMLHttpRequest;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.XMLHttpRequest;
+    else globalThis.XMLHttpRequest = previous;
+  });
+  globalThis.XMLHttpRequest = class extends EventTarget {
+    upload = new EventTarget();
+    open() {}
+    setRequestHeader() {}
+    getResponseHeader() { return null; }
+    send() {
+      pending.push(() => {
+        this.status = 401;
+        this.responseText = '{}';
+        this.dispatchEvent(new Event('load'));
+      });
+    }
+  };
+  const upload = () => uploadAttachment('synthetic', new File(['sample'], 'sample.txt'));
+  for (const start of [() => request('/synthetic-json'), () => requestBlob('/synthetic-download'), upload]) {
+    for (const change of [true, false]) {
+      await refreshSession();
+      const rejected = assert.rejects(start(), { status: 401 });
+      assert.equal(pending.length, 1);
+      if (change) username = username === 'synthetic-a' ? 'synthetic-b' : 'synthetic-a';
+      await refreshSession();
+      pending.shift()();
+      await rejected;
+      assert.equal(getSessionState().user?.username, change ? username : undefined);
+    }
+  }
 });
 
 test('profile memory reuse expires, saves replace it, and changed sessions reject late responses', async t => {

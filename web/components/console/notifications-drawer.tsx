@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useConsoleChrome } from './chrome';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,7 @@ export function NotificationsDrawer({
   onPayload?: (payload: TodoPayload) => void;
 }) {
   const router = useRouter();
+  const { runAfterLeave } = useConsoleChrome();
   const force = useRef(false);
 
   const load = useCallback(
@@ -72,11 +74,11 @@ export function NotificationsDrawer({
       onOpenChange(false);
       if (!target) return;
       void timeBrowserPhase(route, 'navigation', () => {
-        if (isConsoleMigrated(target)) router.push(target);
+        if (isConsoleMigrated(target)) runAfterLeave(() => router.push(target));
         else leaveTo(target);
       });
     },
-    [onOpenChange, route, router],
+    [onOpenChange, route, router, runAfterLeave],
   );
 
   const payload = region.data ?? null;
@@ -101,7 +103,7 @@ export function NotificationsDrawer({
             onClick={() => {
               onOpenChange(false);
               void timeBrowserPhase(route, 'navigation', () => {
-                if (isConsoleMigrated('/console/overview')) router.push('/console/overview');
+                if (isConsoleMigrated('/console/overview')) runAfterLeave(() => router.push('/console/overview'));
                 else leaveTo('/console/overview');
               });
             }}

@@ -10,6 +10,7 @@ export {
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
   PASSWORD_HINT,
+  isVerificationInputError,
   passwordPolicyError,
   realNameError,
   registrationProfileError,

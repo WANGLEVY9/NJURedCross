@@ -8,6 +8,7 @@ export declare const MAX_PASSWORD_LENGTH: number;
 export declare const PASSWORD_HINT: string;
 
 /** Requires upper, lower, digit and a non-alphanumeric symbol; rejects control characters. */
+export declare function isVerificationInputError(path: string, code: unknown): boolean;
 export declare function passwordPolicyError(password: unknown): string;
 
 export declare function realNameError(realName: unknown): string;

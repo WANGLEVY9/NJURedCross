@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useConsoleChrome } from './chrome';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowRight, Search, X } from 'lucide-react';
 import { visibleConsoleSections } from '@njuredcross/shared/console-sections';
@@ -99,6 +100,7 @@ export interface ConsolePaletteProps {
 
 export function ConsoleCommandPalette({ open, onOpenChange, route, onOpenNotifications, onRefresh, onToggleDensity }: ConsolePaletteProps) {
   const router = useRouter();
+  const { runAfterLeave } = useConsoleChrome();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
@@ -130,11 +132,11 @@ export function ConsoleCommandPalette({ open, onOpenChange, route, onOpenNotific
   const go = useCallback(
     (path: string) => {
       void timeBrowserPhase(route, 'navigation', () => {
-        if (isConsoleMigrated(path)) router.push(path);
+        if (isConsoleMigrated(path)) runAfterLeave(() => router.push(path));
         else leaveTo(path);
       });
     },
-    [route, router],
+    [route, router, runAfterLeave],
   );
 
   const mod = useModLabel();

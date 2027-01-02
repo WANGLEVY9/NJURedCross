@@ -1,3 +1,4 @@
+import { isVerificationInputError } from './password-policy.js';
 import { createPublicReadCache } from './public-read-cache.js';
 import { reportTiming } from './telemetry.js';
 import { UPLOAD_TIMEOUT_MS } from './upload-retry.js';
@@ -70,7 +71,7 @@ export class ApiError extends Error {
   }
 
   get isAuth() {
-    return this.status === 401;
+    return this.status === 401 && !isVerificationInputError(this.path, this.code);
   }
   get isForbidden() {
     return this.status === 403;
@@ -94,7 +95,10 @@ const state = {
 
 const MEMBER_WORKFLOW = '/api/portal/workflow/me';
 const listeners = new Set();
+// Every session read competes with concurrent updates. Only a change of
+// identity or cookie, or a logout, makes older 401 responses obsolete.
 let sessionVersion = 0;
+let sessionRevision = 0;
 let profileVersion = 0;
 let profileCache = null;
 let profilePending = null;
@@ -146,6 +150,7 @@ export function hasPermission(scope) {
 
 function setSession(payload) {
   sessionVersion++;
+  if (!payload?.user || payload.user.username !== state.user?.username || (payload.csrfToken || null) !== state.csrfToken) sessionRevision++;
   if (!payload?.user || payload.csrfToken !== state.csrfToken || payload.user.username !== state.user?.username || payload.user.consoleAccess !== state.user?.consoleAccess || JSON.stringify(payload.user.permissions) !== JSON.stringify(state.user?.permissions)) {clearProfileCache();invalidateManagementReads();}
   state.csrfToken = payload?.csrfToken || null;
   state.user = payload?.user || null;
@@ -321,6 +326,7 @@ async function performRequest(path, options = {}) {
 
 async function executeRequest(path, { method = 'GET', body, form, headers = {}, signal, retryCsrf = true, onResponse, onProgress, assertCurrent } = {}) {
   assertCurrent?.();
+  const revision = sessionRevision;
   const init = { method, headers: { Accept: 'application/json', ...headers }, credentials: 'same-origin', signal };
   if (form) {
     init.body = form;
@@ -341,7 +347,6 @@ async function executeRequest(path, { method = 'GET', body, form, headers = {}, 
   }
 
   onResponse?.(response);
-  // An obsolete 401 must not sign out the next account.
   assertCurrent?.();
   const csrfRejected = response.status === 403 && retryCsrf && method !== 'GET'
     && (await response.clone().json().catch(() => null))?.code === 'csrf_failed';
@@ -352,7 +357,10 @@ async function executeRequest(path, { method = 'GET', body, form, headers = {}, 
     }
   }
   if (response.status === 401) {
-    setSession(null);
+    const code = method === 'POST' && path.startsWith('/api/auth/')
+      ? (await response.clone().json().catch(() => null))?.code
+      : undefined;
+    if (revision === sessionRevision && !isVerificationInputError(path, code)) setSession(null);
   }
   const data = await parse(response, path, onProgress);
   assertCurrent?.();
@@ -381,6 +389,7 @@ export async function requestBlob(path, options = {}) {
 }
 
 async function executeBlob(path, { method, body, headers = {}, retryCsrf = true, signal } = {}, clientTrace, onResponse) {
+ const revision = sessionRevision;
  const verb = method || (body === undefined ? 'GET' : 'POST');
  const init = { method: verb, headers: { ...headers, ...(clientTrace?{'X-Client-Trace-ID':clientTrace}:{}) }, credentials: 'same-origin', signal };
   if (body !== undefined) {
@@ -405,7 +414,7 @@ async function executeBlob(path, { method, body, headers = {}, retryCsrf = true,
       if (refreshed?.authenticated) return requestBlob(path, { method, body, headers, retryCsrf: false, signal });
     }
   }
-  if (response.status === 401) setSession(null);
+  if (response.status === 401 && revision === sessionRevision) setSession(null);
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     throw new ApiError(payload?.message || `请求失败（${response.status}）`, {
@@ -857,6 +866,12 @@ export const publicApi = {
  * CSP stays locked to connect-src 'self'.
  */
 function traceUpload(xhr, route, sameOrigin=true) {
+  if (sameOrigin) {
+    const revision = sessionRevision;
+    xhr.addEventListener('load', () => {
+      if (xhr.status === 401 && revision === sessionRevision) setSession(null);
+    }, { once: true });
+  }
   const start=performance.now();
   const clientTrace=sameOrigin?globalThis.crypto?.randomUUID?.():undefined;
   if(clientTrace)xhr.setRequestHeader('X-Client-Trace-ID',clientTrace);
@@ -900,7 +915,6 @@ export function uploadAttachment(attachmentId, file, { onProgress = null, signal
         resolve(payload);
         return;
       }
-      if (xhr.status === 401) setSession(null);
       reject(new ApiError(payload?.message || `上传失败（${xhr.status}）`, {
         status: xhr.status,
         detail: payload,
@@ -969,7 +983,6 @@ export function mediaUpload({ center, activity, files, thumbnails = [], clientUp
         resolve(payload);
         return;
       }
-      if (xhr.status === 401) setSession(null);
       reject(new ApiError(payload?.message || `上传失败（${xhr.status}）`, {
         status: xhr.status,
         detail: payload,
@@ -1065,7 +1078,6 @@ export function showcaseBatchUpload({ category = '', files = [], onProgress = nu
         resolve(payload);
         return;
       }
-      if (xhr.status === 401) setSession(null);
       reject(new ApiError(payload?.message || `上传失败（${xhr.status}）`, {
         status: xhr.status,
         detail: payload,

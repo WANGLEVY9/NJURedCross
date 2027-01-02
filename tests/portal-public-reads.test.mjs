@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { isVerificationInputError } from '../packages/shared/src/password-policy.js';
 
 // Exercise the production TS boundary on Node 22+ without a browser, bundler or
 // site credentials. A stub replaces the transport, not the cache or timeouts.
@@ -83,6 +84,7 @@ function setup(fetch, clock = {}) {
   const cache = moduleUnderTest('public-reads', { window });
   const api = moduleUnderTest('api', { window, fetch, ...clock }, {
     './public-reads': cache,
+    '@njuredcross/shared/password-policy': { isVerificationInputError },
     '@njuredcross/shared/abort-signals': { combineSignals: signals => AbortSignal.any(signals) },
     './telemetry': { reportTiming: span => spans.push(span) },
   });
@@ -164,6 +166,22 @@ test('same-session metadata refresh preserves retries and a current 401 still si
   expired.pending.resolve(Response.json({ ok: false }, { status: 401 }));
   await assert.rejects(expired.result, { status: 401 });
   assert.equal(expired.api.getSessionState().authenticated, false);
+});
+
+test('verification errors stay local to the form and a later session failure still signs out', async () => {
+  let code = 'invalid_code';
+  const { api, spans } = setup(async () => Response.json({ ok: false, code }, { status: 401 }));
+  api.setSession(first);
+  const submit = path => api.request('/api/auth/' + path, { method: 'POST', body: {} });
+  await assert.rejects(submit('change-password'), error => error.status === 401 && !error.isAuth);
+  assert.equal(api.getSessionState().user?.username, 'first');
+  code = 'registration_password_mismatch';
+  await assert.rejects(submit('verify-email'), error => error.status === 401 && !error.isAuth);
+  assert.equal(api.getSessionState().user?.username, 'first');
+  code = 'login_required';
+  await assert.rejects(submit('change-password'), error => error.isAuth);
+  assert.equal(api.getSessionState().authenticated, false);
+  assert.deepEqual(spans.map(span => span.status), [401, 401, 401]);
 });
 
 test('actual API boundary preserves telemetry, bypasses custom requests, clears on session transitions and writes', async () => {

@@ -11,6 +11,8 @@
  * forbidden: the two shells carry two style bundles (native main.js:44-52).
  */
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useConsoleLeaveAction } from './chrome';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { getSessionState, request } from '@/lib/api';
 import { CONSOLE_NAV_PREFETCH, isConsoleMigrated } from './routes';
@@ -21,9 +23,21 @@ export interface ConsoleLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEl
 }
 
 export function ConsoleLink({ href, children, ...rest }: ConsoleLinkProps) {
+  const router = useRouter();
+  const runAfterLeave = useConsoleLeaveAction();
   if (isConsoleMigrated(href)) {
     return (
-      <Link href={href} {...rest}>
+      <Link
+        href={href}
+        {...rest}
+        onNavigate={(event) => {
+          // Next only calls this for same-tab client navigations. Modified
+          // clicks and full document loads keep their native behavior.
+          if (!runAfterLeave) return;
+          event.preventDefault();
+          runAfterLeave(() => router.push(href));
+        }}
+      >
         {children}
       </Link>
     );

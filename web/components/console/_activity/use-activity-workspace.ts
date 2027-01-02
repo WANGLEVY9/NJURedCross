@@ -30,7 +30,7 @@ import { scheduledSession } from '@njuredcross/shared/schedule-board-layout';
 import { WORKSPACE_STAGES, workspaceCategories, workspaceDraftSessionCount, workspaceStage } from '@njuredcross/shared/activity-workspace';
 import { getSessionState, onSessionChange, type ErrorLike } from '@/lib/api';
 import { useFlash } from '@/components/console/flash';
-import { useConsoleChrome } from '@/components/console/chrome';
+import { useConsoleChrome, useConsoleLeaveGuard } from '@/components/console/chrome';
 import { useMediaQuery } from '@/components/console/use-media';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import {
@@ -782,6 +782,9 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
     return guard.canLeave();
   }, []);
 
+  // Nested workspace consumers also build an inert hook instance.
+  useConsoleLeaveGuard(enabled ? canLeave : null);
+
   const select = useCallback(
     (id: string) => {
       if (!enabled || !id || id === selectedRef.current) return;
@@ -801,15 +804,15 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
     [enabled, canLeave, mobileQuery, router, pathname],
   );
 
-  const returnToDirectory = useCallback(() => {
-    if (!enabled) return;
+  const returnToDirectory = useCallback(async () => {
+    if (!enabled || !(await canLeave())) return;
     if (navigatedRef.current) {
       navigatedRef.current = false;
       router.back();
       return;
     }
     patchWorkspaceQuery({ draft: null, event: null, tab: null });
-  }, [enabled, router]);
+  }, [enabled, canLeave, router]);
 
   const refreshDirectory = useCallback(async () => {
     // Catalog only: the open workspace keeps its data, pending writes and focus.

@@ -25,7 +25,7 @@ import { readPref, writePref } from '@/lib/preferences';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
 import { useTheme } from '@/lib/themes';
 import { ConsoleAccount, useModLabel } from './account-menu';
-import { ConsoleChromeProvider, type ConsoleChromeValue, type InspectorConfig } from './chrome';
+import { ConsoleChromeProvider, type ConsoleChromeValue, type ConsoleLeaveGuard, type InspectorConfig } from './chrome';
 import { ConsoleCommandPalette } from './command-palette';
 import { ConsoleLink, resetConsoleWarm } from './console-link';
 import { ConsoleDock, ConsoleNav, RailHealth, type RailCount } from './console-nav';
@@ -242,7 +242,40 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
     });
   }, [density, setDensity, notify]);
 
-  const refreshPage = useCallback(() => setRefreshToken((token) => token + 1), []);
+  const leaveGuard = useRef<ConsoleLeaveGuard | null>(null);
+  const checkingLeave = useRef(false);
+  const registerLeaveGuard = useCallback((guard: ConsoleLeaveGuard) => {
+    leaveGuard.current = guard;
+    return () => {
+      if (leaveGuard.current === guard) leaveGuard.current = null;
+    };
+  }, []);
+
+  // A refresh remounts the same subtree as navigation. Ask the current editor
+  // first, then ignore any late decision for a different route or account.
+  const runAfterLeave = useCallback((action: () => void) => {
+    const guard = leaveGuard.current;
+    if (!guard) {
+      action();
+      return;
+    }
+    if (checkingLeave.current) return;
+    checkingLeave.current = true;
+    const href = window.location.href;
+    const version = chromeVersion.current;
+    void guard().then((allowed) => {
+      if (allowed && leaveGuard.current === guard && window.location.href === href && chromeVersion.current === version) action();
+    }).catch(() => {
+      notify({ tone: 'warning', title: '暂时无法离开', message: '请核对正在编辑的内容后重试。' });
+    }).finally(() => {
+      checkingLeave.current = false;
+    });
+  }, [notify]);
+
+  const refreshPage = useCallback(() => runAfterLeave(() => {
+    setInspector(null);
+    setRefreshToken((token) => token + 1);
+  }), [runAfterLeave]);
 
   const refreshTodos = useCallback(async () => {
     const payload = await readNotifications({ fresh: true });
@@ -316,11 +349,11 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
   const go = useCallback(
     (href: string) => {
       void timeBrowserPhase(pathname, 'navigation', () => {
-        if (isConsoleMigrated(href)) router.push(href);
+        if (isConsoleMigrated(href)) runAfterLeave(() => router.push(href));
         else leaveTo(href);
       });
     },
-    [pathname, router],
+    [pathname, router, runAfterLeave],
   );
 
   const openWorkspaceMenu = useCallback(
@@ -344,13 +377,15 @@ function ConsoleChrome({ children }: { children: ReactNode }) {
       setCrumb,
       refreshToken,
       refreshPage,
+      registerLeaveGuard,
+      runAfterLeave,
       openNotifications: () => setNotificationsOpen(true),
       refreshTodos,
       openInspector,
       closeInspector,
       inspector,
     }),
-    [crumb, refreshToken, refreshPage, refreshTodos, openInspector, closeInspector, inspector],
+    [crumb, refreshToken, refreshPage, registerLeaveGuard, runAfterLeave, refreshTodos, openInspector, closeInspector, inspector],
   );
 
   const section = consoleSection(pathname);

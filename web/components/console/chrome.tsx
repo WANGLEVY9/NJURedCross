@@ -22,7 +22,11 @@ export interface InspectorConfig {
   onClose?: () => void;
 }
 
+export type ConsoleLeaveGuard = () => Promise<boolean>;
+
 export interface ConsoleChromeValue {
+  registerLeaveGuard: (guard: ConsoleLeaveGuard) => () => void;
+  runAfterLeave: (action: () => void) => void;
   /** Breadcrumb tail; null falls back to the owning section's label. */
   crumb: string | null;
   setCrumb: (crumb: string | null) => void;
@@ -44,6 +48,18 @@ const ConsoleChromeContext = createContext<ConsoleChromeValue | null>(null);
 
 export function ConsoleChromeProvider({ value, children }: { value: ConsoleChromeValue; children: ReactNode }) {
   return <ConsoleChromeContext.Provider value={value}>{children}</ConsoleChromeContext.Provider>;
+}
+
+/** Optional for links rendered in overlay roots outside the console. */
+export function useConsoleLeaveAction() {
+  return useContext(ConsoleChromeContext)?.runAfterLeave;
+}
+
+export function useConsoleLeaveGuard(guard: ConsoleLeaveGuard | null): void {
+  const { registerLeaveGuard } = useConsoleChrome();
+  useEffect(() => {
+    if (guard) return registerLeaveGuard(guard);
+  }, [guard, registerLeaveGuard]);
 }
 
 export function useConsoleChrome(): ConsoleChromeValue {

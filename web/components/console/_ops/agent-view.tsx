@@ -24,6 +24,7 @@ import { PageHead } from '@/components/ui/panel';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { confirmAction } from '@/components/ui/overlay';
+import { useConsoleLeaveGuard } from '@/components/console/chrome';
 import { ApiError, type ErrorLike } from '@/lib/api';
 import { hasPermission } from '@/lib/console-access';
 import { AgentActivityEditor } from './agent-activity-editor';
@@ -303,6 +304,8 @@ export function AgentView() {
       tone: 'danger',
     });
   }, [hasUnsavedInput]);
+
+  useConsoleLeaveGuard(canLeaveTask);
 
   const loadModelStatus = useCallback(async () => {
     const requestId = ++modelStatusRequest.current;

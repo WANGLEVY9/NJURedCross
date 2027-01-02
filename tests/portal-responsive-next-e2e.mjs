@@ -1236,6 +1236,121 @@ async function newScheduleDraft(page) {
   return { name, id, workspace, endpoint: origin + draftRoot + '/' + id };
 }
 
+async function checkConsoleDraftExit() {
+  const page = await open('/console/events', '.activity-v2-stage-scroll', false, {}, {
+    '/api/notifications/overview': {
+      ok: true, stats: { high: 1, medium: 0, low: 0, total: 1 },
+      items: [{ view: 'materials', title: '合成物资待办', priority: 'high', target: { kind: 'application', id: 'sample' } }],
+    },
+  });
+  const release = Promise.withResolvers();
+  try {
+    const { workspace, name, id, endpoint } = await newScheduleDraft(page);
+    const input = workspace.locator('input[name=name]');
+    const button = label => draftButton(page, label);
+    const refresh = button('重新加载当前页面数据');
+    const confirm = page.getByRole('dialog').filter({ hasText: '放弃未保存的修改' });
+    const local = name + '-未保存';
+    const cancel = async () => {
+      await draftButton(confirm, '取消').click();
+      await confirm.waitFor({ state: 'hidden' });
+      assert.equal(await input.inputValue(), local);
+      assert.equal(new URL(page.url()).searchParams.get('draft'), id);
+    };
+    await input.fill(local);
+    await refresh.click();
+    await cancel();
+    await page.keyboard.press('Control+k');
+    await page.getByText('重新加载当前页面数据', { exact: true }).filter({ visible: true }).last().click();
+    await cancel();
+    await page.locator('a[href="/console/materials"]').filter({ visible: true }).first().click();
+    await cancel();
+    await button('通知中心').click();
+    await draftButton(page.getByRole('dialog').filter({ hasText: '合成物资待办' }), '处理').click();
+    await cancel();
+    await resize(page, 390, 844);
+    await button('返回活动列表').click();
+    await cancel();
+    await resize(page, 1366, 768);
+    // Refresh during a slow save must leave the editor and its one write intact.
+    let writes = 0;
+    await page.route(endpoint, async route => {
+      if (route.request().method() === 'PATCH') {
+        writes += 1;
+        await release.promise;
+      }
+      return route.continue();
+    });
+    const pending = page.waitForRequest(r => r.url() === endpoint && r.method() === 'PATCH');
+    await draftButton(workspace, '保存草稿').click();
+    await pending;
+    await refresh.click();
+    await page.getByText(/正在处理草稿/).first().waitFor();
+    assert.equal(await input.inputValue(), local);
+    const saved = page.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PATCH');
+    release.resolve();
+    assert.equal((await saved).status(), 200);
+    await workspace.locator('input[name=name]:enabled').waitFor();
+    assert.equal(writes, 1);
+    assert.equal((await (await page.request.get(endpoint)).json()).result.content.name, local);
+    await input.fill(local + '-放弃');
+    await refresh.click();
+    await draftButton(confirm, '放弃修改').click();
+    await page.waitForFunction(value => globalThis.document.querySelector('.activity-draft-workspace input[name=name]')?.value === value, local);
+    assert.equal(writes, 1);
+  } finally {
+    release.resolve();
+    await page.close();
+  }
+}
+
+async function checkTaskExit() {
+  const page = await open('/console/agent', '[name=agent-brief]');
+  try {
+    const input = page.locator('[name=agent-brief]');
+    const local = '仅在本机输入的任务说明';
+    await input.fill(local);
+    await draftButton(page, '重新加载当前页面数据').click();
+    const dialog = page.getByRole('dialog').filter({ hasText: '放弃未保存的内容' });
+    await draftButton(dialog, '继续编辑').click();
+    assert.equal(await input.inputValue(), local);
+    await page.locator('a[href="/console/materials"]').filter({ visible: true }).first().click();
+    await draftButton(dialog, '放弃并离开').click();
+    await page.waitForURL(origin + '/console/materials');
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkSessionValidation() {
+  let reads = 0;
+  const page = await open('/change-password', 'input[name=code]', false, {}, {
+    '/api/auth/account': { ok: true, account: { email: 'synthetic@example.invalid', emailVerified: true } },
+    '/api/auth/registration-config': { ok: true, enabled: true, emailDomains: ['example.invalid'] },
+    '/api/auth/session': route => { reads += 1; return route.fulfill({ json: session }); },
+  });
+  try {
+    const before = reads;
+    let attempts = 0;
+    const message = '合成校验未通过，请检查本次输入。';
+    await page.route(origin + '/api/auth/change-password', route => {
+      attempts += 1;
+      return route.fulfill({ status: 401, json: { ok: false, code: 'invalid_code', message } });
+    });
+    await page.locator('[name=code]').fill('123456');
+    for (const key of ['password', 'confirm']) await page.locator('[name=' + key + ']').fill('ExampleOnly#Form22');
+    await draftButton(page, '验证邮箱并修改密码').click();
+    await page.getByText(message).waitFor();
+    await resize(page, 390, 844);
+    assert.equal(await page.locator('[name=code]').inputValue(), '123456');
+    assert.equal(new URL(page.url()).pathname, '/change-password');
+    assert.equal(attempts, 1);
+    assert.equal(reads, before, 'an input error must not reset or reload the active session');
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkScheduleDraft() {
   const page = await open('/console/events', '.activity-v2-stage-scroll');
   try {
@@ -1635,6 +1750,7 @@ try {
     checkFilteredApprovals, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
+    checkConsoleDraftExit, checkTaskExit, checkSessionValidation,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
   for (const check of checks) {

@@ -2,6 +2,14 @@
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 72;
 export const PASSWORD_HINT = '密码须为 8～72 位，同时包含大写字母、小写字母、数字和特殊符号（如 ! @ #）。';
+/** These identity form rejections use 401 even when the current session is valid. */
+export function isVerificationInputError(path, code) {
+  if (code === 'registration_password_mismatch') return path === '/api/auth/verify-email';
+  return code === 'invalid_code' && (
+    path === '/api/auth/verify-email' || path === '/api/auth/change-password' || path === '/api/auth/reset-password'
+  );
+}
+
 export function passwordPolicyError(password) {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) return PASSWORD_HINT;
   if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^\p{L}\p{N}\s]/u.test(password) || /[\u0000-\u001f\u007f]/.test(password)) return PASSWORD_HINT;
