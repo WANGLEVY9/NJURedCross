@@ -71,6 +71,7 @@ const EDITOR_DEFS = {
 } as const;
 
 interface PerformOptions {
+  generateAfter?: { step: 'create'; mode: AgentMode } | { step: 'confirm'; id: string; version: number };
   allowActivityChanges?: boolean;
   allowWritingChanges?: boolean;
   allowDesignChanges?: boolean;
@@ -273,7 +274,25 @@ export function AgentView() {
       try {
         const payload = await action();
         if (disposed.current) return undefined;
+        const follow = options.generateAfter;
+        const saved = payload.task;
+        if (follow && (saved.taskType !== 'conversation' ||
+          (follow.step === 'create' ? saved.mode !== follow.mode : saved.id !== follow.id || saved.version <= follow.version))) {
+          throw new Error('任务信息已变化，请重新加载后核对。');
+        }
         applyTask(payload, { keepConversationInput: options.keepConversationInput, submittedInput });
+        // Keep both steps under one busy guard. Effects may still point to the
+        // previous render. Keep the saved task visible if generation fails.
+        if (follow && saved.status === (follow.step === 'create' ? 'awaiting_understanding' : 'ready')) {
+          setFeedback('正在生成…');
+          const result = await agentApi.generateConversation({ id: saved.id, version: saved.version });
+          if (disposed.current) return undefined;
+          if (result.task.id !== saved.id || result.task.version <= saved.version) {
+            throw new Error('任务信息已变化，请重新加载后核对。');
+          }
+          applyTask(result);
+          return result;
+        }
         return payload;
       } catch (error) {
         if (!disposed.current) {
@@ -409,15 +428,10 @@ export function AgentView() {
     if (!mode) return;
 
     const selected = mode;
-    void (async () => {
-      const created = await perform(() => agentApi.createConversation({ mode: selected, brief: text }));
-      const current = taskRef.current;
-      if (!created || disposed.current || !current || current.id !== created.task.id || current.taskType !== 'conversation') {
-        return;
-      }
-      // Native always follows a create with the first understanding generation.
-      await perform(() => agentApi.generateConversation({ id: current.id, version: current.version }));
-    })();
+    void perform(
+      () => agentApi.createConversation({ mode: selected, brief: text }),
+      { generateAfter: { step: 'create', mode: selected } },
+    );
   };
 
   const newConversation = async () => {
@@ -626,14 +640,10 @@ export function AgentView() {
       setFeedback('输入框还有未发送的内容，请先发送或清空，再确认需求。');
       return;
     }
-    const accepted = await perform(
+    await perform(
       () => agentApi.confirmConversation({ id: rendered.id, version: rendered.version, draft }),
-      { allowRevisionInput: true },
+      { allowRevisionInput: true, generateAfter: { step: 'confirm', id: rendered.id, version: rendered.version } },
     );
-    const current = taskRef.current;
-    if (!accepted || disposed.current || !current || current.id !== rendered.id || current.status !== 'ready') return;
-    // Accepting the understanding leaves status=ready; native immediately generates.
-    await perform(() => agentApi.generateConversation({ id: current.id, version: current.version }));
   };
 
   const historyPayload = historyRegion.data;

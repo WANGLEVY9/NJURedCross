@@ -28,3 +28,4 @@ export {
   workspaceReviewerIds,
   workspaceStage,
 } from '../../../public/app/shared/activity-workspace.js';
+export { agentWorkspaceHandoff } from '../../../public/app/shared/agent-activity-handoff.js';

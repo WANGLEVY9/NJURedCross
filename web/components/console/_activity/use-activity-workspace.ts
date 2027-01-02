@@ -489,6 +489,7 @@ export interface ActivityWorkspaceValue {
   desktop: boolean;
   loading: boolean;
   loaded: boolean;
+  draftsLoaded: boolean;
   error: ErrorLike | null;
   refreshError: ErrorLike | null;
   reload: () => Promise<void>;
@@ -891,6 +892,7 @@ function useWorkspaceState(enabled: boolean): ActivityWorkspaceValue {
     desktop,
     loading: catalogLoading,
     loaded: catalogLoaded,
+    draftsLoaded,
     error: catalogError,
     refreshError: catalogRefreshError,
     reload,

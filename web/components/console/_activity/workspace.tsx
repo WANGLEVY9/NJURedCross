@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
-import { WORKSPACE_STAGES, workspaceCategories } from '@njuredcross/shared/activity-workspace';
+import { WORKSPACE_STAGES, agentWorkspaceHandoff, workspaceCategories, type AgentWorkspaceSeed } from '@njuredcross/shared/activity-workspace';
 import { activitySourceRow } from '@njuredcross/shared/activity-projects';
 import { SCHEDULE_ACTIVITY_NAMES } from '@njuredcross/shared/special-activity';
 import type { WorkspaceDraft } from '@njuredcross/shared/activity-workspace';
@@ -33,6 +33,7 @@ import { Notice } from '@/components/ui/notice';
 import { PageHead } from '@/components/ui/panel';
 import { Modal } from '@/components/ui/overlay/declarative';
 import type { OverlayController } from '@/components/ui/overlay/store';
+import { agentApi } from '../_ops/agent-api';
 import { ActivityDetail } from './detail';
 import { ActivityDirectory } from './directory';
 import { ActivityRegionTitle } from './activity-bits';
@@ -48,7 +49,9 @@ import {
   bloodWeekOptions,
   isManagedDutyContent,
   parseWorkspaceQuery,
+  patchWorkspaceQuery,
   useActivityWorkspace,
+  useWorkspaceSearchParams,
   workspaceHref,
 } from './use-activity-workspace';
 
@@ -296,6 +299,8 @@ interface CreatePayload {
 function CreateActivityDialog({
   open,
   onOpenChange,
+  creationReady,
+  canCreate,
   creationScopes,
   events,
   canLeave,
@@ -304,6 +309,8 @@ function CreateActivityDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  creationReady: boolean;
+  canCreate: boolean;
   creationScopes: CreationScope[] | null;
   events: CatalogEvent[];
   canLeave: () => Promise<boolean>;
@@ -320,27 +327,70 @@ function CreateActivityDialog({
   const controllerRef = useRef<OverlayController | null>(null);
   const listId = useId();
 
+  const agentId = useWorkspaceSearchParams().get('agentTask');
+  const [seed, setSeed] = useState<AgentWorkspaceSeed | null>(null);
+  const slot = seed?.content.positions[0] ?? seed?.content;
+
+  useEffect(() => {
+    if (agentId === null || !creationReady) return;
+    const controller = new AbortController();
+    const address = window.location.pathname;
+    const current = () => !controller.signal.aborted && window.location.pathname === address &&
+      new URLSearchParams(window.location.search).get('agentTask') === agentId;
+    const receive = async () => {
+      try {
+        if (open) throw new Error('请先完成当前新建活动表单。');
+        if (!canCreate) throw new Error('当前无法新建活动，请核对创建权限和草稿服务。');
+        if (!agentId.trim()) throw new Error('任务编号为空。');
+        const { task } = await agentApi.get(agentId, controller.signal);
+        if (!current()) return;
+        if (task.id !== agentId) throw new Error('返回的任务编号不一致，请重新打开任务。');
+        const saved = agentWorkspaceHandoff(task);
+        const { region, category } = saved.content;
+        const allowed = creationScopes?.filter((scope) => scope.region === region);
+        if (allowed && !allowed.length) throw new Error('当前账号不能在该地区新建活动。');
+        setSeed(saved);
+        setName(saved.content.name);
+        setArea(region);
+        setKind(!allowed || allowed.some((scope) => scope.category === category) ? category : '');
+        onOpenChange(true);
+      } catch (error) {
+        if (current()) notify({
+          tone: 'warning', title: '无法带入活动配置',
+          message: error instanceof Error ? error.message : '请回到工作助手检查任务权限和已保存的配置。',
+        });
+      } finally {
+        if (current()) patchWorkspaceQuery({ agentTask: null });
+      }
+    };
+    void receive();
+    return () => controller.abort();
+  }, [agentId, canCreate, creationReady, creationScopes, notify, onOpenChange, open]);
+
   const action = useUncertainAction<CreatePayload>({
     confirmLabel: '开始填写',
     uncertainTitle: '创建结果待核对',
     uncertainMessage: '再次操作会使用原请求标识核对，不会另建草稿。',
   });
-  const { busy, pending, uncertain, run } = action;
+  const { busy, pending, uncertain, run, reset } = action;
 
   // A refused close keeps the dialog open; the guard must track busy/pending live.
   useLayoutEffect(() => {
     controllerRef.current?.setCloseGuard(() => !busy && !pending);
   }, [busy, pending]);
 
+  // The URL update can render before the open state commits. Reset on an
+  // actual close, never on every render of the still-closed dialog.
   useEffect(() => {
     if (!open) {
+      setSeed(null);
       setName('');
       setArea('');
       setKind('');
       createdRef.current = null;
-      action.reset();
+      reset();
     }
-  }, [open, action]);
+  }, [open, reset]);
 
   // 排班专项 offers the two standing names (native :642). Field has no `list`
   // prop, so the attribute is attached to the real input after mount.
@@ -354,7 +404,7 @@ function CreateActivityDialog({
   const categories = workspaceCategories(area).filter(
     (value) => !creationScopes || creationScopes.some((scope) => scope.region === area && scope.category === value),
   );
-  const ready = Boolean(name.trim()) && Boolean(area) && Boolean(kind);
+  const ready = canCreate && Boolean(name.trim()) && Boolean(area) && categories.includes(kind);
 
   const submit = async () => {
     if (busy || !ready) return;
@@ -366,9 +416,11 @@ function CreateActivityDialog({
     const ok = await run(
       () => ({
         requestId: crypto.randomUUID(),
-        // Native :630 posts only the identity fields; the server normalises the
-        // rest of the draft, so the partial content is cast at this boundary.
+        // Manual creation sends just identity. The assistant contributes only
+        // validated form fields and only after this explicit confirmation.
         content: {
+          ...(seed && kind !== '排班专项' ? seed.content : {}),
+          ...(seed && kind === '排班专项' ? { description: seed.content.description, work: slot?.work } : {}),
           name,
           region: area,
           category: kind,
@@ -418,6 +470,20 @@ function CreateActivityDialog({
       }
     >
       <div className="stack-3">
+        {seed && slot ? (
+          <Notice
+            tone={seed.checkLimit || kind === '排班专项' ? 'warning' : 'info'}
+            title="已带入工作助手的配置"
+            className="min-w-0 [overflow-wrap:anywhere]"
+          >
+            <p>{seed.label} · {slot.date} {slot.start}–{slot.end} · {slot.location}</p>
+            <p>{seed.content.positions[0]?.name || '单岗位'} · 计划录取 {slot.capacity} 人，报名上限 {seed.limit} 人。</p>
+            {kind === '排班专项'
+              ? <p>排班专项仅带入基本信息和工作内容。请在草稿中另行填写排班日期、地点与各班次安排。</p>
+              : seed.checkLimit ? <p>名额超过草稿支持的范围，未设置额外名额。请在草稿中核对人数与弹性名额。</p> : null}
+            <p>请核对地区与类别。点击“开始填写”只会创建草稿。</p>
+          </Notice>
+        ) : null}
         <Field
           ref={nameRef}
           name="name"
@@ -574,7 +640,15 @@ export function ActivityWorkspace() {
                 </GuardedLink>
               ) : null}
               {!recycling ? (
-                <Button variant="primary" disabled={!canCreate} title={createTitle || undefined} onClick={() => setCreateOpen(true)}>
+                <Button
+                  variant="primary"
+                  disabled={!canCreate}
+                  title={createTitle || undefined}
+                  onClick={() => {
+                    patchWorkspaceQuery({ agentTask: null });
+                    setCreateOpen(true);
+                  }}
+                >
                   新建活动
                 </Button>
               ) : null}
@@ -644,6 +718,8 @@ export function ActivityWorkspace() {
         <CreateActivityDialog
           open={createOpen}
           onOpenChange={setCreateOpen}
+          creationReady={value.loaded && value.draftsLoaded}
+          canCreate={canCreate && !recycling}
           creationScopes={creationScopes}
           events={events}
           canLeave={canLeave}

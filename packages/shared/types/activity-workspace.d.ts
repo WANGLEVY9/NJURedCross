@@ -95,6 +95,13 @@ export declare function workspaceResponsibleIds(content: {
 
 /** Throws an Error carrying statusCode 400 and code 'activity_draft_invalid'. */
 export declare function normalizeWorkspaceDraft(input: unknown): WorkspaceDraft;
+export interface AgentWorkspaceSeed {
+  content: WorkspaceDraft;
+  label: string;
+  limit: number;
+  checkLimit: boolean;
+}
+export declare function agentWorkspaceHandoff(task: unknown): AgentWorkspaceSeed;
 export declare function workspaceDraftErrors(input: unknown): string[];
 
 export declare function workspacePermissions(

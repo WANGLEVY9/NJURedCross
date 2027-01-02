@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
 import { materialProductionServer } from './helpers/material-production-server.js';
 import { taskRoute } from '../public/app/console/task-route.js';
+import { exerciseAgentConversation, exerciseAgentHandoff } from './helpers/agent-console.mjs';
 import { exerciseOverlayBridge } from './helpers/overlay-bridge.mjs';
 import { reviewRefresh, workspaceRefresh, summaryRefresh, summaryBatchDenied, checkApplicantRetry, checkAttachmentSelection } from './helpers/finance-retry.mjs';
 import { calendarFixture, checkCalendarRefresh } from './helpers/calendar-access.mjs';
@@ -1636,6 +1637,14 @@ async function newScheduleDraft(page) {
   return { name, id, workspace, endpoint: origin + draftRoot + '/' + id };
 }
 
+async function checkAgentConversation() {
+  await exerciseAgentConversation(open, origin);
+}
+
+async function checkAgentHandoff() {
+  await exerciseAgentHandoff(open, origin, resize);
+}
+
 async function checkOverlayBridge() {
   const page = await browser.newPage({ serviceWorkers: 'block' });
   page.on('pageerror', error => errors.push('overlay: ' + error.message));
@@ -2165,7 +2174,7 @@ try {
     checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkFinanceWriteState, checkFinanceSubmission, checkPaymentRotation, checkDraftRotation, checkReimbursementFiles, checkSummaryAccess, checkSummaryBatch, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications, checkActivitySourceNotification,
-    checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
+    checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery, checkAgentConversation, checkAgentHandoff,
     checkConsoleDraftExit, checkTaskExit, checkSessionValidation, checkAuditFailureFilter, checkOverlayBridge, checkCalendarAccess,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];

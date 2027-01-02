@@ -231,8 +231,8 @@ export const agentApi = {
     });
   },
 
-  get(id: string): Promise<AgentTaskPayload> {
-    return request<AgentTaskPayload>(taskPath(id));
+  get(id: string, signal?: AbortSignal): Promise<AgentTaskPayload> {
+    return request<AgentTaskPayload>(taskPath(id), { signal });
   },
 
   generate({
