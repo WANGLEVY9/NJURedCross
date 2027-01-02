@@ -17,6 +17,7 @@
  * native `.community-review-*` classes are deliberately not re-declared (§6.4).
  */
 import { useCallback, useRef, useState, type ReactElement } from 'react';
+import { reviewSelection } from '@njuredcross/shared/warmth-console';
 import { Button } from '@/components/ui/button';
 import { confirmAction } from '@/components/ui/overlay';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '@/components/console/icons';
@@ -32,6 +33,24 @@ export interface BatchApprovableRow {
   status: string;
   nickname?: string;
   realName?: string;
+}
+
+/** Use the grid's own search results so select-all and the confirmation agree. */
+export function useReviewScope<Row extends BatchApprovableRow>(
+  selectedIds: ReadonlySet<string>,
+  onSelectedChange: (next: ReadonlySet<string>) => void,
+) {
+  const [eligible, setEligible] = useState<Row[]>([]);
+  const onFilteredRowsChange = useCallback((rows: Row[]) => {
+    const scope = reviewSelection(rows, selectedIds);
+    setEligible((previous) => previous.length === scope.eligible.length && previous.every((row, i) => row === scope.eligible[i])
+      ? previous : scope.eligible);
+    if (scope.selected.size !== selectedIds.size) onSelectedChange(scope.selected);
+  }, [onSelectedChange, selectedIds]);
+  const toggleAll = useCallback(() => {
+    onSelectedChange(selectedIds.size ? new Set<string>() : new Set(eligible.map((row) => row.id)));
+  }, [eligible, onSelectedChange, selectedIds]);
+  return { eligible, onFilteredRowsChange, toggleAll };
 }
 
 export interface BatchApprovalResult {

@@ -44,7 +44,7 @@ import {
   type SubmissionReviewDetails,
   type SubmissionReviewOutcome,
 } from '../drawers/submission-review-drawer';
-import { BATCH_PENDING_STATUS, BatchToolbar, type BatchApprovalResult } from './batch-toolbar';
+import { BATCH_PENDING_STATUS, BatchToolbar, useReviewScope, type BatchApprovalResult } from './batch-toolbar';
 import { SUBMISSIONS_VIEWS, type SubmissionsRegionProps, type SubmissionsView } from './region-contract';
 
 const CheckIcon = CONSOLE_ICONS.check ?? FALLBACK_ICON;
@@ -132,15 +132,6 @@ export function SubmissionsRegion({ region, scheduleTodos, view, onViewChange }:
     () => all.filter((row) => submissionViewOf(row) === view).sort((a, b) => submissionReviewRank(a.status) - submissionReviewRank(b.status)),
     [all, view],
   );
-
-  // Native prunes the selection to eligible rows on every redraw (:17).
-  useEffect(() => {
-    const eligible = new Set(rows.filter((row) => row.status === BATCH_PENDING_STATUS).map((row) => row.id));
-    setSelectedIds((previous) => {
-      const kept = new Set([...previous].filter((id) => eligible.has(id)));
-      return kept.size === previous.size ? previous : kept;
-    });
-  }, [rows]);
 
   /** Native applyReview (:826-836): in-place status + stats, redraw, debounced todos. */
   const applyReview = useCallback(
@@ -235,11 +226,7 @@ export function SubmissionsRegion({ region, scheduleTodos, view, onViewChange }:
     });
   }, []);
 
-  const toggleAll = useCallback(() => {
-    setSelectedIds((previous) =>
-      previous.size ? new Set<string>() : new Set(rows.filter((row) => row.status === BATCH_PENDING_STATUS).map((row) => row.id)),
-    );
-  }, [rows]);
+  const { eligible, onFilteredRowsChange, toggleAll } = useReviewScope<SubmissionRow>(selectedIds, setSelectedIds);
 
   const approveRow = useCallback(
     async (row: SubmissionRow) => {
@@ -316,7 +303,7 @@ export function SubmissionsRegion({ region, scheduleTodos, view, onViewChange }:
             </MetricRow>
             {view === 'active' ? (
               <BatchToolbar
-                rows={rows}
+                rows={eligible}
                 selectedIds={selectedIds}
                 label="投稿"
                 unit="条"
@@ -333,6 +320,7 @@ export function SubmissionsRegion({ region, scheduleTodos, view, onViewChange }:
               rows={rows}
               getKey={(row) => row.id}
               searchPlaceholder="搜索内容、署名昵称或投稿人"
+              onFilteredRowsChange={onFilteredRowsChange}
               countLabel={(count) => `${count} 条${VIEW_LABEL[view]}`}
               empty={
                 <EmptyState

@@ -14,6 +14,7 @@
  * 6s inactivity, one retry on a transient failure — so no read here needs a
  * deadline of its own.
  */
+import { auditLogQuery, type AuditFilters, type AuditPage } from '@njuredcross/shared/audit-pagination';
 import { request } from '@/lib/api';
 import { readNotifications, type TodoPayload } from '../todos';
 
@@ -102,11 +103,9 @@ export interface AuditBoard {
   label: string;
 }
 
-export interface AuditLogsPayload {
+export interface AuditLogsPayload extends AuditPage {
   entries?: AuditEntry[];
   boards?: AuditBoard[];
-  scanned?: number;
-  hasMore?: boolean;
 }
 
 /** overview.js:206 uses 8 entries, settings.js:52 uses 120. */
@@ -114,24 +113,8 @@ export function readRecentAudit(limit: number): Promise<AuditRecentPayload> {
   return request<AuditRecentPayload>(`/api/audit/recent?limit=${encodeURIComponent(limit)}`);
 }
 
-export interface AuditLogQuery {
-  limit: number;
-  after?: string;
-  before?: string;
-  actor?: string;
-  board?: string;
-  result?: string;
-}
-
-/** audit.js:103-111 — the server pages backwards by timestamp, never a full read. */
-export function readAuditLogs(query: AuditLogQuery): Promise<AuditLogsPayload> {
-  const params = new URLSearchParams({ limit: String(query.limit) });
-  if (query.after) params.set('after', query.after);
-  if (query.before) params.set('before', query.before);
-  if (query.actor?.trim()) params.set('actor', query.actor.trim());
-  if (query.board) params.set('board', query.board);
-  if (query.result) params.set('result', query.result);
-  return request<AuditLogsPayload>(`/api/audit/logs?${params.toString()}`);
+export function readAuditLogs(filters: AuditFilters): Promise<AuditLogsPayload> {
+  return request<AuditLogsPayload>(`/api/audit/logs?${auditLogQuery(filters)}`);
 }
 
 /* ---- System status (settings.js:38-45) ---------------------------------- */

@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { FINANCE_TABS } from '@njuredcross/shared/reimbursement-finance-contract';
+import { FINANCE_TABS, financeAccessNotice } from '@njuredcross/shared/reimbursement-finance-contract';
 import { CONSOLE_ICONS } from '@/components/console/icons';
 import { ConsoleLink } from '@/components/console/console-link';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -80,22 +80,24 @@ export function ReimbursementLedger() {
 
   const loadBootstrap = useCallback(async (): Promise<Bootstrap> => {
     const config = await reimbursementsApi.config();
-    if (!config.workflow?.ledger) return { config, activities: [] };
+    if (financeAccessNotice(config, 'ledger')) return { config, activities: [] };
     const payload = await reimbursementsApi.activities();
     return { config, activities: payload.activities ?? [] };
   }, []);
   const bootstrap = useAsyncRegion<Bootstrap>({ load: loadBootstrap });
 
-  const loadLedger = useCallback(
-    async (): Promise<LedgerPayload> => asLedgerPayload(await reimbursementsApi.ledger(filtersQuery(filtersRef.current))),
-    [],
-  );
-  const ledger = useAsyncRegion<LedgerPayload>({ load: loadLedger, lazy: true });
+  const loadLedger = useCallback(async () => {
+    const selected = filtersRef.current;
+    const payload = asLedgerPayload(await reimbursementsApi.ledger(filtersQuery(selected)));
+    return { selected, payload };
+  }, []);
+  const ledger = useAsyncRegion<{ selected: LedgerFilters; payload: LedgerPayload }>({ load: loadLedger, lazy: true });
   const reloadLedger = ledger.reload;
   const ensureLedger = ledger.ensureLoaded;
 
   const workflow = bootstrap.data?.config.workflow;
-  const available = Boolean(workflow?.ledger);
+  const accessNotice = bootstrap.data ? financeAccessNotice(bootstrap.data.config, 'ledger') : '';
+  const available = Boolean(bootstrap.data && !accessNotice);
   const enabled = may(workflow, 'final') || may(workflow, 'view');
 
   const applyFilters = useCallback(
@@ -127,22 +129,23 @@ export function ReimbursementLedger() {
       filtersRef.current = next;
       setFilters(next);
       setSearchDraft(next.search);
-      void reloadLedger();
+      if (availableRef.current) void reloadLedger();
     };
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, [reloadLedger]);
 
-  useEffect(() => {
-    if (searchDraft === filtersRef.current.search) return;
-    const timer = window.setTimeout(() => applyFilters({ ...filtersRef.current, search: searchDraft }), SEARCH_DELAY);
-    return () => window.clearTimeout(timer);
-  }, [searchDraft, applyFilters]);
-
   const commitSearch = useCallback(() => {
     if (searchDraft === filtersRef.current.search) return;
     applyFilters({ ...filtersRef.current, search: searchDraft });
   }, [searchDraft, applyFilters]);
+
+  useEffect(() => {
+    if (searchDraft === filtersRef.current.search) return;
+    // Enter and blur may have committed this draft before the timer fires.
+    const timer = window.setTimeout(commitSearch, SEARCH_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [searchDraft, commitSearch]);
 
   const refresh = useCallback(() => {
     if (availableRef.current) void reloadLedger();
@@ -188,7 +191,7 @@ export function ReimbursementLedger() {
       { key: 'activity', label: '活动' },
       { key: 'amount', label: '金额', align: 'right', value: (row) => row.amount, render: (row) => rowAmount(row) },
       { key: 'status', label: '状态' },
-      { key: 'expenseDate', label: '费用日期', mono: true },
+      { key: 'expenseDate', label: '活动日期', mono: true },
     ],
     [],
   );
@@ -211,8 +214,10 @@ export function ReimbursementLedger() {
     [openPayment],
   );
 
-  const rows = ledger.data?.rows ?? EMPTY_ROWS;
-  const totals = ledger.data?.totals;
+  // A failed refresh may retain the last result, but never under a different filter.
+  const current = ledger.data?.selected === filters ? ledger.data.payload : undefined;
+  const rows = current?.rows ?? EMPTY_ROWS;
+  const totals = current?.totals;
 
   return (
     <div className="wspad rb-ledger stack-6">
@@ -246,9 +251,7 @@ export function ReimbursementLedger() {
         <ErrorState title="报销台账暂不可用" error={bootstrap.error} onRetry={() => void bootstrap.reload()} />
       ) : null}
 
-      {bootstrap.data && !available ? (
-        <Notice tone="warning">报销台账暂不可用，请返回审核页面查看记录。</Notice>
-      ) : null}
+      {accessNotice ? <Notice tone="warning">{accessNotice}</Notice> : null}
 
       {available ? (
         <Panel className="rb-ledger__panel">
@@ -312,7 +315,7 @@ export function ReimbursementLedger() {
             <div aria-live="polite">{payError ? <Notice tone="error">{payError}</Notice> : null}</div>
 
             <div className="stack-4" data-slot="region" aria-busy={ledger.loading || undefined}>
-              {ledger.loading && !ledger.loaded ? <SkeletonRows count={5} /> : null}
+              {ledger.loading && !current ? <SkeletonRows count={5} /> : null}
 
               {totals ? (
                 <MetricRow columns={3}>
@@ -328,7 +331,7 @@ export function ReimbursementLedger() {
                 </MetricRow>
               ) : null}
 
-              {ledger.data ? (
+              {current ? (
                 <DataTable
                   className="rb-ledger__table"
                   columns={columns}

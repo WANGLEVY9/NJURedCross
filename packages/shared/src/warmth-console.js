@@ -14,6 +14,7 @@ export {
   SUBMISSION_STATS_FIELD_BY_VIEW,
   SUBMISSION_VIEW_BY_STATUS,
   adjustSubmissionStats,
+  reviewSelection,
   submissionReviewRank,
   submissionViewOf,
 } from '../../../public/app/shared/warmth-console.js';

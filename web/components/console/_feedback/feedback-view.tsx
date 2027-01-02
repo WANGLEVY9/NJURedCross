@@ -12,16 +12,15 @@ import { Notice } from '@/components/ui/notice';
 import { PageHead, Panel } from '@/components/ui/panel';
 import { Segmented } from '@/components/ui/segmented';
 import { SkeletonMetrics, SkeletonRows } from '@/components/ui/skeleton';
+import { feedbackItems, resolutionOf, type FeedbackEdit, type FeedbackResolution } from '@njuredcross/shared/feedback-resolution';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_ROUTE,
-  REOPENED,
   patchFeedback,
   readFeedback,
   type FeedbackItem,
   type FeedbackPayload,
-  type FeedbackResolution,
 } from './feedback-api';
 import { FeedbackCard } from './feedback-card';
 import { ResolutionDrawer } from './resolution-drawer';
@@ -35,22 +34,19 @@ const ALL_STATES = '全部状态';
 const CATEGORY_TABS = [ALL_CATEGORIES, ...FEEDBACK_CATEGORIES].map((value) => ({ value, label: value }));
 const STATE_TABS = [ALL_STATES, '待解决', '已解决'].map((value) => ({ value, label: value }));
 
-const NO_PATCHES: Record<string, FeedbackResolution> = {};
-const EMPTY_ITEMS: FeedbackItem[] = [];
-
 export function FeedbackView() {
   const { notify } = useFlash();
   const [category, setCategory] = useState(ALL_CATEGORIES);
   const [state, setState] = useState('待解决');
   const [resolving, setResolving] = useState<FeedbackItem | null>(null);
   const [reopening, setReopening] = useState<Record<string, true>>({});
-  const [edit, setEdit] = useState<{ source: FeedbackPayload | undefined; patches: Record<string, FeedbackResolution> }>({
-    source: undefined,
-    patches: NO_PATCHES,
-  });
-
-  const load = useCallback(() => readFeedback(), []);
-  const { data, error, refreshError, loading, loaded, reload } = useAsyncRegion<FeedbackPayload>({ load });
+  const revision = useRef(0);
+  const [edits, setEdits] = useState(() => new Map<string, FeedbackEdit>());
+  const load = useCallback(async () => {
+    const since = revision.current;
+    return { ...await readFeedback(), since };
+  }, []);
+  const { data, error, refreshError, loading, loaded, reload } = useAsyncRegion<FeedbackPayload & { since: number }>({ load });
 
   const painted = useRef(false);
   useEffect(() => observePageResources(), []);
@@ -67,26 +63,12 @@ export function FeedbackView() {
     );
   }, [loaded]);
 
-  /**
-   * A resolution write patches the row in place (feedback.js:135-144) instead of
-   * re-reading the table. The patches belong to one payload generation: a
-   * successful refresh replaces them with server truth, a failed one keeps them.
-   */
-  const patches = edit.source === data ? edit.patches : NO_PATCHES;
-  const items = useMemo(
-    () => (data?.items ?? EMPTY_ITEMS).map((item) => (patches[item.id] ? { ...item, ...patches[item.id] } : item)),
-    [data, patches],
-  );
+  const items = useMemo(() => data ? feedbackItems(data, edits) : [], [data, edits]);
 
-  const applyResolution = useCallback(
-    (id: string, resolution: FeedbackResolution) => {
-      setEdit((previous) => ({
-        source: data,
-        patches: { ...(previous.source === data ? previous.patches : NO_PATCHES), [id]: resolution },
-      }));
-    },
-    [data],
-  );
+  const applyResolution = (id: string, patch: FeedbackResolution) => {
+    const edit = { revision: ++revision.current, patch };
+    setEdits((previous) => new Map(previous).set(id, edit));
+  };
 
   const shown = useMemo(
     () =>
@@ -103,8 +85,8 @@ export function FeedbackView() {
   const reopen = async (item: FeedbackItem) => {
     setReopening((previous) => ({ ...previous, [item.id]: true }));
     try {
-      await patchFeedback(item.id, { resolved: false });
-      applyResolution(item.id, REOPENED);
+      const result = await patchFeedback(item.id, { resolved: false, expectedVersion: item.version });
+      applyResolution(item.id, resolutionOf(result));
       notify({ tone: 'success', title: '已恢复为待解决' });
     } catch (failure) {
       const offline = (failure as { status?: number }).status === 0;
@@ -199,8 +181,7 @@ export function FeedbackView() {
                       <FeedbackCard
                         key={item.id}
                         item={item}
-                        checked={reopening[item.id] ? false : resolving?.id === item.id ? true : item.resolved}
-                        busy={Boolean(reopening[item.id])}
+                        busy={Boolean(reopening[item.id]) || resolving?.id === item.id}
                         onToggle={toggle}
                       />
                     ))}

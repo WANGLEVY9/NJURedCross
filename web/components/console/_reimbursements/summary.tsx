@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FINANCE_TABS, financeRowKey } from '@njuredcross/shared/reimbursement-finance-contract';
+import { FINANCE_TABS, financeAccessNotice, financeRowKey } from '@njuredcross/shared/reimbursement-finance-contract';
 import { ConsoleLink } from '@/components/console/console-link';
 import { CONSOLE_ICONS } from '@/components/console/icons';
 import { useAsyncRegion } from '@/components/ui/async-region';
@@ -101,7 +101,9 @@ export function SummaryScreen() {
   const region = useAsyncRegion<ReimbursementConfig>({ load: reimbursementsApi.config });
   const config = region.data;
   const useWorkspace = config?.workflow?.financeWorkspace === true;
-  const redirecting = useWorkspace && !params.has('activity');
+  const accessNotice = config ? financeAccessNotice(config, 'summary') : '';
+  const blocked = Boolean(accessNotice);
+  const redirecting = useWorkspace && !blocked && !params.has('activity');
 
   useEffect(() => observePageResources(), []);
   useEffect(() => {
@@ -110,9 +112,6 @@ export function SummaryScreen() {
       router.replace('/console/reimbursements?view=activities');
     });
   }, [redirecting, router]);
-
-  const mayReadActivity = !useWorkspace || (config?.workflow?.permissions ?? []).some((permission) => ['final', 'view'].includes(permission));
-  const blocked = config !== undefined && (config.available === false || !mayReadActivity);
 
   return (
     <div className="wspad rb-summary stack-6">
@@ -134,19 +133,13 @@ export function SummaryScreen() {
       {(region.loading && !region.loaded) || redirecting ? <SkeletonRows count={6} /> : null}
       {region.error ? <ErrorState title="活动汇总暂不可用" error={region.error} onRetry={region.reload} /> : null}
       {config && !redirecting ? (
-        config.available === false ? (
+        blocked ? (
           <div className="stack-4">
-            <Notice tone="neutral">{config.message}</Notice>
-            <div>
-              <ButtonLink variant="secondary" href="/console/reimbursements">
-                返回财务管理
-              </ButtonLink>
-            </div>
-          </div>
-        ) : !mayReadActivity ? (
-          <div className="stack-4">
-            <Notice tone="warning" title="当前账号没有活动终审查看权限">
-              活动终审资料面向终审与财务查看账号开放。
+            <Notice
+              tone={config.available === false ? 'neutral' : 'warning'}
+              title={config.available === false ? undefined : '当前账号没有活动终审查看权限'}
+            >
+              {accessNotice}
             </Notice>
             <div>
               <ButtonLink variant="secondary" href="/console/reimbursements">

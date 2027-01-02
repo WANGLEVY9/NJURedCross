@@ -211,6 +211,22 @@ test('an auth failure marks every queued page, not just the one that failed', as
   queue.dispose();
 });
 
+test('finance pages wait for the configured reviewer permissions before reading restricted lists', () => {
+  const config = permissions => ({ workflow: { permissions, ledger: true, financeWorkspace: true } });
+  for (const area of ['review', 'ledger', 'summary']) {
+    assert.equal(contract.financeAccessNotice({ available: false, message: '暂停' }, area), '暂停');
+    assert.match(contract.financeAccessNotice(config([]), area), /暂无财务审核权限/);
+    for (const permission of ['view', 'final']) assert.equal(contract.financeAccessNotice(config([permission]), area), '');
+  }
+  for (const permission of ['initial', 'payment']) {
+    assert.equal(contract.financeAccessNotice(config([permission]), 'ledger'), '');
+    assert.match(contract.financeAccessNotice(config([permission]), 'summary'), /活动终审资料/);
+  }
+  const legacy = { workflow: { permissions: ['initial'] } };
+  assert.match(contract.financeAccessNotice(legacy, 'ledger'), /台账暂不可用/);
+  assert.equal(contract.financeAccessNotice(legacy, 'summary'), '');
+});
+
 test('ledger columns never offer identity or bank fields', () => {
   assert.equal(columns.LEDGER_COLUMNS.length, 13);
   assert.equal(columns.ITEM_LEDGER_COLUMNS.length, 30);

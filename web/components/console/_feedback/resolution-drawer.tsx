@@ -9,7 +9,8 @@ import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Drawer, Sheet, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
-import { patchFeedback, resolutionOf, type FeedbackItem, type FeedbackResolution } from './feedback-api';
+import { resolutionOf, type FeedbackResolution } from '@njuredcross/shared/feedback-resolution';
+import { patchFeedback, type FeedbackItem } from './feedback-api';
 
 const SendIcon = CONSOLE_ICONS.send;
 
@@ -64,7 +65,7 @@ export function ResolutionDrawer({ item, onOpenChange, onSaved }: ResolutionDraw
     setFormError(null);
     busyRef.current = true;
     try {
-      const result = await patchFeedback(subject.id, { resolved: true, solution: text });
+      const result = await patchFeedback(subject.id, { resolved: true, solution: text, expectedVersion: subject.version });
       guard?.markSaved();
       onSaved(subject.id, resolutionOf(result), result.notification?.ok === true);
     } catch (error) {

@@ -182,6 +182,13 @@ test('assigned reviewers automatically land on their stage and region; final rev
       const stream = await download.createReadStream(), chunks = []; for await (const chunk of stream) chunks.push(chunk);
       expect(Buffer.concat(chunks).subarray(0, 2).toString()).toBe('PK');
     }
+    await page.locator('[name="ledgerExportMode"]').selectOption('requests', { force: true });
+    for (const key of ['amount', 'expenseDate', 'paidDate']) await expect(page.locator('[name="export-' + key + '"]')).toBeChecked();
+    await page.route('**/ledger?*', route => route.fulfill({ status: 400, json: { ok: false, message: '测试筛选失败' } }));
+    await page.locator('[name="ledgerSearch"]').fill('测试申请');
+    await page.locator('[name="ledgerSearch"]').blur();
+    await expect(page.getByText('测试筛选失败')).toBeVisible();
+    await expect(page.locator('.material-ledger-rows tr, .material-ledger-totals b')).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally { await f.close(); }
 });

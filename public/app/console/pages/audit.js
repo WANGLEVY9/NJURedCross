@@ -12,8 +12,7 @@ import {
   pageHead, button, badge, notice, emptyState, segmented, skeletonRows,
 } from '../../ui/primitives.js';
 import * as fmt from '../../core/format.js';
-
-const PAGE_SIZE = 50;
+import { auditLogQuery, auditNavigation } from '../audit-pagination.js';
 
 const RANGE_OPTIONS = [
   { value: '7', label: '近 7 天' },
@@ -28,15 +27,8 @@ const RESULT_OPTIONS = [
   { value: 'failed', label: '失败' },
 ];
 
-function rangeStart(value) {
-  if (!value || value === 'all') return '';
-  const days = Number(value);
-  if (!Number.isSafeInteger(days) || days < 1) return '';
-  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-}
-
 export default async function auditPage(context, shell) {
-  const state = { range: '7', actor: '', board: '', result: '', before: '', page: 1, boards: [] };
+  const state = { range: '7', actor: '', board: '', result: '', history: [], boards: [] };
 
   const actorInput = h('input', {
     class: 'input audit-log__input', type: 'search', name: 'actor',
@@ -51,7 +43,7 @@ export default async function auditPage(context, shell) {
     state.actor = actorInput.value.trim();
     state.board = boardSelect.value;
     state.result = resultSelect.value;
-    state.before = ''; state.page = 1;
+    state.history = [];
     listRegion.reload();
   };
   actorInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); applyFilters(); } });
@@ -61,7 +53,7 @@ export default async function auditPage(context, shell) {
     value: state.range,
     ariaLabel: '时间范围',
     onChange: value => {
-      state.range = value; state.before = ''; state.page = 1;
+      state.range = value; state.history = [];
       rangeSegmented.setValue(value);
       listRegion.reload();
     },
@@ -101,16 +93,10 @@ export default async function auditPage(context, shell) {
     skeleton: skeletonRows(8),
     errorTitle: '操作日志无法加载',
     load: async () => {
-      const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
-      const after = rangeStart(state.range);
-      if (after) query.set('after', after);
-      if (state.before) query.set('before', state.before);
-      if (state.actor.trim()) query.set('actor', state.actor.trim());
-      if (state.board) query.set('board', state.board);
-      if (state.result) query.set('result', state.result);
-      const payload = await consoleApi.auditLogs(query.toString());
-      state.boards = payload.boards || state.boards;
-      return payload;
+      for (const control of pager.querySelectorAll('button')) control.disabled = true;
+      detail.hidden = true;
+      detail.replaceChildren();
+      return consoleApi.auditLogs(auditLogQuery(state));
     },
     render: (payload) => {
       const entries = payload.entries || [];
@@ -120,18 +106,22 @@ export default async function auditPage(context, shell) {
         ...state.boards.map(board => h('option', { value: board.key, text: board.label })),
       );
       boardSelect.value = state.board;
-      summary.textContent = entries.length
-        ? `本页 ${entries.length} 条 · 扫描 ${payload.scanned || entries.length} 条${payload.hasMore ? ' · 还有更早的记录' : ''}`
-        : '';
+      const navigation = auditNavigation(payload, state.history);
+      summary.textContent = navigation.summary;
+      const changePage = history => {
+        if (!history) return;
+        state.history = history;
+        listRegion.reload();
+      };
       pager.replaceChildren(
-        button({ label: '较新', variant: 'ghost', size: 'sm', disabled: state.page <= 1, onClick: () => { state.before = ''; state.page = 1; listRegion.reload(); } }),
-        h('span', { class: 't-caption', text: `第 ${state.page} 页` }),
-        button({ label: '更早', variant: 'ghost', size: 'sm', disabled: !payload.hasMore, onClick: () => { state.before = entries.at(-1)?.at || ''; state.page += 1; listRegion.reload(); } }),
+        button({ label: '较新', variant: 'ghost', size: 'sm', disabled: !navigation.previous, onClick: () => changePage(navigation.previous) }),
+        h('span', { class: 't-caption', text: `第 ${navigation.page} 页` }),
+        button({ label: '更早', variant: 'ghost', size: 'sm', disabled: !navigation.next, onClick: () => changePage(navigation.next) }),
       );
       if (!entries.length) {
         return emptyState({
-          title: '没有匹配的操作记录',
-          description: '换一个时间范围、板块或操作人再试。',
+          title: navigation.emptyTitle,
+          description: navigation.emptyHint,
           iconName: 'activity',
         });
       }
@@ -166,7 +156,9 @@ export default async function auditPage(context, shell) {
       button({ label: '查询', variant: 'primary', size: 'sm', onClick: applyFilters }),
       button({ label: '重置', variant: 'ghost', size: 'sm', onClick: () => {
         actorInput.value = ''; boardSelect.value = ''; resultSelect.value = '';
-        state.actor = ''; state.board = ''; state.result = ''; state.before = ''; state.page = 1;
+        state.actor = ''; state.board = ''; state.result = ''; state.history = [];
+        state.range = '7';
+        rangeSegmented.setValue(state.range);
         listRegion.reload();
       } })),
   );
@@ -181,7 +173,7 @@ export default async function auditPage(context, shell) {
   const node = h('div', { class: 'view wspad operations-module audit-log console-operations-redesign' },
     pageHead({
       title: '操作日志',
-      description: '记录平台内的账号、活动、时长、物资与财务操作，可按角色、板块与结果检索。',
+      description: '记录平台内的账号、活动、时长、物资与财务操作，可按时间、操作人、板块与结果检索。',
       actions: hasPermission('settings')
         ? [button({ label: '数据与连接', variant: 'secondary', iconName: 'activity', href: '/console/admin?view=status' })]
         : [],

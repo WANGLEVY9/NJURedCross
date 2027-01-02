@@ -197,6 +197,7 @@ import { openMailRetryStore } from './lib/mail/retry-store.js';
 import {
   verifyPasswordAsync as verifyPassword,
 } from './lib/identity/password-async.js';
+import { AUDIT_BOARDS, auditPage, auditWindow } from './lib/audit/log-page.js';
 import { createAuditWriteHealth } from './lib/audit/write-health.js';
 import { openAuditReconciliationStore } from './lib/audit/reconciliation-store.js';
 import {
@@ -1793,44 +1794,6 @@ async function recordAudit(
 }
 
 const AUDIT_COLUMNS = ['_id', '审计ID', '时间', '操作人', '角色', '动作', '对象', '结果', 'IP', '备注'];
-/** 审计板块：按动作前缀归类，供「操作日志」板块筛选。 */
-const AUDIT_BOARDS = Object.freeze([
-  { key: 'identity', label: '账号与登录', prefix: 'identity.' },
-  { key: 'event', label: '活动与报名', prefix: 'event.' },
-  { key: 'workflow', label: '活动工作流', prefix: 'workflow.' },
-  { key: 'hours', label: '志愿时长', prefix: 'hours.' },
-  { key: 'materials', label: '物资管理', prefix: 'materials.' },
-  { key: 'community', label: '内建关怀', prefix: 'community.' },
-  { key: 'outreach', label: '宣传投稿', prefix: 'outreach.' },
-  { key: 'finance', label: '财务报销', prefix: 'reimbursement.' },
-  { key: 'media', label: '影像素材', prefix: 'media.' },
-  { key: 'morning', label: '早安晚安', prefix: 'morning.' },
-  { key: 'public', label: '公众提交', prefix: 'public.' },
-  { key: 'portal', label: '用户端', prefix: 'portal.' },
-  { key: 'data', label: '数据结构', prefix: 'data.' },
-  { key: 'messages', label: '留言墙', prefix: 'messages.' },
-  { key: 'cranes', label: '纸鹤', prefix: 'cranes.' },
-  { key: 'mail', label: '邮件设置', prefix: 'mail.' },
-  { key: 'feedback', label: '问题反馈', prefix: 'feedback.' },
-  { key: 'admin', label: '系统与数据', prefix: 'admin.' },
-  { key: 'agent', label: '工作助手', prefix: 'agent.' },
-  { key: 'script', label: '脚本运行', prefix: 'script.' },
-  { key: 'system', label: '系统与数据', prefix: 'system.' },
-]);
-function auditBoardOf(action) {
-  const text = String(action || '');
-  const hit = AUDIT_BOARDS.find(board => text.startsWith(board.prefix));
-  return hit ? hit.key : 'other';
-}
-function auditTimeLiteral(value) {
-  const text = String(value || '').trim();
-  if (!text) return '';
-  // 只接受 ISO 日期/时间；时间条件会进入 SQL，必须严格校验。
-  if (!/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(text)) {
-    throw httpError(400, '时间范围格式无效');
-  }
-  return text;
-}
 /**
  * 审计操作人 → 真实姓名。审计表只存登录名/账号ID，姓名来自身份库；
  * 目录读取做 60 秒进程内缓存，避免每次翻日志都整表读账号。
@@ -1845,10 +1808,9 @@ async function auditActorIndex() {
     const index = new Map();
     for (const account of accounts.values()) {
       const name = String(account.realName || account.label || '').trim();
-      if (!name) continue;
       for (const key of [account.accountId, account.email, account.username]) {
         const text = String(key || '').trim().toLowerCase();
-        if (text && !index.has(text)) index.set(text, { name, accountId: account.accountId || '', email: account.email || '' });
+        if (text && !index.has(text)) index.set(text, { name, accountId: account.accountId || '', email: account.email || '', username: account.username || '' });
       }
     }
     return index;
@@ -1857,41 +1819,23 @@ async function auditActorIndex() {
   promise.catch(() => { if (auditActorCache.promise === promise) auditActorCache = { at: 0, promise: null }; });
   return promise;
 }
-function auditEntryOf(row, actors = null) {
-  const actor = String(row['操作人'] || 'anonymous');
-  const person = actors?.get(actor.trim().toLowerCase()) || null;
-  return {
-    id: String(row['审计ID'] || row._id || ''),
-    at: row['时间'] || null,
-    actor,
-    actorName: person?.name || '',
-    actorAccount: person?.accountId || '',
-    actorEmail: person?.email || '',
-    role: String(row['角色'] || 'unknown'),
-    action: String(row['动作'] || ''),
-    target: String(row['对象'] || ''),
-    result: String(row['结果'] || ''),
-    ip: String(row['IP'] || ''),
-    board: auditBoardOf(row['动作']),
-    metadata: (() => {
-      try { return row['备注'] ? JSON.parse(row['备注']) : {}; } catch { return {}; }
-    })(),
-  };
-}
 /**
  * 审计读取：服务端按时间倒序限量（配合 SQL 排序），不再整表读取。
  * 审计表已超过 5000 行，全表读会直接触发「读取不完整」。
  */
-async function readAuditSnapshot({ limit = 50, before = '', after = '', actor = '', role = '', board = '', result = '' } = {}) {
+async function readAuditSnapshot(options = {}) {
+  const window = auditWindow(options);
   const client = await getBase();
-  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const clauses = [];
-  const beforeText = auditTimeLiteral(before);
-  const afterText = auditTimeLiteral(after);
-  if (beforeText) clauses.push(`\`时间\` < '${beforeText}'`);
-  if (afterText) clauses.push(`\`时间\` >= '${afterText}'`);
-  // 筛选条件留在内存判断，避免把用户输入拼进 SQL；多取 4 倍用于过滤后的分页。
-  const sql = `SELECT ${AUDIT_COLUMNS.map(column => `\`${column}\``).join(', ')} FROM \`${auditTable}\`${clauses.length ? ` WHERE ${clauses.join(' AND ')}` : ''} ORDER BY \`时间\` DESC LIMIT ${safeLimit * 4}`;
+  const { before, beforeId, after, scanLimit } = window;
+  if (beforeId) {
+    clauses.push(`(\`时间\` < '${before}' OR (\`时间\` = '${before}' AND \`_id\` < '${beforeId}'))`);
+  } else if (before) {
+    clauses.push(`\`时间\` < '${before}'`);
+  }
+  if (after) clauses.push(`\`时间\` >= '${after}'`);
+  // 操作人、板块等条件仅在内存中过滤。两列一起定位，避免同一时间的多条操作在翻页时遗漏。
+  const sql = `SELECT ${AUDIT_COLUMNS.map(column => `\`${column}\``).join(', ')} FROM \`${auditTable}\`${clauses.length ? ` WHERE ${clauses.join(' AND ')}` : ''} ORDER BY \`时间\` DESC, \`_id\` DESC LIMIT ${scanLimit}`;
   assertRequestActive();
   let rows;
   try {
@@ -1903,12 +1847,7 @@ async function readAuditSnapshot({ limit = 50, before = '', after = '', actor = 
   assertRequestActive();
   if (!Array.isArray(rows)) throw httpError(503, '操作日志暂时无法读取，请稍后重试');
   const actors = await auditActorIndex().catch(() => new Map());
-  const entries = rows.map(row => auditEntryOf(row, actors))
-    .filter(entry => !actor || entry.actor === actor)
-    .filter(entry => !role || entry.role === role)
-    .filter(entry => !board || entry.board === board)
-    .filter(entry => !result || entry.result === result);
-  return { entries: entries.slice(0, safeLimit), hasMore: entries.length > safeLimit || rows.length >= safeLimit * 4, scanned: rows.length };
+  return auditPage(rows, actors, window, options);
 }
 
 async function readRecentAudit(limit = 50) {
@@ -5799,7 +5738,7 @@ async function dispatchApi(req, res, url) {
     ) {
       let contacts;
       return await feedbackRoutes(req, res, url, {
-        withMutation:withSharedWriteLock,
+        // api() already holds the shared write lock for PATCH, including member edits.
         json,
         readJson,
         getBase,
@@ -6340,6 +6279,7 @@ if (url.pathname.startsWith('/api/public/')) {
       const snapshot = await readAuditSnapshot({
         limit: Number(params.get('limit') || 50),
         before: params.get('before') || '',
+        beforeId: params.get('beforeId') || '',
         after: params.get('after') || '',
         actor: String(params.get('actor') || '').trim().slice(0, 120),
         role: String(params.get('role') || '').trim().slice(0, 40),

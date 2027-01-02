@@ -187,8 +187,12 @@ async function checkPersonalRecords() {
   await history.click();
   await waitForRecord(previous.eventName);
   await resize(page, 1366, 768);
+  // These hard navigations replace the whole document. Let Next finish the
+  // header prefetches first so WebKit does not cancel them during teardown.
+  await page.waitForLoadState('networkidle');
   await page.reload();
   await waitForRecord(previous.eventName);
+  await page.waitForLoadState('networkidle');
   await page.goto(url + '&registration=LATE');
   await waitForRecord(current.eventName);
   await history.click();
@@ -386,6 +390,65 @@ async function checkFinance() {
   await page.close();
 }
 
+async function checkFinanceSession() {
+  const user = { ...session.user, username: 'synthetic-events', role: 'platform_admin',
+    consoleAccess: true, permissions: ['events'], financePermissions: [], localPreview: false };
+  const workflow = { version: 3, ledger: true, financeWorkspace: true, permissions: [] };
+  for (const suffix of ['', '/ledger', '/summary', '/summary?activity=example']) {
+    let reads = 0;
+    const restricted = [];
+    const samples = {
+      '/api/auth/session': route => ++reads > 4
+        ? route.fulfill({ status: 503, json: { ok: false } })
+        : route.fulfill({ json: { ...session, user } }),
+      '/api/reimbursements/config': { ok: true, workflow },
+    };
+    for (const path of ['', '/activities', '/summaries', '/ledger', '/finance']) {
+      samples['/api/reimbursements' + path] = route => {
+        restricted.push(path);
+        return route.fulfill({ status: 403, json: { ok: false } });
+      };
+    }
+    const page = await open('/console/reimbursements' + suffix, '[data-slot="notice"]', false, {}, samples);
+    await page.getByText(/当前账号暂无财务审核权限/).first().waitFor();
+    await resize(page, 360, 740);
+    assert.equal(reads, 2, 'Only the initial session and one assignment refresh are allowed');
+    assert.deepEqual(restricted, []);
+    await page.close();
+  }
+}
+
+async function checkLedgerSearch() {
+  const searches = [];
+  let failing = true;
+  const page = await open('/console/reimbursements/ledger', '.rb-ledger__table tbody tr', false, {}, {
+    '/api/reimbursements/ledger': route => {
+      const search = new URL(route.request().url()).searchParams.get('search');
+      searches.push(search);
+      if (search && failing) return route.fulfill({ status: 400, json: { ok: false, message: '测试筛选失败' } });
+      const row = { id: 'request', code: search ? 'BX-NEW' : 'BX-OLD', applicant: '合成申请人', amount: 360 };
+      return route.fulfill({ json: { ok: true, rows: [row], totals: { count: 1, amountCents: 36000 } } });
+    },
+  });
+  const field = page.locator('[name="ledgerSearch"]');
+  await field.fill('三角巾');
+  await field.press('Enter');
+  await page.getByText(/测试筛选失败/).first().waitFor();
+  // Wait past the input debounce so a second submission would be counted.
+  await page.waitForTimeout(520);
+  assert.deepEqual(searches, ['', '三角巾']);
+  assert.equal(await page.locator('.rb-ledger__table').count(), 0);
+  failing = false;
+  await page.getByRole('button', { name: '刷新台账' }).click();
+  await page.getByText('BX-NEW', { exact: true }).first().waitFor();
+  await field.fill('');
+  await field.blur();
+  await page.getByText('BX-OLD', { exact: true }).first().waitFor();
+  await page.waitForTimeout(520);
+  assert.deepEqual(searches, ['', '三角巾', '三角巾', '']);
+  await page.close();
+}
+
 async function checkCommunityRecords() {
   const samples = {
     '/api/community/morning/cards': {
@@ -439,6 +502,108 @@ async function checkCommunityRecords() {
     await detail.waitFor({ state: 'hidden' });
     await page.close();
   }
+}
+
+async function checkFilteredApprovals() {
+  for (const program of ['morning', 'birthday']) {
+    const morning = program === 'morning';
+    const list = morning ? '/api/community/morning/cards' : '/api/community/submissions';
+    const records = Array.from({ length: 31 }, (_, i) => ({
+      id: 'sample-' + i, program, nickname: i === 26 ? '唯一匹配' : '其他记录' + i, realName: '合成成员',
+      status: '待审核', campus: '仙林', content: '合成祝福', interestTags: ['摄影'], submittedAt: '2026-12-28',
+    }));
+    const samples = {
+      [list]: { ok: true, stats: { pending: records.length, total: records.length }, [morning ? 'cards' : 'submissions']: records },
+      '/api/community/morning/revisions': { ok: true, revisions: [], stats: { pending: 0 } },
+      '/api/public/warmth/capabilities': { ok: true, birthday: { enabled: true, ready: true } },
+    };
+    const path = '/console/community/' + (morning ? 'morning' : 'birthday?tab=submissions');
+    const page = await open(path, '[data-slot="batch-toolbar"]', false, {}, samples);
+    const button = name => page.getByRole('button', { name, exact: true });
+    const search = page.locator('.community-module input[type="search"]:visible').first();
+    const calls = [];
+    await page.route(origin + list + '/*/review', route => {
+      calls.push(new URL(route.request().url()).pathname.split('/').at(-2));
+      return route.fulfill({ json: { ok: true } });
+    });
+    await button('全选待审核').click();
+    await button('通过所选（31）').waitFor();
+    if (morning) {
+      await page.getByRole('button', { name: '下一页', exact: true }).click();
+      assert.ok(await page.getByRole('checkbox', { name: /唯一匹配/ }).isChecked());
+    }
+    await search.fill('无匹配');
+    await button('通过所选（0）').waitFor();
+    assert.ok(await button('全选待审核').isDisabled());
+    await search.fill('唯一匹配');
+    await button('全选待审核').click();
+    await button('通过所选（1）').click();
+    const confirm = button('全部通过');
+    await confirm.waitFor();
+    assert.ok(!(await page.locator('[role="dialog"]:visible,[role="alertdialog"]:visible').last().innerText()).includes('其他记录'));
+    await confirm.click();
+    await page.getByText('批量审核完成', { exact: true }).first().waitFor();
+    assert.deepEqual(calls, ['sample-26']);
+    await page.close();
+  }
+}
+
+async function checkAuditHistory() {
+  const before = '2026-12-28T01:02:03.000Z';
+  const positions = [];
+  const page = await open('/console/audit', '.ops-audit__pager', false, {}, {
+    '/api/audit/logs': route => {
+      const params = new URL(route.request().url()).searchParams;
+      const id = params.get('beforeId') || '';
+      positions.push([params.get('before'), id]);
+      const next = id === '' ? 'row3' : id === 'row3' ? 'row2' : '';
+      const entries = !id ? [] : [{ id, at: before, actor: 'demo', action: 'event.confirm', result: 'success' }];
+      return route.fulfill({ json: { ok: true, entries, scanned: 12, hasMore: Boolean(next), nextCursor: next ? { before, beforeId: next } : null } });
+    },
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  await page.getByText('本批记录未匹配', { exact: true }).waitFor();
+  await button('更早').click();
+  await page.getByText('第 2 页', { exact: true }).waitFor();
+  await button('更早').click();
+  await page.getByText('第 3 页', { exact: true }).waitFor();
+  await button('较新').click();
+  await page.getByText('第 2 页', { exact: true }).waitFor();
+  assert.deepEqual(positions, [[null, ''], [before, 'row3'], [before, 'row2'], [before, 'row3']]);
+  await page.close();
+}
+
+async function checkFeedbackRefresh() {
+  const item = { id: 'feedback-local', category: '活动', resolved: true, status: '已解决', version: 'original',
+    content: '合成反馈', solution: '合成回复', resolutionMailStatus: '待发送' };
+  let release;
+  const gate = new Promise(done => { release = done; });
+  let count = 0;
+  const list = '/api/console/feedback';
+  const page = await open('/console/feedback', '.feedback-inbox', false, {}, {
+    [list]: async route => {
+      if (++count === 2) await gate;
+      return route.fulfill({ json: { ok: true, ready: true, items: [item] } });
+    },
+  });
+  const writes = [];
+  await page.route(origin + list + '/feedback-local', route => {
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true, item: { resolved: false, status: '待解决', version: 'new' } } });
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  await page.getByRole('tab', { name: '全部状态' }).click();
+  await page.getByText('处理结果邮件待发送', { exact: true }).waitFor();
+  await Promise.all([page.waitForRequest(origin + list), button('刷新').click()]);
+  await button('恢复待解决').click();
+  await button('标记已解决').waitFor();
+  release();
+  await page.locator('.feedback-module [data-slot="region"][aria-busy]').waitFor({ state: 'hidden' });
+  await button('标记已解决').click();
+  await page.locator('textarea[name^="feedback-solution-"]').waitFor();
+  assert.equal(await page.locator('.feedback-item').getAttribute('data-resolved'), 'false');
+  assert.deepEqual(writes, [{ resolved: false, expectedVersion: 'original' }]);
+  await page.close();
 }
 
 async function checkShowcaseDetail() {
@@ -921,7 +1086,8 @@ async function checkClimate() {
 
 try {
   const checks = [
-    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkCommunityRecords, checkShowcaseDetail,
+    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkLedgerSearch, checkCommunityRecords,
+    checkFilteredApprovals, checkAuditHistory, checkFeedbackRefresh, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkDraftLayout, checkConsoleLabels,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];

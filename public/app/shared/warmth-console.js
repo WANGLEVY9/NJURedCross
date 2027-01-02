@@ -36,3 +36,10 @@ export function adjustSubmissionStats(stats, previousStatus, nextStatus) {
   if (nextField) next[nextField] = Number(next[nextField] || 0) + 1;
   return next;
 }
+
+/** A search narrows bulk review across all matching pages, including an empty result. */
+export function reviewSelection(rows, selectedIds) {
+  const eligible = rows.filter(row => row.status === '待审核');
+  const selected = new Set(eligible.map(row => row.id).filter(id => selectedIds.has(id)));
+  return { eligible, selected };
+}

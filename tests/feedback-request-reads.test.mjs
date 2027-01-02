@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { createWriteCoordinator } from '../lib/materials/write-coordinator.js';
 import { createWorkspaceRosterProvider } from '../lib/events/workspace-providers.js';
 import { ACCOUNT_TABLE, accountFromRow } from '../lib/identity/store.js';
 import { isAccountActive } from '../lib/permissions.js';
@@ -28,7 +29,7 @@ const PROJECTS = '活动项目表', ROOT = '/api/console/feedback';
 const roster = id => JSON.stringify([{ accountId: id, region: 'nanjing', role: 'presidium', categories: [] }]);
 const ids = result => result.items.map(row => row.id);
 
-async function fixture(t, { beforeRoster } = {}) {
+async function fixture(t, { beforeRoster, withSharedWriteLock = task => task() } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'feedback-reads-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'roles.json');
@@ -74,8 +75,8 @@ async function fixture(t, { beforeRoster } = {}) {
     isFeedbackBloodActivity, feedbackBloodPointIndex, feedbackActivityChoices, publicBaseUrl: 'https://fixture.invalid',
     requireConsoleAccess: req => req.session, isAccountActive, getSession: req => req.session,
     json: (_res, status, payload) => { assert.equal(status, 200); return payload; },
-    withSharedWriteLock: task => task(), readJson: async req => req.body, recordAudit: async () => {},
-    requireCsrf: () => true, enforcePublicLimit: assert.fail,
+    withSharedWriteLock, readJson: async req => req.body, recordAudit: async () => {},
+    requireCsrf: () => true, enforcePublicLimit: (_req, name) => assert.equal(name, 'feedback-update'),
     resolveFeedbackContactEmail: assert.fail, resolveFeedbackReplyEmail: assert.fail,
   });
   function request(username, id) {
@@ -83,8 +84,32 @@ async function fixture(t, { beforeRoster } = {}) {
     const url = new URL(ROOT + (id ? '/' + id : ''), 'http://synthetic');
     return api({ session, method: id ? 'PATCH' : 'GET', body: { resolved: false } }, {}, url);
   }
-  return { request, counters, calls, rows, accounts, file };
+  return { request, counters, calls, rows, accounts, file, api };
 }
+
+test('editing my feedback enters the server write coordinator once and still enforces the current version', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'feedback-write-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const lock = await createWriteCoordinator(join(dir, 'test.sqlite'), { waitMs: 400, retryMs: 5 });
+  let attempts = 0;
+  const f = await fixture(t, { withSharedWriteLock: task => { attempts++; return lock(task); } });
+  const session = { username: 'alpha' };
+  const url = new URL('http://synthetic/api/public/feedback/mine');
+  f.accounts.set('alpha', { ...f.accounts.get('alpha'), accountId: 'alpha', emailVerified: true });
+  const row = f.rows[FEEDBACK_TABLE][0];
+  Object.assign(row, { 来源: '活动平台成员', 反馈ID: 'FDB-mine', 状态: '待解决' });
+  const { feedbacks } = await f.api({ session, method: 'GET' }, {}, url);
+  assert.equal(attempts, 0);
+  const body = { content: '修改后的反馈', expectedVersion: feedbacks[0].version };
+  const edit = () => f.api({ session, method: 'PATCH', body }, {}, new URL(url + '/FDB-mine'));
+  const result = await edit();
+  assert.equal(attempts, 1);
+  assert.equal(result.feedback.content, body.content);
+  await assert.rejects(edit(), { statusCode: 409 });
+  assert.equal(f.counters.writes, 1);
+  const list = await f.request('root');
+  assert.equal(list.items.find(item => item.id === 'F-0').content, body.content);
+});
 
 test('a feedback list uses one fresh read per table and still checks the file for each distinct activity', async t => {
   assert.equal(isDisplayRequest('GET', ROOT), false);

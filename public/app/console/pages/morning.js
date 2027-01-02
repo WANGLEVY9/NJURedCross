@@ -685,6 +685,7 @@ export default async function morningAdminPage(context, shell) {
         ),
         batch?.toolbar,
         dataTable({
+          onFilteredRowsChange: batch?.setFilteredRows,
           columns: [
             ...(batch ? [{ key: 'selected', label: '选择', className: 'community-review-selection', selectionHitArea: 'full', sortable: false, render: row => batch.selectionCell(row) }] : []),
             { key: 'id', label: '记录编号', mono: true, selectionHitArea: true, render: row => h('code', { class: 't-data', text: row.id }) },
@@ -705,7 +706,7 @@ export default async function morningAdminPage(context, shell) {
           getKey: (row) => row.id,
           searchPlaceholder: '搜索成员、记录编号、校区或兴趣标签',
           searchKeys: ['id', 'cardId', 'nickname', 'realName', 'campus', 'interestTags', 'reviewType'],
-          countLabel: count => `${count} 条${status}审核记录`,
+          countLabel: count => `${count} 条记录 · ${status}`,
           empty: emptyState({
             iconName: status === CARD_STATUS.PENDING ? 'inbox' : 'handshake',
             title: status === CARD_STATUS.PENDING ? '没有待审核的报名名片' : `没有${status}名片`,

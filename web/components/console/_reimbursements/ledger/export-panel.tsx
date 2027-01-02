@@ -9,6 +9,7 @@
  * (:43-45); that legacy defect is deliberately not reproduced here.
  */
 import { useEffect, useRef, useState } from 'react';
+import { LEDGER_ARCHIVE_HINT } from '@njuredcross/shared/reimbursement-ledger-fields';
 import { CONSOLE_ICONS } from '@/components/console/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
@@ -165,7 +166,7 @@ export function LedgerExportPanel({ filters }: { filters: LedgerFilters }) {
             className="rb-ledger__month"
             value={month}
             error={monthError}
-            hint="按活动筛选打包该月提交、且已通过复审的申请材料。"
+            hint={LEDGER_ARCHIVE_HINT}
             onInput={(event) => {
               setMonth(event.target.value);
               setMonthError(null);

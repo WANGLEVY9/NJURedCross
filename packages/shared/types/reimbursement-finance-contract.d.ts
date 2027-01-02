@@ -1,3 +1,9 @@
+export declare function financeAccessNotice(config: {
+  available?: boolean;
+  message?: string;
+  workflow?: { ledger?: boolean; financeWorkspace?: boolean; permissions?: readonly string[] };
+}, area?: 'review' | 'ledger' | 'summary'): string;
+
 export type FinanceTabValue = 'items' | 'activities' | 'payments' | 'records';
 
 export interface FinanceTab {

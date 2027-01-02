@@ -57,39 +57,43 @@ function loginTarget(): string {
   return `/console/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 }
 
-export async function resolveConsoleSession(): Promise<ConsoleVerdict> {
-  const session = await ensureSession();
-  if (!session) return loginTarget();
-  return hasConsoleAccess() ? true : '/me';
-}
-
-export async function resolveConsoleScope(scope: string): Promise<ConsoleVerdict> {
-  const verdict = await resolveConsoleSession();
-  if (verdict !== true) return verdict;
+/** Re-evaluate a delivered session without causing another session notification. */
+function currentVerdict(guard: ConsoleGuard): ConsoleVerdict {
+  const { authenticated, user } = getSessionState();
+  if (!authenticated) return loginTarget();
+  if (guard === 'finance' && user?.localPreview !== true) {
+    // Administrators can enter the status page. The server checks each financial operation.
+    return user?.financePermissions?.length || hasConsoleAccess() ? true : '/me';
+  }
+  if (!hasConsoleAccess()) return '/me';
+  if (guard === 'session') return true;
+  const scope = guard === 'finance' ? 'materials' : guard.scope;
   return hasPermission(scope) ? true : `/console/overview?forbidden=${encodeURIComponent(scope)}`;
 }
 
-/** Finance assignments are independent of the inventory-management permission. */
-export async function resolveFinanceConsole(): Promise<ConsoleVerdict> {
+async function loadGuardSession(guard: ConsoleGuard) {
   const session = await ensureSession();
-  if (!session) return loginTarget();
-  let user = getSessionState().user;
-  if (user?.localPreview === true) return resolveConsoleScope('materials');
   // An already-open tab may predate financial assignments or a server release.
-  if (!user?.financePermissions?.length) {
+  if (guard === 'finance' && session && session.user?.localPreview !== true && !session.user?.financePermissions?.length) {
     await refreshSession().catch(() => null);
-    if (!getSessionState().authenticated) return loginTarget();
-    user = getSessionState().user;
   }
-  // Administrators can see the entry/status page. Financial records and actions
-  // still require the independently assigned permissions on the server.
-  return user?.financePermissions?.length || hasConsoleAccess() ? true : '/me';
 }
 
-export function resolveConsoleGuard(guard: ConsoleGuard): Promise<ConsoleVerdict> {
-  if (guard === 'finance') return resolveFinanceConsole();
-  if (guard === 'session') return resolveConsoleSession();
-  return resolveConsoleScope(guard.scope);
+export async function resolveConsoleGuard(guard: ConsoleGuard): Promise<ConsoleVerdict> {
+  await loadGuardSession(guard);
+  return currentVerdict(guard);
+}
+
+export function resolveConsoleSession(): Promise<ConsoleVerdict> {
+  return resolveConsoleGuard('session');
+}
+
+export function resolveConsoleScope(scope: string): Promise<ConsoleVerdict> {
+  return resolveConsoleGuard({ scope });
+}
+
+export function resolveFinanceConsole(): Promise<ConsoleVerdict> {
+  return resolveConsoleGuard('finance');
 }
 
 export type ConsoleGateStatus = 'checking' | 'allowed' | 'leaving';
@@ -111,11 +115,11 @@ export function useConsoleGate(guard: ConsoleGuard = 'session'): ConsoleGateStat
 
   useEffect(() => {
     let cancelled = false;
-    const run = async () => {
-      const verdict = await timeBrowserPhase(pathname, 'session', () =>
-        resolveConsoleGuard(key === 'session' || key === 'finance' ? key : { scope: key.slice('scope:'.length) }),
-      );
-      if (cancelled) return;
+    let ready = false;
+    const activeGuard: ConsoleGuard = key === 'session' || key === 'finance' ? key : { scope: key.slice('scope:'.length) };
+    const applySession = () => {
+      if (cancelled || !ready) return;
+      const verdict = currentVerdict(activeGuard);
       if (verdict === true) {
         setStatus('allowed');
         return;
@@ -124,13 +128,17 @@ export function useConsoleGate(guard: ConsoleGuard = 'session'): ConsoleGateStat
       if (isConsoleMigrated(verdict)) router.replace(verdict);
       else leaveTo(verdict);
     };
-    void run().catch(() => {
+    // A refresh emits onSessionChange even when the credentials did not change.
+    // Wait for the initial check (including the optional finance refresh), then
+    // consume the latest snapshot directly on logout, role changes and CSRF renewal.
+    const off = onSessionChange(applySession);
+    void timeBrowserPhase(pathname, 'session', () => loadGuardSession(activeGuard)).then(() => {
+      ready = true;
+      applySession();
+    }).catch(() => {
       if (cancelled) return;
       setStatus('leaving');
       leaveTo(loginTarget());
-    });
-    const off = onSessionChange(() => {
-      void run().catch(() => {});
     });
     return () => {
       cancelled = true;

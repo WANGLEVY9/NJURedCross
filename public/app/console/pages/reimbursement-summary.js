@@ -1,3 +1,4 @@
+import { financeAccessNotice } from '../../shared/reimbursement-finance-contract.js';
 import { h } from '../../core/dom.js';
 import { editFinanceRequest } from '../reimbursement-request-edit.js';
 import { reimbursementCategoryOptions, reimbursementActivityCategory } from '../../shared/reimbursement-activities.js';
@@ -22,17 +23,16 @@ function localDate() { return new Date().toLocaleDateString('sv-SE', { timeZone:
 
 export default async function summaryPage() {
   const initialConfig = await api.config(), useWorkspace = initialConfig.workflow?.financeWorkspace === true;
+  const accessNotice = financeAccessNotice(initialConfig, 'summary');
+  if (accessNotice) {
+    return { title: '活动终审', node: h('div', { class: 'view wspad console-operations-redesign' },
+      pageHead({ title: '活动终审' }),
+      notice(accessNotice, initialConfig.available === false ? { tone: 'neutral' } : { tone: 'warning', title: '当前账号没有活动终审查看权限' }),
+      button({ label: '返回财务管理', href: '/console/reimbursements', variant: 'secondary' })) };
+  }
   if (useWorkspace && !new URLSearchParams(location.search).has('activity')) {
     const { default: financePage } = await import('./reimbursement-finance.js');
     return financePage({ view: 'activities', workflow: initialConfig.workflow });
-  }
-  const mayReadActivity = !useWorkspace || initialConfig.workflow.permissions.some(permission => ['final', 'view'].includes(permission));
-  if (initialConfig.available === false || !mayReadActivity) {
-    return { title: '活动终审', node: h('div', { class: 'view wspad console-operations-redesign' },
-      pageHead({ title: '活动终审' }),
-      initialConfig.available === false ? notice(initialConfig.message, { tone: 'neutral' })
-        : notice('活动终审资料面向终审与财务查看账号开放。', { tone: 'warning', title: '当前账号没有活动终审查看权限' }),
-      button({ label: '返回财务管理', href: '/console/reimbursements', variant: 'secondary' })) };
   }
   const activity = field({ label: '选择活动', name: 'summaryActivity', searchable: true, options: [{ value: '', label: '请选择活动' }] });
   const handlerName = field({ label: '经办人', name: 'summaryHandlerName', required: true, maxlength: 50 });

@@ -94,7 +94,7 @@ import {
   MorningRevisionDrawer,
   type MorningBlacklistTarget,
 } from './morning-drawer';
-import { BATCH_PENDING_STATUS, BatchToolbar } from './birthday/batch-toolbar';
+import { BATCH_PENDING_STATUS, BatchToolbar, useReviewScope } from './birthday/batch-toolbar';
 
 const ExternalIcon = CONSOLE_ICONS.external ?? FALLBACK_ICON;
 const ShieldIcon = CONSOLE_ICONS.shield ?? FALLBACK_ICON;
@@ -282,13 +282,7 @@ function MorningReviewRegion({
     [selectedIds, onSelectedChange],
   );
 
-  const toggleAll = useCallback(() => {
-    onSelectedChange(
-      selectedIds.size
-        ? new Set<string>()
-        : new Set(rows.filter((row) => row.status === BATCH_PENDING_STATUS).map((row) => row.id)),
-    );
-  }, [rows, selectedIds, onSelectedChange]);
+  const { eligible, onFilteredRowsChange, toggleAll } = useReviewScope<MorningReviewRow>(selectedIds, onSelectedChange);
 
   // The frozen grid has no controlled-selection API, so the checkbox column is
   // rendered here (same markup as the birthday queue); only 待审核 rows are eligible.
@@ -345,7 +339,7 @@ function MorningReviewRegion({
           </MetricRow>
           {pending ? (
             <BatchToolbar
-              rows={rows}
+              rows={eligible}
               selectedIds={selectedIds}
               label="审核记录"
               unit="条"
@@ -364,7 +358,8 @@ function MorningReviewRegion({
             mobileCards
             searchPlaceholder="成员、编号、校区或兴趣标签"
             searchKeys={REVIEW_SEARCH_KEYS}
-            countLabel={(count) => `${count} 条${status}审核记录`}
+            onFilteredRowsChange={onFilteredRowsChange}
+            countLabel={(count) => `${count} 条记录 · ${status}`}
             empty={
               <EmptyState
                 icon={pending ? InboxIcon : HandshakeIcon}
@@ -706,15 +701,6 @@ export function MorningView(): ReactElement {
     memberViewRef.current = memberView;
     void reloadMembersRegion();
   }, [memberView, reloadMembersRegion]);
-
-  // Native prunes the selection to eligible rows on every redraw (:17 of the controls).
-  useEffect(() => {
-    const eligible = new Set(reviewRows.filter((row) => row.status === BATCH_PENDING_STATUS).map((row) => row.id));
-    setSelectedIds((previous) => {
-      const kept = new Set([...previous].filter((id) => eligible.has(id)));
-      return kept.size === previous.size ? previous : kept;
-    });
-  }, [reviewRows]);
 
   const switchView = useCallback((value: string) => {
     const next = normalizeMorningView(value);

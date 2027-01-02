@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { confirmAction } from '../ui/overlay.js';
 import { button } from '../ui/primitives.js';
+import { reviewSelection } from '../shared/warmth-console.js';
 import { notify, reportError } from '../core/toast.js';
 
 export function batchApprovalControls({
@@ -12,9 +13,7 @@ export function batchApprovalControls({
   onApprove,
   onDone,
 }) {
-  const eligible = rows.filter(row => row.status === '待审核');
-  const eligibleIds = new Set(eligible.map(row => row.id));
-  for (const id of selectedIds) if (!eligibleIds.has(id)) selectedIds.delete(id);
+  let eligible = [];
   const inputs = [];
   const selectedLabel = h('span', { class: 't-caption', aria: { live: 'polite' } });
   let busy = false;
@@ -43,7 +42,15 @@ export function batchApprovalControls({
     approveButton.disabled = busy || selectedIds.size === 0;
     selectAllButton.disabled = busy || eligible.length === 0;
   };
-  sync();
+  function setFilteredRows(filtered) {
+    const scope = reviewSelection(filtered, selectedIds);
+    eligible = scope.eligible;
+    for (const id of selectedIds) if (!scope.selected.has(id)) selectedIds.delete(id);
+    // The native table recreates the page's inputs after reporting its new scope.
+    inputs.length = 0;
+    sync();
+  }
+  setFilteredRows(rows);
 
   async function approveSelected() {
     const selected = eligible.filter(row => selectedIds.has(row.id));
@@ -81,6 +88,7 @@ export function batchApprovalControls({
 
   return {
     toolbar: h('div', { class: 'row-3 row-wrap community-review-toolbar' }, selectedLabel, selectAllButton, approveButton),
+    setFilteredRows,
     selectionCell(row) {
       const input = h('input', {
         type: 'checkbox',

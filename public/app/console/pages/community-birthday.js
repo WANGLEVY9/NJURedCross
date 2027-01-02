@@ -913,6 +913,7 @@ export default async function communityPage(context, shell) {
         ),
         batch?.toolbar,
         dataTable({
+          onFilteredRowsChange: batch?.setFilteredRows,
           columns: [
             ...(batch ? [{ key: 'selected', label: '选择', className: 'community-review-selection', selectionHitArea: 'full', sortable: false, render: row => batch.selectionCell(row) }] : []),
             { key: 'id', label: '投稿编号', mono: true, selectionHitArea: true, render: (row) => h('code', { class: 't-data', text: row.id }) },

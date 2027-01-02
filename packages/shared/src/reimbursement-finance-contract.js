@@ -7,6 +7,7 @@
  */
 export {
   FINANCE_TABS,
+  financeAccessNotice,
   financeSelection,
   financeRowKey,
 } from '../../../public/app/shared/reimbursement-finance-contract.js';

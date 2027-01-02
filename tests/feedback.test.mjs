@@ -318,6 +318,34 @@ test('console resolution updates are audited and require CSRF', async () => {
   assert.equal(audits[1].action, 'feedback.reopen');
 });
 
+test('a second console holding an old feedback version cannot overwrite the reply or send a second result', async () => {
+  const row = { _id: 'row1', 反馈ID: 'FDB-ONE', 反馈内容: '合成内容', 状态: '待解决', 反馈人邮箱: 'demo@example.test' };
+  const base = syntheticBase({ rows: [row] });
+  const response = { consoleSession: { username: 'operator', role: 'platform_admin' } };
+  let deliveries = 0;
+  const ctx = context(base, { sendResolutionMail: async () => { deliveries++; return { ok: true }; } });
+  const endpoint = '/api/console/feedback';
+  const read = async () => (await feedbackRoutes({ method: 'GET' }, response, { pathname: endpoint }, ctx)).body.items[0];
+  const patch = async body => feedbackRoutes({ method: 'PATCH', body }, response, { pathname: endpoint + '/row1' }, ctx);
+  const first = await read();
+  const resolve = { resolved: true, solution: '已处理。', expectedVersion: first.version };
+  const result = await patch(resolve);
+  await assert.rejects(patch({ ...resolve, solution: '另一方案' }), { statusCode: 409, code: 'feedback_changed' });
+  await assert.rejects(patch({ resolved: true, solution: '另一方案' }), { statusCode: 409 });
+  assert.equal(deliveries, 1);
+  assert.equal(row.解决方案, '已处理。');
+  assert.equal(base.updates.length, 2);
+  const refreshed = await read();
+  assert.ok(first.version && refreshed.version !== first.version);
+  assert.equal(result.body.item.version, refreshed.version);
+  const reopened = await patch({ resolved: false, expectedVersion: refreshed.version });
+  assert.equal(reopened.body.item.version, (await read()).version);
+  row.反馈内容 = '成员补充了新的说明';
+  await assert.rejects(patch({ ...resolve, expectedVersion: reopened.body.item.version }), { statusCode: 409 });
+  assert.equal(deliveries, 1);
+  assert.equal(base.updates.length, 3);
+});
+
 test('activity feedback is hidden from managers without owner, presidium or super-admin authority', async () => {
   const rows = [
     {

@@ -1,3 +1,7 @@
+export const REQUEST_DEFAULT_COLUMNS = Object.freeze(['code', 'applicant', 'activity', 'amount', 'status', 'expenseDate', 'paidDate']);
+export const ITEM_DEFAULT_COLUMNS = Object.freeze(['code', 'applicant', 'activity', 'status', 'expenseLabel', 'expenseAmount', 'invoiceNumber', 'invoiceDate', 'invoiceAmount']);
+export const LEDGER_ARCHIVE_HINT = '按申请最后一次提交的月份归档。仅包含所选活动中材料齐全、待复审或已通过复审的申请。';
+
 export const LEDGER_COLUMNS = Object.freeze([
   ['code', '申请编号'], ['applicant', '申请人'], ['activity', '活动'], ['purpose', '事由'], ['amount', '申请金额（元）'],
   ['status', '处理状态'], ['expenseDate', '活动日期'], ['submittedAt', '提交时间'], ['initialReviewer', '初审人员'],

@@ -9,6 +9,7 @@
  * native sends it through `performRequest` with no deadline, so it gets none here
  * either.
  */
+import type { FeedbackResolution } from '@njuredcross/shared/feedback-resolution';
 import { request } from '@/lib/api';
 
 export const FEEDBACK_ROUTE = '/console/feedback';
@@ -27,20 +28,14 @@ export const CATEGORY_TONES: Record<string, 'info' | 'warning' | 'success' | 'ac
   其他: 'neutral',
 };
 
-export interface FeedbackItem {
+export interface FeedbackItem extends FeedbackResolution {
   id: string;
   category: string;
   content: string;
   submittedAt?: string;
-  status: string;
-  resolved: boolean;
-  resolvedBy?: string;
-  resolvedAt?: string;
   activityId?: string;
   activityName?: string;
   ownerMailStatus?: string;
-  solution?: string;
-  resolutionMailStatus?: string;
   contactEmail?: string;
   contactName?: string;
 }
@@ -55,46 +50,15 @@ export interface FeedbackPayload {
 
 /** lib/feedback/index.js:603-627 — the PATCH projection native applies in place. */
 export interface FeedbackPatchResult {
-  item: {
-    resolved: boolean;
-    status: string;
-    resolvedBy?: string;
-    resolvedAt?: string;
-    solution?: string;
-    resolutionMailStatus?: string;
-  };
+  item: FeedbackResolution;
   notification?: { required?: boolean; ok?: boolean; status?: string };
   message?: string;
 }
-
-export type FeedbackResolution = FeedbackPatchResult['item'];
 
 export function readFeedback(): Promise<FeedbackPayload> {
   return request<FeedbackPayload>('/api/console/feedback');
 }
 
-export function patchFeedback(id: string, body: { resolved: boolean; solution?: string }): Promise<FeedbackPatchResult> {
+export function patchFeedback(id: string, body: { resolved: boolean; solution?: string; expectedVersion?: string }): Promise<FeedbackPatchResult> {
   return request<FeedbackPatchResult>(`/api/console/feedback/${encodeURIComponent(id)}`, { method: 'PATCH', body });
 }
-
-/** feedback.js:135-144 — the six fields a resolution write replaces. */
-export function resolutionOf(result: FeedbackPatchResult): FeedbackResolution {
-  return {
-    resolved: result.item.resolved,
-    status: result.item.status,
-    resolvedBy: result.item.resolvedBy || '',
-    resolvedAt: result.item.resolvedAt || '',
-    solution: result.item.solution || '',
-    resolutionMailStatus: result.item.resolutionMailStatus || '',
-  };
-}
-
-/** feedback.js:235-244 — reopening clears the whole resolution, not just the flag. */
-export const REOPENED: FeedbackResolution = {
-  resolved: false,
-  status: '待解决',
-  resolvedBy: '',
-  resolvedAt: '',
-  solution: '',
-  resolutionMailStatus: '',
-};

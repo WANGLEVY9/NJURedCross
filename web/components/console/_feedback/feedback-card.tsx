@@ -4,6 +4,7 @@ import { CONSOLE_ICONS } from '@/components/console/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { fullDateTime } from '@njuredcross/shared/format';
+import { feedbackMailLabel } from '@njuredcross/shared/feedback-resolution';
 import { CATEGORY_TONES, type FeedbackItem } from './feedback-api';
 
 const CheckIcon = CONSOLE_ICONS.check;
@@ -13,16 +14,14 @@ const MailIcon = CONSOLE_ICONS.mail;
 
 export interface FeedbackCardProps {
   item: FeedbackItem;
-  /** Visual resolved state: native checks optimistically and reverts on cancel. */
-  checked: boolean;
   busy: boolean;
   onToggle: (item: FeedbackItem, next: boolean) => void;
 }
 
 /** feedback.js:82-133, presented as a compact card with the sender's contact. */
-export function FeedbackCard({ item, checked, busy, onToggle }: FeedbackCardProps) {
+export function FeedbackCard({ item, busy, onToggle }: FeedbackCardProps) {
   const mailFailed = item.resolutionMailStatus === '发送失败';
-  const resolved = checked;
+  const resolved = item.resolved;
   return (
     <article className="feedback-item" data-resolved={String(resolved)}>
       <header className="feedback-item__head">
@@ -63,7 +62,7 @@ export function FeedbackCard({ item, checked, busy, onToggle }: FeedbackCardProp
 
       <footer className="feedback-item__foot">
         {resolved ? (
-          <span className="t-caption t-muted">{mailFailed ? '处理结果邮件未送达' : '解决方案已发送给反馈人'}</span>
+          <span className="t-caption t-muted">{feedbackMailLabel(item.resolutionMailStatus)}</span>
         ) : (
           <span className="t-caption t-muted"> </span>
         )}

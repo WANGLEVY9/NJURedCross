@@ -3,10 +3,8 @@
 /**
  * 操作日志 — port of `public/app/console/pages/audit.js`.
  *
- * The server pages backwards by timestamp and never returns the whole audit
- * table: the client only ever sends `limit` plus `after`/`before`/`actor`/
- * `board`/`result`. Filters are drafts until 查询 (or Enter) applies them, and a
- * failed refresh keeps the current page on screen.
+ * Keep the results and their page history together. A failed request must
+ * not relabel the visible rows with the pending page number.
  *
  * Deviation from native: the row detail opens in the shell inspector instead of
  * an inline panel below the grid (SPEC §3 — detail belongs to the inspector).
@@ -22,11 +20,12 @@ import { Segmented } from '@/components/ui/segmented';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { hasPermission } from '@/lib/console-access';
+import { auditNavigation, type AuditCursor, type AuditFilters } from '@njuredcross/shared/audit-pagination';
 import { fullDateTime } from '@njuredcross/shared/format';
 import { useConsoleChrome } from '../chrome';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '../icons';
 import { readAuditLogs, type AuditBoard, type AuditEntry, type AuditLogsPayload } from './ops-api';
-import { OpsFacts, OpsLinkButton, OpsRegion, OpsResultBadge, rangeStart, useOpsPaint } from './ops-bits';
+import { OpsFacts, OpsLinkButton, OpsRegion, OpsResultBadge, useOpsPaint } from './ops-bits';
 import { actionLabel, targetLabel } from './audit-labels';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -38,8 +37,6 @@ const ROLE_LABELS: Record<string, string> = {
 const RefreshIcon = CONSOLE_ICONS.refresh ?? FALLBACK_ICON;
 const ActivityIcon = CONSOLE_ICONS.activity ?? FALLBACK_ICON;
 const SearchIcon = CONSOLE_ICONS.search ?? FALLBACK_ICON;
-
-const PAGE_SIZE = 50;
 
 const RANGE_OPTIONS = [
   { value: '7', label: '近 7 天' },
@@ -54,16 +51,7 @@ const RESULT_OPTIONS = [
   { value: 'failed', label: '失败' },
 ];
 
-interface AuditFilters {
-  range: string;
-  actor: string;
-  board: string;
-  result: string;
-  before: string;
-  page: number;
-}
-
-const INITIAL_FILTERS: AuditFilters = { range: '7', actor: '', board: '', result: '', before: '', page: 1 };
+const INITIAL_FILTERS: AuditFilters = { range: '7', actor: '', board: '', result: '', history: [] };
 
 /** audit.js:96-98 — unknown boards fall back to their key, `other` reads 其他. */
 function boardLabel(boards: AuditBoard[], key?: string): string {
@@ -78,17 +66,9 @@ export function AuditLogView() {
   const [filters, setFilters] = useState<AuditFilters>(INITIAL_FILTERS);
   const [actorDraft, setActorDraft] = useState('');
 
-  const region = useAsyncRegion<AuditLogsPayload>({
+  const region = useAsyncRegion<AuditLogsPayload & { filters: AuditFilters }>({
     lazy: true,
-    load: () =>
-      readAuditLogs({
-        limit: PAGE_SIZE,
-        after: rangeStart(filters.range),
-        before: filters.before || undefined,
-        actor: filters.actor,
-        board: filters.board,
-        result: filters.result,
-      }),
+    load: async () => ({ ...await readAuditLogs(filters), filters }),
   });
 
   /**
@@ -101,10 +81,14 @@ export function AuditLogView() {
   }, [filters, reload]);
 
   const boards = region.data?.boards ?? [];
-  const entries = region.data?.entries ?? [];
+  const navigation = auditNavigation(region.data ?? {}, region.data?.filters.history ?? []);
+  const pagingDisabled = region.loading || Boolean(region.refreshError) || region.data?.filters !== filters;
+  const changePage = (history: AuditCursor[] | null) => {
+    if (!pagingDisabled && history) setFilters((previous) => ({ ...previous, history }));
+  };
 
   const applyFilters = () => {
-    setFilters((previous) => ({ ...previous, actor: actorDraft.trim(), before: '', page: 1 }));
+    setFilters((previous) => ({ ...previous, actor: actorDraft.trim(), history: [] }));
   };
 
   const resetFilters = () => {
@@ -177,7 +161,7 @@ export function AuditLogView() {
     <div className="ops-module ops-audit">
       <PageHead
         title="操作日志"
-        description="记录平台内的账号、活动、时长、物资与财务操作，可按角色、板块与结果检索。"
+        description="记录平台内的账号、活动、时长、物资与财务操作，可按时间、操作人、板块与结果检索。"
         actions={canSettings ? <OpsLinkButton href="/console/admin?view=status" variant="secondary" size="md" icon={ActivityIcon}>数据与连接</OpsLinkButton> : null}
       />
       <Panel
@@ -203,7 +187,7 @@ export function AuditLogView() {
                 value={filters.range}
                 ariaLabel="时间范围"
                 role="radiogroup"
-                onChange={(value) => setFilters((previous) => ({ ...previous, range: value, before: '', page: 1 }))}
+                onChange={(value) => setFilters((previous) => ({ ...previous, range: value, history: [] }))}
               />
             </div>
             <Field
@@ -226,7 +210,7 @@ export function AuditLogView() {
               options={boardOptions}
               searchable={false}
               value={filters.board}
-              onInput={(event) => setFilters((previous) => ({ ...previous, board: event.target.value, before: '', page: 1 }))}
+              onInput={(event) => setFilters((previous) => ({ ...previous, board: event.target.value, history: [] }))}
             />
             <Field
               className="ops-audit__select"
@@ -236,7 +220,7 @@ export function AuditLogView() {
               options={RESULT_OPTIONS}
               searchable={false}
               value={filters.result}
-              onInput={(event) => setFilters((previous) => ({ ...previous, result: event.target.value, before: '', page: 1 }))}
+              onInput={(event) => setFilters((previous) => ({ ...previous, result: event.target.value, history: [] }))}
             />
             <div className="ops-audit__actions">
               <Button type="submit" variant="primary" size="sm">
@@ -249,9 +233,7 @@ export function AuditLogView() {
           </form>
 
           <p className="t-caption t-muted" role="status">
-            {entries.length
-              ? `本页 ${entries.length} 条 · 扫描 ${region.data?.scanned || entries.length} 条${region.data?.hasMore ? ' · 还有更早的记录' : ''}`
-              : ''}
+            {region.data ? navigation.summary : ''}
           </p>
 
           <OpsRegion region={region} errorTitle="操作日志无法加载" skeleton={<SkeletonRows count={8} />}>
@@ -261,8 +243,8 @@ export function AuditLogView() {
                 return (
                   <EmptyState
                     icon={ActivityIcon}
-                    title="没有匹配的操作记录"
-                    description="换一个时间范围、板块或操作人再试。"
+                    title={navigation.emptyTitle}
+                    description={navigation.emptyHint}
                   />
                 );
               }
@@ -282,19 +264,17 @@ export function AuditLogView() {
             <Button
               variant="ghost"
               size="sm"
-              disabled={filters.page <= 1}
-              onClick={() => setFilters((previous) => ({ ...previous, before: '', page: 1 }))}
+              disabled={pagingDisabled || !navigation.previous}
+              onClick={() => changePage(navigation.previous)}
             >
               较新
             </Button>
-            <span className="t-caption t-muted">{`第 ${filters.page} 页`}</span>
+            <span className="t-caption t-muted">{`第 ${navigation.page} 页`}</span>
             <Button
               variant="ghost"
               size="sm"
-              disabled={!region.data?.hasMore}
-              onClick={() =>
-                setFilters((previous) => ({ ...previous, before: entries.at(-1)?.at || '', page: previous.page + 1 }))
-              }
+              disabled={pagingDisabled || !navigation.next}
+              onClick={() => changePage(navigation.next)}
             >
               更早
             </Button>

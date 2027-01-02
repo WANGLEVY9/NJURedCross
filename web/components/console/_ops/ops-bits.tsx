@@ -232,13 +232,3 @@ export function boardGroups(payload: TodoPayload | null | undefined): TodoGroup[
 export function boardCount(groups: TodoGroup[], keys: string[]): number {
   return keys.reduce((sum, key) => sum + (groups.find((group) => group.key === key)?.count || 0), 0);
 }
-
-/**
- * audit.js:22-27 — the range filter is an ISO timestamp computed client-side;
- * the server only ever receives `after`/`before`, never a `range` parameter.
- */
-export function rangeStart(value: string): string | undefined {
-  const days = Number(value);
-  if (!Number.isSafeInteger(days) || days < 1) return undefined;
-  return new Date(Date.now() - days * 86_400_000).toISOString();
-}

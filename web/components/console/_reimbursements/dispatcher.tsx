@@ -12,6 +12,7 @@
  * Frozen by the main agent. Queue and finance implementers own their own
  * components and stylesheets and must not edit this branch.
  */
+import { financeAccessNotice } from '@njuredcross/shared/reimbursement-finance-contract';
 import { useSearchParams } from 'next/navigation';
 import { useAsyncRegion } from '@/components/ui/async-region';
 import { ErrorState } from '@/components/ui/error-state';
@@ -32,11 +33,12 @@ export function ReimbursementDispatcher() {
   if (error) return <ErrorState title="报销审核尚不可用" error={error} onRetry={() => void reload()} />;
   if (!data) return null;
 
-  if (data.available === false) {
+  const accessNotice = financeAccessNotice(data);
+  if (accessNotice) {
     return (
       <div className="wspad">
         <PageHead label="财务报销" title="报销材料审核" />
-        <Notice tone="neutral">{data.message || '财务报销尚未正式开放，请联系财务负责人。'}</Notice>
+        <Notice tone="neutral">{accessNotice}</Notice>
       </div>
     );
   }

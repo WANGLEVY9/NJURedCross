@@ -105,6 +105,14 @@
       "types": "./types/warmth-options.d.ts",
       "default": "./src/warmth-options.js"
     },
+    "./feedback-resolution": {
+      "types": "./types/feedback-resolution.d.ts",
+      "default": "./src/feedback-resolution.js"
+    },
+    "./audit-pagination": {
+      "types": "./types/audit-pagination.d.ts",
+      "default": "./src/audit-pagination.js"
+    },
     "./console-sections": {
       "types": "./types/console-sections.d.ts",
       "default": "./src/console-sections.js"

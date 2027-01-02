@@ -37,6 +37,7 @@ export function dataTable({
   mobileCards = false,
   initialQuery = '',
   onStateChange = null,
+  onFilteredRowsChange = null,
 } = {}) {
   let page = 0;
   let data = rows;
@@ -181,6 +182,7 @@ export function dataTable({
   function render() {
     const previous = captureRects(qsa('tr[data-flip-key]', tbody));
     const list = visibleRows();
+    onFilteredRowsChange?.(list);
     countNode.textContent = countLabel(list.length);
     const pages = pageSize ? Math.ceil(list.length / pageSize) : 1;
     page = Math.max(0, Math.min(page, pages - 1));

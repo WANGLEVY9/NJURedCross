@@ -30,3 +30,8 @@ export declare function adjustSubmissionStats(
   previousStatus: string | null | undefined,
   nextStatus: string | null | undefined,
 ): Partial<Record<SubmissionStatsField, number>>;
+
+export declare function reviewSelection<Row extends { id: string; status: string }>(
+  rows: Row[],
+  selectedIds: ReadonlySet<string>,
+): { eligible: Row[]; selected: Set<string> };

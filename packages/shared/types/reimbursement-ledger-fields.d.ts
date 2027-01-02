@@ -12,6 +12,10 @@ export interface LedgerColumn<K extends string = string> {
   label: string;
 }
 
+export declare const REQUEST_DEFAULT_COLUMNS: readonly LedgerColumnKey[];
+export declare const ITEM_DEFAULT_COLUMNS: readonly ItemLedgerColumnKey[];
+export declare const LEDGER_ARCHIVE_HINT: string;
+
 export declare const LEDGER_COLUMNS: readonly LedgerColumn<LedgerColumnKey>[];
 
 /** The request columns first, so item rows keep the same leading order. */

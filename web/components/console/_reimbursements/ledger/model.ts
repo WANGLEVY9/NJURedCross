@@ -13,6 +13,8 @@
  * be reused here.
  */
 import {
+  ITEM_DEFAULT_COLUMNS,
+  REQUEST_DEFAULT_COLUMNS,
   ITEM_LEDGER_COLUMNS,
   LEDGER_COLUMNS,
   type LedgerColumn,
@@ -83,28 +85,7 @@ export const EXPORT_MODE_OPTIONS: readonly { value: LedgerExportMode; label: str
   { value: 'items', label: '项目及发票明细' },
 ];
 
-/** reimbursement-ledger.js:23 and :32 — the checked columns on first paint. */
-export const REQUEST_DEFAULT_COLUMNS: readonly string[] = [
-  'code',
-  'applicant',
-  'activity',
-  'amount',
-  'status',
-  'expenseDate',
-  'paidDate',
-];
-
-export const ITEM_DEFAULT_COLUMNS: readonly string[] = [
-  'code',
-  'applicant',
-  'activity',
-  'status',
-  'expenseLabel',
-  'expenseAmount',
-  'invoiceNumber',
-  'invoiceDate',
-  'invoiceAmount',
-];
+export { REQUEST_DEFAULT_COLUMNS, ITEM_DEFAULT_COLUMNS };
 
 export const EXPORT_CAPTION =
   '身份证和银行卡字段不提供导出。明细按项目分行；申请金额和打款金额只在本申请首行列出，避免重复累计。发票识别结果需人工核对。';

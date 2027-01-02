@@ -79,6 +79,8 @@ export interface DataTableProps<Row> {
   mobileCards?: boolean;
   initialQuery?: string;
   onStateChange?: (state: { query: string; sort: Sort | null }) => void;
+  /** All matches before pagination, including the initial URL-backed filter. */
+  onFilteredRowsChange?: (rows: Row[]) => void;
   onSelectionChange?: (keys: string[]) => void;
   className?: string;
 }
@@ -117,6 +119,7 @@ export function DataTable<Row>({
   mobileCards = true,
   initialQuery = '',
   onStateChange,
+  onFilteredRowsChange,
   onSelectionChange,
   className,
   ref,
@@ -184,6 +187,10 @@ export function DataTable<Row>({
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, query, sort, columns, searchKeys, revision]);
+
+  useLayoutEffect(() => {
+    onFilteredRowsChange?.(visible);
+  }, [visible, onFilteredRowsChange]);
 
   const pages = pageSize ? Math.max(1, Math.ceil(visible.length / pageSize)) : 1;
   const currentPage = Math.max(0, Math.min(page, pages - 1));

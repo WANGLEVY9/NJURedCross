@@ -1,3 +1,4 @@
+import { financeAccessNotice } from '../../shared/reimbursement-finance-contract.js';
 import { h } from '../../core/dom.js';
 import { button, field, checkbox, notice, pageHead } from '../../ui/primitives.js';
 import { openDrawer, confirmAction } from '../../ui/overlay.js';
@@ -13,8 +14,9 @@ import { initialReviewEditor } from '../reimbursement-initial-editor.js';
 
 export default async function reimbursementsPage() {
   const initialConfig = await api.config();
-  if (initialConfig.available === false) return { title: '报销材料审核', node: h('div', { class: 'view wspad' },
-    pageHead({ label: '财务报销', title: '报销材料审核' }), notice(initialConfig.message, { tone: 'neutral' })) };
+  const accessNotice = financeAccessNotice(initialConfig);
+  if (accessNotice) return { title: '报销材料审核', node: h('div', { class: 'view wspad' },
+    pageHead({ label: '财务报销', title: '报销材料审核' }), notice(accessNotice, { tone: 'neutral' })) };
   const query = new URLSearchParams(location.search);
   const initialQueue = initialConfig.workflow?.permissions?.includes('initial') && (query.get('view') === 'initial' || query.has('request'));
   if (!initialQueue && initialConfig.workflow?.financeWorkspace && initialConfig.workflow.permissions.some(p => ['final', 'view', 'payment'].includes(p))) {

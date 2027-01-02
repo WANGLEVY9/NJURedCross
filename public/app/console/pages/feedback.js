@@ -2,6 +2,7 @@ import { h, icon } from '../../core/dom.js';
 import { request } from '../../core/api.js';
 import { badge, button, checkbox, emptyState, field, metric, metricRow, notice, pageHead, runWithLoading, segmented } from '../../ui/primitives.js';
 import * as fmt from '../../core/format.js';
+import { feedbackItems, feedbackMailLabel, resolutionOf } from '../feedback-resolution.js';
 import { asyncRegion } from '../lib.js';
 import { notify, reportError } from '../../core/toast.js';
 import { openDrawer } from '../../ui/overlay.js';
@@ -20,6 +21,8 @@ export default async function feedbackPage() {
   let statusFilter = '待解决';
   let items = [];
   let truncated = false;
+  let revision = 0;
+  const edits = new Map();
 
   const tabs = segmented({
     items: ['全部', ...CATEGORIES].map((value) => ({ value, label: value })),
@@ -124,23 +127,17 @@ export default async function feedbackPage() {
         h('span', {
           class: 't-caption',
           text: item.resolved
-            ? item.resolutionMailStatus === '发送失败'
-              ? '处理结果邮件未送达'
-              : '解决方案已发送给反馈人'
+            ? feedbackMailLabel(item.resolutionMailStatus)
             : '问题修正后，填写解决方案并标记为已解决',
         }),
         resolve));
   }
 
   function applyResolution(item, result) {
-    Object.assign(item, {
-      resolved: result.item.resolved,
-      status: result.item.status,
-      resolvedBy: result.item.resolvedBy || '',
-      resolvedAt: result.item.resolvedAt || '',
-      solution: result.item.solution || '',
-      resolutionMailStatus: result.item.resolutionMailStatus || '',
-    });
+    const patch = resolutionOf(result);
+    edits.set(item.id, { revision: ++revision, patch });
+    const current = items.find(row => row.id === item.id);
+    if (current) Object.assign(current, patch);
   }
 
   function redrawPreservingScroll() {
@@ -180,7 +177,7 @@ export default async function feedbackPage() {
         try {
           const result = await request(`/api/console/feedback/${encodeURIComponent(item.id)}`, {
             method: 'PATCH',
-            body: { resolved: true, solution: text },
+            body: { resolved: true, solution: text, expectedVersion: item.version },
           });
           applyResolution(item, result);
           committed = true;
@@ -228,20 +225,11 @@ export default async function feedbackPage() {
     const input = controlNode.control;
     input.disabled = true;
     try {
-      await request(`/api/console/feedback/${encodeURIComponent(item.id)}`, {
+      const result = await request(`/api/console/feedback/${encodeURIComponent(item.id)}`, {
         method: 'PATCH',
-        body: { resolved: false },
+        body: { resolved: false, expectedVersion: item.version },
       });
-      applyResolution(item, {
-        item: {
-          resolved: false,
-          status: '待解决',
-          resolvedBy: '',
-          resolvedAt: '',
-          solution: '',
-          resolutionMailStatus: '',
-        },
-      });
+      applyResolution(item, result);
       notify.success('已恢复为待解决');
       redrawPreservingScroll();
     } catch (error) {
@@ -255,9 +243,12 @@ export default async function feedbackPage() {
 
   const view = asyncRegion({
     errorTitle: '问题反馈暂时无法加载',
-    load: () => request('/api/console/feedback'),
+    load: async () => {
+      const since = revision;
+      return { ...await request('/api/console/feedback'), since };
+    },
     render: (data) => {
-      items = data.items || [];
+      items = feedbackItems(data, edits);
       truncated = data.truncated === true;
       draw();
       return h('div', { class: 'stack-6' },

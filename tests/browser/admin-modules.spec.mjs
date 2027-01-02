@@ -68,6 +68,28 @@ test('morning cards support partial and select-all batch approval',async({page})
  await expect.poll(()=>approved).toHaveLength(3);
  expect(approved.every(item=>item.body.decision==='approve'&&item.body.note==='')).toBe(true);
 });
+test('filtered morning approvals only include matching pending records', async ({ page }) => {
+  await morning(page, 30);
+  const approved = [];
+  await page.route('**/api/community/morning/cards/*/review', async route => {
+    approved.push(new URL(route.request().url()).pathname.split('/').at(-2));
+    await route.fulfill({ json: { ok: true } });
+  });
+  const search = page.getByRole('searchbox', { name: /搜索成员/ });
+  const all = page.getByRole('button', { name: '全选待审核', exact: true });
+  await search.fill('合成同行25');
+  await all.click();
+  await expect(page.getByText('已选择 1 条', { exact: true })).toBeVisible();
+  await search.fill('无匹配');
+  await expect(page.getByText('已选择 0 条', { exact: true })).toBeVisible();
+  await expect(all).toBeDisabled();
+  await search.fill('合成同行26');
+  await all.click();
+  await page.getByRole('button', { name: '通过所选（1）', exact: true }).click();
+  await page.getByRole('button', { name: '全部通过', exact: true }).click();
+  await expect.poll(() => approved).toEqual(['card26']);
+});
+
 test('morning revisions batch approval preserves each revision version',async({page})=>{
  const approved=[];
  const revisions=Array.from({length:2},(_,i)=>({id:`revision${i}`,cardId:`card${i}`,nickname:`更新昵称${i}`,realName:`合成成员${i}`,version:i+2,status:'待审核',campus:'仙林'}));
