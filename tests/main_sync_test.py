@@ -159,6 +159,44 @@ class SyncBuildTests(unittest.TestCase):
             second = SYNC_BUILD.web_inputs_hash(root)
             self.assertNotEqual(first, second)
 
+    def test_next_cache_covers_home_and_games_but_ignores_server_only_changes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            previous = SYNC_BUILD.web_inputs_hash(root)
+            for name in (
+                "public/app/portal/media-manifest.js", "public/app/portal/home-content.js",
+                "public/app/portal/plaza-games.js", "public/app/games/uno/engine.js",
+                "public/app/games/climate/site.js", "public/assets/page-art/game-city.webp",
+                "public/styles/game-shelf.css", "public/app/core/format.js",
+                "public/app/portal/new-forward.js", "public/app/console/added-later.js",
+                "public/assets/climate/portraits/observer.webp",
+            ):
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b"first")
+                first = SYNC_BUILD.web_inputs_hash(root)
+                self.assertNotEqual(previous, first, name)
+                file.write_bytes(b"updated")
+                previous = SYNC_BUILD.web_inputs_hash(root)
+                self.assertNotEqual(first, previous, name)
+            for name in ("lib/events/workflow.js", "web/.next/BUILD_ID",
+                         "web/release/web-runtime.tar.gz", "web/next-env.d.ts", "public/styles/app-route-game.css"):
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b"ignored")
+                self.assertEqual(previous, SYNC_BUILD.web_inputs_hash(root), name)
+
+    def test_hash_matches_next_path_and_content_framing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            expected = hashlib.sha256()
+            for name in ("packages/shared/index.js", "public/app/portal/media-manifest.js", "web/app/page.tsx"):
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b"contents")
+                expected.update(name.encode() + b"\0contents\0")
+            self.assertEqual(expected.hexdigest(), SYNC_BUILD.web_inputs_hash(root))
+
 
 if __name__ == "__main__":
     unittest.main()

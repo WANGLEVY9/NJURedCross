@@ -58,13 +58,14 @@ test('activity carousel retains its decoded photograph during a slow or failed s
 test('homepage uses same-origin responsive media and prioritizes its first photograph', async ({ page }) => {
   const external = [];
   page.on('request', request => { if (request.url().includes('mmbiz.qpic.cn')) external.push(request.url()); });
-  await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({ contentType: 'image/svg+xml', body: picture }));
+  await page.route('**/api/public/home-images/**', route => route.fulfill({ contentType: 'image/svg+xml', body: picture }));
   await page.goto('/');
   const hero = page.locator('.home-banner__frame[data-offset="0"] img');
   await expect.poll(() => hero.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
   await expect(hero).toHaveAttribute('loading', 'eager');
   await expect(hero).toHaveAttribute('fetchpriority', 'high');
-  await expect(hero).toHaveAttribute('srcset', /480w/);
+  await expect(hero).toHaveAttribute('srcset', /\/api\/public\/home-images\/cover-1-480-\w+ 480w/);
+  await expect(page.locator('.home-volunteers__photos img').nth(2)).toHaveAttribute('srcset', /volunteer-3-1600-\w+ 1600w/);
   expect(await hero.evaluate(image => new URL(image.currentSrc).origin === location.origin)).toBe(true);
   await expect(page.locator('.home-volunteers__photos img').first()).toHaveAttribute('loading', 'lazy');
   expect(external).toEqual([]);
@@ -72,7 +73,7 @@ test('homepage uses same-origin responsive media and prioritizes its first photo
 
 test('homepage keeps a slide and its article link usable when its photograph fails', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/assets/volunteers/optimized/**', route => route.request().url().includes('/cover-2-') ? route.abort() : route.fulfill({ contentType: 'image/svg+xml', body: picture }));
+  await page.route('**/api/public/home-images/**', route => route.request().url().includes('/cover-2-') ? route.abort() : route.fulfill({ contentType: 'image/svg+xml', body: picture }));
   await page.route('https://mmbiz.qpic.cn/**', route => route.abort());
   await page.goto('/');
   const centre = page.locator('.home-banner__frame[data-offset="0"]');
@@ -86,7 +87,7 @@ test('homepage keeps a slide and its article link usable when its photograph fai
 test('homepage fallback removes only the original cover header without exposing the frame', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const original = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="382"><rect width="900" height="382" fill="#eeddd0"/></svg>';
-  await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({ status: 404, body: '' }));
+  await page.route('**/api/public/home-images/**', route => route.fulfill({ status: 404, body: '' }));
   await page.route('https://mmbiz.qpic.cn/**', route => route.fulfill({ contentType: 'image/svg+xml', body: original }));
   await page.goto('/');
   const stage = page.locator('.home-banner__stage');

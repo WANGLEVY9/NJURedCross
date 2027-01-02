@@ -23,6 +23,7 @@ for (const word of ['article', 'design', 'participation-guide', 'public-submissi
 // Deliberately absent: 'v1' and 'v2' are the SeaTable gateway's own path prefix
 // (lib/events/registration-migration.js:28), not a route of this application.
 words.add('uno-campus');
+words.add('home-images');
 export function telemetryRoute(path) {
   if(path==='/:asset'||path==='/:other')return path;
   const clean=String(path||'').split(/[?#]/,1)[0];

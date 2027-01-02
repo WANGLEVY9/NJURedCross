@@ -55,6 +55,13 @@ ssh njuredcross "timeout -k 2 10 journalctl --namespace=njuredcross -u njuredcro
 各阶段使用统一依赖观测，操作名为 `member-<阶段>`，不记录账号、学号、原始异常或业务内容。
 浏览器网络面板中的响应 `code` 与响应头 `X-Request-ID` 可用于定位阶段及关联服务端观测。
 
+## 首页缩略图
+
+`GET` 和 `HEAD /api/public/home-images/…` 按 `/api/public/home-images/:id` 聚合。仅接受已登记的尺寸和版本。
+原图下载走 `external/request` 和 `external/headers`，读取本地授权原图走 `content/read`，缩放编码走 `content/generate`。
+封面下载预算为 3 秒。同一封面的并发请求共享下载，不同尺寸分别编码并缓存。失败返回不可缓存的 503，
+页面可回退原图，下一次读取可重试。观测不保存原图链接、文件名、请求参数、照片和上游错误正文。
+
 ## 影像库预览
 
 `GET /api/public/media/:id/preview` 复用统一 HTTP、NJU Box 下载和 `content/generate` 图片处理观测。

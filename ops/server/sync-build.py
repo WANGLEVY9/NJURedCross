@@ -38,7 +38,8 @@ _sync_spec.loader.exec_module(main_sync)
 WEB_RUNTIME_MEMBER = package_release.WEB_RUNTIME_MEMBER
 RELEASE_STATE = Path("/var/lib/njuredcross-deploy/release.json")
 RUN_WEB_BLOB = Path("/opt/njuredcross/web/release/web-runtime.tar.gz")
-HASH_VERSION = 3
+HASH_VERSION = 4
+NATIVE_INPUTS = json.loads((Path(__file__).resolve().parents[2] / "web" / "native-inputs.json").read_text(encoding="utf-8"))
 
 
 def sha256_bytes(value: bytes) -> str:
@@ -46,31 +47,27 @@ def sha256_bytes(value: bytes) -> str:
 
 
 def web_inputs_hash(root: Path) -> str:
-    digest = hashlib.sha256()
+    """Match web/next.config.ts, including imports outside the shared package."""
     # packages/shared 与 web 会直接 import public/app 下的真源；整体纳入 public/app，
     # 避免新增转发目标时漏哈希而静默复用旧 Next 包。
-    for base in ("web", "packages/shared", "public/app", "public/styles"):
-        directory = root / base
-        if not directory.is_dir():
-            continue
-        for path in sorted(directory.rglob("*")):
-            if not path.is_file():
-                continue
-            relative = path.relative_to(root).as_posix()
-            if any(part in ("node_modules", ".next", ".turbo") for part in path.parts):
-                continue
-            digest.update(relative.encode())
-            digest.update(path.read_bytes())
-    for single in (
-        "web/package-lock.json",
-        "package-lock.json",
-        "public/app/console/navigation.js",
-        "public/app/core/format.js",
-    ):
-        path = root / single
+    names = {"package-lock.json", *NATIVE_INPUTS["files"]}
+    for base in ("web", "packages/shared", *NATIVE_INPUTS["directories"]):
+        for parent, dirs, files in os.walk(root / base):
+            dirs[:] = [name for name in dirs if not name.startswith(".next")
+                       and name not in {"node_modules", ".git", ".turbo", "release"}]
+            for filename in files:
+                # The receiver's app*.css bundles are outputs of emit-style-bundles.
+                if Path(parent) == root / "public" / "styles" and filename.startswith("app") and filename.endswith(".css"):
+                    continue
+                if filename not in {"next-env.d.ts", "tsconfig.tsbuildinfo"}:
+                    names.add((Path(parent) / filename).relative_to(root).as_posix())
+    digest = hashlib.sha256()
+    for name in sorted(names):
+        path = root / name
         if path.is_file():
-            digest.update(single.encode())
+            digest.update(name.encode() + b"\0")
             digest.update(path.read_bytes())
+            digest.update(b"\0")
     return digest.hexdigest()
 
 

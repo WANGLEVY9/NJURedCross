@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import nativeInputs from './native-inputs.json';
 
 /**
  * The Next app lives in `web/`, but the framework-neutral shared package
@@ -37,13 +38,20 @@ function collectInputs(dir: string, files: string[]): void {
 }
 
 function stableBuildId(): string {
-  const files: string[] = [];
-  for (const root of [path.join(repoRoot, 'web'), path.join(repoRoot, 'packages', 'shared')]) {
-    collectInputs(root, files);
+  // Keep this list and the byte framing in sync with ops/server/sync-build.py.
+  // The shared package re-exports native files which are inlined in Next chunks.
+  const files = ['package-lock.json', ...nativeInputs.files].map(file => path.join(repoRoot, file));
+  for (const dir of ['web', 'packages/shared', ...nativeInputs.directories]) {
+    collectInputs(path.join(repoRoot, dir), files);
   }
+  const names = files
+    .map(file => path.relative(repoRoot, file).split(path.sep).join('/'))
+    // The native server emits these bundles from the source styles at release time.
+    .filter(name => !/^public\/styles\/app[^/]*\.css$/.test(name));
   const hash = createHash('sha256');
-  for (const file of files.sort()) {
-    hash.update(path.relative(repoRoot, file));
+  for (const name of [...new Set(names)].sort()) {
+    const file = path.join(repoRoot, name);
+    hash.update(name);
     hash.update('\0');
     hash.update(readFileSync(file));
     hash.update('\0');

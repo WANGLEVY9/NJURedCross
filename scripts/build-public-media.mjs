@@ -1,6 +1,7 @@
 // Media is published separately from source releases. Originals stay untouched.
 //
 // Usage:
+//   node scripts/build-public-media.mjs --home-only          # 刷新首页固定缩略图路径，不写照片
 //   node scripts/build-public-media.mjs /path/to/authorized-originals
 //   node scripts/build-public-media.mjs --local-only          # 只用仓库与托管目录里已有的原图
 //   node scripts/build-public-media.mjs --local-only --quality=78 --prune
@@ -13,6 +14,8 @@ import { readFile, writeFile, mkdir, readdir, rm, access } from 'node:fs/promise
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { HOME_CONTENT } from '../public/app/portal/home-content.js';
+import { homeImageMedia } from '../lib/http/home-image-catalog.js';
+import { MEDIA as previous } from '../public/app/portal/media-manifest.js';
 
 const args = process.argv.slice(2).filter(arg => !arg.startsWith('/'));
 const flag = name => args.includes(`--${name}`);
@@ -21,31 +24,36 @@ const option = (name, fallback) => {
   return found ? Number(found.slice(name.length + 3)) : fallback;
 };
 const localOnly = flag('local-only');
+const homeOnly = flag('home-only');
 const prune = flag('prune');
+if (homeOnly && prune) throw new Error('--home-only does not change files in the photo directory');
 const quality = option('quality', Number(process.env.MEDIA_WEBP_QUALITY) || 78);
 const widths = (process.env.MEDIA_WIDTHS || '320,480,960,1600').split(',').map(Number).filter(width => width > 0);
 
 const input = resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.cache/public-media-originals');
 const output = resolve('public/assets/volunteers/optimized');
 const manifestPath = resolve('public/app/portal/media-manifest.js');
-await mkdir(output, { recursive: true });
+if (!homeOnly) await mkdir(output, { recursive: true });
 
 const exists = async file => access(file).then(() => true, () => false);
-const previous = await import(`../public/app/portal/media-manifest.js?build=${Date.now()}`)
-  .then(module => module.MEDIA || {})
-  .catch(() => ({}));
 
-const candidates = [
+const candidates = homeOnly ? [] : [
   ...HOME_CONTENT.slides.map((item, i) => ({ source: item.image, file: resolve(input, `cover-${i + 1}.jpg`), name: `cover-${i + 1}`, crop: item.crop })),
   ...HOME_CONTENT.volunteers.map((item, i) => ({ source: item.image, file: resolve(input, `volunteer-0${i + 1}.jpg`), fallback: resolve(`public${item.image}`), name: `volunteer-${i + 1}` })),
   ...Array.from({ length: 6 }, (_, i) => ({ source: `/assets/events-carousel/activity-0${i + 1}.webp`, file: resolve(`public/assets/events-carousel/activity-0${i + 1}.webp`), name: `activity-${i + 1}` })),
 ];
 
-const manifest = {};
+// This script only owns the inputs it can rebuild. Preserve the separately
+// imported plaza catalog even when --prune is used on a partial checkout.
+const manifest = { ...previous, ...homeImageMedia };
 const kept = [];
 let originalBytes = 0, deliveredBytes = 0;
 const perSource = [];
 for (const item of candidates) {
+  if (homeImageMedia[item.source]) continue;
+  // Some volunteer slots reuse event photos. A volunteer-N.jpg must not
+  // replace the activity variant for that URL.
+  if (item.name.startsWith('volunteer-') && item.source.startsWith('/assets/events-carousel/')) continue;
   const file = await exists(item.file) ? item.file : (item.fallback && await exists(item.fallback) ? item.fallback : null);
   if (!file) {
     // 原始图不在这台机器上：保留既有条目，绝不删除站点仍在引用的作品。
@@ -85,7 +93,8 @@ if (prune) {
     }
   }
   for (const file of await readdir(output)) {
-    if (file.endsWith('.webp') && !referenced.has(file)) { await rm(resolve(output, file), { force: true }); removed += 1; }
+    const rebuilt = perSource.some(item => file.startsWith(item.name + '-'));
+    if (rebuilt && file.endsWith('.webp') && !referenced.has(file)) { await rm(resolve(output, file), { force: true }); removed += 1; }
   }
 }
 

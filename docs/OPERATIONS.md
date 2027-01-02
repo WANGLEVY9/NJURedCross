@@ -125,6 +125,17 @@ ssh root@47.82.5.176 'install -m 0755 /tmp/receive-release.py /usr/local/sbin/nj
 
 部署后检查 systemd、HTTPS 页面、运行文件哈希和 .env 未变化。失败恢复已替换文件、依赖和服务，部署状态不前移。此代码回滚不涉及数据库，也不撤销外部业务操作。照片、私有 Base 和环境配置始终独立保留。修改服务器接收器或轮换部署密钥时，需要由 Owner 显式维护外部安装文件和 Secrets。
 
+### 首页图片验收
+
+活动和广场静态图仍按托管媒体备份。首页三张文章封面和既有的 `volunteer-03.jpg` 使用同源的
+`/api/public/home-images/`。服务按 `lib/http/home-image-catalog.js` 的四个固定图源和十个尺寸生成 WebP。
+封面只读取首页已登记的公开文章图，校验原图 SHA-256。志愿者图使用仓库作者此前已授权入库的文件。
+更换授权素材时，在核对来源、校验值与裁切后运行 `node scripts/build-public-media.mjs --home-only` 更新共享清单。
+该命令不下载照片，不清理托管目录。
+
+上线后执行 `SMOKE_BASE_URL=https://www.njuredcross.cn node scripts/smoke-home-images.mjs`。
+这项只读检查验证 10 个版本的 GET、尺寸、WebP 内容和缓存命中。合成预览的替代图片不能作为上线凭据。
+
 ### 2026-11-22 生产连接恢复
 
 新生产服务器为 `47.116.184.159`，实例 `i-uf6356uwag85yyjpejk0`。本机保留旧

@@ -167,8 +167,10 @@ npm run check:web                # 仓库根：npm ci + tsc --noEmit + web eslin
 standalone 镜像工作区布局：**入口是 `web/.next/standalone/web/server.js`**，
 静态资产须落在 `standalone/web/.next/static/`。发布包 `web/release/web-runtime.tar.gz`
 按此布局组装，systemd 以 `current/web/server.js` 启动。
-`generateBuildId` 是 web/ + packages/shared 源码树的内容哈希，
-保证「只改原生」的发布产出逐字节相同的 blob，不无谓重启 Next。
+构建号取 `ops/server/sync-build.py` 的前端输入哈希前 24 位。两端使用仓库相对路径和正斜杠排序，
+依次写入路径、空字节、文件内容和空字节。输入包括 `web/`、`packages/shared/`、根锁文件，
+以及 `web/native-inputs.json` 列出的原生模块、图片和样式。增加跨目录引用时同步核对这份清单。
+后端单独修改时可复用前端产物。
 
 **转发的原生模块会被打包进 chunk，不是以源码形式复制**（已取证）：
 `find .next/standalone -path '*packages/shared*' -o -path '*public/app*'` 零命中，

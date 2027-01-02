@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 test.use({ reducedMotion: 'reduce' });
 
 test('carousel changes image and opens the corresponding supplied article', async ({ page }) => {
-  await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="342"><rect width="900" height="342" fill="#eed"/></svg>' }));
+  await page.route('**/api/public/home-images/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="342"><rect width="900" height="342" fill="#eed"/></svg>' }));
   await page.goto('/');
   const banner = page.locator('.home-banner');
   const centre = banner.locator('.home-banner__frame[data-offset="0"] a');
@@ -18,7 +18,7 @@ test('carousel changes image and opens the corresponding supplied article', asyn
 
 test('home carousel shows one clear cover with framed caption controls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.route('**/assets/volunteers/optimized/**', route => route.fulfill({
+  await page.route('**/api/public/home-images/**', route => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="342"><rect width="900" height="342" fill="#d8b4a0"/></svg>',
   }));

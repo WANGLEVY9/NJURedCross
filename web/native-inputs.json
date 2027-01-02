@@ -1,0 +1,10 @@
+{
+  "directories": [
+    "public/app",
+    "public/styles",
+    "public/assets/page-art"
+  ],
+  "files": [
+    "public/assets/climate/portraits/observer.webp"
+  ]
+}

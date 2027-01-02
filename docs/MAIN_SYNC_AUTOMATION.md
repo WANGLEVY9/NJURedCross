@@ -23,6 +23,14 @@
 7. 在 `/var/lib/njuredcross-deploy/sync-state.json` 记录最近检查、等待门禁、
    成功或失败原因；日志写入 journald。
 
+## 前端版本核对
+
+`web/native-inputs.json` 列出 Next.js 另外引用的目录和文件，包括完整的 `public/app`、原生样式和游戏封面。
+`ops/server/sync-build.py` 与 `web/next.config.ts` 按仓库相对路径和文件内容计算 SHA-256。
+缓存使用完整哈希，前端构建号取前 24 位。两边都跳过生成的 `public/styles/app*.css` 和 Next 构建目录。
+新增跨目录资源时运行 `node --test tests/web-native-inputs.test.mjs`。仅改后端时允许沿用前端构建号。
+核对后端仍要检查发布清单和实际接口。
+
 ## 安装
 
 在项目根目录以 root 安装：
