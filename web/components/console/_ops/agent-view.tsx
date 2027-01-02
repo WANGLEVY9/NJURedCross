@@ -630,7 +630,11 @@ export function AgentView() {
   const generateConversation = async () => {
     const rendered = task;
     if (!modelStatusRef.current || disposed.current || !rendered || taskRef.current !== rendered) return;
-    await perform(() => agentApi.generateConversation({ id: rendered.id, version: rendered.version }));
+    // The retry button uses saved requirements. Only Send consumes the composer.
+    await perform(
+      () => agentApi.generateConversation({ id: rendered.id, version: rendered.version }),
+      { keepConversationInput: true },
+    );
   };
 
   const confirmConversation = async (draft: AgentDraft) => {
@@ -704,7 +708,7 @@ export function AgentView() {
                 ? '操作结果无法确认，请重新加载任务后核对，不要重复提交。'
                 : undefined
             }
-            onRetry={() => void perform(() => agentApi.get(task.id))}
+            onRetry={() => void perform(() => agentApi.get(task.id), { keepConversationInput: true })}
           />
         ) : null}
 

@@ -21,6 +21,8 @@ async function conversation(open, origin, failOnce) {
   });
   const service = createAgentTaskService({ model: createMockAgentModel(), idFactory: () => id });
   const writes = [];
+  const instructions = [];
+  const pending = '还在核对场地，稍后发送';
   let failed = false;
   await page.route('**/api/console/agent/**', async route => {
     const req = route.request();
@@ -29,6 +31,7 @@ async function conversation(open, origin, failOnce) {
     const method = req.method();
     const body = method === 'GET' ? undefined : req.postDataJSON();
     if (method !== 'GET') writes.push([url.pathname.split('/').at(-1), body.version]);
+    if (body?.instruction) instructions.push(body.instruction);
     if (failOnce && !failed && url.pathname.endsWith('/conversation-generate') && body.version === 3) {
       failed = true;
       return route.fulfill({ status: 502, json: { ok: false, message: '合成生成中断' } });
@@ -57,6 +60,12 @@ async function conversation(open, origin, failOnce) {
     if (failOnce) {
       await page.getByText('任务操作未完成', { exact: true }).waitFor();
       assert.deepEqual(writes, expected);
+      const input = page.locator('[name=agent-brief]');
+      await input.fill(pending);
+      await button(page, '重新加载').click();
+      await page.getByText('任务操作未完成', { exact: true }).waitFor({ state: 'hidden' });
+      assert.equal(await input.inputValue(), pending);
+      assert.deepEqual(writes, expected);
       await button(page, '生成完整方案').click();
       expected.push(['conversation-generate', 3]);
     }
@@ -64,7 +73,16 @@ async function conversation(open, origin, failOnce) {
     assert.deepEqual(writes, expected);
     assert.equal(new URL(page.url()).searchParams.get('task'), id);
     assert.equal(await page.getByRole('dialog').count(), 0);
-    if (failOnce) return;
+    if (failOnce) {
+      const input = page.locator('[name=agent-brief]');
+      assert.equal(await input.inputValue(), pending);
+      assert.deepEqual(instructions, []);
+      await button(page, '发送').click();
+      await page.waitForFunction(() => globalThis.document.querySelector('[name=agent-brief]')?.value === '');
+      assert.deepEqual(instructions, [pending]);
+      assert.deepEqual(writes, [...expected, ['conversation-generate', 4]]);
+      return;
+    }
 
     const card = page.locator('details[data-conversation-editor]');
     await card.locator('summary').click();

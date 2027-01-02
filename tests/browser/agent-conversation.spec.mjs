@@ -251,12 +251,20 @@ test('failed first results retain confirmed requirements and permit generation r
     exact: true,
   })).toContainText('合成完整方案生成失败');
 
+  const input = page.getByLabel('任务需求', { exact: true });
+  const pending = '补充意见，稍后再发送';
+  await input.fill(pending);
   await page.getByRole('button', {
     name: '生成完整方案',
     exact: true,
   }).click();
 
   await expect(result(page)).toBeVisible();
+  await expect(input).toHaveValue(pending);
+  expect(f.writes.at(-1).body.instruction ?? '').toBe('');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(input).toHaveValue('');
+  expect(f.writes.filter(item => item.body.instruction === pending)).toHaveLength(1);
   expect(f.writes.filter(item =>
     item.path.endsWith('/conversation-confirm'),
   )).toHaveLength(1);

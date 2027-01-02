@@ -104,7 +104,7 @@ export default async function agentPage() {
           await perform(() => agentApi.generateConversation({
             id: renderedTask.id,
             version: renderedTask.version,
-          }));
+          }), { keepConversationInput: true });
         },
         onConfirm: async draft => {
           if (!modelStatus || disposed || task !== renderedTask) return;
