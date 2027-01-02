@@ -38,7 +38,7 @@ _sync_spec.loader.exec_module(main_sync)
 WEB_RUNTIME_MEMBER = package_release.WEB_RUNTIME_MEMBER
 RELEASE_STATE = Path("/var/lib/njuredcross-deploy/release.json")
 RUN_WEB_BLOB = Path("/opt/njuredcross/web/release/web-runtime.tar.gz")
-HASH_VERSION = 2
+HASH_VERSION = 3
 
 
 def sha256_bytes(value: bytes) -> str:
@@ -47,13 +47,9 @@ def sha256_bytes(value: bytes) -> str:
 
 def web_inputs_hash(root: Path) -> str:
     digest = hashlib.sha256()
-    for base in (
-        "web",
-        "packages/shared",
-        "public/styles",
-        "public/app/shared",
-        "public/app/games/mahjong",
-    ):
+    # packages/shared 与 web 会直接 import public/app 下的真源；整体纳入 public/app，
+    # 避免新增转发目标时漏哈希而静默复用旧 Next 包。
+    for base in ("web", "packages/shared", "public/app", "public/styles"):
         directory = root / base
         if not directory.is_dir():
             continue
