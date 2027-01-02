@@ -1,4 +1,14 @@
 import {test,expect} from '@playwright/test';
+import { calendarFixture, checkCalendarRefresh } from '../helpers/calendar-access.mjs';
+
+test('calendar updates open lists and drops revoked rows until a manual refresh', async ({page}) => {
+  const fixture = calendarFixture();
+  await page.request.post('/api/auth/login', {data:{username:'synthetic-super'}});
+  await page.route('**/api/volunteer/workflow/calendar**', fixture.respond);
+  await page.goto('/console/calendar');
+  await checkCalendarRefresh(page, fixture);
+});
+
 test('approved activity calendar has ordered navigation, shared colours and month/week views',async({page})=>{
  await page.request.post('/api/auth/login',{data:{username:'synthetic-super'}});
  await page.goto('/console/calendar');

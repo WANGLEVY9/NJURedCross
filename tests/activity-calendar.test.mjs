@@ -23,6 +23,24 @@ test('routine registries and blood shifts are excluded while fixed-date special 
 });
 
 
+test('invalid legacy dates, positions and names cannot break adjacent calendar rows', () => {
+ const data = [
+  null, row('ok'), row('missing', {}, {活动名称:null,报名时段:[]}), row('null', null),
+  row('overflow', {}, {报名日期:'2026-11-31'}), row('invalid', {}, {报名日期:'2026-11-32'}),
+  row('invalid-end', {window:{start:'2026-11-15', end:'2026-11-32'}}),
+  row('broken', {positionPlan:{positions:[null,{start:'2026-11-31'}]}}),
+  row('child', {parentActivityId:'broken'}),
+  row('mixed', {positionDraft:{positions:[null,{start:'2026-11-13T11:00:00+08:00',end:'2026-11-13T12:30:00+08:00'}]}}),
+ ];
+ const entries = calendarEntries(data, '2026-11-01', '2026-12-06');
+ assert.deepEqual(entries.map(entry=>entry.id).sort(), ['child','missing','mixed','null','ok']);
+ assert.equal(entries.find(entry=>entry.id==='mixed').time, '11:00–12:30');
+ assert.equal(entries.find(entry=>entry.id==='missing').name, '未命名活动');
+ const on = date => calendarEntries([row(date, {}, {报名日期:date})], date.slice(0,7)+'-01', date.slice(0,4)+'-03-02').length;
+ assert.equal(on('2027-02-29'), 0);
+ assert.equal(on('2028-02-29'), 1);
+});
+
 test('consecutive dates form one weekly bar and split at week boundaries',()=>{
  const entries=calendarEntries([row('long',{window:{start:'2026-11-12T09:00:00+08:00',end:'2026-11-17T17:00:00+08:00'}})],'2026-11-01','2026-11-30');
  const first=calendarWeekLayout(entries,'2026-11-09'),second=calendarWeekLayout(entries,'2026-11-16');

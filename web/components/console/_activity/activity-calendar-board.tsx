@@ -39,7 +39,7 @@ import { ReloadAction, useAsyncRegion } from '@/components/ui/async-region';
 import { cn } from '@/lib/cn';
 import { observePageResources, timeBrowserPhase } from '@/lib/telemetry';
 import { CALENDAR_ROUTE, readActivityCalendar, type CalendarPayload } from './activity-api';
-import { CalendarCard, openDayDrawer } from './calendar-card';
+import { CalendarCard, CalendarList } from './calendar-card';
 import { rowsClass, useCalendarPacking } from './calendar-packing';
 
 const ChevronLeftIcon = CONSOLE_ICONS.chevronLeft;
@@ -92,6 +92,7 @@ export function ActivityCalendarBoard() {
   const region = useAsyncRegion<CalendarPayload>({ load });
   const { reload, data, error, refreshError, loading, loaded } = region;
   const events = data?.events ?? EMPTY_EVENTS;
+  const accessDenied = error?.status === 401 || error?.status === 403;
 
   useEffect(() => observePageResources(), []);
 
@@ -116,6 +117,7 @@ export function ActivityCalendarBoard() {
 
   // Visibility-aware polling: paused while hidden, resumed on focus/visibility.
   useEffect(() => {
+    if (accessDenied) return;
     const tick = () => {
       if (!document.hidden) void reload();
     };
@@ -127,7 +129,7 @@ export function ActivityCalendarBoard() {
       window.removeEventListener('focus', tick);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [reload]);
+  }, [accessDenied, reload]);
 
   const model = useMemo(() => {
     const today = calendarToday();
@@ -181,6 +183,19 @@ export function ActivityCalendarBoard() {
 
   const firstLoad = loading && !loaded;
 
+  if (accessDenied) {
+    return (
+      <div className="activity-calendar stack-4">
+        <PageHead title="活动日历" actions={<ReloadAction reload={reload} label="刷新日历" />} />
+        <ErrorState
+          title={error.status === 401 ? '请重新登录后查看活动日历' : '当前账号无法查看活动日历'}
+          error={error}
+          hint="已暂停自动更新。登录或权限恢复后，请点击「刷新日历」。"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="activity-calendar stack-4">
       <PageHead
@@ -219,7 +234,7 @@ export function ActivityCalendarBoard() {
           onInput={(event) => setCategory(event.target.value)}
         />
         <span className="t-caption" role="status" aria-live="polite">
-          {loaded ? `已同步 · ${syncedAt} · 每30秒自动更新（后台标签页暂停）` : '正在读取活动…'}
+          {loaded ? `已同步 · ${syncedAt} · 每30秒自动更新（后台标签页暂停）` : loading ? '正在读取活动…' : '活动日历尚未同步'}
         </span>
       </div>
 
@@ -227,7 +242,7 @@ export function ActivityCalendarBoard() {
         <Notice tone="neutral">当前日期范围暂无符合条件的已审批活动。</Notice>
       ) : null}
 
-      {firstLoad ? (
+      {error && !loading ? null : firstLoad ? (
         <SkeletonBlock className="activity-calendar-skeleton" />
       ) : (
         <section className="activity-calendar-board" aria-label="活动日历" aria-busy={loading || undefined}>
@@ -303,15 +318,19 @@ export function ActivityCalendarBoard() {
                               );
                             })}
                             {mode === 'month' && overflow > 0 ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className={cn('activity-calendar-more', `calendar-start-${column}`, rowsClass(rows[moreKey]))}
-                                data-pack-key={moreKey}
-                                onClick={() => openDayDrawer(day.date, day.all)}
-                              >
-                                {`另有 ${overflow} 项活动`}
-                              </Button>
+                              <CalendarList title={`${day.date} · 全部活动`} items={day.all}>
+                                {(show) => (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className={cn('activity-calendar-more', `calendar-start-${column}`, rowsClass(rows[moreKey]))}
+                                    data-pack-key={moreKey}
+                                    onClick={show}
+                                  >
+                                    {`另有 ${overflow} 项活动`}
+                                  </Button>
+                                )}
+                              </CalendarList>
                             ) : null}
                             {!day.all.length && mode === 'week' ? (
                               <span

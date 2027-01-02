@@ -66,6 +66,26 @@ test('workflow HTTP route applies scope before mutations and filters catalogue r
  assert.equal(called,false);
 });
 
+test('the calendar only returns the current authorized roster even for a shared navigation entry', async () => {
+ const url = new URL('https://test.invalid/api/volunteer/workflow/calendar');
+ for (const granted of [true, false]) for (const roster of [true, false]) {
+  const admin = {...account, role:'platform_admin', permissions:granted ? 'events' : ''};
+  const rows = roster ? [{accountId:admin.accountId, region:'nanjing', role:'director', active:true, categories:['生命中心']}] : [];
+  const authority = await organizationAuthority(admin, {query:async()=>[]}, events, {workspaceRoster:{complete:true,policy:'two-stage',rows}});
+  let reads = 0;
+  const result = await workflowRoutes({method:'GET',headers:{}}, {}, url, {
+   requirePortalSession:()=>admin, getEventAuthority:async()=>authority, actor:()=>admin.accountId,
+   getWorkflow:async()=>({calendar:async()=>{reads++;return {events};}}),
+   json:(_res,status,payload)=>({status,...payload}),
+  });
+  const allowed = granted && roster;
+  assert.equal(result.status, allowed ? 200 : 403);
+  assert.equal(reads, allowed ? 1 : 0);
+  assert.deepEqual(result.events?.map(row=>row._id), allowed ? ['a'] : undefined);
+  if (!allowed) assert.equal(result.code, granted ? 'event_scope_forbidden' : 'permission_denied');
+ }
+});
+
 test('console administrators can browse cross-scope information without receiving participant data or write access',async()=>{
  const admin={...account,role:'platform_admin',permissions:['events']};const rows=events.map(row=>({...row,活动名称:row._id,工作内容:'合成活动工作',服务时长:2,通知草稿:'合成通知',负责人账号ID:'private-owner',rosterToken:'private-token',报名页配置:JSON.stringify({center:row.组织类别,region:'南京活动',approval:{reviewerIds:['private-reviewer']},coOwners:['private-co-owner']})}));
  const authority=await organizationAuthority(admin,base,rows,{workspaceRoster:{complete:true,policy:'two-stage',rows:[]}});assert.equal(authority.canEnter,false);

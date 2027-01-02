@@ -5,6 +5,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { materialProductionServer } from './helpers/material-production-server.js';
 import { taskRoute } from '../public/app/console/task-route.js';
 import { exerciseOverlayBridge } from './helpers/overlay-bridge.mjs';
+import { calendarFixture, checkCalendarRefresh } from './helpers/calendar-access.mjs';
 
 const port = Number(process.env.SAMPLE_PORT || 3177);
 assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535);
@@ -629,6 +630,18 @@ async function checkAuditHistory() {
   await page.getByText('第 2 页', { exact: true }).waitFor();
   assert.deepEqual(positions, [[null, ''], [before, 'row3'], [before, 'row2'], [before, 'row3']]);
   await page.close();
+}
+
+async function checkCalendarAccess() {
+  const fixture = calendarFixture();
+  const page = await open('/console/calendar', '.activity-calendar', false, {}, {
+    '/api/volunteer/workflow/calendar': fixture.respond,
+  });
+  try {
+    await checkCalendarRefresh(page, fixture);
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkAuditFailureFilter() {
@@ -1941,7 +1954,7 @@ try {
     checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications, checkActivitySourceNotification,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
-    checkConsoleDraftExit, checkTaskExit, checkSessionValidation, checkAuditFailureFilter, checkOverlayBridge,
+    checkConsoleDraftExit, checkTaskExit, checkSessionValidation, checkAuditFailureFilter, checkOverlayBridge, checkCalendarAccess,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
   for (const check of checks) {
