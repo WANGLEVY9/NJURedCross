@@ -18,6 +18,7 @@ import { shake } from '../../core/motion.js';
 import { button, field, checkbox, notice, receipt, copyableCode, runWithLoading, badge, iconButton, steps, chip, readonlyField } from '../../ui/primitives.js';
 import { notify, reportError } from '../../core/toast.js';
 import * as fmt from '../../core/format.js';
+import { createSubmissionDraft } from '../submission-draft.js';
 import { isSignedIn, loginRequiredPanel, redirectIfAuthError } from '../auth-gate.js';
 import { ALLOWED_UPLOAD_HINT, DIRECT_UPLOAD_THRESHOLD_BYTES, fileRuleFor as ruleFor,
   uploadTimeoutFor } from '../../shared/upload-limits.js';
@@ -54,26 +55,12 @@ const DEFAULT_ARCHIVE_FALLBACK = { center: '主席团活动', activity: '宣新�
 /* Front-end mirror of the server file matrix: catches mistakes before a
    slot is spent. The server remains the authority. */
 const MAX_FILES = 12;
-const DRAFT_KEY = 'nju-rc-submit-draft-v2';
-const DRAFT_DEBOUNCE_MS = 800;
-
-function loadDraft() {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return null;
-    const draft = JSON.parse(raw);
-    return draft && typeof draft === 'object' ? draft : null;
-  } catch { return null; }
-}
-
-function saveDraft(fields) {
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...fields, savedAt: Date.now() })); } catch { /* storage full or blocked: drafts are best-effort */ }
-}
 
 export default async function submitPage(context) {
   const session = getSessionState();
   const user = session?.user || {};
-  const draft = loadDraft();
+  const drafts = createSubmissionDraft();
+  const draft = isSignedIn() ? drafts.load() : null;
   const initialKind = KINDS.find((item) => item.value === (context?.query?.get('kind') || draft?.kind)) || KINDS[0];
   let step = 1;
   let kind = initialKind.value;
@@ -212,7 +199,6 @@ export default async function submitPage(context) {
     designCategoryField.control.value = draft.designCategory || '';
     designContentField.control.value = draft.designContent || '';
     penNameField.control.value = draft.penName || '';
-    articleCategoryField.control.value = draft.articleCategory || '';
     centerField.control.value = draft.center || '';
     // 活动的恢复放到候选字典拉回之后（见 mediaActivities），否则选项还没建出来。
     counter.textContent = `${contentField.control.value.length} / 4000`;
@@ -224,12 +210,17 @@ export default async function submitPage(context) {
      芯片与下拉双向同步，点芯片即选中该栏目。 */
   const ARTICLE_CATEGORY_FALLBACK = ['小红帮推', '活动预热', '活动总结', '健康小蓝鲸', '今日节日',
     '心灵慢车', '南男女侣', '红会新闻', '南小红月报', '人道法言', '红会招新'];
+  // The server list can arrive after a user has already chosen a column.
+  let pendingCategory = draft?.articleCategory || '';
   function buildArticleCategoryOptions(list) {
+    const wanted = pendingCategory || articleCategoryField.control.value;
     const options = [{ value: '', label: '（选择推文栏目）' }, ...list.map((name) => ({ value: name, label: name }))];
     articleCategoryField.control.replaceChildren(...options.map((item) => h('option', { value: item.value, text: item.label })));
+    articleCategoryField.control.value = list.includes(wanted) ? wanted : '';
     articleCategoryChips.replaceChildren(...list.map((name) => chip(name, {
       selected: articleCategoryField.control.value === name,
       onClick: () => {
+        pendingCategory = '';
         articleCategoryField.control.value = articleCategoryField.control.value === name ? '' : name;
         syncArticleCategoryChips();
         scheduleDraft();
@@ -245,13 +236,16 @@ export default async function submitPage(context) {
     // 栏目决定归档方式：换栏目时同步「手选部门/活动」与「自动归档」的折叠态。
     syncArchiveSection();
   }
-  articleCategoryField.control.addEventListener('change', syncArticleCategoryChips);
+  articleCategoryField.control.addEventListener('change', () => {
+    pendingCategory = '';
+    syncArticleCategoryChips();
+  });
   buildArticleCategoryOptions(ARTICLE_CATEGORY_FALLBACK);
   publicApi.writingTypes()
     .then((payload) => {
       const list = payload?.articleCategories?.length ? payload.articleCategories : ARTICLE_CATEGORY_FALLBACK;
       buildArticleCategoryOptions(list);
-      if (draft?.articleCategory) articleCategoryField.control.value = draft.articleCategory;
+      pendingCategory = '';
       syncArticleCategoryChips();
     })
     .catch(() => { /* 字典拉取失败用兜底，不阻断投稿 */ });
@@ -347,12 +341,11 @@ export default async function submitPage(context) {
       .catch(() => { /* 未登录或网络异常：保持可填写，提交时服务端仍会校验 */ });
   }
 
-  let draftTimer = null;
   function scheduleDraft() {
-    clearTimeout(draftTimer);
-    if (!isSignedIn()) return;
-    draftTimer = setTimeout(() => saveDraft({
+    if (!isSignedIn()) return drafts.cancel();
+    drafts.schedule(() => ({
       kind,
+      articleCategory: articleCategoryField.control.value || pendingCategory,
       title: titleField.control.value,
       content: contentField.control.value,
       designTitle: designTitleField.control.value,
@@ -361,7 +354,7 @@ export default async function submitPage(context) {
       penName: penNameField.control.value,
       center: centerField.control.value,
       activity: activityField.control.value || pendingActivity,
-    }), DRAFT_DEBOUNCE_MS);
+    }));
   }
 
   const originalConfirm = checkbox({
@@ -887,7 +880,7 @@ export default async function submitPage(context) {
         : publicApi.submissionArticle(shared));
       payload.submission = result.submission;
       payload.message = result.message;
-      try { localStorage.removeItem(DRAFT_KEY); } catch { /* best-effort */ }
+      drafts.clear();
       notify.success('投稿已提交', payload.message);
       clear(bodySlot);
       stepBar.replaceChildren();
@@ -985,5 +978,5 @@ export default async function submitPage(context) {
     notify.info('已恢复上次编辑的草稿', '内容保存在本机浏览器，提交成功后自动清除。');
   }
 
-  return { title: '内容投稿', node };
+  return { title: '内容投稿', node, dispose: drafts.flush };
 }

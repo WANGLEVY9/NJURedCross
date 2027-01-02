@@ -15,7 +15,8 @@
  * land past the validation gates.
  */
 import { Letterhead } from '@/components/portal/service-letterhead';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createSubmissionDraft } from '@njuredcross/shared/submission-draft';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Notice } from '@/components/ui/notice';
@@ -35,7 +36,6 @@ import {
   BACK_HREF,
   BACK_LABEL,
   DESIGN_WORKGROUP_DIR_FALLBACK,
-  DRAFT_DEBOUNCE_MS,
   DRAFT_RESTORED_BODY,
   DRAFT_RESTORED_TITLE,
   HEAD_BADGE,
@@ -60,13 +60,10 @@ import {
   archiveRequired,
   archiveTarget,
   bindPenName,
-  clearDraft,
   loadActivityCatalog,
   loadBoundPenName,
-  loadDraft,
   loadMine,
   loadWritingTypes,
-  saveDraft,
   submitArticle,
   submitDesign,
   type ActivityCatalogItem,
@@ -74,7 +71,6 @@ import {
 import {
   EMPTY_CONSENTS,
   EMPTY_FIELDS,
-  draftFromFields,
   fieldsFromDraft,
   hasDraftContent,
   identityOf,
@@ -138,6 +134,7 @@ export function SubmitView() {
 
   const fieldHandles = useRef(new Map<SubmitFieldName, FieldHandle>());
   const consentNodes = useRef(new Map<keyof SubmitConsents, HTMLDivElement>());
+  const [drafts] = useState(createSubmissionDraft);
   const draftActivity = useRef('');
   const draftCategory = useRef('');
   // Hydrating a draft or showing the guest panel is not a user edit.
@@ -170,6 +167,7 @@ export function SubmitView() {
   const onField = useCallback((name: SubmitFieldName, value: string) => {
     draftMuted.current = false;
     if (name === 'center' || name === 'activity') draftActivity.current = '';
+    if (name === 'articleCategory') draftCategory.current = '';
     setFields((current) =>
       // Changing department clears the activity: no cross-department mismatch.
       name === 'center' ? { ...current, center: value, activity: '' } : { ...current, [name]: value },
@@ -198,8 +196,10 @@ export function SubmitView() {
         setCategories(list);
         // The column decides the archive fold; a draft column the server no longer
         // lists must not stay selected (native's select would drop it too).
+        const saved = draftCategory.current;
+        draftCategory.current = '';
         setFields((current) => {
-          const wanted = draftCategory.current || current.articleCategory;
+          const wanted = saved || current.articleCategory;
           return { ...current, articleCategory: list.includes(wanted) ? wanted : '' };
         });
       })
@@ -274,11 +274,14 @@ export function SubmitView() {
   useEffect(() => {
     if (!ready || !authenticated || restored.current) return;
     restored.current = true;
-    const draft = loadDraft();
+    const draft = drafts.load();
     if (!draft) return;
     draftActivity.current = draft.activity || '';
     draftCategory.current = draft.articleCategory || '';
-    setFields(fieldsFromDraft(draft));
+    const initial = fieldsFromDraft(draft);
+    // Custom columns wait for the server dictionary before becoming selectable.
+    if (!ARTICLE_CATEGORY_FALLBACK.includes(initial.articleCategory)) initial.articleCategory = '';
+    setFields(initial);
     const draftKind = kindFromQuery(draft.kind ?? null);
     if (!kindFromQuery(searchParams.get('kind')) && draftKind) {
       setKind(draftKind);
@@ -287,20 +290,19 @@ export function SubmitView() {
     if (hasDraftContent(draft)) {
       push({ tone: 'info', title: DRAFT_RESTORED_TITLE, message: DRAFT_RESTORED_BODY });
     }
-  }, [ready, authenticated, push, searchParams]);
+  }, [drafts, ready, authenticated, push, searchParams]);
 
-  useEffect(() => {
-    if (!ready || !authenticated || draftMuted.current) return;
-    const timer = window.setTimeout(() => {
-      // A fast response can clear the draft before the last debounce fires.
-      // An edit can be saved before the activity options have arrived. Keep
-      // the old choice in storage only, never in the submitted form.
-      if (!draftMuted.current) saveDraft(draftFromFields(kind, {
-        ...fields, activity: fields.activity || draftActivity.current,
-      }));
-    }, DRAFT_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [kind, fields, ready, authenticated]);
+  // Client-side navigation can hide or unmount this form without a pagehide.
+  useLayoutEffect(() => drafts.flush, [drafts]);
+  useLayoutEffect(() => {
+    if (!ready || !authenticated || draftMuted.current) return drafts.cancel();
+    // Pending choices belong in storage only until their catalogs validate them.
+    drafts.schedule(() => ({
+      kind, ...fields,
+      activity: fields.activity || draftActivity.current,
+      articleCategory: fields.articleCategory || draftCategory.current,
+    }));
+  }, [drafts, kind, fields, ready, authenticated]);
 
   /* ---- paint + resource observation ---------------------------------------- */
 
@@ -384,7 +386,7 @@ export function SubmitView() {
       );
       // No answer we can trust: no receipt, no 「已提交」, the payload stays for recheck.
       if (!result) return;
-      clearDraft();
+      drafts.clear();
       draftMuted.current = true;
       push({ tone: 'success', title: SUBMIT_SUCCESS_TITLE, message: result.message });
       setReceipt({
@@ -408,11 +410,12 @@ export function SubmitView() {
         message: (error as Error)?.message || ERROR_BODY_FALLBACK,
       });
     }
-  }, [kind, fields, consents, identity, config, entries, penNameBound, push, flagField, goToStep, onAuthError, run]);
+  }, [kind, fields, consents, identity, config, entries, penNameBound, push, flagField, goToStep, onAuthError, run, drafts]);
 
   const again = useCallback(() => {
     draftMuted.current = true;
     draftActivity.current = '';
+    draftCategory.current = '';
     setFields({ ...EMPTY_FIELDS });
     setErrors({});
     setConsents({ ...EMPTY_CONSENTS });

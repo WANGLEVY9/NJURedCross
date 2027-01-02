@@ -185,6 +185,10 @@
       "types": "./types/activity-change.d.ts",
       "default": "./src/activity-change.js"
     },
+    "./submission-draft": {
+      "types": "./types/submission-draft.d.ts",
+      "default": "./src/submission-draft.js"
+    },
     "./workflow-links": {
       "types": "./types/workflow-links.d.ts",
       "default": "./src/workflow-links.js"

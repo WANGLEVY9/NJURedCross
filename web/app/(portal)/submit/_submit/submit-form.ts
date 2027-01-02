@@ -36,7 +36,8 @@ import {
   WARN_UPLOADING_TITLE,
   type SubmitKind,
 } from './submit-copy';
-import { archiveRequired, archiveTarget, type AttachmentConfig, type SubmitDraft } from './submit-data';
+import type { SubmitDraft } from '@njuredcross/shared/submission-draft';
+import { archiveRequired, archiveTarget, type AttachmentConfig } from './submit-data';
 import type { AttachmentEntry } from './use-attachments';
 
 export interface SubmitFields {
@@ -106,21 +107,6 @@ export function fieldsFromDraft(draft: SubmitDraft | null): SubmitFields {
     articleCategory: draft.articleCategory || '',
     center: draft.center || '',
     activity: '',
-  };
-}
-
-/** submit.js:347-357 — the persisted set, verbatim (no articleCategory). */
-export function draftFromFields(kind: SubmitKind, fields: SubmitFields): Omit<SubmitDraft, 'savedAt'> {
-  return {
-    kind,
-    title: fields.title,
-    content: fields.content,
-    designTitle: fields.designTitle,
-    designCategory: fields.designCategory,
-    designContent: fields.designContent,
-    penName: fields.penName,
-    center: fields.center,
-    activity: fields.activity,
   };
 }
 

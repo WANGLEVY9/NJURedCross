@@ -13,7 +13,6 @@ import {
   ARCHIVE_REQUIRED_FALLBACK,
   ARTICLE_CATEGORY_FALLBACK,
   DEFAULT_ARCHIVE_FALLBACK,
-  DRAFT_KEY,
   MAX_FILES,
   type SubmitKind,
 } from './submit-copy';
@@ -174,55 +173,6 @@ export function submitArticle(body: Record<string, unknown>): Promise<Submission
 
 export function submitDesign(body: Record<string, unknown>): Promise<SubmissionResult> {
   return request('/api/public/submissions/design', { method: 'POST', body });
-}
-
-/* ---- draft (submit.js:60-71, :344-358) ----------------------------------- */
-
-export interface SubmitDraft {
-  kind?: string;
-  title?: string;
-  content?: string;
-  designTitle?: string;
-  designCategory?: string;
-  designContent?: string;
-  penName?: string;
-  articleCategory?: string;
-  center?: string;
-  activity?: string;
-  savedAt?: number;
-}
-
-export function loadDraft(): SubmitDraft | null {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return null;
-    const draft = JSON.parse(raw) as SubmitDraft;
-    return draft && typeof draft === 'object' ? draft : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The persisted field set is native's, verbatim — `articleCategory` is restored
- * (:215, :254) but never written (:347-357). Kept as-is: the server dictionary
- * decides the column, and widening the draft would change what a returning
- * visitor finds preselected.
- */
-export function saveDraft(fields: Omit<SubmitDraft, 'savedAt'>): void {
-  try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...fields, savedAt: Date.now() }));
-  } catch {
-    /* storage full or blocked: drafts are best-effort */
-  }
-}
-
-export function clearDraft(): void {
-  try {
-    localStorage.removeItem(DRAFT_KEY);
-  } catch {
-    /* best-effort */
-  }
 }
 
 /* ---- pure derivations ---------------------------------------------------- */

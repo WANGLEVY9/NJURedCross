@@ -114,6 +114,45 @@ async function checkSubmitSession() {
   assert.equal(await page.evaluate(k => JSON.parse(globalThis.localStorage.getItem(k)).activity, key), '');
   await page.close();
 
+  // Reload immediately after typing, while the 800 ms save is still pending.
+  // A catalog that arrives later must respect a more recent manual selection.
+  const gate = Promise.withResolvers();
+  let columns = ['活动预热', '活动总结', '合成栏目'];
+  const fast = await open('/submit', '.submit-steps', false, options, {
+    ...samples,
+    [catalog]: { ok: true, allActivities: [{ name: draft.activity, center: draft.center }] },
+    '/api/public/writing-types': async route => {
+      await gate.promise;
+      return route.fulfill({ json: { ok: true, articleCategories: columns } });
+    },
+  });
+  const next = fast.getByRole('button', { name: /下一步.*填写内容/ });
+  const title = fast.locator('input[name="title"]');
+  const chip = fast.locator('.submit-chip-row');
+  const loaded = () => chip.getByText('合成栏目', { exact: true }).waitFor();
+  const selected = () => fast.locator('select[name="articleCategory"]').inputValue();
+  try {
+    await next.click();
+    await chip.getByRole('button', { name: '活动总结', exact: true }).click();
+  } finally {
+    gate.resolve();
+  }
+  await loaded();
+  assert.equal(await selected(), '活动总结');
+  await title.fill('最后一次输入的标题');
+  await fast.reload();
+  await next.click();
+  await loaded();
+  assert.equal(await title.inputValue(), '最后一次输入的标题');
+  assert.equal(await selected(), '活动总结');
+  await fast.waitForFunction(value => globalThis.document.querySelector('select[name="activity"]')?.value === value, draft.activity);
+  columns = ['合成栏目'];
+  await fast.reload();
+  await next.click();
+  await loaded();
+  assert.equal(await selected(), '');
+  await fast.close();
+
   const failed = await open('/submit', '.submit-steps', false, {}, {
     ...samples,
     [catalog]: route => route.fulfill({ status: 503, json: { ok: false, message: '合成活动列表暂不可用' } }),

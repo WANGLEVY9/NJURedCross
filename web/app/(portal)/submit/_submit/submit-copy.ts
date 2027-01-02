@@ -71,8 +71,6 @@ export const ARTICLE_CATEGORY_FALLBACK: readonly string[] = [
 
 /** submit.js:56-58. The cap is this constant, not config.maxFilesPerSubmission. */
 export const MAX_FILES = 12;
-export const DRAFT_KEY = 'nju-rc-submit-draft-v2';
-export const DRAFT_DEBOUNCE_MS = 800;
 
 export const CONTENT_MAX_LENGTH = 4000;
 export const CONTENT_MIN_LENGTH = 20;
