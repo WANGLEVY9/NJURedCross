@@ -5,7 +5,7 @@
  * Both resolve a value (never throw on cancel) and both route dismissal through
  * the same guarded close pipeline as every other overlay.
  */
-import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { shake } from '@/lib/motion';
 import { Button } from '../button';
 import { Field, type FieldHandle } from '../field';
@@ -20,6 +20,8 @@ export interface ConfirmActionConfig {
   /** Destructive operations may require typing an exact phrase. */
   requirePhrase?: string | null;
   details?: (ReactNode | string)[];
+  /** Dismiss an outstanding prompt when its owning surface is removed. */
+  signal?: AbortSignal;
 }
 
 interface ConfirmHandle {
@@ -88,13 +90,17 @@ export function confirmAction({
   tone = 'neutral',
   requirePhrase = null,
   details = [],
+  signal,
 }: ConfirmActionConfig): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
   return new Promise<boolean>((resolve) => {
     let settled = false;
+    const cancel = () => finish(false);
     const panelRef = { current: null as ConfirmHandle | null };
     const finish = (value: boolean) => {
       if (settled) return;
       settled = true;
+      signal?.removeEventListener('abort', cancel);
       resolve(value);
       void controller.close();
     };
@@ -114,9 +120,31 @@ export function confirmAction({
           </Button>
         </>
       ),
-      onClose: () => finish(false),
+      onClose: cancel,
     });
+    signal?.addEventListener('abort', cancel, { once: true });
   });
+}
+
+/** Only the prompt is cancelled. A confirmed write keeps its own lifetime. */
+export function useDrawerConfirmation(active: boolean) {
+  const lifetime = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (!active) return;
+    const owner = new AbortController();
+    lifetime.current = owner;
+    return () => {
+      lifetime.current = null;
+      owner.abort();
+    };
+  }, [active]);
+
+  return async (config: Omit<ConfirmActionConfig, 'signal'>) => {
+    const signal = lifetime.current?.signal;
+    if (!signal) return false;
+    const confirmed = await confirmAction({ ...config, signal });
+    return confirmed && !signal.aborted;
+  };
 }
 
 export interface RequestTextConfig {

@@ -6,10 +6,11 @@ import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { ConsoleLink } from '@/components/console/console-link';
-import { Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerConfirmation, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
 import { reimbursementAmount, reimbursementsApi, type ReimbursementWorkflow } from '../api';
 import type { InvoiceChecks } from './checks';
+import { reimbursementReviewFailureTitle } from '@njuredcross/shared/reimbursement-finance-contract';
 import { evidenceAmountCents } from '@njuredcross/shared/reimbursement-cross-checks';
 import { finalReturnNote, mayHandle, type QueueRequest } from './model';
 import { BundleDetails } from './bundle-details';
@@ -36,7 +37,7 @@ export function ReviewDrawer({ item, workflow, checks, onOpenChange, onSaved }: 
   const [noteError, setNoteError] = useState<string | null>(null);
   const [returnAlert, setReturnAlert] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<{ title: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const noteRef = useRef<FieldHandle | null>(null);
@@ -75,6 +76,7 @@ export function ReviewDrawer({ item, workflow, checks, onOpenChange, onSaved }: 
   const activityReview = workflow?.activityReview === true;
   const finalStage = subject?.status === 'final_pending';
   const actionable = subject ? mayHandle(subject, workflow) : false;
+  const confirm = useDrawerConfirmation(actionable && item !== null);
   const editing = actionable && !finalStage && version === 3;
   const approveLabel = version === 1 ? '审核通过' : finalStage ? '复审通过' : '初审通过并送复审';
   const backLabel = version === 1 ? '退回补充' : finalStage ? '退回初审' : '退回申请人补充';
@@ -133,7 +135,7 @@ export function ReviewDrawer({ item, workflow, checks, onOpenChange, onSaved }: 
     setBusy(true);
     const action = version === 1 ? (passing ? 'approve' : 'return') : `${finalStage ? 'final' : 'initial'}-${passing ? 'approve' : 'return'}`;
     try {
-      const confirmed = await confirmAction({
+      const confirmed = await confirm({
         title: `${passing ? approveLabel : backLabel}？`,
         description: `${subject.name} · ${reimbursementAmount(passing ? (draft?.amountCents ?? subject.amountCents) : subject.amountCents)} · 第 ${subject.revision} 版材料。`,
         confirmLabel: passing ? '确认通过' : '确认退回',
@@ -150,7 +152,10 @@ export function ReviewDrawer({ item, workflow, checks, onOpenChange, onSaved }: 
       guard?.markSaved();
       onSaved();
     } catch (error) {
-      setFormError((error as ApiError)?.message || '审核未完成，请稍后重试。');
+      setFormError({
+        title: reimbursementReviewFailureTitle(error as ApiError),
+        message: (error as ApiError)?.message || '请刷新申请列表后核对审核状态。',
+      });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -249,8 +254,8 @@ export function ReviewDrawer({ item, workflow, checks, onOpenChange, onSaved }: 
                 <div aria-live="polite">
                   {warning ? <Notice tone="warning">{warning}</Notice> : null}
                   {formError ? (
-                    <Notice tone="error" title="审核未完成">
-                      {formError}
+                    <Notice tone="error" title={formError.title}>
+                      {formError.message}
                     </Notice>
                   ) : null}
                 </div>

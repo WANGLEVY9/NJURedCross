@@ -66,12 +66,14 @@ export function protectDrawerDraft(drawer: OverlayController, { readExtraState =
     });
   });
 
+  const owner = new AbortController();
   const canLeave = async () => {
     if (isBusy()) return false;
     await baselined;
     if (isBusy()) return false;
     if (capture() === saved) return true;
     const discard = await confirmAction({
+      signal: owner.signal,
       title: '放弃未保存的修改？',
       description: '关闭后，本次填写的内容不会保留。',
       confirmLabel: '放弃修改',
@@ -88,6 +90,7 @@ export function protectDrawerDraft(drawer: OverlayController, { readExtraState =
       saved = capture();
     },
     release() {
+      owner.abort();
       drawer.setCloseGuard(null);
     },
   };

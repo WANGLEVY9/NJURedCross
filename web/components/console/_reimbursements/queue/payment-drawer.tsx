@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, useDrawerConfirmation, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
 import { reimbursementAmount, reimbursementsApi } from '../api';
 import { yuanInput, type QueueRequest } from './model';
@@ -36,6 +36,7 @@ export function PaymentDrawer({ item, onOpenChange, onSaved }: PaymentDrawerProp
   const [busy, setBusy] = useState(false);
   const dateRef = useRef<FieldHandle | null>(null);
   const checkRef = useRef<HTMLButtonElement | null>(null);
+  const confirm = useDrawerConfirmation(item !== null);
   const busyRef = useRef(false);
   const draftRef = useRef({ paidDate: '', reference: '', note: '', confirmed: false });
 
@@ -77,7 +78,7 @@ export function PaymentDrawer({ item, onOpenChange, onSaved }: PaymentDrawerProp
     busyRef.current = true;
     setBusy(true);
     try {
-      const agreed = await confirmAction({
+      const agreed = await confirm({
         title: '确认登记已打款？',
         confirmLabel: '确认登记',
         description: `${subject.name} · ${reimbursementAmount(subject.amountCents)}。这一步记录已经完成的打款结果。`,

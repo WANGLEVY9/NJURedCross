@@ -17,6 +17,21 @@ export function financeAccessNotice(config, area = 'review') {
   return '';
 }
 
+/** Only a rejected admission proves that a 503 did not reach the write.
+ * A lost response after dispatch still requires a read-back. */
+export function reimbursementWriteState(error) {
+  const status = Number(error?.status);
+  if (status === 503 && ['write_lock_timeout', 'write_lock_busy'].includes(error?.code)) return 'not-started';
+  return status >= 400 && status < 500 ? 'rejected' : 'uncertain';
+}
+
+export function reimbursementReviewFailureTitle(error) {
+  const state = reimbursementWriteState(error);
+  if (state === 'not-started') return '审核尚未开始';
+  if (state === 'uncertain') return '审核结果待核对';
+  return '审核未完成';
+}
+
 export const FINANCE_TABS = Object.freeze([
   ['items', '全部条目'],
   ['activities', '活动终审'],

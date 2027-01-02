@@ -22,6 +22,7 @@ import { may, reimbursementAmount, type ReimbursementConfig } from './api';
 import { ActivityDrawer, MoveDrawer } from './finance/activity-drawers';
 import { ActivitiesTable, RecordsTable, activityRows } from './finance/activity-tables';
 import { financeApi } from './finance/finance-api';
+import { closeActivePreview } from './finance/materials';
 import { FundingDrawer } from './finance/funding-drawer';
 import { ItemsTable, PickBox } from './finance/items-table';
 import {
@@ -88,6 +89,37 @@ export function FinanceWorkspace({ config }: { config: ReimbursementConfig }) {
   const permissions = payload?.permissions ?? EMPTY_PERMISSIONS;
   const canEdit = permissions.edit === true;
   const canPay = permissions.pay === true;
+  const canRead = Boolean(payload);
+  const editAccess = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!canRead) {
+      setSourceId(null);
+      setFailure(null);
+      setPicked(new Set());
+      setFilters(NO_FILTERS(view));
+      closeActivePreview();
+    }
+    if (!canEdit) {
+      setReturning(null);
+      setEditing(null);
+      setMoving(null);
+      setActivity({ open: false, item: null });
+    }
+    if (!canPay) {
+      setPaying(null);
+      setFunding(null);
+    }
+  }, [canRead, canEdit, canPay, view]);
+
+  // A detail request can outlive both revocation and a subsequent retry.
+  useEffect(() => {
+    if (!canEdit) return;
+    const access = new AbortController();
+    editAccess.current = access;
+    return () => access.abort();
+  }, [canEdit]);
+  useEffect(() => closeActivePreview, []);
 
   const painted = useRef(false);
   useEffect(() => observePageResources(), []);
@@ -201,10 +233,13 @@ export function FinanceWorkspace({ config }: { config: ReimbursementConfig }) {
   );
 
   const openDetails = async (requestId: string, next: (request: FinanceRequest) => void) => {
+    const access = editAccess.current?.signal;
+    if (!access || access.aborted) return;
     try {
       const { request } = await financeApi.requestDetails(requestId);
-      next(request);
+      if (!access.aborted) next(request);
     } catch (caught) {
+      if (access.aborted) return;
       setFailure((caught as Error).message || '申请详情暂不可用。');
     }
   };
@@ -366,66 +401,76 @@ export function FinanceWorkspace({ config }: { config: ReimbursementConfig }) {
         ) : null}
       </div>
 
-      <RequestSourceDrawer
-        requestId={sourceId}
-        canEdit={canEdit}
-        onOpenChange={(open) => !open && setSourceId(null)}
-        onReturn={setReturning}
-        onEdit={setEditing}
-      />
-      <ReturnRequestDrawer
-        request={returning}
-        batches={batches}
-        onOpenChange={(open) => !open && setReturning(null)}
-        onSaved={() => {
-          setReturning(null);
-          changed();
-        }}
-      />
-      <EditRequestDrawer
-        request={editing}
-        onOpenChange={(open) => !open && setEditing(null)}
-        onSaved={() => {
-          setEditing(null);
-          setSourceId(null);
-          changed();
-        }}
-      />
-      <PaymentDrawer
-        rows={paying}
-        operator={payload?.operator ?? {}}
-        onOpenChange={(open) => !open && setPaying(null)}
-        onSaved={() => {
-          setPaying(null);
-          changed();
-        }}
-      />
-      <FundingDrawer
-        batch={funding}
-        onOpenChange={(open) => !open && setFunding(null)}
-        onSaved={() => {
-          setFunding(null);
-          changed();
-        }}
-      />
-      <MoveDrawer
-        entries={moving}
-        activities={activities}
-        onOpenChange={(open) => !open && setMoving(null)}
-        onSaved={() => {
-          setMoving(null);
-          changed();
-        }}
-      />
-      <ActivityDrawer
-        open={activity.open}
-        item={activity.item}
-        onOpenChange={(open) => setActivity((previous) => ({ ...previous, open }))}
-        onSaved={() => {
-          setActivity({ open: false, item: null });
-          changed();
-        }}
-      />
+      {canRead ? (
+        <RequestSourceDrawer
+          requestId={sourceId}
+          canEdit={canEdit}
+          onOpenChange={(open) => !open && setSourceId(null)}
+          onReturn={setReturning}
+          onEdit={setEditing}
+        />
+      ) : null}
+      {canEdit ? (
+        <>
+          <ReturnRequestDrawer
+            request={returning}
+            batches={batches}
+            onOpenChange={(open) => !open && setReturning(null)}
+            onSaved={() => {
+              setReturning(null);
+              changed();
+            }}
+          />
+          <EditRequestDrawer
+            request={editing}
+            onOpenChange={(open) => !open && setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              setSourceId(null);
+              changed();
+            }}
+          />
+          <MoveDrawer
+            entries={moving}
+            activities={activities}
+            onOpenChange={(open) => !open && setMoving(null)}
+            onSaved={() => {
+              setMoving(null);
+              changed();
+            }}
+          />
+          <ActivityDrawer
+            open={activity.open}
+            item={activity.item}
+            onOpenChange={(open) => setActivity((previous) => ({ ...previous, open }))}
+            onSaved={() => {
+              setActivity({ open: false, item: null });
+              changed();
+            }}
+          />
+        </>
+      ) : null}
+      {canPay ? (
+        <>
+          <PaymentDrawer
+            rows={paying}
+            operator={payload?.operator ?? {}}
+            onOpenChange={(open) => !open && setPaying(null)}
+            onSaved={() => {
+              setPaying(null);
+              changed();
+            }}
+          />
+          <FundingDrawer
+            batch={funding}
+            onOpenChange={(open) => !open && setFunding(null)}
+            onSaved={() => {
+              setFunding(null);
+              changed();
+            }}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

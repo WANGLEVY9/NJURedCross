@@ -3,6 +3,7 @@ import { hasPermission, getSessionState } from '../../core/api.js';
 import { isSignedIn, loginRequiredPanel } from '../auth-gate.js';
 import { button, field, checkbox, notice, receipt } from '../../ui/primitives.js';
 import { openDrawer } from '../../ui/overlay.js';
+import { reimbursementWriteState } from '../../shared/reimbursement-finance-contract.js';
 import { materialServices } from '../../shared/material-services.js';
 import { reimbursementsApi as api, operationKey, reimbursementAmount } from '../../shared/reimbursements-api.js';
 import { bundleDetails, requestInfo } from '../../shared/reimbursement-details.js';
@@ -317,7 +318,7 @@ export default async function reimbursementsPage() {
       // 5xx 与网络中断都可能是「已经写进去了，只是没等到响应」。这时候断言
       // 「未提交」会诱导用户再点一次：幂等键能拦住同一份材料，但补充材料每次
       // 都会换新 bundle，重复点击仍会多出一条待补充记录。
-      const uncertain = submitting && !(Number(error?.status) >= 400 && Number(error?.status) < 500);
+      const uncertain = submitting && reimbursementWriteState(error) === 'uncertain';
       // 5xx 带上错误码：报障时可以直接说出是哪一层，不必再靠猜「服务暂时不可用」。
       if (disposed) return;
       const code = error?.code ? `（错误码 ${error.code}）` : '';

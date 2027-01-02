@@ -13,6 +13,7 @@
  * Telemetry: `request()` owns the single `api` phase. Only the client-side
  * material preparation is timed here, as `upload`.
  */
+import { reimbursementWriteState } from '@njuredcross/shared/reimbursement-finance-contract';
 import { request, type ApiError } from '@/lib/api';
 import { timeBrowserPhase } from '@/lib/telemetry';
 import { announceMaterialChange } from '@/components/console/_reimbursements/queue/sync';
@@ -44,15 +45,11 @@ export interface SubmitContext {
   dispatch: (action: FormAction) => void;
   focusField: (name: string) => void;
   onSubmitted: (request: ReimbursementRequest) => void;
-  /** View-owned list refresh; the frozen props contract has no such hook. */
-  onUncertain?: () => void;
   readMine: () => Promise<ReimbursementRequest[]>;
 }
 
-/** `uncertain = 已进入提交阶段 && !(4xx)` — native :320, verbatim. */
-export function isUncertain(registering: boolean, status: number | undefined): boolean {
-  const value = Number(status);
-  return registering && !(value >= 400 && value < 500);
+export function isUncertain(registering: boolean, status?: number, code?: string): boolean {
+  return registering && reimbursementWriteState({ status, code }) === 'uncertain';
 }
 
 export function failureTitle(registering: boolean, uncertain: boolean): string {
@@ -133,7 +130,7 @@ export async function runSubmit(context: SubmitContext): Promise<void> {
     announceMaterialChange('reimbursement-created');
     dispatch({ type: 'reset', name: context.sessionName });
   } catch (error) {
-    const uncertain = isUncertain(registering, (error as ApiError)?.status);
+    const uncertain = isUncertain(registering, (error as ApiError)?.status, (error as ApiError)?.code);
     dispatch({
       type: 'feedback',
       feedback: { tone: 'error', title: failureTitle(registering, uncertain), message: failureMessage(error) },
@@ -141,9 +138,7 @@ export async function runSubmit(context: SubmitContext): Promise<void> {
     });
     dispatch({ type: 'hint', hint: bundle ? HINT_RETRY_READY : HINT_RETRY_UPLOAD });
     if (uncertain) {
-      // Let the view refresh its own list, then read back once so the applicant
-      // sees the real outcome instead of guessing.
-      context.onUncertain?.();
+      // The view and the in-form receipt use the same post-submit read.
       dispatch({ type: 'readBack', readBack: { state: 'pending', message: '正在回读我的报销，确认本次提交是否已写入。' } });
       try {
         const requests = await context.readMine();

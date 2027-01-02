@@ -5,6 +5,7 @@ import { reimbursementsApi as api, reimbursementAmount } from '../../shared/reim
 import { bundleDetails, requestInfo } from '../../shared/reimbursement-details.js';
 import { watchMaterialChanges, announceMaterialChange } from '../../shared/materials-sync.js';
 import { financeNavigation, financeRowKey, financeSelection, financeTable } from '../reimbursement-finance-nav.js';
+import { createFinanceDrawers } from '../reimbursement-drawers.js';
 import { fundingDialog, financePaymentDialog } from '../reimbursement-finance-dialogs.js';
 import { openMaterialPreview } from '../../shared/material-preview.js';
 import { financeActivityDialog } from '../reimbursement-finance-activity.js';
@@ -28,12 +29,28 @@ export default async function financePage({ view: initialView, workflow } = {}) 
   const groupBy = field({ label: '分组方式', name: 'financeGroupBy', value: active === 'payments' ? 'person' : 'activity', options: [
     { value: 'activity', label: '活动类别 → 活动' }, { value: 'person', label: '活动 → 申请人' }, { value: 'owner', label: '申请人（跨活动汇总）' }, { value: 'flat', label: '平铺列表' }] });
   let payload = null, disposed = false, sequence = 0, picked = new Set(), shown = [], openedLink = false;
-  const drawers = new Set();
+  const drawers = createFinanceDrawers();
+  const canEdit = () => payload?.permissions.edit === true;
+  const canPay = () => payload?.permissions.pay === true;
+  let accessVersion = 0;
+  function clearWorkspace() {
+    accessVersion++;
+    payload = null;
+    picked.clear();
+    shown = [];
+    drawers.closeAll();
+    for (const entry of [category, activity]) entry.control.replaceChildren(entry.control.options[0]);
+    search.control.value = '';
+    totals.textContent = '';
+    actionSlot.replaceChildren();
+    content.replaceChildren();
+  }
   const reload = async () => {
     const run = ++sequence;
     try {
       const result = await api.finance(); if (disposed || run !== sequence) return;
-      payload = result; status.replaceChildren();
+      if (canEdit() && !result.permissions.edit) accessVersion++;
+      payload = result; drawers.reconcile(); status.replaceChildren();
       const keep = (entry, options) => { const value = entry.control.value; entry.control.replaceChildren(...options); entry.control.value = value; };
       keep(category, [h('option', { value: '', text: '全部类别' }), ...[...REIMBURSEMENT_ACTIVITY_CATEGORIES,
         ...(result.activities.some(a => !a.category || a.category === '未分类') ? ['未分类'] : [])].map(value => h('option', { value, text: value }))]);
@@ -41,22 +58,36 @@ export default async function financePage({ view: initialView, workflow } = {}) 
       const valid = new Set(result.items.map(financeRowKey)); picked = new Set([...picked].filter(key => valid.has(key))); render();
       const linked = new URLSearchParams(location.search).get('request');
       if (linked && !openedLink) { openedLink = true; await showRequest(linked); }
-    } catch (error) { if (!disposed && run === sequence) status.replaceChildren(notice(error.message, { tone: 'error', title: '财务工作台暂不可用' })); }
+    } catch (error) {
+      if (disposed || run !== sequence) return;
+      if (error.status === 401 || error.status === 403) clearWorkspace();
+      status.replaceChildren(notice(error.message, { tone: 'error', title: '财务工作台暂不可用' }));
+    }
   };
   async function changed() { picked.clear(); announceMaterialChange('reimbursement-created'); await reload(); }
-  async function showRequest(id) {
+  async function withRequest(id, open) {
+    const version = accessVersion;
     try {
-      const { request } = await api.requestDetails(id); if (disposed) return;
+      const { request } = await api.requestDetails(id);
+      if (!disposed && payload && version === accessVersion) open(request);
+    } catch (error) {
+      if (!disposed && version === accessVersion) status.replaceChildren(notice(error.message, { tone: 'error' }));
+    }
+  }
+  function showRequest(id) {
+    return withRequest(id, request => {
+      const editable = canEdit() && request.status === 'final_pending';
       const details = bundleDetails(request.bundle, { request, originalsFirst: true, withPreview: true });
       const drawer = openDrawer({ title: `条目来源 · ${request.code}`, width: 1050, body: [requestInfo(request), details],
-        footer: payload.permissions.edit && request.status === 'final_pending' ? [
+        footer: editable ? [
           button({ label: '退回初审', variant: 'secondary', onClick: () => returnRequest(request) }),
           h('span', { class: 'spacer' }),
           button({ label: '修改申请信息', variant: 'primary', onClick: () => {
-            const editing = editFinanceRequest(request, { onDone: async () => { await drawer.close(); await changed(); } }); drawers.add(editing);
+            drawers.track(editFinanceRequest(request, { onDone: async () => { await drawer.close(); await changed(); } }), canEdit);
           } })] : [],
-        onClose: () => { details.dispose?.(); drawers.delete(drawer); } }); drawers.add(drawer);
-    } catch (error) { status.replaceChildren(notice(error.message, { tone: 'error' })); }
+        onClose: () => details.dispose?.() });
+      drawers.track(drawer, () => !editable || canEdit());
+    });
   }
   /** 活动级终审不能逐笔通过，但「退回初审」在逐笔粒度上是必需的：材料不合格时无需先凑齐整批汇总。 */
   function returnRequest(request) {
@@ -70,8 +101,8 @@ export default async function financePage({ view: initialView, workflow } = {}) 
     const drawer = openDrawer({ title: `退回初审 · ${request.code}`, width: 720, body: [h('div', { class: 'stack-4' },
       notice(`将整笔申请退回初审：${request.name} · ${reimbursementAmount(request.amountCents)} · ${request.expenseItems?.length || 1} 项支出。`, { tone: 'warning' }),
       draft ? notice(`该申请已进入草稿 ${draft.code}，退回后这批材料需重新生成。`, { tone: 'neutral' }) : null,
-      note, feedback)], footer: [submit], onClose: () => drawers.delete(drawer) });
-    drawers.add(drawer);
+      note, feedback)], footer: [submit] });
+    drawers.track(drawer, canEdit);
     async function send() {
       if (busy) return;
       const value = note.control.value.trim();
@@ -108,6 +139,7 @@ export default async function financePage({ view: initialView, workflow } = {}) 
     } });
     const drawer = openDrawer({ title: '调整报销活动归属', width: 640, body: [h('div', { class: 'stack-4' },
       h('p', { text: `已选择 ${entries.length} 项支出。关联材料随条目整理，原申请人与原始活动记录保留。调整后需重新生成终审材料。` }), target, feedback)], footer: [save] });
+    drawers.track(drawer, canEdit);
   }
   function renderItems() {
     shown = filtered().filter(row => active !== 'payments' || row.status === 'approved');
@@ -120,7 +152,7 @@ export default async function financePage({ view: initialView, workflow } = {}) 
     const selectAll = h('label', { class: 'row-2' }, pickBox(shown, '全选当前筛选可操作条目'), h('span', { text: '全选当前筛选' }));
     actionSlot.replaceChildren(selectAll, h('span', { text: `已选 ${selected.length} 项 · ${reimbursementAmount(sum(selected, active === 'payments' ? 'payableCents' : 'amountCents'))}` }));
     const action = button({ label: active === 'payments' ? '批量登记打款' : '调整所属活动', variant: 'primary', onClick: () => active === 'payments'
-      ? financePaymentDialog(selected, payload.operator, { onDone: changed }) : moveSelected() });
+      ? drawers.track(financePaymentDialog(selected, payload.operator, { onDone: changed }), canPay) : moveSelected() });
     action.disabled = !selected.length || (active === 'payments' ? !payload.permissions.pay : !payload.permissions.edit); actionSlot.append(action);
     if (active === 'payments') actionSlot.append(h('span', { class: 't-caption', text: '先在报销单记录中登记经费到账，再确认打款。' }));
     const groups = new Map();
@@ -141,19 +173,13 @@ export default async function financePage({ view: initialView, workflow } = {}) 
       for (const row of rows) {
         const archive = payload.batches.find(batch => batch.id === row.summaryId);
         const operations = [button({ label: '查看材料', variant: 'ghost', size: 'sm', onClick: () => archive
-          ? openMaterialPreview({ name: `${archive.code}.pdf`, url: archive.packetUrl }, { title: `${row.label} · 终审归档材料` }) : showRequest(row.requestId) })];
-        if (active !== 'payments' && row.canSummarize && payload.permissions.edit) operations.push(button({ label: '修改信息', variant: 'ghost', size: 'sm', onClick: async () => {
-          try { const { request } = await api.requestDetails(row.requestId); if (disposed) return;
-            const editing = editFinanceRequest(request, { onDone: changed }); drawers.add(editing);
-          } catch (error) { status.replaceChildren(notice(error.message, { tone: 'error' })); }
-        } }));
-        if (active === 'payments' && row.canPay && payload.permissions.pay) operations.push(button({ label: '登记打款', size: 'sm', onClick: () => financePaymentDialog([row], payload.operator, { onDone: changed }) }));
-        else if (active === 'payments' && archive && payload.permissions.pay) operations.push(button({ label: '到账登记', size: 'sm', variant: 'ghost', onClick: () => fundingDialog(archive, { onDone: changed }) }));
+          ? drawers.track(openMaterialPreview({ name: `${archive.code}.pdf`, url: archive.packetUrl }, { title: `${row.label} · 终审归档材料` })) : showRequest(row.requestId) })];
+        if (active !== 'payments' && row.canSummarize && payload.permissions.edit) operations.push(button({ label: '修改信息', variant: 'ghost', size: 'sm',
+          onClick: () => withRequest(row.requestId, request => drawers.track(editFinanceRequest(request, { onDone: changed }), canEdit)) }));
+        if (active === 'payments' && row.canPay && payload.permissions.pay) operations.push(button({ label: '登记打款', size: 'sm', onClick: () => drawers.track(financePaymentDialog([row], payload.operator, { onDone: changed }), canPay) }));
+        else if (active === 'payments' && archive && payload.permissions.pay) operations.push(button({ label: '到账登记', size: 'sm', variant: 'ghost', onClick: () => drawers.track(fundingDialog(archive, { onDone: changed }), canPay) }));
         else if (row.canSummarize && payload.permissions.edit) operations.push(
-          button({ label: '退回初审', variant: 'ghost', size: 'sm', onClick: async () => {
-            try { const { request } = await api.requestDetails(row.requestId); if (disposed) return; returnRequest(request); }
-            catch (error) { status.replaceChildren(notice(error.message, { tone: 'error' })); }
-          } }),
+          button({ label: '退回初审', variant: 'ghost', size: 'sm', onClick: () => withRequest(row.requestId, returnRequest) }),
           button({ label: '活动终审', size: 'sm', variant: 'ghost', href: `/console/reimbursements/summary?activity=${encodeURIComponent(row.activityId)}` }));
         const values = active === 'payments' ? [row.activity, row.label, row.applicant, reimbursementAmount(row.amountCents), reimbursementAmount(row.approvedCents), reimbursementAmount(row.payableCents), row.statusLabel]
           : [row.activity, row.label, reimbursementAmount(row.amountCents), row.activityCategory, row.statusLabel, row.applicant, row.expenseDate || '—'];
@@ -167,7 +193,7 @@ export default async function financePage({ view: initialView, workflow } = {}) 
   }
   function renderActivities(records = false) {
     actionSlot.replaceChildren(); const items = filtered();
-    if (!records && payload.permissions.edit) actionSlot.append(button({ label: '新建报销活动', variant: 'secondary', onClick: () => financeActivityDialog(null, { onDone: changed }) }));
+    if (!records && payload.permissions.edit) actionSlot.append(button({ label: '新建报销活动', variant: 'secondary', onClick: () => drawers.track(financeActivityDialog(null, { onDone: changed }), canEdit) }));
     const groups = new Map(); items.forEach(row => { if (!groups.has(row.activityId)) groups.set(row.activityId, []); groups.get(row.activityId).push(row); });
     if (!records && !state.control.value) for (const a of payload.activities) {
       const needle = search.control.value.trim().toLocaleLowerCase();
@@ -183,13 +209,13 @@ export default async function financePage({ view: initialView, workflow } = {}) 
       if (!records) return h('tr', {}, cell(a?.name || rows[0]?.activity || '未关联活动'), cell(a?.category || '未分类'), cell(a?.date || '—'), cell(rows.length), cell(reimbursementAmount(sum(rows))),
         cell(rows.filter(r => ['pending', 'initial_returned', 'returned'].includes(r.status)).length), cell(rows.filter(r => r.canSummarize).length),
         h('td', {}, h('div', { class: 'row-2' }, button({ label: '进入活动终审', variant: 'secondary', size: 'sm', href: `/console/reimbursements/summary?activity=${encodeURIComponent(id)}` }),
-          payload.permissions.edit && a ? button({ label: '编辑活动', variant: 'ghost', size: 'sm', onClick: () => financeActivityDialog(a, { onDone: changed }) }) : null)));
+          payload.permissions.edit && a ? button({ label: '编辑活动', variant: 'ghost', size: 'sm', onClick: () => drawers.track(financeActivityDialog(a, { onDone: changed }), canEdit) }) : null)));
       const approved = batches.filter(b => b.status === 'approved');
       const batchList = h('details', {}, h('summary', { text: `${batches.length} 份材料记录` }), h('div', { class: 'stack-3 finance-batch-list' }, ...batches.map(batch => {
-        const controls = [button({ label: '查看材料', size: 'sm', variant: 'ghost', onClick: () => openMaterialPreview({ name: `${batch.code}.pdf`, url: batch.packetUrl }, { title: `${batch.activity.name} · ${batch.code}` }) }),
+        const controls = [button({ label: '查看材料', size: 'sm', variant: 'ghost', onClick: () => drawers.track(openMaterialPreview({ name: `${batch.code}.pdf`, url: batch.packetUrl }, { title: `${batch.activity.name} · ${batch.code}` })) }),
           button({ label: '下载报销表', size: 'sm', variant: 'ghost', href: batch.formUrl }), button({ label: '下载材料包', size: 'sm', variant: 'ghost', href: batch.packetUrl })];
         if (batch.status === 'draft' && payload.permissions.edit) controls.unshift(button({ label: '继续终审', size: 'sm', href: `/console/reimbursements/summary?activity=${encodeURIComponent(id)}&summary=${encodeURIComponent(batch.id)}` }));
-        if (batch.status === 'approved' && payload.permissions.pay) controls.unshift(button({ label: '材料／到账登记', size: 'sm', onClick: () => fundingDialog(batch, { onDone: changed }) }));
+        if (batch.status === 'approved' && payload.permissions.pay) controls.unshift(button({ label: '材料／到账登记', size: 'sm', onClick: () => drawers.track(fundingDialog(batch, { onDone: changed }), canPay) }));
         return h('div', { class: 'stack-2' }, h('b', { text: `${batch.code} · ${reimbursementAmount(batch.totalCents)} · ${batch.status === 'approved' ? '终审通过' : batch.status === 'returned' ? '已退回' : '待终审草稿'}` }),
           h('p', { class: 't-caption', text: `材料提交：${batch.funding?.submittedDate || '待登记'} · 到账：${batch.funding?.receivedDate || '待登记'}${batch.funding?.receivedDate ? ` / ${reimbursementAmount(batch.funding.receivedCents)}` : ''}` }), h('div', { class: 'row-2 row-wrap' }, ...controls));
       })));
@@ -213,5 +239,5 @@ export default async function financePage({ view: initialView, workflow } = {}) 
   const timer = setInterval(() => { if (document.visibilityState === 'visible') void reload(); }, 30000);
   await reload();
   return { title: '终审财务工作台', crumb: '终审财务工作台', node,
-    dispose() { disposed = true; sequence++; stop(); clearInterval(timer); drawers.forEach(drawer => drawer.close()); } };
+    dispose() { disposed = true; sequence++; stop(); clearInterval(timer); drawers.closeAll(); } };
 }

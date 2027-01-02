@@ -29,6 +29,7 @@ import {
   filterByStatus,
   groupByActivity,
   mayHandle,
+  mayPay,
   queueCount,
   rowAction,
   statusTone,
@@ -107,6 +108,14 @@ export function InitialQueue({ config }: { config: ReimbursementConfig }) {
 
   const workflow = data?.workflow ?? config.workflow;
   const requests = data?.requests ?? EMPTY;
+  // Refresh errors keep the last authorised data. A denied load clears it,
+  // so remove the drawer itself, including any unsent confirmation.
+  const reviewVisible = !reviewing || requests.some((row) => row.id === reviewing.id);
+  const paymentVisible = !paying || requests.some((row) => row.id === paying.id && mayPay(row, workflow));
+  useEffect(() => {
+    if (!reviewVisible) setReviewing(null);
+    if (!paymentVisible) setPaying(null);
+  }, [reviewVisible, paymentVisible]);
 
   useEffect(() => observePageResources(), []);
   useEffect(() => {
@@ -240,22 +249,26 @@ export function InitialQueue({ config }: { config: ReimbursementConfig }) {
         ) : null}
       </div>
 
-      <ReviewDrawer
-        item={reviewing}
-        workflow={workflow}
-        checks={checks}
-        onOpenChange={(open) => {
-          if (!open) setReviewing(null);
-        }}
-        onSaved={saved}
-      />
-      <PaymentDrawer
-        item={paying}
-        onOpenChange={(open) => {
-          if (!open) setPaying(null);
-        }}
-        onSaved={saved}
-      />
+      {reviewVisible ? (
+        <ReviewDrawer
+          item={reviewing}
+          workflow={workflow}
+          checks={checks}
+          onOpenChange={(open) => {
+            if (!open) setReviewing(null);
+          }}
+          onSaved={saved}
+        />
+      ) : null}
+      {paymentVisible ? (
+        <PaymentDrawer
+          item={paying}
+          onOpenChange={(open) => {
+            if (!open) setPaying(null);
+          }}
+          onSaved={saved}
+        />
+      ) : null}
     </div>
   );
 }

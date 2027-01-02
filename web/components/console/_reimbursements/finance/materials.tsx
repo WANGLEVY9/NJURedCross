@@ -102,7 +102,7 @@ export function materialGroups(request: FinanceRequest): MaterialGroup[] {
 
 let activePreview: OverlayController | null = null;
 
-function closeActivePreview(): void {
+export function closeActivePreview(): void {
   const controller = activePreview;
   activePreview = null;
   void controller?.close();

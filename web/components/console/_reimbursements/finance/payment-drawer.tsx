@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/controls';
 import { Field, type FieldHandle } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
-import { Drawer, Sheet, confirmAction, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
+import { Drawer, Sheet, useDrawerConfirmation, useDrawerDraft, type OverlayController } from '@/components/ui/overlay';
 import type { ApiError } from '@/lib/api';
 import { reimbursementAmount } from '../api';
 import { financeApi, operationKey } from './finance-api';
@@ -51,6 +51,7 @@ export function PaymentDrawer({
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const amountRef = useRef<FieldHandle | null>(null);
+  const confirm = useDrawerConfirmation(rows !== null);
   const busyRef = useRef(false);
   const keyRef = useRef('');
 
@@ -100,7 +101,7 @@ export function PaymentDrawer({
     busyRef.current = true;
     setBusy(true);
     try {
-      const agreed = await confirmAction({
+      const agreed = await confirm({
         title: '确认记录已完成的打款？',
         description: `${subject.length} 项支出 · ${groups.length} 组活动与申请人 · ${reimbursementAmount(total)}`,
         confirmLabel: '确认登记',

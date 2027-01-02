@@ -32,6 +32,7 @@ function unlockScroll() {
 function teardown(entry) {
   if (entry.closed) return;
   entry.closed = true;
+  entry.lifetime.abort();
   const index = stack.indexOf(entry);
   if (index >= 0) stack.splice(index, 1);
   syncInteractivity();
@@ -52,7 +53,7 @@ function teardown(entry) {
 export function mountOverlay({ surface, dismissible = true, onClose = null, labelledBy = null, scrimClass = 'scrim', beforeClose = null }) {
   closeMenu();
   const scrim = h('div', { class: scrimClass });
-  const entry = { surface, scrim, onClosed: onClose };
+  const entry = { surface, scrim, onClosed: onClose, lifetime: new AbortController() };
 
   let closeGuard = null, closePending = false;
   const close = async () => {
@@ -95,6 +96,7 @@ export function mountOverlay({ surface, dismissible = true, onClose = null, labe
     close,
     surface,
     scrim,
+    signal: entry.lifetime.signal,
     setCloseGuard(guard) {
       if (guard !== null && typeof guard !== 'function') {
         throw new TypeError('关闭检查必须是函数或 null');
@@ -231,12 +233,16 @@ export function confirmAction({
   tone = 'neutral',
   requirePhrase = null,
   details = [],
+  signal,
 } = {}) {
+  if (signal?.aborted) return Promise.resolve(false);
   return new Promise((resolve) => {
     let settled = false;
+    const cancel = () => finish(false);
     const finish = (value) => {
       if (settled) return;
       settled = true;
+      signal?.removeEventListener('abort', cancel);
       resolve(value);
       controller.close();
     };
@@ -275,8 +281,9 @@ export function confirmAction({
         h('span', { class: 'spacer' }),
         confirmButton,
       ],
-      onClose: () => finish(false),
+      onClose: cancel,
     });
+    signal?.addEventListener('abort', cancel, { once: true });
   });
 }
 

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { workspaceRefresh } from '../helpers/finance-retry.mjs';
 import { PDFDocument } from 'pdf-lib';
 import { reimbursementTableServer } from '../helpers/reimbursements-table-server.js';
 import { renderTestSummary } from '../helpers/reimbursement-summary-renderer.js';
@@ -31,8 +32,24 @@ test('configured production applicant submits to Table/Box adapters and recovers
     const pdf = await PDFDocument.create(); pdf.addPage([300, 200]);
     await page.locator('input[type="file"]').first().setInputFiles({ name: 'synthetic.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
     await page.locator('[name="reimbursementSingleOrder"]').check({ force: true });
-    await page.getByRole('button', { name: '提交审核申请', exact: true }).click();
+    const submit = page.getByRole('button', { name: '提交审核申请', exact: true });
+    const attempts = [];
+    await page.route(f.origin + '/api/reimbursements', route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const { idempotencyKey, bundleId } = route.request().postDataJSON();
+      attempts.push({ idempotencyKey, bundleId });
+      return attempts.length === 1 ? route.fulfill({
+        status: 503, json: { ok: false, code: 'write_lock_timeout', message: '写入尚未开始。' },
+      }) : route.fallback();
+    });
+    await submit.click();
+    await expect(page.getByText('申请未提交，填写内容已保留', { exact: true })).toBeVisible();
+    await expect(page.locator('[name="reimbursementPurpose"]')).toHaveValue('合成报销闭环');
+    await submit.click();
     await expect(page.getByText('申请已进入审核队列', { exact: true })).toBeVisible();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0].idempotencyKey).toBeTruthy();
+    expect(attempts[0]).toEqual(attempts[1]);
     f.reopen(); await page.reload();
     await page.locator('.material-my-requests').getByRole('button', { name: '查看材料', exact: true }).click();
     await expect(page.getByText('合成报销闭环', { exact: true })).toBeVisible();
@@ -49,6 +66,8 @@ test('production admin can open the review, activity summary and ledger pages', 
   try {
     await page.goto(f.origin + '/console/reimbursements');
     await expect(page.getByRole('heading', { name: '终审财务工作台', exact: true })).toBeVisible();
+    await page.goto(f.origin + '/console/reimbursements?view=activities');
+    await workspaceRefresh(page, f.origin, '新建报销活动');
     await page.goto(f.origin + '/console/reimbursements/summary?activity=synthetic-event');
     await expect(page.getByRole('button', { name: '编辑活动资料', exact: true })).toBeVisible();
     await page.goto(f.origin + '/console/reimbursements/ledger'); await expect(page.getByRole('button', { name: '导出 Excel', exact: true })).toBeVisible();

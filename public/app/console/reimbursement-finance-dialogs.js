@@ -48,6 +48,7 @@ export function fundingDialog(batch, { onDone }) {
       h('details', { open: true, class: 'finance-allocation' }, h('summary', { text: '逐项确认实际可支付金额及差额原因' }),
         financeTable(['支出项目', '申请人', '核定金额', '实际可支付（元）', '差额原因'], allocations.map(a => h('tr', {}, h('td', { text: a.label }), h('td', { text: a.applicant }),
           h('td', { text: reimbursementAmount(a.amountCents) }), h('td', {}, a.amount), h('td', {}, a.reason)))), allocated), note, feedback)], footer: [save] });
+  return drawer;
 }
 
 export function financePaymentDialog(rows, operator, { onDone }) {
@@ -66,7 +67,7 @@ export function financePaymentDialog(rows, operator, { onDone }) {
     if (!confirmed.control.checked) { feedback.append(notice('请先确认实际打款已完成。', { tone: 'error' })); return; }
     save.disabled = true;
     try {
-      if (!await confirmAction({ title: '确认记录已完成的打款？', description: `${rows.length} 项支出 · ${groups.size} 组活动与申请人 · ${reimbursementAmount(total)}`, confirmLabel: '确认登记' })) return;
+      if (!await confirmAction({ signal: drawer.signal, title: '确认记录已完成的打款？', description: `${rows.length} 项支出 · ${groups.size} 组活动与申请人 · ${reimbursementAmount(total)}`, confirmLabel: '确认登记' }) || drawer.signal.aborted) return;
       await api.payItems({ selections: rows.map(financeSelection), amount: amount.control.value, paidDate: paidDate.control.value,
         reference: reference.control.value.trim(), note: note.control.value.trim(), confirmed: true, idempotencyKey: key });
       await drawer.close(); await onDone();
@@ -77,4 +78,5 @@ export function financePaymentDialog(rows, operator, { onDone }) {
     h('p', { class: 't-secondary', text: `打款人：${operator.name || '当前登录账号'} · ${rows.length} 项 · 合计 ${reimbursementAmount(total)}` }),
     financeTable(['活动', '申请人', '条目数', '本次打款'], [...groups.values()].map(g => h('tr', {}, h('td', { text: g.activity }), h('td', { text: g.applicant }), h('td', { text: g.count }), h('td', { text: reimbursementAmount(g.total) })))),
     h('div', { class: 'formgrid' }, paidDate, amount), reference, note, confirmed, feedback)], footer: [save] });
+  return drawer;
 }

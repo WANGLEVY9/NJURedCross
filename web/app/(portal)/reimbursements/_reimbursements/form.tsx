@@ -58,7 +58,7 @@ const EXPENSE_INTRO = '一笔申请对应一笔订单，可包含多项物品；
 
 /** Extra hook the frozen contract lacks: the view's own 我的报销 refresh. */
 export interface ReimbursementFormExtra {
-  onUncertainSubmit?: () => void;
+  onUncertainSubmit?: typeof loadMine;
 }
 
 export function ReimbursementForm({
@@ -146,8 +146,7 @@ export function ReimbursementForm({
       dispatch,
       focusField,
       onSubmitted,
-      onUncertain: onUncertainSubmit,
-      readMine: loadMine,
+      readMine: onUncertainSubmit ?? loadMine,
     });
   }, [state, typedUploads, retainOnServer, grouping, route, sessionName, focusField, onSubmitted, onUncertainSubmit]);
 

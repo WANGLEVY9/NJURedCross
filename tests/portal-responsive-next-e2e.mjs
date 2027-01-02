@@ -5,6 +5,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { materialProductionServer } from './helpers/material-production-server.js';
 import { taskRoute } from '../public/app/console/task-route.js';
 import { exerciseOverlayBridge } from './helpers/overlay-bridge.mjs';
+import { reviewRefresh, workspaceRefresh, checkApplicantRetry } from './helpers/finance-retry.mjs';
 import { calendarFixture, checkCalendarRefresh } from './helpers/calendar-access.mjs';
 
 const port = Number(process.env.SAMPLE_PORT || 3177);
@@ -392,6 +393,35 @@ async function checkFinance() {
   await page.getByRole('dialog').first().waitFor();
   await page.keyboard.press('Escape');
   await page.close();
+}
+
+async function checkFinanceWriteState() {
+  const fixture = {
+    id: 'test-review-a', code: 'BX-SYNTHETIC', name: '合成报销人', purpose: '合成财务审核', status: 'pending',
+    statusLabel: '待初审', revision: 1, stateVersion: 2, amountCents: 1500, expenseDate: '2026-10-18',
+    activityId: 'event-sample', activityName: '合成活动',
+    expenseItems: [{ id: 'single', label: '合成费用', amountCents: 1500 }], history: [],
+    bundle: { id: 'bundle-sample', originalUrls: [], sources: [], pageCount: 0, analyses: [], files: [] },
+  };
+  const page = await open('/console/reimbursements?view=initial', '.rb-queue__row', false, {}, {
+    '/api/reimbursements/config': { ok: true, workflow: { version: 2, permissions: ['initial'] } },
+    '/api/reimbursements': { ok: true, requests: [fixture] },
+  });
+  try {
+    await reviewRefresh(page, origin);
+  } finally {
+    await page.close();
+  }
+  const finance = await open('/console/reimbursements', '[data-finance-item]');
+  try {
+    await workspaceRefresh(finance, origin);
+  } finally {
+    await finance.close();
+  }
+}
+
+async function checkFinanceSubmission() {
+  await checkApplicantRetry(open, origin);
 }
 
 async function checkFinanceSession() {
@@ -1950,7 +1980,7 @@ async function checkClimate() {
 
 try {
   const checks = [
-    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkLedgerSearch, checkCommunityRecords,
+    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkFinanceWriteState, checkFinanceSubmission, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications, checkActivitySourceNotification,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,

@@ -22,6 +22,6 @@ export {
   type OverlayTone,
 } from './store';
 export { OverlayHost } from './host';
-export { confirmAction, requestText, type ConfirmActionConfig, type RequestTextConfig } from './actions';
+export { confirmAction, requestText, useDrawerConfirmation, type ConfirmActionConfig, type RequestTextConfig } from './actions';
 export { protectDrawerDraft, useDrawerDraft, fieldSnapshot, type DraftGuard, type DraftGuardOptions } from './draft';
 export { Drawer, Modal, Sheet, type OverlayProps } from './declarative';

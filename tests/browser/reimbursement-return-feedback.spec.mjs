@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 import { reimbursementTableServer } from '../helpers/reimbursements-table-server.js';
+import { reviewRefresh } from '../helpers/finance-retry.mjs';
 import { checkReturnFeedback } from './reimbursement-return-feedback.checks.mjs';
 
 test('return requires an opinion and shows an anchored red message by the button', async ({ page }) => {
@@ -16,6 +17,9 @@ test('return requires an opinion and shows an anchored red message by the button
     f.state.username = 'initial-suzhou';
     await page.goto(f.origin + '/console/reimbursements'); await expect(page.locator('.material-finance-row')).toBeVisible();
     const result = await page.evaluate(checkReturnFeedback);
-    expect(result.passed.length).toBeGreaterThan(10); expect(errors).toEqual([]);
+    expect(result.passed.length).toBeGreaterThan(10);
+    await page.reload();
+    await reviewRefresh(page, f.origin);
+    expect(errors).toEqual([]);
   } finally { await f.close(); }
 });

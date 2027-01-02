@@ -356,7 +356,7 @@ const withBackgroundMaintenanceLock = await createWriteCoordinator(
 // 30 秒以内的排队失败会让申请人反复重试，而实际只是前面那条正在生成汇总。
 const withReimbursementWriteLock = await createWriteCoordinator(
   join(writeStateDir, 'write-lock-reimbursements.sqlite'),
-  { waitMs: 60_000 },
+  { waitMs: 60_000, requestEntry: true },
 );
 const morningPlazaSnapshotStore = await openMorningPlazaSnapshotStore(
   join(writeStateDir, 'morning-plaza-daily.sqlite'),
@@ -5708,7 +5708,7 @@ async function api(req, res, url) {
   // file and the per-activity access checks are still evaluated individually.
   if (req.method === 'GET' && url.pathname === '/api/console/feedback') return withRequestReads(dispatch);
   // 财务域独立锁：独立 Base、独立表、内部还有 mutation queue 与 write fence。
-  const writeLock = url.pathname.startsWith('/api/reimbursements/')
+  const writeLock = url.pathname === '/api/reimbursements' || url.pathname.startsWith('/api/reimbursements/')
     ? withReimbursementWriteLock
     : withSharedWriteLock;
   // 写请求同样会多次整表读（快照 + 活动投影 + 校验）；在请求范围内合并，

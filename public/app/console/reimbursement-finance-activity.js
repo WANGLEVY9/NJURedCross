@@ -30,4 +30,5 @@ export function financeActivityDialog(item, { onDone }) {
   const drawer = openDrawer({ title: item ? '编辑报销活动资料' : '新建报销活动', width: 740, body: [h('div', { class: 'stack-4' },
     fields.name, h('div', { class: 'formgrid' }, fields.category, fields.campus, fields.date, fields.location, fields.participantCount), fields.description,
     h('p', { class: 't-caption', text: '活动名称和类别用于条目分组；固定单位与经费卡信息自动填入报销表。已有报销单保留生成时的活动资料。' }), feedback)], footer: [save] });
+  return drawer;
 }

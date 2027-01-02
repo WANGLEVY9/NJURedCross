@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { PDFDocument } from 'pdf-lib';
+
+const root = '/api/reimbursements';
+const byName = (page, name) => page.getByRole('button', { name, exact: true }).first();
+const queueFailures = [
+  ['write_lock_timeout', '等待其他写入完成超时，本次请求没有开始处理，请稍后重试。'],
+  ['write_lock_busy', '其他写入正在进行，本次请求没有开始处理，请稍后重试。'],
+  ['external_request_timeout', '操作等待超时，已执行的写入可能需要核对，请勿直接重复提交。'],
+];
+
+async function refresh(page, path, status) {
+  const wait = page.waitForResponse(response => new URL(response.url()).pathname === path && response.status() === status);
+  await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')));
+  await wait;
+}
+
+export async function reviewRefresh(page, origin) {
+  const note = page.locator('[name="reviewNote"]');
+  const sent = [], failures = [queueFailures[0], queueFailures[2], ['invalid_review', '审核意见需要补充。']];
+  await page.route(origin + root + '/requests/*/review', route => {
+    const [code, message] = failures[sent.length];
+    sent.push(route.request().postDataJSON().note);
+    return route.fulfill({ status: code === 'invalid_review' ? 400 : 503, json: { ok: false, code, message } });
+  });
+  await byName(page, '初审材料').click();
+  await note.fill('请补充票据');
+  for (const title of ['审核尚未开始', '审核结果待核对', '审核未完成']) {
+    await byName(page, '退回申请人补充').click();
+    await byName(page, '确认退回').click();
+    await page.getByText(title, { exact: true }).first().waitFor();
+    assert.equal(await note.inputValue(), '请补充票据');
+  }
+  let status = 503;
+  await page.route(origin + root, route => status === 200 ? route.fallback()
+    : route.fulfill({ status, json: { ok: false, message: '合成列表刷新失败' } }));
+  await refresh(page, root, status);
+  await page.locator('[data-slot="region-refresh-error"], .region__refresh-error').first().waitFor({ state: 'attached' });
+  assert.equal(await note.inputValue(), '请补充票据');
+  await byName(page, '退回申请人补充').click();
+  await byName(page, '确认退回').waitFor();
+  status = 403;
+  await refresh(page, root, status);
+  await page.locator('[role="dialog"]').first().waitFor({ state: 'detached' });
+  assert.equal(await note.count(), 0);
+  assert.equal(await page.locator('.material-finance-row, .rb-queue__row').count(), 0);
+  status = 200;
+  await refresh(page, root, status);
+  await byName(page, '初审材料').waitFor();
+  assert.equal(await page.locator('[role="dialog"]').count(), 0);
+  assert.deepEqual(sent, ['请补充票据', '请补充票据', '请补充票据']);
+}
+
+export async function workspaceRefresh(page, origin, label = '查看材料') {
+  await byName(page, label).waitFor();
+  const path = root + '/finance';
+  let status = 503;
+  await page.route(origin + path, route => status === 200 ? route.fallback()
+    : route.fulfill({ status, json: { ok: false, message: '合成财务刷新失败' } }));
+  await byName(page, label).click();
+  const dialog = page.locator('[role="dialog"]').first();
+  await dialog.waitFor();
+  await refresh(page, path, status);
+  await page.getByText('财务工作台暂不可用', { exact: false }).first().waitFor({ state: 'attached' });
+  assert.equal(await dialog.isVisible(), true);
+  status = 403;
+  await refresh(page, path, status);
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('[data-finance-item]').count(), 0);
+  status = 200;
+  await refresh(page, path, status);
+  await byName(page, label).waitFor();
+  assert.equal(await page.locator('[role="dialog"]').count(), 0);
+}
+
+export async function checkApplicantRetry(open, origin) {
+  const activity = { id: 'synthetic-event', name: '合成活动', campus: '苏州', category: '未分类', date: new Date().toISOString().slice(0, 10) };
+  let reads = 0, uploads = 0;
+  const submitted = [];
+  const page = await open('/reimbursements', '[name="reimbursementName"]', false, {}, {
+    [root + '/activities']: { ok: true, activities: [activity] },
+    [root + '/mine']: route => {
+      reads++;
+      return route.fulfill({ json: { ok: true, requests: [] } });
+    },
+  });
+  try {
+    await page.route(origin + root + '**', route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      if (new URL(route.request().url()).pathname === root + '/bundles') {
+        uploads++;
+        return route.fulfill({ status: 201, json: { ok: true, bundle: { id: 'synthetic-bundle', files: [] } } });
+      }
+      const [code, message] = queueFailures[submitted.length];
+      submitted.push(route.request().postDataJSON().idempotencyKey);
+      return route.fulfill({ status: 503, json: { ok: false, code, message } });
+    });
+    const field = name => page.locator('[name="' + name + '"]');
+    const select = (name, value) => field(name).selectOption(value, { force: true });
+    await select('reimbursementCampus', activity.campus);
+    await select('reimbursementActivityCategory', activity.category);
+    await select('reimbursementActivity', activity.id);
+    if (await field('reimbursementName').isEditable()) await field('reimbursementName').fill('合成申请人');
+    await field('expenseDate').fill(activity.date);
+    await field('reimbursementPurpose').fill('合成报销核对');
+    await select('expenseCategory0', '火车票/高铁票');
+    await field('expenseRail0FromStation').fill('南京南');
+    await field('expenseRail0ToStation').fill('上海虹桥');
+    await field('expenseLabel0').fill('合成条目');
+    await field('expenseAmount0').fill('15.00');
+    const pdf = await PDFDocument.create();
+    pdf.addPage([300, 200]);
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'synthetic.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+    });
+    const check = page.getByRole('checkbox').first();
+    if (!await check.isChecked()) await check.click();
+    assert.equal(reads, 1);
+    for (const [code, message] of queueFailures) {
+      const uncertain = code === 'external_request_timeout';
+      const response = uncertain && page.waitForResponse(origin + root + '/mine');
+      await byName(page, '提交审核申请').click();
+      await page.getByText(message, { exact: false }).first().waitFor();
+      const title = uncertain ? '提交结果待确认，填写内容已保留' : '申请未提交，填写内容已保留';
+      await page.getByText(title, { exact: true }).first().waitFor();
+      if (response) await response;
+      assert.equal(reads, uncertain ? 2 : 1);
+      assert.equal(await field('reimbursementPurpose').inputValue(), '合成报销核对');
+    }
+    assert.equal(uploads, 1);
+    assert.equal(submitted.length, 3);
+    assert.ok(submitted[0]);
+    assert.equal(new Set(submitted).size, 1);
+  } finally {
+    await page.close();
+  }
+}

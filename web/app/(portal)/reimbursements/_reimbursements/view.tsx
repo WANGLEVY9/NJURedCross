@@ -112,8 +112,22 @@ export function ReimbursementsView() {
   const linkedOpened = useRef(false);
 
   const boot = useAsyncRegion<ReimbursementBootModel>({ load: loadBoot });
-  const mine = useAsyncRegion<ReimbursementRequest[]>({ load: loadMine, lazy: true });
+  const pendingReceipt = useRef<ReturnType<typeof loadMine> | null>(null);
+  const mine = useAsyncRegion<ReimbursementRequest[]>({
+    load: () => pendingReceipt.current ?? loadMine(),
+    lazy: true,
+  });
   const reloadMine = mine.reload;
+  const readAfterSubmit = useCallback(() => {
+    // Always read after this attempt. Share only this read with the list,
+    // never a request started before the submission or on another page.
+    const current = loadMine();
+    pendingReceipt.current = current;
+    void reloadMine().finally(() => {
+      if (pendingReceipt.current === current) pendingReceipt.current = null;
+    });
+    return current;
+  }, [reloadMine]);
   const reloadBoot = boot.reload;
   const model = boot.data;
   const requests = mine.data ?? [];
@@ -315,7 +329,7 @@ export function ReimbursementsView() {
             data-activity-grouping={model.boot.activityGrouping ? 'true' : 'false'}
             data-supporting-formats={model.boot.supportingFormats.join(',')}
           >
-            <ReimbursementForm {...formProps} onUncertainSubmit={() => void reloadMine()} />
+            <ReimbursementForm {...formProps} onUncertainSubmit={readAfterSubmit} />
           </section>
 
           <section className="rb-mine" aria-label="我的报销申请">

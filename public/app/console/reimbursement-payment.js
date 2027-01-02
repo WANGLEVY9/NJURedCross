@@ -22,7 +22,7 @@ export function openPaymentRegistration(item, { onDone = async () => {} } = {}) 
     if (!confirmed.control.checked) { feedback.append(notice('请先核对并确认实际打款已完成。', { tone: 'warning' })); confirmed.control.focus(); return; }
     busy = true; const controls = [date.control, reference.control, note.control, confirmed.control, save]; controls.forEach(control => { control.disabled = true; });
     try {
-      const agreed = await confirmAction({ title: '确认登记已打款？', confirmLabel: '确认登记',
+      const agreed = await confirmAction({ signal: drawer.signal, title: '确认登记已打款？', confirmLabel: '确认登记',
         description: `${item.name} · ${reimbursementAmount(item.amountCents)}。这一步记录已经完成的打款结果。` });
       if (!agreed || disposed) return;
       await api.registerPayment(item.id, { revision: item.revision, stateVersion: item.stateVersion, amount: amount.control.value,

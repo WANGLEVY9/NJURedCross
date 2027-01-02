@@ -14,10 +14,11 @@ import { errorState, skeletonRows, skeletonMetrics, skeletonBlock, button, metri
  * @param {object} config
  * @param {() => Promise<any>} config.load
  * @param {(data:any, ctx:{reload:Function, slot:HTMLElement}) => Node|Node[]} config.render
+ * @param {() => void} [config.onAccessLost]
  * @param {Node} [config.skeleton]
  * @param {string} [config.errorTitle]
  */
-export function asyncRegion({ load, render, skeleton = null, errorTitle = '这个区域无法加载', lazy = false }) {
+export function asyncRegion({ load, render, onAccessLost, skeleton = null, errorTitle = '这个区域无法加载', lazy = false }) {
   const slot = h('div', { class: 'region' });
   let loaded = false, started = false, sequence = 0, latest;
   const redraw = () => {
@@ -47,7 +48,9 @@ export function asyncRegion({ load, render, skeleton = null, errorTitle = '这�
       loaded = true;
     } catch (error) {
       if (current !== sequence) return;
-      if (!loaded || error.status === 401 || error.status === 403) { clear(slot); loaded = false; latest = undefined; }
+      const denied = error.status === 401 || error.status === 403;
+      if (denied) onAccessLost?.();
+      if (!loaded || denied) { clear(slot); loaded = false; latest = undefined; }
       slot.querySelector('.region__refresh-error')?.remove();
       const message = h('div', { class: 'region__refresh-error' }, errorState({ title: errorTitle, error, onRetry: reload }));
       slot.append(message);
