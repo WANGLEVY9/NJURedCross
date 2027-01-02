@@ -67,13 +67,6 @@ export interface OutreachRegionProps {
   refreshTodos: () => Promise<void>;
   /** 把本 tab 的 reload 交给工具条「刷新」；卸载时传 null。 */
   registerReload: (reload: (() => Promise<void>) | null) => void;
-  /** §0.5 `?campaign=`：仅 board，一次性；null = 无目标或已消费。 */
-  campaignTarget: string | null;
-  /** §0.5 `?submission=`：仅 public，一次性；null = 无目标或已消费。 */
-  submissionTarget: string | null;
-  /** 目标已处理（命中或未命中都要调）：置闸门并从 URL 清掉参数。 */
-  onCampaignHandled: () => void;
-  onSubmissionHandled: () => void;
 }
 
 export type OutreachRegion = ComponentType<OutreachRegionProps>;
@@ -139,14 +132,8 @@ export function OutreachDispatcher() {
     write((params) => params.set('tab', tab));
   }, [requested, tab, write]);
 
-  /* 一次性深链闸门（outreach.js:1026-1027）。用 state 而非 ref：render 期不得读 ref。 */
-  const [campaignHandled, setCampaignHandled] = useState(false);
-  const [submissionHandled, setSubmissionHandled] = useState(false);
-
   const setTab = useCallback(
     (next: OutreachTab) => {
-      setCampaignHandled(true);
-      setSubmissionHandled(true);
       write((params) => {
         params.set('tab', next);
         params.delete('submission');
@@ -155,21 +142,6 @@ export function OutreachDispatcher() {
     },
     [write],
   );
-
-  const rawCampaign = search.get('campaign');
-  const rawSubmission = search.get('submission');
-  const campaignTarget = tab === 'board' && !campaignHandled && rawCampaign !== null ? rawCampaign : null;
-  const submissionTarget = tab === 'public' && !submissionHandled && rawSubmission !== null ? rawSubmission : null;
-
-  const onCampaignHandled = useCallback(() => {
-    setCampaignHandled(true);
-    write((params) => params.delete('campaign'));
-  }, [write]);
-
-  const onSubmissionHandled = useCallback(() => {
-    setSubmissionHandled(true);
-    write((params) => params.delete('submission'));
-  }, [write]);
 
   /* D8：board 与 tasks 共用一次 /api/outreach/overview。 */
   const overview = useAsyncRegion<OutreachOverview>({
@@ -214,10 +186,6 @@ export function OutreachDispatcher() {
         setTab={setTab}
         refreshTodos={refreshTodos}
         registerReload={registerReload}
-        campaignTarget={campaignTarget}
-        submissionTarget={submissionTarget}
-        onCampaignHandled={onCampaignHandled}
-        onSubmissionHandled={onSubmissionHandled}
       />
     </div>
   );

@@ -23,6 +23,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useConsoleRecordLink } from '@/components/console/use-console-record-link';
 import { adjustSubmissionStats, submissionReviewRank, submissionViewOf } from '@njuredcross/shared/warmth-console';
 import { relative } from '@njuredcross/shared/format';
 import { Button } from '@/components/ui/button';
@@ -104,7 +105,6 @@ export function SubmissionsRegion({ region, scheduleTodos, view, onViewChange }:
   const [batchBusy, setBatchBusy] = useState(false);
   const [reviewTarget, setReviewTarget] = useState<SubmissionRow | null>(null);
   const [memberTarget, setMemberTarget] = useState<string | null>(null);
-  const targetHandled = useRef(false);
 
   const { data, redraw, reload } = region;
   const baseRows = data?.submissions ?? EMPTY_ROWS;
@@ -192,26 +192,18 @@ export function SubmissionsRegion({ region, scheduleTodos, view, onViewChange }:
     [data, redraw, scheduleTodos],
   );
 
-  // One-shot deep link (?submission=), consumed once the rows arrive.
-  useEffect(() => {
-    if (targetHandled.current) return;
-    if (!searchParams.has('submission')) return;
-    const list = data?.submissions;
-    if (!list) return;
-    targetHandled.current = true;
-    const id = searchParams.get('submission')?.trim();
+  // A view switch keeps the previous payload while the new one is in flight.
+  useConsoleRecordLink('submission', 'interest', data?.view === view, (id) => {
     const program = searchParams.get('program');
-    const target = id ? list.find((row) => row.id === id && (!program || row.program === program)) : null;
-    if (!target) {
+    const target = all.find((row) => row.id === id && (!program || row.program === program));
+    if (target) setReviewTarget(target);
+    else {
       notify({ tone: 'warning', title: '当前列表未找到对应记录', message: '记录可能已变化，或你暂时没有查看权限。' });
-      return;
     }
-    setReviewTarget(target);
-  }, [data, searchParams, notify]);
+  });
 
   const switchView = useCallback(
     (value: string) => {
-      targetHandled.current = true;
       onViewChange(SUBMISSIONS_VIEWS.find((item) => item === value) ?? 'active');
     },
     [onViewChange],

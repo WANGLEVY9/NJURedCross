@@ -11,6 +11,7 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { inventoryLifecycleEnabled, inventoryOperationAllowed } from '@njuredcross/shared/materials-model';
 import * as fmt from '@njuredcross/shared/format';
+import { useConsoleRecordLink } from '@/components/console/use-console-record-link';
 import { useConsoleChrome } from '@/components/console/chrome';
 import { useFlash } from '@/components/console/flash';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '@/components/console/icons';
@@ -84,6 +85,15 @@ export function InventoryRegion({ snapshot, reload }: MaterialsRegionProps): Rea
     },
     [closeInspector, openInspector, reload, snapshot],
   );
+
+  useConsoleRecordLink('inventory', 'application', true, (id) => {
+    const target = snapshot.inventory.find((item) => item.id === id);
+    if (target) inspect(target);
+    else {
+      closeInspector();
+      notify({ tone: 'warning', title: '当前列表未找到对应记录', message: '记录可能已变更或当前不可见，请刷新列表核对。' });
+    }
+  }, 'inventory');
 
   const copyCode = useCallback(
     async (code: string) => {

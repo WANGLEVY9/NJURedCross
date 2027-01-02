@@ -1,6 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { taskRoute } from '../public/app/console/task-route.js';
+import { taskRoute, taskTarget } from '../public/app/console/task-route.js';
+import { taskTarget as sharedTaskTarget } from '../packages/shared/src/task-route.js';
+
+test('record links distinguish absent, unambiguous and invalid targets without changing filters', () => {
+  assert.equal(sharedTaskTarget, taskTarget);
+  const get = query => taskTarget(new URLSearchParams(query), ['application', 'inventory']);
+  assert.equal(get('tab=inventory'), null);
+  assert.deepEqual(get('inventory=KIT%2F42&tab=inventory&filter=low'), { kind: 'inventory', id: 'KIT/42' });
+  for (const query of ['application=', 'inventory=%20', 'inventory=A&inventory=B', 'inventory=A&application=A']) {
+    assert.deepEqual(get(query), { kind: 'invalid', id: '' });
+  }
+});
+
+test('multiple visits to a task route resolve independently for every console queue', () => {
+  for (const [view, kinds] of [
+    ['community', ['interest', 'submission']],
+    ['outreach', ['campaign', 'submission']],
+    ['materials', ['application', 'inventory']],
+  ]) {
+    for (const kind of kinds) {
+      for (const id of ['id:1', 'id:2', 'id:2']) {
+        const url = new URL(taskRoute({ view, target: { kind, program: 'birthday', id } }), 'http://fixture');
+        const before = url.search;
+        assert.deepEqual(taskTarget(url.searchParams, kinds), { kind, id });
+        assert.equal(url.search, before);
+      }
+    }
+  }
+});
 
 test('material application tasks link to the application tab and record', () => {
   const url = new URL(taskRoute({

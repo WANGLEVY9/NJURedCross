@@ -875,7 +875,7 @@ export default async function materialsPage(context, shell) {
   }
 
   function openScanDrawer(reload) {
-    const codeField = field({ label: '资产编码', name: 'code', placeholder: 'NJU-RC-XXXXXXXX', hint: '可用扫码枪直接输入，或手工录入二维码内容。', iconName: 'qr' });
+    const codeField = field({ label: '资产编码', name: 'code', placeholder: 'NJU-RC-XXXXXXXX', hint: '可扫码或输入完整资产编码，也支持已登记的旧编码和原始行 ID。', iconName: 'qr' });
     const resultSlot = h('div');
     const lookupButton = button({ label: '定位物资', variant: 'primary', iconName: 'search', onClick: () => lookup() });
 
@@ -888,15 +888,17 @@ export default async function materialsPage(context, shell) {
       footer: [h('span', { class: 'spacer' }), button({ label: '关闭', variant: 'ghost', onClick: () => drawer.close() }), lookupButton],
     });
 
+    codeField.control.addEventListener('input', () => clear(resultSlot));
     codeField.control.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') lookup();
     });
 
     async function lookup() {
+      if (lookupButton.disabled) return;
       const code = codeField.control.value.trim();
       codeField.setError(null);
-      if (!/^NJU-RC-[A-Za-z0-9_-]+$/.test(code)) {
-        codeField.setError('编码格式应为 NJU-RC- 开头');
+      if (!code || code.length > 256) {
+        codeField.setError(code ? '编码不能超过 256 个字符' : '请输入资产编码');
         shake(codeField);
         return;
       }
@@ -904,6 +906,7 @@ export default async function materialsPage(context, shell) {
       resultSlot.append(h('div', { class: 'sk sk--block' }));
       try {
         const payload = await runWithLoading(lookupButton, () => consoleApi.materials.scan(code));
+        if (codeField.control.value.trim() !== code) return;
         clear(resultSlot);
         const item = payload.item;
         resultSlot.append(
@@ -925,6 +928,7 @@ export default async function materialsPage(context, shell) {
           ),
         );
       } catch (error) {
+        if (codeField.control.value.trim() !== code) return;
         clear(resultSlot);
         resultSlot.append(notice(error.message || '未能定位该编码。', { tone: 'error', title: '查询失败' }));
       }

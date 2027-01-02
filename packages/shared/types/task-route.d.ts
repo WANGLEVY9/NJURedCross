@@ -14,6 +14,11 @@ export interface TaskRouteTarget {
   mode?: string;
 }
 
+/** No target, one trimmed ID, or an invalid (ambiguous/empty) target. */
+export declare function taskTarget(
+  query: Pick<URLSearchParams, 'getAll'>, kinds: readonly string[],
+): { kind: string; id: string } | null;
+
 export interface TaskRouteItem {
   view?: string;
   target?: TaskRouteTarget | null;

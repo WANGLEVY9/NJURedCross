@@ -10,9 +10,10 @@
  * D1：兜底栏目顺序 `row.articleCategory || row.category`，不许反。
  * 成功后 `reload()` + `refreshTodos()`，**不关 inspector**（原生如此，public 没有 inspector）。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, ExternalLink, Eye, Inbox, Info } from 'lucide-react';
 import { fullDateTime } from '@njuredcross/shared/format';
+import { useConsoleRecordLink } from '@/components/console/use-console-record-link';
 import { useFlash } from '@/components/console/flash';
 import { ButtonLink } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -31,13 +32,12 @@ import { ReviewDrawer } from './review-drawer';
 
 const SORT_KEYS = ['title', 'category', 'signature', 'contact', 'status', 'submittedAt'] as const;
 
-export function PublicRegion({ refreshTodos, registerReload, submissionTarget, onSubmissionHandled }: OutreachRegionProps) {
+export function PublicRegion({ refreshTodos, registerReload }: OutreachRegionProps) {
   const { notify } = useFlash();
   const region = useAsyncRegion<PublicSubmissionsPayload>({ load: () => outreachApi.publicSubmissions() });
   const { reload, data } = region;
   const [reviewRow, setReviewRow] = useState<PublicSubmission | null>(null);
   const [missingTarget, setMissingTarget] = useState(false);
-  const handled = useRef(false);
   const [tableState] = useState(() =>
     tableStateOptions({ prefix: 'publicSubmissions', sortKeys: SORT_KEYS, clearTargets: ['submission', 'campaign'] }),
   );
@@ -49,15 +49,11 @@ export function PublicRegion({ refreshTodos, registerReload, submissionTarget, o
 
   const openReview = useCallback((row: PublicSubmission) => setReviewRow(row), []);
 
-  useEffect(() => {
-    if (!submissionTarget || !data || handled.current) return;
-    handled.current = true;
-    const id = submissionTarget.trim();
-    const target = id ? data.submissions.find((row) => row.id === id) : undefined;
+  useConsoleRecordLink('submission', 'campaign', Boolean(data), (id) => {
+    const target = data?.submissions.find((row) => row.id === id);
+    setMissingTarget(!target);
     if (target) openReview(target);
-    else setMissingTarget(true);
-    onSubmissionHandled();
-  }, [submissionTarget, data, openReview, onSubmissionHandled]);
+  });
 
   const columns = useMemo<DataTableColumn<PublicSubmission>[]>(
     () => [

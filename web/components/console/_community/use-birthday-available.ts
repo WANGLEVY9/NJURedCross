@@ -31,14 +31,14 @@ export interface BirthdayGateState {
 }
 
 export function useBirthdayAvailable(program: string | null): BirthdayGateState {
-  const [state, setState] = useState<BirthdayGateState>(() =>
-    program === 'morning' ? { settled: true, enabled: false } : { settled: false, enabled: false },
-  );
+  const forcedLegacy = program === 'morning';
+  const [state, setState] = useState<BirthdayGateState>({ settled: false, enabled: false });
 
   useEffect(() => {
     // Short-circuit: forced legacy never reads capabilities (zero requests).
-    if (program === 'morning') {
-      setState({ settled: true, enabled: false });
+    if (forcedLegacy) {
+      // A later birthday link must wait for its own capability check.
+      setState({ settled: false, enabled: false });
       return;
     }
     let cancelled = false;
@@ -55,7 +55,7 @@ export function useBirthdayAvailable(program: string | null): BirthdayGateState 
     return () => {
       cancelled = true;
     };
-  }, [program]);
+  }, [forcedLegacy]);
 
-  return state;
+  return forcedLegacy ? { settled: true, enabled: false } : state;
 }

@@ -19,8 +19,9 @@
  *
  * birthday Segmented controls are radiogroups (§6.2 a11y divergence from legacy).
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useState, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useConsoleRecordLink } from '@/components/console/use-console-record-link';
 import { PROGRAM_LABEL } from '@njuredcross/shared/warmth-console';
 import { relative, text } from '@njuredcross/shared/format';
 import { Badge } from '@/components/ui/badge';
@@ -133,11 +134,10 @@ export function InterestsRegion({ region, scheduleTodos }: InterestsRegionProps)
   const { data: payload, reload, redraw } = region;
   const { notify } = useFlash();
   const searchParams = useSearchParams();
-  const [view, setView] = useState<InterestsView>(() => normalizeInterestsView(searchParams.get('interestsView')));
+  const view = normalizeInterestsView(searchParams.get('interestsView'));
   const [interestTarget, setInterestTarget] = useState<MemberRow | null>(null);
   const [blacklistTarget, setBlacklistTarget] = useState<MemberRow | null>(null);
   const [memberTarget, setMemberTarget] = useState<string | null>(null);
-  const targetHandled = useRef(false);
 
   /** Native reloadAll (:652): reload the pair, then debounce the todo badge. */
   const reloadAll = useCallback(() => {
@@ -145,28 +145,18 @@ export function InterestsRegion({ region, scheduleTodos }: InterestsRegionProps)
     scheduleTodos();
   }, [reload, scheduleTodos]);
 
-  // One-shot deep link (?interest=), consumed once the rows arrive (legacy:494-513).
-  useEffect(() => {
-    if (targetHandled.current) return;
-    if (!searchParams.has('interest')) return;
-    const rows = payload?.interests.interests;
-    if (!rows) return;
-    targetHandled.current = true;
-    const id = searchParams.get('interest')?.trim();
+  useConsoleRecordLink('interest', 'submission', Boolean(payload), (id) => {
     const program = searchParams.get('program');
-    const target = id ? rows.find((row) => row.id === id && (!program || row.program === program)) : null;
-    if (!target) {
+    const target = payload?.interests.interests.find((row) => row.id === id && (!program || row.program === program));
+    if (target) setInterestTarget(target);
+    else {
       notify({ tone: 'warning', title: '当前列表未找到对应记录', message: '记录可能已变化，或你暂时没有查看权限。' });
-      return;
     }
-    setInterestTarget(target);
-  }, [payload, searchParams, notify]);
+  });
 
   const switchView = useCallback(
     (value: string) => {
       const next = normalizeInterestsView(value);
-      setView(next);
-      targetHandled.current = true;
       patchQuery({ interestsView: next, interest: null, submission: null });
       redraw();
     },

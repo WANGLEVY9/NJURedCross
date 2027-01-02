@@ -11,6 +11,8 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { applicationActions } from '@njuredcross/shared/materials-model';
 import * as fmt from '@njuredcross/shared/format';
+import { useConsoleRecordLink } from '@/components/console/use-console-record-link';
+import { useFlash } from '@/components/console/flash';
 import { useConsoleChrome } from '@/components/console/chrome';
 import { CONSOLE_ICONS, FALLBACK_ICON } from '@/components/console/icons';
 import { Badge } from '@/components/ui/badge';
@@ -215,6 +217,16 @@ export function ApplicationsRegion({ snapshot, reload, navigate }: MaterialsRegi
     },
     [closeInspector, goToCheckout, openFulfilment, openInspector, openReject, refreshTodos, reload, snapshot.inventory],
   );
+
+  const { notify } = useFlash();
+  useConsoleRecordLink('application', 'inventory', true, (id) => {
+    const target = snapshot.applications.find((row) => row.id === id);
+    if (target) inspect(target);
+    else {
+      closeInspector();
+      notify({ tone: 'warning', title: '当前列表未找到对应记录', message: '记录可能已变更或当前不可见，请刷新列表核对。' });
+    }
+  }, 'applications');
 
   // MP:998-1002 —— 服务端已按 overdueDays 降序，reverse() 后升序；筛选只过滤不重排。
   const rows = useMemo(() => {

@@ -204,7 +204,12 @@ export function DataTable<Row>({
     previousRects.current = captureRects(nodes);
   }, [orderKey]);
 
+  // Initial values came from the URL. Reporting them as an edit would clear
+  // a pending notification target before the enclosing panel can open it.
+  const reported = useRef({ query, sort });
   useEffect(() => {
+    if (reported.current.query === query && reported.current.sort === sort) return;
+    reported.current = { query, sort };
     onStateChange?.({ query, sort });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, sort]);

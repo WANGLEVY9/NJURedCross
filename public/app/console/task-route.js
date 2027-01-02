@@ -8,6 +8,13 @@ const ROUTES = new Map([
   ['community', '/console/community'],
 ]);
 
+/** Only one exact target is valid. Never guess between duplicate links. */
+export function taskTarget(query, kinds) {
+  const entries = kinds.flatMap(kind => query.getAll(kind).map(value => ({ kind, id: value.trim() })));
+  if (!entries.length) return null;
+  return entries.length === 1 && entries[0].id ? entries[0] : { kind: 'invalid', id: '' };
+}
+
 export function taskRoute(item) {
   const route = ROUTES.get(item?.view);
   if (!route) return null;

@@ -18,7 +18,7 @@
  * Deliberate divergence: an unknown `?tab=` normalizes to interests. Native kept
  * the raw string and fell through to the interests panel with no segment active.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { buttonVariants } from '@/components/ui/button';
 import { PageHead } from '@/components/ui/panel';
@@ -78,16 +78,17 @@ export function CommunityBirthday() {
   const { refreshTodos } = useConsoleChrome();
   const { notify } = useFlash();
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState<BirthdayTab>(() => normalizeTab(searchParams.get('tab')));
-  const [submissionsView, setSubmissionsView] = useState<SubmissionsView>(() =>
-    normalizeSubmissionsView(searchParams.get('submissionsView')),
-  );
+  const tab = normalizeTab(searchParams.get('tab'));
+  const submissionsView = normalizeSubmissionsView(searchParams.get('submissionsView'));
 
   const interests = useAsyncRegion<InterestsData>({
     load: () => Promise.all([fetchInterests(), fetchWarmthBlacklist()]).then(([rows, blacklist]) => ({ interests: rows, blacklist })),
     lazy: true,
   });
-  const submissions = useAsyncRegion({ load: () => fetchSubmissions(submissionsView), lazy: true });
+  const submissions = useAsyncRegion({
+    load: async () => ({ ...await fetchSubmissions(submissionsView), view: submissionsView }),
+    lazy: true,
+  });
   const reports = useAsyncRegion({ load: () => fetchWarmthReports(), lazy: true });
   const library = useAsyncRegion({ load: () => fetchBlessingLibrary(), lazy: true });
   const matching = useAsyncRegion({ load: () => fetchMatchingPreview(), lazy: true });
@@ -124,28 +125,24 @@ export function CommunityBirthday() {
   const { ensureLoaded: ensureActive } = active;
   const { reload: reloadSubmissions } = submissions;
 
-  // Lazy panels: only the active region loads (native renderTab → ensureLoaded).
-  useEffect(() => {
-    ensureActive();
-  }, [ensureActive]);
-
-  // View switch reloads with the new filter; the hooks above already refreshed
-  // their loadRef in this commit, so the fetch sees the new view.
+  // Only the selected panel starts a request. A change of view needs new
+  // server rows even when an earlier submissions list is still cached.
   const viewRef = useRef(submissionsView);
   useEffect(() => {
-    if (viewRef.current === submissionsView) return;
-    viewRef.current = submissionsView;
-    void reloadSubmissions();
-  }, [submissionsView, reloadSubmissions]);
+    if (tab === 'submissions' && viewRef.current !== submissionsView) {
+      viewRef.current = submissionsView;
+      void reloadSubmissions();
+    } else {
+      ensureActive();
+    }
+  }, [tab, ensureActive, submissionsView, reloadSubmissions]);
 
   const switchTab = useCallback((value: string) => {
     const next = normalizeTab(value);
-    setTab(next);
     patchQuery({ tab: next, interest: null, submission: null });
   }, []);
 
   const switchSubmissionsView = useCallback((value: SubmissionsView) => {
-    setSubmissionsView(value);
     patchQuery({ submissionsView: value, interest: null, submission: null });
   }, []);
 

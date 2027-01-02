@@ -875,6 +875,79 @@ async function checkRunningSubset() {
   await page.close();
 }
 
+async function checkRecordNotifications() {
+  // Use IDs and labels from the local preview. A notification must select its
+  // own row even when the previous target used the same page, tab or ID.
+  const get = async path => {
+    const response = await fetch(origin + '/api/' + path);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const [board, articles, registrations, posts] = await Promise.all([
+    get('outreach/overview'), get('outreach/public-submissions'),
+    get('community/interests'), get('community/submissions'),
+  ]);
+  const pair = (kind, rows, label, program) => rows.slice(0, 2).map(row => ({
+    target: { kind, id: row.id, program }, expected: row[label],
+  }));
+  const run = async (view, targets, samples = {}) => {
+    assert.equal(targets.length, 4);
+    const items = targets.map(({ target }, index) => ({
+      view, target, priority: 'high', type: '合成提醒', title: '核对记录 ' + index,
+    }));
+    const page = await open('/console/' + view, 'button[aria-label="通知中心"]', false,
+      { viewport: { width: 1366, height: 768 } }, {
+        ...samples,
+        '/api/notifications/overview': { ok: true, items, stats: { high: 4, medium: 0, low: 0, total: 4 } },
+      });
+    const details = page.locator('aside.inspector:visible, [role=dialog]:visible');
+    await page.evaluate(() => { globalThis.pendingNotificationTest = true; });
+    try {
+      for (const index of [0, 1, 2, 3, 3]) {
+        const { expected, target } = targets[index];
+        assert.ok(expected);
+        await page.getByRole('button', { name: '通知中心', exact: true }).click();
+        const drawer = page.getByRole('dialog').filter({ hasText: '核对记录 0' });
+        await drawer.getByRole('button', { name: '处理', exact: true }).nth(index).click();
+        await drawer.waitFor({ state: 'hidden' });
+        const selected = details.filter({ hasText: expected });
+        await selected.waitFor();
+        assert.equal(await details.count(), 1);
+        assert.equal(await page.evaluate(() => globalThis.pendingNotificationTest), true);
+        assert.equal(new URL(page.url()).searchParams.has(target.kind), false);
+        await selected.getByRole('button', { name: /^关闭(详情)?$/ }).first().click();
+        await selected.waitFor({ state: 'hidden' });
+      }
+    } finally {
+      await page.close();
+    }
+  };
+  await run('outreach', [
+    ...pair('campaign', board.campaigns, 'title'), ...pair('submission', articles.submissions, 'title'),
+  ]);
+  await run('community', [
+    ...pair('interest', registrations.interests, 'nickname', 'birthday'),
+    ...pair('submission', posts.submissions, 'id', 'birthday'),
+  ]);
+  const fixture = await materialProductionServer();
+  try {
+    fixture.state.role = 'manager';
+    const overview = '/api/materials/overview';
+    const data = await fetch(fixture.origin + overview).then(response => response.json());
+    const QRCode = (await import('qrcode')).default;
+    const images = {};
+    for (const item of data.inventory.slice(0, 2)) {
+      const body = await QRCode.toString(item.code, { type: 'svg' });
+      images['/api/materials/inventory/' + item.id + '/qr'] = route => route.fulfill({ contentType: 'image/svg+xml', body });
+    }
+    await run('materials', [
+      ...pair('application', data.applications, 'code'), ...pair('inventory', data.inventory, 'code'),
+    ], { [overview]: data, ...images });
+  } finally {
+    await fixture.close();
+  }
+}
+
 async function checkMaterialLoss() {
   const fixture = await materialProductionServer();
   fixture.state.role = 'manager';
@@ -1560,7 +1633,7 @@ try {
   const checks = [
     checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
-    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan,
+    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];

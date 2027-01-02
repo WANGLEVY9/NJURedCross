@@ -12,10 +12,11 @@
  * `components/ui` 没有 timeline 原语（SPEC §6.5），这里自绘 `.outreach-timeline`，
  * 不跨域 import `_ops/ops-bits`（不在冻结的可复用清单里）。
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Check, Clock, Eye, Info, Megaphone, Send, Shield, User, X } from 'lucide-react';
 import { fullDateTime } from '@njuredcross/shared/format';
 import { useConsoleChrome } from '@/components/console/chrome';
+import { useConsoleRecordLink } from '@/components/console/use-console-record-link';
 import { useFlash } from '@/components/console/flash';
 import { SummaryMetric } from '@/components/ui/async-region';
 import { Badge } from '@/components/ui/badge';
@@ -93,7 +94,7 @@ const COLUMNS: DataTableColumn<OutreachCampaign>[] = [
   { key: 'submittedAt', label: '提交时间', render: (item) => <span>{fullDateTime(item.submittedAt)}</span> },
 ];
 
-export function BoardRegion({ overview, refreshTodos, registerReload, campaignTarget, onCampaignHandled }: OutreachRegionProps) {
+export function BoardRegion({ overview, refreshTodos, registerReload }: OutreachRegionProps) {
   const { openInspector, closeInspector } = useConsoleChrome();
   const { notify } = useFlash();
   const [presentation, setPresentation] = useState<'list' | 'board'>('list');
@@ -101,7 +102,6 @@ export function BoardRegion({ overview, refreshTodos, registerReload, campaignTa
   const [reviewItem, setReviewItem] = useState<OutreachCampaign | null>(null);
   const [scheduleItem, setScheduleItem] = useState<OutreachCampaign | null>(null);
   const [resultItem, setResultItem] = useState<OutreachCampaign | null>(null);
-  const handled = useRef(false);
 
   const { reload, data } = overview;
   useEffect(() => {
@@ -208,18 +208,15 @@ export function BoardRegion({ overview, refreshTodos, registerReload, campaignTa
   );
 
   /* §0.5 一次性深链：命中开 inspector，未命中 warning。 */
-  useEffect(() => {
-    if (!campaignTarget || !data || handled.current) return;
-    handled.current = true;
-    const id = campaignTarget.trim();
-    const target = id ? data.campaigns.find((item) => item.id === id) : undefined;
+  useConsoleRecordLink('campaign', 'submission', Boolean(data), (id) => {
+    const target = data?.campaigns.find((item) => item.id === id);
     if (target) {
       showInspector(target);
     } else {
+      closeInspector();
       notify({ tone: 'warning', title: '当前看板未找到对应内容', message: '记录可能已变化。' });
     }
-    onCampaignHandled();
-  }, [campaignTarget, data, notify, onCampaignHandled, showInspector]);
+  });
 
   return (
     <>

@@ -5,7 +5,8 @@
    ========================================================================== */
 
 import { h, icon, clear } from '../../core/dom.js';
-import { navigate } from '../../core/router.js';
+import { navigate, patchQuery } from '../../core/router.js';
+import { taskTarget } from '../task-route.js';
 import { consoleApi, ApiError, getSessionState, hasPermission } from '../../core/api.js';
 import { shake, prefersReducedMotion } from '../../core/motion.js';
 import { openDrawer, confirmAction } from '../../ui/overlay.js';
@@ -627,6 +628,7 @@ export default async function materialsPage(context, shell) {
   const capacityLink = button({ label: '容量报表', variant: 'secondary', iconName: 'gauge', href: '/console/materials/capacity' });
   capacityLink.hidden = true;
   let tab = ['tasks', 'inventory', 'applications', 'flows'].includes(context.query.get('tab')) ? context.query.get('tab') : 'tasks';
+  let linked = taskTarget(context.query, ['application', 'inventory']);
   let applicationFilter = 'all', inventoryHealthFilter = 'all';
   const actionCards = new Map();
   let inventoryAvailability = 'all';
@@ -642,7 +644,24 @@ export default async function materialsPage(context, shell) {
     render: (payload, { reload }) => {
       snapshot = payload;
       capacityLink.hidden = !productionManager();
+      if (linked?.kind === 'application') tab = 'applications';
+      if (linked?.kind === 'inventory') tab = 'inventory';
+      tabControl.setValue(tab);
       renderBody(reload);
+      if (linked) {
+        const { kind, id } = linked;
+        linked = null;
+        patchQuery({ tab, application: null, inventory: null });
+        if (kind === 'invalid') {
+          notify.warning('无法定位待办', '链接中的目标信息无效，请从列表选择记录。');
+        } else {
+          const rows = kind === 'application' ? snapshot.applications : snapshot.inventory;
+          const row = rows.find(item => item.id === id);
+          if (!row) notify.warning('当前列表未找到对应记录', '记录可能已变更或当前不可见，请刷新列表核对。');
+          else if (kind === 'application') showApplicationInspector(row, reload);
+          else showInventoryInspector(row, reload);
+        }
+      }
       const incompleteReads = Object.entries(payload.reads || {}).filter(([, meta]) => meta?.truncated);
       return [
         productionManager() ? materialServices('loan', { console: true }) : null,

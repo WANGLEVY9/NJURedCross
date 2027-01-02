@@ -24,6 +24,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useConsoleRecordLink } from '@/components/console/use-console-record-link';
 import { FREQUENCY_LABEL, PROGRAM_LABEL } from '@njuredcross/shared/warmth-console';
 import { fullDateTime, relative, text } from '@njuredcross/shared/format';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -467,11 +468,10 @@ export function CommunityLegacy() {
   const { refreshTodos } = useConsoleChrome();
   const { notify } = useFlash();
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState<LegacyTab>(() => normalizeLegacyTab(searchParams.get('tab')));
+  const tab = normalizeLegacyTab(searchParams.get('tab'));
   const [interestTarget, setInterestTarget] = useState<{ row: InterestRow; onDone: () => void } | null>(null);
   const [submissionTarget, setSubmissionTarget] = useState<SubmissionRow | null>(null);
   const [joinOpen, setJoinOpen] = useState(false);
-  const targetHandled = useRef(false);
 
   const interests = useAsyncRegion({ load: () => fetchInterests(), lazy: true });
   const submissions = useAsyncRegion({ load: () => fetchSubmissions(), lazy: true });
@@ -496,17 +496,11 @@ export function CommunityLegacy() {
     ensure();
   }, [tab, ensureInterests, ensureSubmissions, ensureMatching, ensurePilot]);
 
-  // One-shot deep link (?interest= / ?submission=), consumed once rows arrive.
-  useEffect(() => {
-    if (targetHandled.current) return;
-    const kind = tab === 'interests' ? 'interest' : tab === 'submissions' ? 'submission' : null;
-    if (!kind || !searchParams.has(kind)) return;
-    const rows = kind === 'interest' ? interestsData?.interests : submissionsData?.submissions;
-    if (!rows) return;
-    targetHandled.current = true;
-    const id = searchParams.get(kind)?.trim();
+  const kind = tab === 'interests' ? 'interest' : tab === 'submissions' ? 'submission' : null;
+  const rows = kind === 'interest' ? interestsData?.interests : submissionsData?.submissions;
+  useConsoleRecordLink(kind, kind === 'interest' ? 'submission' : 'interest', Boolean(rows), (id) => {
     const program = searchParams.get('program');
-    const target = id ? rows.find((row) => row.id === id && (!program || row.program === program)) : null;
+    const target = rows?.find((row) => row.id === id && (!program || row.program === program));
     if (!target) {
       notify({ tone: 'warning', title: '当前列表未找到对应记录', message: '记录可能已变化，或你暂时没有查看权限。' });
       return;
@@ -516,12 +510,10 @@ export function CommunityLegacy() {
     } else {
       setSubmissionTarget(target as SubmissionRow);
     }
-  }, [tab, interestsData, reloadInterests, submissionsData, searchParams, notify, refreshTodos]);
+  });
 
   const switchTab = useCallback((value: string) => {
     const next = normalizeLegacyTab(value);
-    setTab(next);
-    targetHandled.current = true;
     patchQuery({ tab: next, interest: null, submission: null });
   }, []);
 

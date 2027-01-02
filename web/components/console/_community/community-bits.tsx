@@ -115,7 +115,8 @@ export function patchQuery(patch: Record<string, string | null>): void {
     if (value === null || value === '') url.searchParams.delete(key);
     else url.searchParams.set(key, value);
   }
-  window.history.replaceState(window.history.state, '', url.pathname + (url.search || '') + url.hash);
+  // Let the App Router merge its own state and update useSearchParams listeners.
+  window.history.replaceState(null, '', url.pathname + url.search + url.hash);
 }
 
 /* --------------------------------------------------------------------------
