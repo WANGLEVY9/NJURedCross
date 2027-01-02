@@ -100,6 +100,7 @@ const listeners = new Set();
 let sessionVersion = 0;
 let sessionRevision = 0;
 let profileVersion = 0;
+let financeVersion = 0;
 let profileCache = null;
 let profilePending = null;
 const PROFILE_CACHE_MS = 60_000;
@@ -150,8 +151,18 @@ export function hasPermission(scope) {
 
 function setSession(payload) {
   sessionVersion++;
-  if (!payload?.user || payload.user.username !== state.user?.username || (payload.csrfToken || null) !== state.csrfToken) sessionRevision++;
-  if (!payload?.user || payload.csrfToken !== state.csrfToken || payload.user.username !== state.user?.username || payload.user.consoleAccess !== state.user?.consoleAccess || JSON.stringify(payload.user.permissions) !== JSON.stringify(state.user?.permissions)) {clearProfileCache();invalidateManagementReads();}
+  const replaced = !payload?.user || payload.user.username !== state.user?.username || (payload.csrfToken || null) !== state.csrfToken;
+  if (replaced) sessionRevision++;
+  const accessChanged = replaced || payload.user.consoleAccess !== state.user?.consoleAccess
+    || JSON.stringify(payload.user.permissions) !== JSON.stringify(state.user?.permissions);
+  if (accessChanged) {
+    clearProfileCache();
+    invalidateManagementReads();
+  }
+  if (accessChanged || JSON.stringify(payload.user.financePermissions) !== JSON.stringify(state.user?.financePermissions)) {
+    financeVersion++;
+    detachFinanceReads();
+  }
   state.csrfToken = payload?.csrfToken || null;
   state.user = payload?.user || null;
   state.expiresAt = payload?.expiresAt || null;
@@ -210,10 +221,14 @@ const activityCatalogReads = createPublicReadCache({ttlMs:30_000,maxAgeMs:120_00
 const isManagementProjection=path=>/^\/api\/volunteer\/workflow(?:\/(?:catalog|workspace|overview-activity|sources|directory|approval-routing|workspace-drafts(?:\/capabilities)?|events\/[^/]+\/(?:detail|workspace-content|running-review|final-hours|information)))?(?:\?.*)?$/.test(path);
 const isOutreachOverview=path=>path==='/api/outreach/overview';
 const isNotificationProjection=path=>path.split('?')[0]==='/api/notifications/overview';
+const isFinancePath = path => /^\/api\/(?:preview\/)?reimbursements(?:[/?]|$)/.test(path);
+function detachFinanceReads() {
+  for (const path of inflightGets.keys()) if (isFinancePath(path)) inflightGets.delete(path);
+}
 const writeTags=path=>{
  const clean=String(path).split('?')[0];
  if(clean==='/api/auth/login'||clean==='/api/auth/logout'||clean.startsWith('/api/auth/account'))return [];
- if(clean.startsWith('/api/materials/')||clean.startsWith('/api/reimbursements/')||clean==='/api/public/materials/borrow')return ['materials'];
+ if(clean.startsWith('/api/materials/')||isFinancePath(clean)||clean==='/api/public/materials/borrow')return ['materials'];
  if(clean.startsWith('/api/events/')||clean.startsWith('/api/volunteer/workflow/')||clean.startsWith('/api/public/events/')||clean.startsWith('/api/portal/workflow/'))return ['events'];
  if(clean.startsWith('/api/outreach/')||clean.startsWith('/api/public/submissions')||clean.startsWith('/api/public/attachments/')||clean.startsWith('/api/public/media')||clean.startsWith('/api/public/tasks/')||clean.startsWith('/api/console/showcase')||clean.startsWith('/api/console/media'))return ['outreach'];
  if(clean.startsWith('/api/community/')||clean.startsWith('/api/morning/')||clean.startsWith('/api/public/warmth'))return ['community'];
@@ -223,6 +238,7 @@ const writeTags=path=>{
 };
 function invalidateManagementReads(){managementReads.clear();activityCatalogReads.clear();for(const key of inflightGets.keys())if(isManagementProjection(key)||isNotificationProjection(key)||isOutreachOverview(key))inflightGets.delete(key);}
 function invalidateWriteReads(tags){
+ if (!tags.length || tags.includes('materials')) detachFinanceReads();
  if (!tags.length || tags.includes('events')) inflightGets.delete(MEMBER_WORKFLOW);
  if(!tags.length){invalidatePublicReads();invalidateManagementReads();return;}
  publicReads.invalidate(tags);
@@ -234,7 +250,12 @@ function invalidateWriteReads(tags){
  for(const key of inflightGets.keys())if(tags.length&&isPublicProjection(key))inflightGets.delete(key);
 }
 async function timedRead(path,options){
- if (path === MEMBER_WORKFLOW) {
+ if (isFinancePath(path)) {
+  const version = financeVersion;
+  options = { ...options, assertCurrent() {
+   if (version !== financeVersion) throw new ApiError('登录状态或审核权限已变更，请重新加载报销页面。', { status: 409, path, code: 'finance_obsolete' });
+  } };
+ } else if (path === MEMBER_WORKFLOW) {
   // Pin the entire read, including retries, to the initiating account.
   const version = profileVersion;
   const assertCurrent = () => {
@@ -327,6 +348,7 @@ async function performRequest(path, options = {}) {
 async function executeRequest(path, { method = 'GET', body, form, headers = {}, signal, retryCsrf = true, onResponse, onProgress, assertCurrent } = {}) {
   assertCurrent?.();
   const revision = sessionRevision;
+  const username = state.user?.username;
   const init = { method, headers: { Accept: 'application/json', ...headers }, credentials: 'same-origin', signal };
   if (form) {
     init.body = form;
@@ -350,9 +372,9 @@ async function executeRequest(path, { method = 'GET', body, form, headers = {}, 
   assertCurrent?.();
   const csrfRejected = response.status === 403 && retryCsrf && method !== 'GET'
     && (await response.clone().json().catch(() => null))?.code === 'csrf_failed';
-  if (csrfRejected) {
+  if (csrfRejected && revision === sessionRevision) {
     const refreshed = await refreshSession().catch(() => null);
-    if (refreshed?.authenticated) {
+    if (refreshed?.authenticated && refreshed.user?.username === username) {
       return performRequest(path, { method, body, form, headers, signal, retryCsrf: false });
     }
   }

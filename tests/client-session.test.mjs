@@ -163,6 +163,88 @@ test('a late startup session response cannot overwrite a newer login or logout',
  assert.equal(getSessionState().authenticated,false);
 });
 
+test('renewing a session never retries a pending operation as a different account', async t => {
+  const session = username => Response.json({ ok: true, authenticated: true, csrfToken: username, user: { username } });
+  const attempted = [], pending = Promise.withResolvers();
+  let username = 'synthetic-first', refreshes = 0;
+  t.mock.method(globalThis, 'fetch', async path => {
+    if (path === '/api/auth/session') {
+      refreshes++;
+      return session(username);
+    }
+    attempted.push(path);
+    if (path === '/slow') return pending.promise;
+    return Response.json({ ok: false, code: 'csrf_failed' }, { status: 403 });
+  });
+  await refreshSession();
+  username = 'synthetic-second';
+  await assert.rejects(request('/change', { method: 'POST', body: {} }), { status: 403 });
+  assert.deepEqual(attempted, ['/change']);
+  assert.equal(getSessionState().user.username, username);
+  const slow = request('/slow', { method: 'POST', form: new FormData() });
+  username = 'synthetic-third';
+  await refreshSession();
+  pending.resolve(Response.json({ ok: false, code: 'csrf_failed' }, { status: 403 }));
+  await assert.rejects(slow, { status: 403 });
+  assert.deepEqual(attempted, ['/change', '/slow']);
+  assert.equal(refreshes, 3);
+  assert.equal(getSessionState().user.username, username);
+});
+
+test('finance queues start a new read after writes, including a failed or ambiguous write', async t => {
+  const reads = [];
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    if (init.method === 'POST') return Response.json({ ok: false }, { status: 503 });
+    const pending = Promise.withResolvers();
+    reads.push(pending);
+    return pending.promise;
+  });
+  for (const root of ['/api/reimbursements', '/api/preview/reimbursements']) {
+    for (const [view, post] of [['/mine', ''], ['', '/requests/one/review'], ['/finance', '/finance/move']]) {
+      const before = reads.length;
+      const old = request(root + view);
+      await assert.rejects(request(root + post, { method: 'POST', body: {} }), { status: 503 });
+      const latest = request(root + view);
+      assert.equal(reads.length, before + 2);
+      reads[before].resolve(Response.json({ ok: true, version: 1 }));
+      await old;
+      const joined = request(root + view);
+      assert.equal(reads.length, before + 2);
+      reads[before + 1].resolve(Response.json({ ok: true, version: 2 }));
+      assert.equal((await latest).version, 2);
+      assert.equal((await joined).version, 2);
+    }
+  }
+});
+
+test('a finance response cannot follow a change of reviewer grants or account', async t => {
+  let username = 'synthetic-reviewer', financePermissions = ['initial'];
+  const reads = [];
+  t.mock.method(globalThis, 'fetch', async path => {
+    if (path === '/api/auth/session') return Response.json({
+      ok: true, authenticated: true, csrfToken: 'fixture', user: { username, financePermissions },
+    });
+    const pending = Promise.withResolvers();
+    reads.push(pending);
+    return pending.promise;
+  });
+  await refreshSession();
+  const oldRole = assert.rejects(request('/api/reimbursements'), { code: 'finance_obsolete' });
+  financePermissions = ['final'];
+  await refreshSession();
+  const oldUser = assert.rejects(request('/api/reimbursements'), { code: 'finance_obsolete' });
+  username = 'synthetic-other';
+  await refreshSession();
+  const latest = request('/api/reimbursements');
+  assert.equal(reads.length, 3);
+  reads[0].resolve(Response.json({ ok: true, queue: 'old' }));
+  reads[1].reject(new TypeError('offline'));
+  reads[2].resolve(Response.json({ ok: true, queue: 'current' }));
+  await Promise.all([oldRole, oldUser]);
+  assert.equal((await latest).queue, 'current');
+  assert.equal(reads.length, 3);
+});
+
 test('member warmup is authenticated, in flight only and isolated from a late 401', async t => {
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });

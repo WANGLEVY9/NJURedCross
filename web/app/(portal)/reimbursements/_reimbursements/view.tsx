@@ -106,6 +106,7 @@ export function ReimbursementsView() {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [supplement, setSupplement] = useState<ReimbursementRequest | null>(null);
   const [canReview, setCanReview] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const statusRef = useRef<HTMLDivElement | null>(null);
   const formRef = useRef<HTMLElement | null>(null);
   const tableRef = useRef<HTMLDivElement | null>(null);
@@ -171,6 +172,7 @@ export function ReimbursementsView() {
 
   const startSupplement = useCallback(
     (item: ReimbursementRequest) => {
+      if (submitting) return;
       setSupplement(item);
       void timeBrowserPhase(
         route,
@@ -184,7 +186,7 @@ export function ReimbursementsView() {
           }),
       );
     },
-    [focusForm, route],
+    [focusForm, route, submitting],
   );
 
   const cancelSupplement = useCallback(() => setSupplement(null), []);
@@ -204,7 +206,7 @@ export function ReimbursementsView() {
   // Deep link `?request=<id>` — the email landing path (native :377-384).
   // Runs once, after the first successful read of 我的报销.
   useEffect(() => {
-    if (!mine.loaded || linkedOpened.current) return;
+    if (!mine.loaded || linkedOpened.current || submitting) return;
     const linked = new URLSearchParams(window.location.search).get('request');
     if (!linked) return;
     linkedOpened.current = true;
@@ -229,7 +231,7 @@ export function ReimbursementsView() {
       return;
     }
     setStatus({ tone: 'warning', message: REIMBURSEMENT_LINK_MISSING });
-  }, [mine.loaded, mine.data, route, behavior, startSupplement]);
+  }, [mine.loaded, mine.data, route, behavior, startSupplement, submitting]);
 
   const formProps: ReimbursementFormProps = {
     config: model?.config ?? {},
@@ -305,17 +307,8 @@ export function ReimbursementsView() {
             </Notice>
           ))}
 
-          {/* ------------------------------------------------------------------
-              FORM MOUNT POINT — owned by the form slice.
-              Contract: `ReimbursementFormProps` (./model.ts). The form owns every
-              in-panel feedback, upload and submit, and calls onSubmitted /
-              onCancelSupplement. The supplement banner and 取消补充 render inside
-              the form panel (spec §6.5).
-              `onUncertainSubmit` is the one addition: spec §6.4 requires an
-              immediate read-back of 我的报销 after an uncertain submit, but the
-              frozen props contract carries no refresh hook, so the view hands its
-              own reload down here instead of the form reaching into the page.
-              ------------------------------------------------------------------ */}
+          {/* Changing claims replaces the entire form, including file inputs.
+              Session and list refreshes leave the current draft in place. */}
           <section
             className="rb-form-region"
             ref={formRef}
@@ -329,7 +322,12 @@ export function ReimbursementsView() {
             data-activity-grouping={model.boot.activityGrouping ? 'true' : 'false'}
             data-supporting-formats={model.boot.supportingFormats.join(',')}
           >
-            <ReimbursementForm {...formProps} onUncertainSubmit={readAfterSubmit} />
+            <ReimbursementForm
+              key={supplement ? `${supplement.id}:${supplement.revision}` : 'new'}
+              {...formProps}
+              onUncertainSubmit={readAfterSubmit}
+              onBusyChange={setSubmitting}
+            />
           </section>
 
           <section className="rb-mine" aria-label="我的报销申请">
@@ -372,6 +370,7 @@ export function ReimbursementsView() {
                   requests={requests}
                   activities={model.activities}
                   onSupplement={startSupplement}
+                  submitting={submitting}
                   supplementId={supplement?.id ?? null}
                 />
               ) : null}

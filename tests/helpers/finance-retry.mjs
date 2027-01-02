@@ -76,17 +76,30 @@ export async function workspaceRefresh(page, origin, label = '查看材料') {
 export async function checkApplicantRetry(open, origin) {
   const activity = { id: 'synthetic-event', name: '合成活动', campus: '苏州', category: '未分类', date: new Date().toISOString().slice(0, 10) };
   let reads = 0, uploads = 0;
-  const submitted = [];
+  const returned = {
+    id: 'old', code: 'BX-OLD', name: '合成申请人', purpose: '原申请事由', activityName: activity.name,
+    activityId: activity.id, status: 'returned', statusLabel: '待补充', revision: 1, stateVersion: 2,
+    expenseDate: activity.date, expenseItems: [{ id: 'paper', category: '其他', label: '纸张', amountCents: 1500 }],
+    amountCents: 1500, history: [{ note: '请补充凭证' }], bundle: { id: 'old-bundle', originalUrls: [] },
+  };
+  const submitted = [], locked = [];
   const page = await open('/reimbursements', '[name="reimbursementName"]', false, {}, {
     [root + '/activities']: { ok: true, activities: [activity] },
     [root + '/mine']: route => {
       reads++;
-      return route.fulfill({ json: { ok: true, requests: [] } });
+      return route.fulfill({ json: { ok: true, requests: [returned] } });
     },
   });
   try {
-    await page.route(origin + root + '**', route => {
-      if (route.request().method() !== 'POST') return route.fallback();
+    const supplement = byName(page, '补充后重提');
+    await supplement.waitFor();
+    await page.route(origin + root + '**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (route.request().method() !== 'POST') {
+        if (path === root + '/mine') locked.push(['receipt', await supplement.isDisabled()]);
+        return route.fallback();
+      }
+      locked.push([path === root ? 'submit' : 'upload', await supplement.isDisabled()]);
       if (new URL(route.request().url()).pathname === root + '/bundles') {
         uploads++;
         return route.fulfill({ status: 201, json: { ok: true, bundle: { id: 'synthetic-bundle', files: [] } } });
@@ -131,7 +144,39 @@ export async function checkApplicantRetry(open, origin) {
     assert.equal(submitted.length, 3);
     assert.ok(submitted[0]);
     assert.equal(new Set(submitted).size, 1);
+    assert.deepEqual(locked, [['upload', true], ['submit', true], ['submit', true], ['submit', true], ['receipt', true]]);
+    await page.getByText(/已回读我的报销/).first().waitFor();
+    await checkFirstSupplementInput(page, returned);
   } finally {
     await page.close();
   }
+}
+
+// Observe the first render that presents a supplement. A second render should
+// never replace text that arrived immediately after its banner appeared.
+async function checkFirstSupplementInput(page, returned) {
+  const first = await page.evaluate(() => new Promise(resolve => {
+    const doc = globalThis.document;
+    const observer = new globalThis.MutationObserver(() => {
+      if (!doc.querySelector('[data-slot="supplement-banner"]')) return;
+      observer.disconnect();
+      const field = doc.querySelector('[name="reimbursementPurpose"]');
+      const value = field.value;
+      field.value = '刚输入的新事由';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => resolve([value, field.value])));
+    });
+    const button = [...doc.querySelectorAll('button')].find(item => item.textContent === '补充后重提');
+    if (!button || button.disabled) {
+      resolve(null);
+      return;
+    }
+    observer.observe(doc.body, { childList: true, subtree: true });
+    button.click();
+    globalThis.setTimeout(() => { observer.disconnect(); resolve(null); }, 5000);
+  }));
+  assert.deepEqual(first, [returned.purpose, '刚输入的新事由']);
+  await byName(page, '取消补充').click();
+  assert.equal(await page.locator('[name="reimbursementPurpose"]').inputValue(), '');
+  assert.ok(await byName(page, '提交审核申请').isDisabled());
 }

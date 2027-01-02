@@ -42,9 +42,10 @@ export interface RequestTableProps {
   onSupplement: (request: ReimbursementRequest) => void;
   /** Set while a supplement is running so the row action reflects the state. */
   supplementId?: string | null;
+  submitting: boolean;
 }
 
-export function RequestTable({ requests, activities, onSupplement, supplementId = null }: RequestTableProps) {
+export function RequestTable({ requests, activities, onSupplement, supplementId = null, submitting }: RequestTableProps) {
   const columns = useMemo<DataTableColumn<ReimbursementRequest>[]>(
     () => [
       {
@@ -104,6 +105,7 @@ export function RequestTable({ requests, activities, onSupplement, supplementId 
                 size="sm"
                 icon={EditIcon}
                 aria-pressed={supplementId === row.id}
+                disabled={submitting}
                 onClick={() => onSupplement(row)}
               >
                 补充后重提
@@ -113,7 +115,7 @@ export function RequestTable({ requests, activities, onSupplement, supplementId 
         ),
       },
     ],
-    [activities, onSupplement, supplementId],
+    [activities, onSupplement, supplementId, submitting],
   );
 
   return (

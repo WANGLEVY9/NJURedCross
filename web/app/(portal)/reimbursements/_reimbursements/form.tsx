@@ -41,6 +41,7 @@ import {
   requirementHint,
   requirementTypes,
   rulesOf,
+  supplementForm,
   totalAmount,
 } from './form/model';
 
@@ -59,6 +60,7 @@ const EXPENSE_INTRO = '一笔申请对应一笔订单，可包含多项物品；
 /** Extra hook the frozen contract lacks: the view's own 我的报销 refresh. */
 export interface ReimbursementFormExtra {
   onUncertainSubmit?: typeof loadMine;
+  onBusyChange: (busy: boolean) => void;
 }
 
 export function ReimbursementForm({
@@ -68,6 +70,7 @@ export function ReimbursementForm({
   onSubmitted,
   onCancelSupplement,
   onUncertainSubmit,
+  onBusyChange,
 }: ReimbursementFormProps & ReimbursementFormExtra) {
   const pathname = usePathname();
   // Mounted at both /reimbursements and /materials/reimburse; submit and upload
@@ -87,10 +90,14 @@ export function ReimbursementForm({
   // 锁住一个空的必填项会让整份申请永远无法提交。
   const nameReadOnly = session.user?.localPreview !== true && Boolean(sessionName);
 
-  const [state, dispatch] = useReducer(formReducer, sessionName, blankForm);
+  // The view keys this form by claim and revision. Populate every field on
+  // the first render, before a paste or keystroke can reach the new claim.
+  const [state, dispatch] = useReducer(formReducer, sessionName, (name) =>
+    supplement ? supplementForm(supplement, activities, name) : blankForm(name),
+  );
   const fields = useRef(new Map<string, FieldHandle>());
   const nameTouched = useRef(false);
-  const appliedSupplement = useRef<string | null | undefined>(undefined);
+  const submitting = useRef(false);
   const feedbackRef = useRef<HTMLDivElement | null>(null);
 
   const register = useCallback<FieldRegister>(
@@ -103,17 +110,6 @@ export function ReimbursementForm({
   const focusField = useCallback((name: string) => {
     fields.current.get(name)?.focus();
   }, []);
-
-  /* Supplement prefill / cancel (native :340-357, :258-265). Keyed on the claim
-     identity so a session refresh never wipes a half-filled form. */
-  useEffect(() => {
-    const key = supplement ? `${supplement.id}:${supplement.revision}` : null;
-    if (appliedSupplement.current === key) return;
-    appliedSupplement.current = key;
-    nameTouched.current = false;
-    if (supplement) dispatch({ type: 'supplement', request: supplement, activities, grouping, name: sessionName });
-    else dispatch({ type: 'reset', name: sessionName });
-  }, [supplement, activities, grouping, sessionName]);
 
   useEffect(() => {
     if (nameTouched.current || supplement || !sessionName) return;
@@ -136,19 +132,27 @@ export function ReimbursementForm({
   const submitDisabled = state.busy || !state.files.length || !activities.length;
 
   const submit = useCallback(async () => {
-    await runSubmit({
-      state,
-      typedUploads,
-      retainOnServer,
-      grouping,
-      route,
-      sessionName,
-      dispatch,
-      focusField,
-      onSubmitted,
-      readMine: onUncertainSubmit ?? loadMine,
-    });
-  }, [state, typedUploads, retainOnServer, grouping, route, sessionName, focusField, onSubmitted, onUncertainSubmit]);
+    if (submitting.current) return;
+    submitting.current = true;
+    onBusyChange(true);
+    try {
+      await runSubmit({
+        state,
+        typedUploads,
+        retainOnServer,
+        grouping,
+        route,
+        sessionName,
+        dispatch,
+        focusField,
+        onSubmitted,
+        readMine: onUncertainSubmit ?? loadMine,
+      });
+    } finally {
+      submitting.current = false;
+      onBusyChange(false);
+    }
+  }, [state, typedUploads, retainOnServer, grouping, route, sessionName, focusField, onSubmitted, onUncertainSubmit, onBusyChange]);
 
   const textField = (name: string) => (event: { target: { value: string } }) => {
     if (name === FIELD.name) nameTouched.current = true;

@@ -45,8 +45,29 @@ test('configured production applicant submits to Table/Box adapters and recovers
     await submit.click();
     await expect(page.getByText('申请未提交，填写内容已保留', { exact: true })).toBeVisible();
     await expect(page.locator('[name="reimbursementPurpose"]')).toHaveValue('合成报销闭环');
-    await submit.click();
-    await expect(page.getByText('申请已进入审核队列', { exact: true })).toBeVisible();
+    const snapshot = Promise.withResolvers(), release = Promise.withResolvers();
+    let first = true;
+    await page.route(f.origin + '/api/reimbursements/mine', async route => {
+      if (first) {
+        first = false;
+        snapshot.resolve();
+        await release.promise;
+        return route.fulfill({ json: { ok: true, requests: [] } });
+      }
+      return route.fallback();
+    });
+    const refresh = page.getByRole('button', { name: '刷新状态', exact: true });
+    await refresh.click();
+    await snapshot.promise;
+    try {
+      await submit.click();
+      await expect(page.getByText('申请已进入审核队列', { exact: true })).toBeVisible();
+      await expect(page.locator('.material-my-requests')).toContainText('合成条目');
+    } finally {
+      release.resolve();
+    }
+    await expect(refresh).toBeEnabled();
+    await expect(page.locator('.material-my-requests')).toContainText('合成条目');
     expect(attempts).toHaveLength(2);
     expect(attempts[0].idempotencyKey).toBeTruthy();
     expect(attempts[0]).toEqual(attempts[1]);

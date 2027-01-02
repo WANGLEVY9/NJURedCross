@@ -659,8 +659,7 @@ export type FormAction =
   | { type: 'bundle'; bundle: UploadedBundle | null }
   | { type: 'readBack'; readBack: ReadBack | null }
   | { type: 'scrolled' }
-  | { type: 'reset'; name: string }
-  | { type: 'supplement'; request: ReimbursementRequest; activities: readonly ReimbursementActivity[]; grouping: boolean; name: string };
+  | { type: 'reset'; name: string };
 
 function newExpense(seq: number, row: Partial<Omit<ExpenseRow, 'rail'>> & { rail?: Partial<RailState> } = {}): ExpenseRow {
   return {
@@ -894,8 +893,6 @@ export function formReducer(state: FormState, action: FormAction): FormState {
       return { ...state, scrollFeedback: false };
     case 'reset':
       return blankForm(action.name);
-    case 'supplement':
-      return supplementForm(action.request, action.activities, action.name);
     default:
       return state;
   }

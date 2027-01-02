@@ -21,6 +21,8 @@ export default async function reimbursementsPage() {
   const status = h('div', { aria: { live: 'polite' } });
   const work = h('div', { class: 'stack-5' });
   const mine = h('div', { class: 'material-finance-list material-my-requests' });
+  const mineFeedback = h('div', { aria: { live: 'polite' } });
+  let mineVersion = 0, activeDetail = null;
   const node = h('div', { class: 'view formpage material-finance-page' }, materialServices('finance'),
     h('header', { class: 'stack-3' }, h('h1', { class: 't-h1', text: '财务报销' }),
       h('p', { class: 't-prose', text: '整理材料、提交申请，随后在这里查看审核意见。' })), status, work);
@@ -184,6 +186,7 @@ export default async function reimbursementsPage() {
   }
   function lock(value) {
     busy = value;
+    for (const action of mine.querySelectorAll('[data-supplement-request]')) action.disabled = value;
     for (const control of [name.control, amount.control, purpose.control, campus.control, activityCategory.control, activity.control, expenseDate.control, voucherNote.control, meeting.control, singleOrder.control, sharedPay.control,
       ...expenses.flatMap(row => [row.category.control, row.label.control, row.amount.control, row.note.control, ...row.rail.fields.map(field => field.control)]), addExpense,
       ...uploadSections.map(section => section.input), submit, cancelEdit,
@@ -328,7 +331,7 @@ export default async function reimbursementsPage() {
       status.scrollIntoView({ block: 'nearest' });
       submitHint.textContent = bundle ? '材料已就绪。重试会沿用本次已上传的材料。' : '可核对材料后重试上传。';
       // 立刻回读一次：真的写进去了，这里就会出现刚才那条申请，用户不必靠猜。
-      if (uncertain) loadMine().catch(() => {});
+      if (uncertain) await loadMine();
     }
     finally { delete submit.dataset.loading; lock(false); renderFiles(); }
   }
@@ -337,7 +340,24 @@ export default async function reimbursementsPage() {
       || (entry.kind === 'supporting' && !entry.materialType));
   }
   async function loadMine() {
-    const data = await api.mine(); if (disposed) return;
+    // A refresh started before a submission must not replace its receipt or
+    // the newer list, even if its response arrives last.
+    const version = ++mineVersion;
+    try {
+      const data = await api.mine();
+      if (disposed || version !== mineVersion) return;
+      renderMine(data);
+      mineFeedback.replaceChildren();
+    } catch (error) {
+      if (disposed || version !== mineVersion) return;
+      if (error.status === 401 || error.status === 403 || error.code === 'finance_obsolete') {
+        mine.replaceChildren();
+        activeDetail?.close();
+      }
+      mineFeedback.replaceChildren(notice(error.message, { title: '报销状态更新暂未完成，请刷新状态', tone: 'error' }));
+    }
+  }
+  function renderMine(data) {
     function supplement(item) {
       if (busy) return; reset(); resubmitId = item.id; name.control.value = item.name;
       rulesVersion = item.materialRulesVersion === 1 ? 1 : 0; meeting.control.value = item.meetingRelated ? 'yes' : 'no'; singleOrder.control.checked = item.singleOrderConfirmed === true;
@@ -365,9 +385,10 @@ export default async function reimbursementsPage() {
       h('td', { class: 'material-finance-row__amount', text: reimbursementAmount(item.amountCents) }),
       h('td', {}, h('div', { class: 'row-2 row-wrap' }, button({ label: '查看材料', variant: 'ghost', size: 'sm', onClick: () => {
         const detail = bundleDetails(item.bundle, { withPreview: false });
-        openDrawer({ title: item.activityName || '报销申请详情', width: 820, body: [requestInfo(item), detail], onClose: () => detail.dispose() });
+        activeDetail = openDrawer({ title: item.activityName || '报销申请详情', width: 820, body: [requestInfo(item), detail],
+          onClose: () => { detail.dispose(); activeDetail = null; } });
       } }), item.bundle?.supportingDocxUrl ? button({ label: '下载 Word 材料', variant: 'secondary', size: 'sm', href: item.bundle.supportingDocxUrl }) : null,
-      item.status === 'returned' ? button({ label: '补充后重提', variant: 'secondary', size: 'sm', onClick: () => {
+      item.status === 'returned' ? button({ label: '补充后重提', variant: 'secondary', size: 'sm', data: { supplementRequest: item.id }, onClick: () => {
         supplement(item);
       } }) : null))));
     mine.replaceChildren(data.requests.length ? h('div', { class: 'material-my-requests__scroll', tabIndex: 0,
@@ -375,6 +396,7 @@ export default async function reimbursementsPage() {
       h('table', { class: 'material-my-requests__table' }, h('caption', { class: 'sr-only', text: '我的报销申请' }),
         h('thead', {}, h('tr', {}, ...['物资名称', '状态', '活动名称', '金额', '材料与操作'].map(text => h('th', { scope: 'col', text })))),
         h('tbody', {}, ...rows))) : materialEmpty('暂无报销申请', '提交后可在这里查看审核进度和补充意见。', 'file'));
+    if (busy) for (const action of mine.querySelectorAll('[data-supplement-request]')) action.disabled = true;
     const linked = new URLSearchParams(location.search).get('request');
     if (linked && !linkedOpened) {
       linkedOpened = true;
@@ -416,10 +438,10 @@ export default async function reimbursementsPage() {
       if (!recentActivities().length) work.append(notice('近 30 天暂无可选活动，或活动尚未登记校区。请联系管理员核对活动资料；已有申请仍可查看或补充。', { tone: 'warning' }));
       work.append(form,
         h('section', { class: 'stack-3' }, h('div', { class: 'row-3 row-wrap' }, h('h2', { class: 't-h3', text: '我的报销申请' }),
-          button({ label: '刷新状态', variant: 'ghost', onClick: () => loadMine().catch(error => status.replaceChildren(notice(error.message, { tone: 'error' }))) }),
-          hasPermission('materials') ? button({ label: '打开审核管理', variant: 'ghost', href: '/console/reimbursements' }) : null), mine));
+          button({ label: '刷新状态', variant: 'ghost', onClick: loadMine }),
+          hasPermission('materials') ? button({ label: '打开审核管理', variant: 'ghost', href: '/console/reimbursements' }) : null), mineFeedback, mine));
       renderFiles(); await loadMine();
     } catch (error) { status.replaceChildren(notice(error.status === 404 ? '当前环境尚未启用报销申请，请稍后再试。' : error.message, { tone: 'warning' })); }
   })();
-  return { title: '财务报销', node, dispose: () => { disposed = true; } };
+  return { title: '财务报销', node, dispose: () => { disposed = true; activeDetail?.close(); } };
 }
