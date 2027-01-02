@@ -8,9 +8,9 @@ import { materialServices } from '../../shared/material-services.js';
 import { reimbursementsApi as api, operationKey, reimbursementAmount } from '../../shared/reimbursements-api.js';
 import { bundleDetails, requestInfo } from '../../shared/reimbursement-details.js';
 import { materialEmpty, materialSection, reimbursementStatus } from '../../shared/material-ui.js';
-import { UPLOAD_LIMITS, MB } from '../../shared/reimbursement-limits.js';
+import { UPLOAD_LIMITS, MB, reimbursementUploadIssue } from '../../shared/reimbursement-limits.js';
 import { announceMaterialChange } from '../../shared/materials-sync.js';
-import { materialFilename, materialExtension, SUPPORTING_MATERIAL_TYPES } from '../../shared/reimbursement-files.js';
+import { materialFilename, SUPPORTING_MATERIAL_TYPES } from '../../shared/reimbursement-files.js';
 import { reimbursementCampus, reimbursementActivityCategory, recentReimbursementActivities, reimbursementCategoryOptions } from '../../shared/reimbursement-activities.js';
 import { retainedMaterialEntries, materialUploadForm } from '../reimbursement-retained-materials.js';
 import { REIMBURSEMENT_CATEGORIES, requiredReimbursementMaterials, reimbursementMaterialHint, reimbursementMaterialIssues } from '../../shared/reimbursement-material-rules.js';
@@ -162,6 +162,11 @@ export default async function reimbursementsPage() {
   });
   filesReady = true;
   const fileSummary = h('p', { class: 't-caption', aria: { live: 'polite' }, text: '尚未选择材料' });
+  const uploadFeedback = h('div', { data: { slot: 'upload-warning' }, aria: { live: 'polite' }, hidden: true });
+  function showUploadIssue(message = '') {
+    uploadFeedback.hidden = !message;
+    uploadFeedback.replaceChildren(...(message ? [notice(message, { tone: 'warning' })] : []));
+  }
   const submitFeedback = h('div', { class: 'material-submit-feedback', role: 'alert', hidden: true });
   const submitHint = h('p', { class: 't-secondary', aria: { live: 'polite' }, text: '选择材料并填写申请信息后，即可提交审核。' });
   const editMessage = h('p', { class: 't-caption', aria: { live: 'polite' } });
@@ -177,7 +182,7 @@ export default async function reimbursementsPage() {
     h('section', { class: 'stack-4 material-upload-section' }, uploadHeading,
       requirementsSlot, ...uploadSections.map(section => section.node),
       h('p', { class: 't-caption', text: `最多 ${UPLOAD_LIMITS.files} 份 · 单份 ${UPLOAD_LIMITS.fileMB} MB · 总计 ${UPLOAD_LIMITS.totalMB} MB · 合计不超过 ${UPLOAD_LIMITS.pages} 页` }),
-      fileSummary, submitFeedback)), h('footer', { class: 'panel__foot material-submit-bar' }, submitHint,
+      fileSummary, uploadFeedback, submitFeedback)), h('footer', { class: 'panel__foot material-submit-bar' }, submitHint,
     h('div', { class: 'row-3 row-wrap' }, cancelEdit, submit)));
   function invalidate() {
     bundle = null;
@@ -226,12 +231,11 @@ export default async function reimbursementsPage() {
       const replacement = h('input', { type: 'file', hidden: true, accept: (entry.kind === 'invoice' ? ['pdf'] : supportingFormats).map(ext => `.${ext}`).join(',') });
       replacement.addEventListener('change', () => {
         const file = replacement.files[0]; replacement.value = ''; if (busy || !file) return;
-        if (!(entry.kind === 'invoice' ? ['pdf'] : supportingFormats).includes(materialExtension(file.name)) || !file.size || file.size > UPLOAD_LIMITS.fileMB * MB
-          || files.reduce((sum, other) => sum + (other === entry ? file.size : other.file.size), 0) > UPLOAD_LIMITS.totalMB * MB) {
-          submitFeedback.replaceChildren(notice('替换文件的格式或大小不符合上传要求，原材料已保留。', { tone: 'error' })); submitFeedback.hidden = false; return;
-        }
-        files[index] = { file, kind: entry.kind, expenseItemId: entry.expenseItemId, materialType: entry.materialType };
-        invalidate(); renderFiles();
+        const next = files.slice();
+        next[index] = { file, kind: entry.kind, expenseItemId: entry.expenseItemId, materialType: entry.materialType };
+        const issue = reimbursementUploadIssue(next, supportingFormats);
+        if (issue) { showUploadIssue(issue + '原材料已保留。'); return; }
+        files = next; showUploadIssue(); invalidate(); renderFiles();
       });
       return [h('li', { class: 'material-typed-file' }, h('div', { class: 'stack-2 material-file-list__name' },
         h('span', { text: filename }), h('small', { class: 't-caption', text: `${entry.retained ? '已保存原件：' : '原文件：'}${entry.file.name}` }), association, typeSelect,
@@ -240,7 +244,7 @@ export default async function reimbursementsPage() {
           replacement, button({ label: '替换', size: 'sm', variant: 'ghost', disabled: busy, onClick: () => replacement.click() }),
           button({ label: '上移', size: 'sm', variant: 'ghost', disabled: busy || files[index - 1]?.kind !== entry.kind, ariaLabel: `${entry.file.name} 上移`, onClick: () => move(index, -1) }),
           button({ label: '下移', size: 'sm', variant: 'ghost', disabled: busy || files[index + 1]?.kind !== entry.kind, ariaLabel: `${entry.file.name} 下移`, onClick: () => move(index, 1) }),
-          button({ label: '移除', size: 'sm', variant: 'ghost', disabled: busy, ariaLabel: `移除 ${entry.file.name}`, onClick: () => { if (busy) return; files.splice(index, 1); invalidate(); renderFiles(); } })))];
+          button({ label: '移除', size: 'sm', variant: 'ghost', disabled: busy, ariaLabel: `移除 ${entry.file.name}`, onClick: () => { if (busy) return; files.splice(index, 1); showUploadIssue(); invalidate(); renderFiles(); } })))];
     }));
     submit.disabled = busy || !files.length || !activities.length;
   }
@@ -252,16 +256,15 @@ export default async function reimbursementsPage() {
   uploadSections.forEach(section => section.input.addEventListener('change', () => {
     const added = [...section.input.files].map(file => ({ file, kind: section.kind, expenseItemId: expenses.length === 1 ? expenses[0].id : '', materialType: '' })); section.input.value = '';
     const next = [...files, ...added].sort((a, b) => (a.kind === 'supporting') - (b.kind === 'supporting'));
-    if (next.length > UPLOAD_LIMITS.files || next.some(({ file, kind, retained }) => !retained && (!(kind === 'supporting' ? supportingFormats : ['pdf']).includes(materialExtension(file.name)) || !file.size || file.size > UPLOAD_LIMITS.fileMB * MB))
-      || next.reduce((sum, entry) => sum + entry.file.size, 0) > UPLOAD_LIMITS.totalMB * MB) {
-      status.replaceChildren(notice(`发票请上传 PDF；补充材料支持 ${supportingFormats.join('、').toUpperCase()}。请同时遵守数量和大小限制，原列表已保留。`, { tone: 'warning' })); return;
-    }
-    files = next; invalidate(); renderFiles();
+    if (!added.length) return;
+    const issue = reimbursementUploadIssue(next, supportingFormats);
+    if (issue) { showUploadIssue(issue + '本次选择未添加。'); return; }
+    files = next; showUploadIssue(); invalidate(); renderFiles();
   }));
   [name, purpose].forEach(entry => entry.control.addEventListener('input', renderFiles));
   function reset() {
     resubmitId = null; resubmitContext = null; rulesVersion = 1; meeting.control.value = 'no'; singleOrder.control.checked = false;
-    files = []; sharedPay.control.value = ''; invalidate(); renderFiles(); editMessage.textContent = ''; cancelEdit.hidden = true;
+    showUploadIssue(); files = []; sharedPay.control.value = ''; invalidate(); renderFiles(); editMessage.textContent = ''; cancelEdit.hidden = true;
     name.control.value = getSessionState().user?.realName || ''; amount.control.value = ''; purpose.control.value = '';
     originalActivity = null; campus.control.value = ''; activityCategory.control.value = ''; activity.control.value = '';
     expenseDate.control.value = ''; dateEdited = false; renderActivityCategories(); voucherNote.control.value = ''; expenses = []; addRow(); renderExpenses();
@@ -269,7 +272,7 @@ export default async function reimbursementsPage() {
   }
   async function send() {
     if (busy || !files.length) return;
-    submitFeedback.replaceChildren(); submitFeedback.hidden = true;
+    showUploadIssue(); submitFeedback.replaceChildren(); submitFeedback.hidden = true;
     let invalid;
     renderActivityCategories();
     for (const entry of [...(activityGrouping ? [campus, activityCategory] : []), activity, name, expenseDate, amount, purpose, ...expenses.flatMap(row => [...(typedUploads ? [row.category] : []), row.label, row.amount])]) {

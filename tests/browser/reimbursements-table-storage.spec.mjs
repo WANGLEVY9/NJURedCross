@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { workspaceRefresh, summaryRefresh } from '../helpers/finance-retry.mjs';
+import { workspaceRefresh, summaryRefresh, checkAttachmentSelection } from '../helpers/finance-retry.mjs';
 import { PDFDocument } from 'pdf-lib';
 import { reimbursementTableServer } from '../helpers/reimbursements-table-server.js';
 import { renderTestSummary } from '../helpers/reimbursement-summary-renderer.js';
@@ -71,6 +71,9 @@ test('configured production applicant submits to Table/Box adapters and recovers
     expect(attempts).toHaveLength(2);
     expect(attempts[0].idempotencyKey).toBeTruthy();
     expect(attempts[0]).toEqual(attempts[1]);
+    await checkAttachmentSelection(page);
+    await expect(page.getByText('申请已进入审核队列', { exact: true })).toBeVisible();
+    expect(attempts).toHaveLength(2);
     f.reopen(); await page.reload();
     await page.locator('.material-my-requests').getByRole('button', { name: '查看材料', exact: true }).click();
     await expect(page.getByText('合成报销闭环', { exact: true })).toBeVisible();

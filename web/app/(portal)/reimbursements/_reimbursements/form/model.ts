@@ -15,12 +15,11 @@
 import {
   MATERIAL_KINDS,
   SUPPORTING_MATERIAL_TYPES,
-  materialExtension,
   materialFilename,
   type MaterialKind,
   type RailJourney,
 } from '@njuredcross/shared/reimbursement-files';
-import { MB, UPLOAD_LIMITS } from '@njuredcross/shared/reimbursement-limits';
+import { MB, UPLOAD_LIMITS, reimbursementUploadIssue } from '@njuredcross/shared/reimbursement-limits';
 import {
   reimbursementActivityCategory,
   reimbursementCampus,
@@ -160,7 +159,7 @@ export interface FormState {
   nextFileSeq: number;
   errors: Record<string, string>;
   feedback: Feedback | null;
-  /** Upload-limit warning. Native wrote it to the page status; §1 keeps it in-panel. */
+  /** Upload errors belong to the materials panel, separate from the receipt. */
   warning: string | null;
   hint: string;
   busy: boolean;
@@ -442,27 +441,6 @@ export function associationMessage(
 
 export function acceptedFormats(kind: MaterialKind, supportingFormats: readonly string[]): string[] {
   return kind === 'invoice' ? ['pdf'] : [...supportingFormats];
-}
-
-export function uploadWarning(supportingFormats: readonly string[]): string {
-  return `发票请上传 PDF；补充材料支持 ${supportingFormats.join('、').toUpperCase()}。请同时遵守数量和大小限制，原列表已保留。`;
-}
-
-export const REPLACE_REJECTED = '替换文件的格式或大小不符合上传要求，原材料已保留。';
-
-function withinLimits(entries: readonly MaterialEntry[], supportingFormats: readonly string[]): boolean {
-  if (entries.length > UPLOAD_LIMITS.files) return false;
-  if (
-    entries.some(
-      ({ file, kind, retained }) =>
-        !retained &&
-        (!acceptedFormats(kind === 'legacy' ? 'invoice' : kind, supportingFormats).includes(materialExtension(file.name)) ||
-          !file.size ||
-          file.size > UPLOAD_LIMITS.fileMB * MB),
-    )
-  )
-    return false;
-  return entries.reduce((sum, entry) => sum + entry.file.size, 0) <= UPLOAD_LIMITS.totalMB * MB;
 }
 
 /** Invoices first, supporting after — stable inside each kind (native :250). */
@@ -839,29 +817,23 @@ export function formReducer(state: FormState, action: FormAction): FormState {
         materialType: '',
       }));
       const next = orderFiles([...state.files, ...added]);
-      if (!withinLimits(next, action.supportingFormats))
-        return { ...state, warning: uploadWarning(action.supportingFormats), nextFileSeq: state.nextFileSeq + action.files.length };
+      const issue = reimbursementUploadIssue(next, action.supportingFormats);
+      if (issue)
+        return { ...state, warning: issue + '本次选择未添加。', nextFileSeq: state.nextFileSeq + action.files.length };
       return { ...invalidate({ ...state, warning: null }), files: next, nextFileSeq: state.nextFileSeq + action.files.length };
     }
     case 'replaceFile': {
       const index = state.files.findIndex((entry) => entry.seq === action.seq);
       if (index < 0) return state;
-      const entry = state.files[index];
       const next = state.files.map((other, position) =>
         position === index ? { ...other, file: action.file, retained: false, url: undefined, originalIndex: undefined } : other,
       );
-      const formats = acceptedFormats(entry.kind === 'legacy' ? 'invoice' : entry.kind, action.supportingFormats);
-      if (
-        !formats.includes(materialExtension(action.file.name)) ||
-        !action.file.size ||
-        action.file.size > UPLOAD_LIMITS.fileMB * MB ||
-        next.reduce((sum, other) => sum + other.file.size, 0) > UPLOAD_LIMITS.totalMB * MB
-      )
-        return { ...state, feedback: { tone: 'error', message: REPLACE_REJECTED }, scrollFeedback: true };
-      return { ...invalidate({ ...state, feedback: null }), files: next };
+      const issue = reimbursementUploadIssue(next, action.supportingFormats);
+      if (issue) return { ...state, warning: issue + '原材料已保留。' };
+      return { ...invalidate({ ...state, feedback: null, warning: null }), files: next };
     }
     case 'removeFile':
-      return { ...invalidate(state), files: state.files.filter((entry) => entry.seq !== action.seq) };
+      return { ...invalidate(state), warning: null, files: state.files.filter((entry) => entry.seq !== action.seq) };
     case 'moveFile': {
       const index = state.files.findIndex((entry) => entry.seq === action.seq);
       const target = index + action.direction;

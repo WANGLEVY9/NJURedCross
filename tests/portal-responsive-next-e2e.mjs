@@ -5,7 +5,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { materialProductionServer } from './helpers/material-production-server.js';
 import { taskRoute } from '../public/app/console/task-route.js';
 import { exerciseOverlayBridge } from './helpers/overlay-bridge.mjs';
-import { reviewRefresh, workspaceRefresh, summaryRefresh, summaryBatchDenied, checkApplicantRetry } from './helpers/finance-retry.mjs';
+import { reviewRefresh, workspaceRefresh, summaryRefresh, summaryBatchDenied, checkApplicantRetry, checkAttachmentSelection } from './helpers/finance-retry.mjs';
 import { calendarFixture, checkCalendarRefresh } from './helpers/calendar-access.mjs';
 
 const port = Number(process.env.SAMPLE_PORT || 3177);
@@ -466,6 +466,15 @@ async function checkSummaryBatch() {
   });
   try {
     await summaryBatchDenied(page, origin);
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkReimbursementFiles() {
+  const page = await open('/reimbursements', '[name=reimbursementName]');
+  try {
+    await checkAttachmentSelection(page);
   } finally {
     await page.close();
   }
@@ -2031,7 +2040,7 @@ async function checkClimate() {
 
 try {
   const checks = [
-    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkFinanceWriteState, checkFinanceSubmission, checkSummaryAccess, checkSummaryBatch, checkLedgerSearch, checkCommunityRecords,
+    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkFinanceWriteState, checkFinanceSubmission, checkReimbursementFiles, checkSummaryAccess, checkSummaryBatch, checkLedgerSearch, checkCommunityRecords,
     checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications, checkActivitySourceNotification,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,

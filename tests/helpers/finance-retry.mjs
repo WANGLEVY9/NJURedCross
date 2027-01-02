@@ -141,6 +141,33 @@ export async function workspaceRefresh(page, origin, label = '查看材料') {
   assert.equal(await page.locator('[role="dialog"]').count(), 0);
 }
 
+export async function checkAttachmentSelection(page) {
+  const invoice = page.locator('#reimbursement-invoice');
+  const warning = page.locator('[data-slot=upload-warning]');
+  const empty = { name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) };
+  const pdf = await PDFDocument.create();
+  pdf.addPage([260, 200]);
+  const valid = { ...empty, name: 'first.pdf', buffer: Buffer.from(await pdf.save()) };
+  const remove = name => byName(page, '移除 ' + name);
+  await invoice.setInputFiles([valid, empty]);
+  await warning.waitFor();
+  assert.match(await warning.innerText(), /文件内容为空/);
+  assert.equal(await remove(valid.name).count(), 0);
+
+  await invoice.setInputFiles(valid);
+  await remove(valid.name).waitFor();
+  await warning.waitFor({ state: 'hidden' });
+  const replace = page.locator('input[type=file][hidden]').first();
+  await replace.setInputFiles(empty);
+  await warning.waitFor();
+  assert.match(await warning.innerText(), /原材料已保留/);
+  assert.ok(await remove(valid.name).isVisible());
+  await replace.setInputFiles({ ...valid, name: 'replacement.pdf' });
+  await remove('replacement.pdf').waitFor();
+  await warning.waitFor({ state: 'hidden' });
+  assert.equal(await remove(valid.name).count(), 0);
+}
+
 export async function checkApplicantRetry(open, origin) {
   const activity = { id: 'synthetic-event', name: '合成活动', campus: '苏州', category: '未分类', date: new Date().toISOString().slice(0, 10) };
   let reads = 0, uploads = 0;

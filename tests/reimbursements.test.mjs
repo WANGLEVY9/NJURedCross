@@ -69,6 +69,15 @@ test('large PDF over the former 10 MB limit passes the HTTP, parser and private-
   assert.deepEqual(Buffer.from(await original.arrayBuffer()), bytes);
 });
 
+test('empty materials report missing content before the parser runs', async () => {
+  let parsed = false;
+  const service = createLocalReimbursementService({ workflowVersion: 1, processFiles: async () => { parsed = true; } });
+  const empty = { name: 'empty.pdf', bytes: Buffer.alloc(0) };
+  await assert.rejects(service.preprocess(owner, [sourceFile, empty]), { statusCode: 400, code: 'reimbursement_validation', message: /文件内容为空/ });
+  await assert.rejects(processPdfs([empty]), { statusCode: 400, code: 'reimbursement_pdf_invalid', message: /文件内容为空/ });
+  assert.equal(parsed, false);
+});
+
 test('30 MB file and 100 MB batch caps reject before the parser runs', async () => {
   let parsed = false;
   const service = createLocalReimbursementService({ workflowVersion: 1, processFiles: async () => { parsed = true; throw new Error('unexpected parser call'); } });

@@ -27,6 +27,22 @@ test('upload ceilings are the ones the local service enforces', () => {
   assert.equal(limits.MB, 1024 * 1024);
 });
 
+test('reimbursement uploads distinguish empty, large, unsupported and retained files', () => {
+  const entry = (size, name = 'invoice.pdf') => ({ kind: 'invoice', file: { size, name } });
+  const issue = (...files) => limits.reimbursementUploadIssue(files, ['pdf', 'png']);
+  const full = entry(30 * limits.MB);
+  assert.equal(issue(full), '');
+  assert.match(issue(entry(0)), /文件内容为空/);
+  assert.equal(issue({ ...entry(0), retained: true }, full), '');
+  assert.match(issue(entry(full.file.size + 1)), /30 MB/);
+  assert.equal(issue(full, full, full, entry(10 * limits.MB)), '');
+  assert.match(issue(full, full, full, entry(10 * limits.MB + 1)), /100 MB/);
+  assert.match(issue(...Array(11).fill(entry(1))), /10 份/);
+  assert.match(issue(entry(1, 'image.png')), /发票请上传 PDF/);
+  assert.equal(issue({ ...entry(1, 'image.PNG'), kind: 'supporting' }), '');
+  assert.match(issue({ ...entry(1, 'image.gif'), kind: 'supporting' }), /补充材料支持 PDF、PNG/);
+});
+
 test('the association window is 30 calendar days in Asia/Shanghai', () => {
   const now = new Date('2026-12-11T10:00:00+08:00');
   // Anchor at UTC midnight so the sliced string is the Shanghai calendar day itself.
