@@ -33,6 +33,7 @@ async function open(path, selector, guest = false, options = {}, samples = {}) {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (route.request().method() === 'GET' && Object.hasOwn(samples, url.pathname)) {
+      if (typeof samples[url.pathname] === 'function') return samples[url.pathname](route);
       return route.fulfill({ json: samples[url.pathname] });
     }
     if (guest && url.pathname === '/api/auth/session') {
@@ -54,6 +55,106 @@ async function resize(page, width, height) {
   });
   const docWidth = await page.evaluate(() => globalThis.document.documentElement.scrollWidth);
   assert.ok(docWidth <= width + 1, page.url() + ' at ' + width + 'px is ' + docWidth + 'px wide');
+}
+
+async function checkSubmitSession() {
+  const key = 'nju-rc-submit-draft-v2';
+  const draft = { kind: 'article', title: '合成草稿', content: '合成段落', center: '博爱中心',
+    activity: '校园急救体验', articleCategory: '活动预热', savedAt: 101 };
+  const storageState = { cookies: [], origins: [{ origin, localStorage: [{ name: key, value: JSON.stringify(draft) }] }] };
+  const options = { storageState, viewport: { width: 390, height: 844 } };
+  const catalog = '/api/public/media/activities';
+  const members = [catalog, '/api/portal/pen-name', '/api/public/attachments/mine'];
+  const samples = {
+    '/api/public/writing-types': { ok: true, articleCategories: ['活动预热'] },
+    '/api/portal/pen-name': { ok: true, penName: '' },
+    '/api/public/attachments/mine': { ok: true, attachments: [], config: {} },
+  };
+  const attempts = [];
+  const guest = await open('/submit', 'h1', true, options, {
+    ...samples,
+    ...Object.fromEntries(members.map(path => [path, route => {
+      attempts.push(path);
+      return route.fulfill({ status: 401, json: { ok: false } });
+    }])),
+  });
+  await guest.getByRole('link', { name: '登录活动平台', exact: true }).waitFor();
+  // An untouched visit must survive a full 800 ms draft debounce.
+  await guest.waitForTimeout(1050);
+  assert.deepEqual(attempts, []);
+  assert.deepEqual(await guest.evaluate(k => JSON.parse(globalThis.localStorage.getItem(k)), key), draft);
+  assert.equal(await guest.getByText('活动列表未加载', { exact: true }).count(), 0);
+  await guest.close();
+
+  const { promise, resolve } = Promise.withResolvers();
+  let reads = 0;
+  const page = await open('/submit', '.submit-steps', false, options, {
+    ...samples,
+    [catalog]: async route => {
+      reads++;
+      await promise;
+      return route.fulfill({ json: { ok: true, allActivities: [{ name: draft.activity, center: draft.center }] } });
+    },
+  });
+  try {
+    await page.getByRole('button', { name: /下一步.*填写内容/ }).click();
+    const title = page.locator('input[name="title"]');
+    assert.equal(await title.inputValue(), draft.title);
+    await title.fill('合成改稿');
+    await page.waitForFunction(k => JSON.parse(globalThis.localStorage.getItem(k)).title === '合成改稿', key);
+    assert.equal(await page.evaluate(k => JSON.parse(globalThis.localStorage.getItem(k)).activity, key), draft.activity);
+  } finally {
+    resolve();
+  }
+  await page.waitForFunction(value => globalThis.document.querySelector('select[name="activity"]')?.value === value, draft.activity);
+  assert.equal(reads, 1);
+  await page.getByRole('combobox', { name: /所属部门/ }).click();
+  await page.getByRole('option', { name: '生命中心', exact: true }).click();
+  await page.waitForFunction(k => JSON.parse(globalThis.localStorage.getItem(k)).center === '生命中心', key);
+  assert.equal(await page.evaluate(k => JSON.parse(globalThis.localStorage.getItem(k)).activity, key), '');
+  await page.close();
+
+  const failed = await open('/submit', '.submit-steps', false, {}, {
+    ...samples,
+    [catalog]: route => route.fulfill({ status: 503, json: { ok: false, message: '合成活动列表暂不可用' } }),
+  });
+  await failed.getByText('活动列表未加载', { exact: true }).first().waitFor();
+  await failed.close();
+}
+
+async function checkPersonalRecords() {
+  const current = { code: 'LATE', eventName: '合成待补签班次', eventId: 'past', status: '已确认',
+    result: '报名成功', date: '2026-11-06', slot: '14:00-16:00', location: '仙林',
+    eventStatus: '已结束', attendanceOpen: true, attendanceSubmitted: false };
+  const previous = { ...current, code: 'DONE', eventName: '合成已签到班次', eventId: 'previous',
+    status: '已签到', attendanceOpen: false, attendanceSubmitted: true };
+  const samples = {
+    '/api/portal/workflow/me': { ok: true, registrations: [current, previous], ledger: [] },
+    '/api/portal/workflow/wishlist': { ok: true, wishlist: [] },
+    '/api/public/workflow/events': { ok: true, events: [{ id: 'other', name: '合成排班', scheduled: true,
+      registrationOpen: true, date: '2030-01-12', slot: '09:00-11:00', location: '鼓楼', capacity: 2 }] },
+  };
+  const url = '/workflow-events?view=records';
+  const page = await open(url, '#workflow-records', false, {}, samples);
+  const records = page.locator('#workflow-records');
+  const waitForRecord = name => records.getByRole('heading', { name, exact: true }).waitFor();
+  const history = records.getByRole('button', { name: '历史报名' });
+  await resize(page, 390, 844);
+  await page.getByRole('button', { name: '刷新班次' }).click();
+  await waitForRecord(current.eventName);
+  await records.getByRole('button', { name: '现场签到' }).click();
+  await page.getByRole('dialog').getByText('提交补签说明', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await history.click();
+  await waitForRecord(previous.eventName);
+  await resize(page, 1366, 768);
+  await page.reload();
+  await waitForRecord(previous.eventName);
+  await page.goto(url + '&registration=LATE');
+  await waitForRecord(current.eventName);
+  await history.click();
+  await records.getByText('暂无历史报名记录。', { exact: true }).waitFor();
+  await page.close();
 }
 
 async function checkHome() {
@@ -781,7 +882,7 @@ async function checkClimate() {
 
 try {
   const checks = [
-    checkHome, checkLabels, checkEventFirstPaint, checkFormHints, checkFinance, checkCommunityRecords, checkShowcaseDetail,
+    checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkCommunityRecords, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkDraftLayout, checkConsoleLabels,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];

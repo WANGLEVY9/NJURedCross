@@ -260,6 +260,8 @@ export default async function submitPage(context) {
      规则：未选部门 → 下拉禁用；选了部门 → 只列出该部门已登记的活动。
      候选拉取失败时保持禁用并提示，绝不退回手填（保证目录名与活动表一致）。 */
   let activityCatalog = [];
+  // Preserve the draft selection until the member-only catalog can validate it.
+  let pendingActivity = draft?.activity || '';
   function buildActivityOptions({ keep = '' } = {}) {
     const center = centerField.control.value;
     const select = activityField.control;
@@ -291,28 +293,32 @@ export default async function submitPage(context) {
   }
   centerField.control.addEventListener('change', () => {
     // 换部门即清空活动，避免出现「部门 A + 活动 B」的跨部门错配。
+    pendingActivity = '';
     activityField.control.value = '';
     buildActivityOptions();
     scheduleDraft();
   });
-  publicApi.mediaActivities()
-    .then((payload) => {
-      const list = payload?.allActivities?.length ? payload.allActivities : (payload?.activities || []);
-      activityCatalog = list
-        .map((item) => ({
-          name: String(item?.name || '').trim(),
-          center: String(item?.center || '').trim(),
-          status: String(item?.status || '').trim(),
-        }))
-        .filter((item) => item.name);
-      buildActivityOptions({ keep: draft?.activity || '' });
-    })
-    .catch((error) => {
-      // 字典拿不到就不能下拉——只提示，不开放手填。
-      const hint = activityField.querySelector?.('.field__hint');
-      if (hint) hint.textContent = `活动列表加载失败，请刷新页面重试（${error?.message || '网络异常'}）。`;
-      notify.warning('活动列表未加载', '为保持归档目录与活动项目表一致，活动只能从下拉中选择。请刷新页面后重试。');
-    });
+  if (isSignedIn()) {
+    publicApi.mediaActivities()
+      .then((payload) => {
+        const list = payload?.allActivities?.length ? payload.allActivities : (payload?.activities || []);
+        activityCatalog = list
+          .map((item) => ({
+            name: String(item?.name || '').trim(),
+            center: String(item?.center || '').trim(),
+            status: String(item?.status || '').trim(),
+          }))
+          .filter((item) => item.name);
+        buildActivityOptions({ keep: pendingActivity });
+        pendingActivity = '';
+      })
+      .catch((error) => {
+        // 字典拿不到就不能下拉——只提示，不开放手填。
+        const hint = activityField.querySelector?.('.field__hint');
+        if (hint) hint.textContent = `活动列表加载失败，请刷新页面重试（${error?.message || '网络异常'}）。`;
+        notify.warning('活动列表未加载', '为保持归档目录与活动项目表一致，活动只能从下拉中选择。请刷新页面后重试。');
+      });
+  }
 
   /* v3 第 3/12 项：笔名绑定状态。
      已绑定 → 只读展示 + 提示「绑定后不可更改」；未绑定 → 可填写，
@@ -333,7 +339,7 @@ export default async function submitPage(context) {
     }
   }
   applyPenNameLock();
-  if (!boundPenName) {
+  if (isSignedIn() && !boundPenName) {
     publicApi.penName()
       .then((payload) => {
         if (payload?.penName) { boundPenName = payload.penName; applyPenNameLock(); }
@@ -344,6 +350,7 @@ export default async function submitPage(context) {
   let draftTimer = null;
   function scheduleDraft() {
     clearTimeout(draftTimer);
+    if (!isSignedIn()) return;
     draftTimer = setTimeout(() => saveDraft({
       kind,
       title: titleField.control.value,
@@ -353,7 +360,7 @@ export default async function submitPage(context) {
       designContent: designContentField.control.value,
       penName: penNameField.control.value,
       center: centerField.control.value,
-      activity: activityField.control.value,
+      activity: activityField.control.value || pendingActivity,
     }), DRAFT_DEBOUNCE_MS);
   }
 

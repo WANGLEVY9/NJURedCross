@@ -185,6 +185,10 @@
       "types": "./types/activity-change.d.ts",
       "default": "./src/activity-change.js"
     },
+    "./workflow-links": {
+      "types": "./types/workflow-links.d.ts",
+      "default": "./src/workflow-links.js"
+    },
     "./blood-lifecycle": {
       "types": "./types/blood-lifecycle.d.ts",
       "default": "./src/blood-lifecycle.js"

@@ -140,7 +140,8 @@ export function SubmitView() {
   const consentNodes = useRef(new Map<keyof SubmitConsents, HTMLDivElement>());
   const draftActivity = useRef('');
   const draftCategory = useRef('');
-  const draftMuted = useRef(false);
+  // Hydrating a draft or showing the guest panel is not a user edit.
+  const draftMuted = useRef(true);
   const restored = useRef(false);
   const penFetched = useRef(false);
 
@@ -168,6 +169,7 @@ export function SubmitView() {
 
   const onField = useCallback((name: SubmitFieldName, value: string) => {
     draftMuted.current = false;
+    if (name === 'center' || name === 'activity') draftActivity.current = '';
     setFields((current) =>
       // Changing department clears the activity: no cross-department mismatch.
       name === 'center' ? { ...current, center: value, activity: '' } : { ...current, [name]: value },
@@ -185,9 +187,10 @@ export function SubmitView() {
     writeKind(next);
   }, []);
 
-  /* ---- dictionaries: public, loaded once, degrade to the frozen fallbacks ---- */
+  /* The activity catalog requires a member session. Keep guest visits read-only. */
 
   useEffect(() => {
+    if (!ready || !authenticated) return;
     let alive = true;
     void loadWritingTypes()
       .then((list) => {
@@ -207,7 +210,9 @@ export function SubmitView() {
       .then((list) => {
         if (!alive) return;
         setCatalog(list);
+        setActivityError('');
         const keep = draftActivity.current;
+        draftActivity.current = '';
         if (!keep) return;
         setFields((current) =>
           activityChoice(list, current.center).options.some((option) => option.value === keep)
@@ -224,7 +229,7 @@ export function SubmitView() {
     return () => {
       alive = false;
     };
-  }, [push]);
+  }, [ready, authenticated, push]);
 
   /* ---- server truth for the storage switch and the surviving slots ---------- */
 
@@ -267,7 +272,7 @@ export function SubmitView() {
   /* ---- draft restore + debounced save -------------------------------------- */
 
   useEffect(() => {
-    if (!ready || restored.current) return;
+    if (!ready || !authenticated || restored.current) return;
     restored.current = true;
     const draft = loadDraft();
     if (!draft) return;
@@ -279,19 +284,23 @@ export function SubmitView() {
       setKind(draftKind);
       writeKind(draftKind);
     }
-    if (hasDraftContent(draft) && authenticated) {
+    if (hasDraftContent(draft)) {
       push({ tone: 'info', title: DRAFT_RESTORED_TITLE, message: DRAFT_RESTORED_BODY });
     }
   }, [ready, authenticated, push, searchParams]);
 
   useEffect(() => {
-    if (draftMuted.current) return;
+    if (!ready || !authenticated || draftMuted.current) return;
     const timer = window.setTimeout(() => {
       // A fast response can clear the draft before the last debounce fires.
-      if (!draftMuted.current) saveDraft(draftFromFields(kind, fields));
+      // An edit can be saved before the activity options have arrived. Keep
+      // the old choice in storage only, never in the submitted form.
+      if (!draftMuted.current) saveDraft(draftFromFields(kind, {
+        ...fields, activity: fields.activity || draftActivity.current,
+      }));
     }, DRAFT_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [kind, fields]);
+  }, [kind, fields, ready, authenticated]);
 
   /* ---- paint + resource observation ---------------------------------------- */
 
@@ -403,6 +412,7 @@ export function SubmitView() {
 
   const again = useCallback(() => {
     draftMuted.current = true;
+    draftActivity.current = '';
     setFields({ ...EMPTY_FIELDS });
     setErrors({});
     setConsents({ ...EMPTY_CONSENTS });

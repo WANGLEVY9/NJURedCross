@@ -29,6 +29,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useSearchParams } from 'next/navigation';
 import { isClosedActivity } from '@njuredcross/shared/activity-status';
 import { registrationIsHistorical } from '@njuredcross/shared/blood-lifecycle';
+import { workflowShiftFallback } from '@njuredcross/shared/workflow-links';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
@@ -290,11 +291,9 @@ export function WorkflowEventsView() {
   // Native advances a scheduled deep link to the first open shift inside the
   // list render (:83); an effect keeps the same decision out of the render phase.
   useEffect(() => {
-    if (selectedId !== eventId || !events.some((event) => event.scheduled)) return;
-    if (events.find((event) => event.id === selectedId)?.registrationOpen) return;
-    const replacement = events.find((event) => event.registrationOpen)?.id;
+    const replacement = workflowShiftFallback(events, eventId, selectedId, recordsOnly);
     if (replacement) setSelectedId(replacement);
-  }, [events, selectedId, eventId]);
+  }, [events, selectedId, eventId, recordsOnly]);
 
   // A redraw rebuilds native's feedback strip from `outcomes` (:72), so the
   // transient pending/error wording lives only until the next successful read.

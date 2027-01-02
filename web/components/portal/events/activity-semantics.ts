@@ -9,7 +9,6 @@
  *  - portal/blood-status.js            → bloodSlotState
  *  - portal/registration-presentation.js → registrationPresentation
  *  - shared/registration-outcome.js    → registrationOutcome
- *  - portal/workflow-links.js          → workflowGroupFor / workflowEventPath
  *  - portal/blood-calendar.js:7-8      → weekStart / shiftDay
  *  - shared/position-access.js         → canViewPositionRoster
  *  - shared/special-activity.js:44     → PROVINCE_SERVICE_LOCATIONS
@@ -273,31 +272,7 @@ export function registrationOutcome(row: { status?: string; result?: string }): 
   return { label: row.result || status || '处理中', next: '报名结果处理中，请留意后续通知。' };
 }
 
-/* ------------------------------------------------------- workflow-links.js */
-
-/** Resolve parent deep links using only already-public child sessions. */
-export function workflowGroupFor(
-  events: readonly WorkflowEvent[],
-  eventId: string | null,
-  selectedId: string | null,
-): string | undefined {
-  return events.find(
-    (e) => e.id === eventId || e.id === selectedId || (Boolean(eventId) && e.parentEventId === eventId),
-  )?.ordinary?.groupId;
-}
-
-/** Keep blood booking in its weekly calendar, including across authentication. */
-export function workflowEventPath(event: { id: string; blood?: unknown }, week?: string | null): string {
-  const query = new URLSearchParams();
-  if (event.blood) {
-    query.set('type', 'blood');
-    query.set('slot', event.id);
-    if (week) query.set('week', week);
-  } else {
-    query.set('event', event.id);
-  }
-  return `/workflow-events?${query}`;
-}
+export { workflowEventPath, workflowGroupFor } from '@njuredcross/shared/workflow-links';
 
 /* ------------------------------------------------- blood-calendar.js:7-8 */
 

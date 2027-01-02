@@ -88,7 +88,14 @@ let seq=0;const rows=Object.fromEntries(Object.values(WF).map(t=>[t,[]]));
 rows[ORDINARY_GROUP_TABLE]=[];
 rows[CRANE_TABLE]=[{_id:'synthetic-crane-approved',寄语ID:'CRANE-synthetic-approved',内容:'合成测试寄语：每一次行动，都让善意更近一步。',署名:'合成纸鹤',来源:'首页千纸鹤',状态:'已发布',创建人:'synthetic-member',创建时间:'2026-10-12T02:00:00.000Z',更新人:'synthetic-member',更新时间:'2026-10-12T02:00:00.000Z'},{_id:'synthetic-crane-pending',寄语ID:'CRANE-synthetic-pending',内容:'合成待审寄语：愿每一次急救培训，都让更多人敢伸手。',署名:'合成小纸鹤',来源:'首页千纸鹤',状态:'待审核',创建人:'synthetic-member',创建时间:'2026-10-12T03:00:00.000Z',更新人:'synthetic-member',更新时间:'2026-10-12T03:00:00.000Z'}];
 const base={async getMetadata(){return{tables:Object.keys(rows).map(name=>({name,columns:name===MESSAGE_TABLE?MESSAGE_COLUMNS.map(name=>({name,type:'text'})):name===CRANE_TABLE?CRANE_COLUMNS.map(name=>({name,type:'text'})):name===FEEDBACK_TABLE?FEEDBACK_COLUMNS.map(name=>({name,type:'text'})):[]}))};},async listRows(t,_v,_o,_c,s=0,n=500){return structuredClone(rows[t].slice(s,s+n));},async appendRow(t,row){const r={...row,_id:`synthetic-${++seq}`};rows[t].push(r);return {_id:r._id};},async updateRow(t,id,patch){Object.assign(rows[t].find(r=>r._id===id),patch);}};
-rows['活动报名总表']=[{_id:'legacy1',活动类别:'志愿服务',活动名称:'校园生命教育宣传',报名日期:'2026-10-10',报名时段:'下午',岗位:'宣传岗',姓名:'仅合成',学号:'999990003'}];rows['登记审批']=[{_id:'app1',活动名称:'秋季急救培训',活动类别:'急救培训',活动日期:'2026-10-12'}];
+rows['活动报名总表']=[{_id:'legacy1',活动类别:'志愿服务',活动名称:'校园生命教育宣传',报名日期:'2026-10-10',报名时段:'下午',岗位:'宣传岗',姓名:'仅合成',学号:'999990003'}];
+// The two workspace versions both adopt a real fixture row on desktop and mobile.
+// Leave independent sources available throughout the shared preview session.
+rows['登记审批']=[
+ {_id:'app1',活动名称:'秋季急救培训',活动类别:'急救培训',活动日期:'2026-10-12'},
+ {_id:'app2',活动名称:'校园急救体验',活动类别:'急救培训',活动日期:'2026-10-13'},
+ {_id:'app3',活动名称:'社区急救宣讲',活动类别:'急救培训',活动日期:'2026-10-14'},
+];
 rows['市血液献血车排班表（模板表）']=[{_id:'template',序号:'周一',点位:'新街口中央',活动时间:'上午 11~15点'}];
 rows['个人主页（编辑版）']=[];rows['活动签到']=[];
 let clock=Date.parse('2026-10-04T12:00:00+08:00');
@@ -320,7 +327,8 @@ let signedIn=bloodAttendancePreview||process.env.PREVIEW_START_SIGNED_OUT!=='1';
 let previewPermissions=[...ADMIN_PREVIEW_PERMISSIONS];
 if(!bloodAttendancePreview&&process.env.PREVIEW_ACCOUNT)applyPreviewAccount(process.env.PREVIEW_ACCOUNT,{signIn:signedIn});
 const hasConsolePreviewAccess=()=>signedIn&&(session.role==='platform_admin'||session.role==='super_admin');
-if(specialPreviewEnabled)rows[WISHLIST_SCHEMA.name]=[];
+// All authenticated workflow pages read the wishlist, even without the special activities demo.
+rows[WISHLIST_SCHEMA.name]=[];
 // Timestamps are relative to boot so the console's default 近 7 天 range has rows.
 const auditRows=seedAuditRows();
 const volunteerBase=seedVolunteerBase();
@@ -332,7 +340,7 @@ rows[TASK_PREVIEW_TABLES.claim]=taskBase.claims;
 const reimbursementPreview=process.env.PREVIEW_REIMBURSEMENTS==='1'?await seedReimbursements():null;
 const reimbursementHandler=reimbursementPreview?createReimbursementLocalHandler(reimbursementPreview.service,{root:'/api/reimbursements'}):null;
 const reimbursementActor=()=>({...(reimbursementPreview?REIMBURSEMENT_PREVIEW_ACTOR:{}),id:session.username,canReview:session.role!=='member',financePermissions:session.role==='member'?[]:['initial','final','view','payment']});
-const specialWishlist=specialPreviewEnabled?createWishlist(base,workflow,{now:()=>clock,sendMail:async()=>{}}):null;
+const previewWishlist=createWishlist(base,workflow,{now:()=>clock,sendMail:async()=>{}});
 const specialPreview=specialPreviewEnabled?await seedSpecialActivities({workflow,rows,account,setTime:value=>{clock=Date.parse(value);}}):null;
 const sessionPayload=()=>{
  if(!signedIn)return{ok:true,authenticated:false};
@@ -547,7 +555,8 @@ if(reimbursementHandler&&(url.pathname==='/api/reimbursements'||url.pathname.sta
  if(req.method!=='GET'&&!ctx.requireCsrf(req,res))return;
  return await reimbursementHandler(req,res,url,reimbursementActor());
 }
-if(specialPreviewEnabled){ctx.getWishlist=async()=>specialWishlist;ctx.getAuthorityBase=async()=>base;ctx.getEventAuthority=async()=>organizationAuthority({...account,accountId:session.username,role:session.role,status:'启用'},base,(await workflow.publicRead()).events,{workspaceRoster});}
+ctx.getWishlist=async()=>previewWishlist;
+if(specialPreviewEnabled){ctx.getAuthorityBase=async()=>base;ctx.getEventAuthority=async()=>organizationAuthority({...account,accountId:session.username,role:session.role,status:'启用'},base,(await workflow.publicRead()).events,{workspaceRoster});}
 if(activityPreview){ctx.getAuthorityBase=async()=>base;ctx.getEventAuthority=activityPreview.getEventAuthority;}
 const handled=await workflowRoutes(req,res,url,ctx);if(handled!==false)return handled;
 if(url.pathname.startsWith('/api/'))return json(res,404,{ok:false,message:'合成界面测试不提供此接口'});await staticFile(req,res,url);

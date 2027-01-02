@@ -79,12 +79,18 @@ test('edit and copy use distinct workspaces without changing the source',async({
 test('source adoption retains saved identity after approval rejection',async({page})=>{
  await page.request.post('/api/auth/login',{data:{username:'synthetic-organizer'}});
  const sources=(await (await page.request.get('/api/volunteer/workflow/sources')).json()).sources;
- const source=sources[0];await page.goto(`/console/events?legacy=1&mode=sources&event=${encodeURIComponent(source.key)}`);
+ const catalog=(await (await page.request.get('/api/volunteer/workflow/catalog')).json()).events;
+ const adopted=new Set(catalog.map(event=>JSON.parse(event['报名页配置']||'{}').source?.key).filter(Boolean));
+ const source=sources.find(item=>!adopted.has(item.key));
+ expect(source,'The shared preview must have an unadopted activity').toBeTruthy();
+ await page.goto(`/console/events?legacy=1&mode=sources&event=${encodeURIComponent(source.key)}`);
  await page.getByRole('button',{name:'活动信息查看',exact:true}).click();
  await expect(page.getByRole('dialog')).toContainText('尚未创建正式活动');
  await page.getByRole('dialog').getByRole('button',{name:'关闭',exact:true}).click();
  await page.getByRole('button',{name:'活动信息修改',exact:true}).click();
- const form=page.locator('.activity-create-form');await fill(page,form);let adoptions=0;
+ const form=page.locator('.activity-create-form');
+ await expect(form.getByLabel('活动名称')).toHaveValue(source.name);
+ await fill(page,form);let adoptions=0;
  page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/workflow/adopt'))adoptions++;});
  await page.route('**/workflow/events/*/submit',r=>r.fulfill({status:409,json:{message:'合成审批冲突'}}));
  await page.getByRole('button',{name:'保存并继续：岗位安排',exact:true}).click();await expect(form).toBeHidden();
