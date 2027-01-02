@@ -111,7 +111,9 @@ test('my-blessings usage counts normal letters only while keeping every letter v
 
 test('reopening a rejected friend letter does not consume the ordinary quota', async () => {
   const start = source.indexOf("if (decision === 'reopen')", source.lastIndexOf(consoleMarker));
-  const end = source.indexOf('if (currentStatus !== submissionStatusPending)', start);
+  // Stop at the end of this branch, independent of the next decision's guard.
+  const boundary = '\n        }';
+  const end = source.indexOf(boundary, start) + boundary.length;
   assert.ok(start >= 0 && end > start);
   for (const [delivery, occupiedKind, expected] of [['写给挚友', 'random', 200], ['随机匹配', 'friend', 200], ['随机匹配', 'random', 409]]) {
     const row = { 提交人: 'writer', 投递方式: delivery };

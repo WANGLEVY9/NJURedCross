@@ -120,6 +120,7 @@ export function SubmissionReviewDrawer({
   const noteRef = useRef<FieldHandle | null>(null);
 
   const actionable = submission.status === PENDING_STATUS;
+  const missing = submission.status === APPROVED_STATUS && submission.libraryMissing;
   const rejected = submission.status === '已拒绝';
   const friendDelivery = submission.delivery === '写给挚友';
 
@@ -240,6 +241,27 @@ export function SubmissionReviewDrawer({
     }
   }, [actionable, note, decision, submission.id, guard, onDone]);
 
+  const recover = useCallback(async () => {
+    if (!missing || busyRef.current || savedRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const result = await reviewSubmission(submission.id, { decision: 'approve', note: '', recoverLibrary: true });
+      savedRef.current = true;
+      guard?.markSaved();
+      notifyCommunity({ tone: 'success', title: '祝福已补入库', message: result.message });
+      busyRef.current = false;
+      setBusy(false);
+      close();
+      await onDone({ id: submission.id, decision: 'approve', status: APPROVED_STATUS, review: result.submission?.review ?? submission.review ?? null });
+    } catch (caught) {
+      notifyCommunity(communityFailure(caught, savedRef.current ? '入库已完成，列表刷新失败' : '入库未完成'));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [missing, submission, guard, close, onDone]);
+
   const reopen = useCallback(async () => {
     const confirmed = await confirmAction({
       title: '撤销拒绝并重新审核？',
@@ -354,9 +376,11 @@ export function SubmissionReviewDrawer({
             />
           </>
         ) : (
-          <Notice tone={rejected ? 'warning' : 'info'}>
+          <Notice tone={rejected || missing || submission.libraryUnknown ? 'warning' : 'info'}>
             {`当前状态为「${submission.status}」。${
-              rejected ? '如需重新审核，请使用下方的撤销拒绝按钮。' : '该投稿已经完成审核，不能重复提交审核结果。'
+              missing ? '祝福库缺少这条投稿。补入时会再次核对并保留原审核记录，成功后会尝试通知投稿人。'
+                : submission.libraryUnknown ? '祝福库暂时无法核对，请稍后刷新列表。'
+                : rejected ? '如需重新审核，请使用下方的撤销拒绝按钮。' : '该投稿已经完成审核，不能重复提交审核结果。'
             }`}
           </Notice>
         )}
@@ -385,6 +409,7 @@ export function SubmissionReviewDrawer({
       <>
         <span className="flex-1" />
         <Button variant="ghost" onClick={close} disabled={busy}>关闭</Button>
+        {missing && <Button variant="primary" icon={RefreshIcon} loading={busy} onClick={() => void recover()}>补入祝福库</Button>}
       </>
     );
   }

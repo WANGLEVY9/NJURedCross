@@ -68,7 +68,7 @@ const SUBMISSION_COLUMNS: DataTableColumn<SubmissionRow>[] = [
   { key: 'nickname', label: '署名昵称', render: (row) => <span className="t-caption">{row.nickname || '—'}</span> },
   { key: 'delivery', label: '投递方式', render: (row) => <span className="t-caption">{row.delivery || '—'}</span> },
   { key: 'actor', label: '投稿人' },
-  { key: 'status', label: '状态', sortable: false, render: (row) => <StatusFor value={row.status} /> },
+  { key: 'status', label: '状态', sortable: false, render: (row) => <StatusFor value={row.libraryMissing ? '待补入库' : row.libraryUnknown ? '入库待核对' : row.status} /> },
   { key: 'submittedAt', label: '提交时间', render: (row) => <span className="t-caption">{relative(row.submittedAt)}</span> },
 ];
 
@@ -92,7 +92,7 @@ const EMPTY_TITLE: Record<SubmissionsView, string> = {
 function withOverrides(rows: SubmissionRow[], overrides: OverrideMap): SubmissionRow[] {
   return rows.map((row) => {
     const override = overrides[row.id];
-    return override ? { ...row, status: override.status, review: override.review } : row;
+    return override ? { ...row, status: override.status, review: override.review, libraryMissing: false, libraryUnknown: false } : row;
   });
 }
 

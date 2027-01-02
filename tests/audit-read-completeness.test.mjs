@@ -79,6 +79,20 @@ test('entries are grouped into boards and filters stay out of the SQL predicate'
   assert.doesNotMatch(f.calls[0], /LIKE/);
 });
 
+test('failure filter includes upload and mail failures without changing the audit trail', async () => {
+  const outcomes = ['success', 'failed', 'failure', 'mail-failed', 'rejected', 'other'];
+  const f = fixture(outcomes.map((value, i) => ({
+    审计ID: 'a' + i, 时间: '2026-01-02T00:00:00.000Z', 动作: i === 3 ? 'identity.register' : 'media.photo.upload', 结果: value,
+  })));
+  const results = async options => (await f.load({ limit: 10, ...options })).entries.map(entry => entry.result);
+  assert.deepEqual(await results({ result: 'failed' }), ['failed', 'failure', 'mail-failed']);
+  assert.deepEqual(await results({ board: 'media', result: 'failed' }), ['failed', 'failure']);
+  for (const result of ['success', 'rejected', 'failure', 'mail-failed', 'other']) {
+    assert.deepEqual(await results({ result }), [result]);
+  }
+  assert.deepEqual(await results({}), outcomes);
+});
+
 test('the recent audit helper still returns entries for the overview', async () => {
   const f = fixture([{ 审计ID: 'a', 时间: '2026-01-02T00:00:00.000Z', 动作: 'event.confirm' }]);
   const entries = await f.recent(8);

@@ -549,6 +549,61 @@ async function checkFilteredApprovals() {
   }
 }
 
+async function checkBlessingRecovery() {
+  const records = ['missing', 'saved', 'unknown'].map(id => ({
+    id, program: 'birthday', delivery: '祝福仓库', nickname: '合成作者', submittedAt: '2026-12-28',
+    status: '已通过', content: '合成祝福 ' + id, libraryMissing: id === 'missing', libraryUnknown: id === 'unknown',
+  }));
+  const path = '/api/community/submissions';
+  const attempts = [];
+  const release = Promise.withResolvers();
+  const page = await open('/console/community/birthday?tab=submissions', '[data-slot="batch-toolbar"]', false, {}, {
+    '/api/public/warmth/capabilities': { ok: true, birthday: { enabled: true, ready: true } },
+    [path]: { ok: true, stats: { approved: 3, total: 3 }, submissions: records },
+  });
+  try {
+    await page.route(origin + path + '/*/review', async route => {
+      const req = route.request();
+      attempts.push([req.method(), new URL(req.url()).pathname, req.postDataJSON()]);
+      if (attempts.length === 1) return route.fulfill({ status: 503, json: { ok: false, message: '合成写入未确认' } });
+      await release.promise;
+      return route.fulfill({ json: { ok: true, submission: { id: 'missing', status: '已通过' } } });
+    });
+    await page.getByRole('radiogroup', { name: '投稿视图' }).getByText('已通过（3）').click();
+    const dialog = page.getByRole('dialog').last();
+    const recover = dialog.getByRole('button', { name: '补入祝福库' });
+    const openRow = id => page.getByRole('button', { name: '查看投稿 ' + id, exact: true }).click();
+    await page.getByText('待补入库', { exact: true }).first().waitFor();
+    await openRow('unknown');
+    await dialog.getByText(/暂时无法核对/).waitFor();
+    assert.equal(await recover.count(), 0);
+    await draftButton(dialog, '关闭').click();
+    await dialog.waitFor({ state: 'hidden' });
+    await resize(page, 390, 844);
+    await openRow('missing');
+    await dialog.getByText(/祝福库缺少这条投稿/).waitFor();
+    const failed = page.waitForResponse(r => r.status() === 503 && r.url().endsWith('/missing/review'));
+    await recover.click();
+    await failed;
+    const second = page.waitForRequest(r => r.url().endsWith('/missing/review'));
+    await recover.click();
+    await second;
+    await page.waitForFunction(() => Array.from(globalThis.document.querySelectorAll('[role=dialog] button')).some(button => button.disabled));
+    assert.equal(attempts.length, 2);
+    release.resolve();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.getByText('待补入库', { exact: true }).first().waitFor({ state: 'hidden' });
+    await openRow('missing');
+    await dialog.getByText(/已经完成审核/).waitFor();
+    assert.equal(await recover.count(), 0);
+    const expected = ['POST', path + '/missing/review', { decision: 'approve', note: '', recoverLibrary: true }];
+    assert.deepEqual(attempts, [expected, expected]);
+  } finally {
+    release.resolve();
+    await page.close();
+  }
+}
+
 async function checkAuditHistory() {
   const before = '2026-12-28T01:02:03.000Z';
   const positions = [];
@@ -1747,7 +1802,7 @@ async function checkClimate() {
 try {
   const checks = [
     checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkLedgerSearch, checkCommunityRecords,
-    checkFilteredApprovals, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
+    checkFilteredApprovals, checkBlessingRecovery, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
     checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery, checkMaterialLoss, checkAssetScan, checkRecordNotifications,
     checkDraftLayout, checkConsoleLabels, checkScheduleDraft, checkDraftRecovery,
     checkConsoleDraftExit, checkTaskExit, checkSessionValidation,

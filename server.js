@@ -1292,18 +1292,42 @@ async function readBlessingLibrary(client, filter = null, { classifySent = true 
 }
 
 /**
- * Ingests an approved submission into the blessing library, classified by its
- * delivery mode. Idempotent: a re-approved submission updates its existing row
- * instead of adding a second one (keyed by 投稿ID).
+ * Never treat an offline or delivered entry as missing. A single scoped query
+ * (batched by readCommunityRows) is enough for the approved list.
  */
+async function markMissingBlessings(client, rows) {
+  const eligible = rows.filter(row => row.status === submissionStatusApproved && row.program === 'birthday'
+    && row.id && Object.hasOwn(LIBRARY_CATEGORY_BY_DELIVERY, row.delivery));
+  if (!eligible.length) return;
+  let library;
+  try {
+    library = await scopedWarmthRows(client, blessingLibraryTable, { 投稿ID: eligible.map(row => row.id) });
+  } catch {
+    // Keep the review list usable. An incomplete read is never evidence of absence.
+    assertRequestActive();
+    for (const row of eligible) row.libraryUnknown = true;
+    return;
+  }
+  const present = new Set(library.map(row => String(row['投稿ID'] || '')));
+  for (const row of eligible) if (!present.has(row.id)) row.libraryMissing = true;
+}
+
+/** Runs inside the submission lock. Only the submission is authoritative for
+ * the author, delivery mode, review, and content. Never re-activate an entry. */
 async function ingestApprovedBlessing(client, submission, reviewer, storedAt) {
-  if (String(submission['项目'] || '') !== 'birthday') return null;
+  if (submission['项目'] !== 'birthday') return null;
   const submissionId = String(submission['投稿ID'] || '');
-  const category = LIBRARY_CATEGORY_BY_DELIVERY[String(submission['投递方式'] || '')];
-  if (!submissionId || !category) return null;
-  const patch = {
+  const delivery = String(submission['投递方式'] || '');
+  if (!submissionId || !Object.hasOwn(LIBRARY_CATEGORY_BY_DELIVERY, delivery)) return null;
+  const find = async () => (await scopedWarmthRows(client, blessingLibraryTable, { 投稿ID: submissionId }))
+    .filter(row => String(row['投稿ID'] || '') === submissionId);
+  if ((await find()).length) return null;
+  const libraryId = eventIdentifier('LIB');
+  const entry = {
+    入库ID: libraryId,
+    投稿ID: submissionId,
     项目: 'birthday',
-    分类: category,
+    分类: LIBRARY_CATEGORY_BY_DELIVERY[delivery],
     内容: String(submission['内容'] || ''),
     署名昵称: String(submission['署名昵称'] || ''),
     目标学号: '',
@@ -1312,13 +1336,18 @@ async function ingestApprovedBlessing(client, submission, reviewer, storedAt) {
     审核人: reviewer,
     入库时间: storedAt,
   };
-  const existing = (await scopedWarmthRows(client, blessingLibraryTable, { 投稿ID: submissionId })).find((row) => String(row['投稿ID'] || '') === submissionId);
-  if (existing) {
-    await client.updateRow(blessingLibraryTable, existing._id, patch);
-    return String(existing['入库ID'] || '');
+  // The write may have committed before the transport failed. Verify the
+  // original identifier without appending again on a lost acknowledgement.
+  let failure;
+  try {
+    await client.appendRow(blessingLibraryTable, entry);
+  } catch (error) {
+    failure = error;
   }
-  const libraryId = eventIdentifier('LIB');
-  await client.appendRow(blessingLibraryTable, { 入库ID: libraryId, 投稿ID: submissionId, ...patch });
+  const matches = await find();
+  if (matches.length !== 1 || !['入库ID', '项目', '分类', '内容', '来源投稿人', '状态'].every(field => matches[0][field] === entry[field])) {
+    throw failure || new Error('祝福入库未能核实。');
+  }
   return libraryId;
 }
 
@@ -7213,6 +7242,7 @@ if (url.pathname.startsWith('/api/public/')) {
         readCommunitySubmissionStats(client),
       ]);
       const projected = submissions.map(({ id, program, content, tone, status, submittedAt, actor, nickname, delivery, targetStudentId, deliveryState, friendEmail, friendBirthday, friendNickname, friendBirthdayCalendar, scheduledDate, review }) => ({ id, program, content, tone, status, submittedAt, actor: maskedApplicant(actor), nickname, delivery, targetStudentId, deliveryState, friendEmail, friendBirthday, friendNickname, friendBirthdayCalendar, scheduledDate, review: review || null }));
+      if (requestedView === 'approved') await markMissingBlessings(client, projected);
       return json(res, 200, { ok: true, source: `seatable:${communitySubmissionTable}`, stats, submissions: requestedView ? projected : projected.slice(0, 30) });
     }
     if (req.method === 'POST' && url.pathname === '/api/community/submissions') {
@@ -7252,6 +7282,9 @@ if (url.pathname.startsWith('/api/public/')) {
         const row = await readCommunitySubmissionById(client, submissionId);
         if (!row) return { code: 404, payload: { ok: false, message: '投稿不存在' } };
         const currentStatus = String(row['状态'] || submissionStatusPending);
+        if (body.recoverLibrary === true && (decision !== 'approve' || currentStatus !== submissionStatusApproved)) {
+          return { code: 409, payload: { ok: false, message: '投稿状态已变化，请刷新列表后再核对入库情况。' } };
+        }
         if (decision === 'reopen') {
           if (currentStatus !== submissionStatusRejected) return { code: 409, payload: { ok: false, message: '只有「已拒绝」的投稿可以撤销拒绝并重新审核。' } };
           // 撤销拒绝会让该稿重新占用额度：先复检额度与祝福仓库唯一性，避免绕过上限
@@ -7268,14 +7301,28 @@ if (url.pathname.startsWith('/api/public/')) {
           await notifyBirthdayReview(row, { 状态: submissionStatusPending, 审核意见: '' }, new Date().toISOString());
           return { code: 200, payload: { ok: true, submission: { id: submissionId, status: submissionStatusPending, review: null }, message: '已撤销拒绝，投稿重新进入待审核。' } };
         }
-        if (currentStatus !== submissionStatusPending) return { code: 409, payload: { ok: false, message: '只有「待审核」的投稿可以审核；如需重审已拒绝投稿，请先撤销拒绝。' } };
-        const review = { decision, note, reviewer: session.username, reviewedAt: new Date().toISOString() };
+        // An approval and a library insert are separate writes. Retrying an
+        // interrupted approval must neither re-review nor overwrite a library row.
+        const repair = decision === 'approve' && currentStatus === submissionStatusApproved;
+        if (currentStatus !== submissionStatusPending && !repair) return { code: 409, payload: { ok: false, message: '只有「待审核」的投稿可以审核；如需重审已拒绝投稿，请先撤销拒绝。' } };
+        const review = repair
+          ? { decision, note: String(row['审核意见'] || ''), reviewer: String(row['审核人'] || ''), reviewedAt: row['审核时间'] || null }
+          : { decision, note, reviewer: session.username, reviewedAt: new Date().toISOString() };
         const nextStatus = decision === 'approve' ? submissionStatusApproved : decision === 'reject' ? submissionStatusRejected : submissionStatusReturned;
-        await client.updateRow(communitySubmissionTable, row._id, { 状态: nextStatus, 审核意见: note, 审核人: review.reviewer, 审核时间: review.reviewedAt });
-        if (decision === 'approve') await ingestApprovedBlessing(client, row, session.username, review.reviewedAt);
-        await recordAudit(req, session, `community.submission.${decision}`, submissionId, 'success', { noteLength: note.length });
-        const notification = await notifyBirthdayReview(row, { 状态: nextStatus, 审核意见: note }, review.reviewedAt);
-        const decisionMessage = decision === 'approve' ? '投稿审核通过' : decision === 'reject' ? '投稿已直接拒绝' : '投稿已退回修改';
+        if (!repair) await client.updateRow(communitySubmissionTable, row._id, { 状态: nextStatus, 审核意见: note, 审核人: review.reviewer, 审核时间: review.reviewedAt });
+        if (decision === 'approve') {
+          let stored;
+          try {
+            stored = await ingestApprovedBlessing(client, row, review.reviewer, review.reviewedAt);
+          } catch {
+            await recordAudit(req, session, 'community.submission.library', submissionId, 'failed', { repair });
+            return { code: 503, payload: { ok: false, code: 'blessing_library_pending', message: '审核已通过，祝福入库尚未确认。请在「已通过」中核对，缺失时可补入祝福库。' } };
+          }
+          if (repair && !stored) return { code: 409, payload: { ok: false, message: '投稿已处理或不需要补入祝福库，请刷新列表核对。' } };
+        }
+        await recordAudit(req, session, repair ? 'community.submission.library' : `community.submission.${decision}`, submissionId, 'success', { noteLength: review.note.length });
+        const notification = await notifyBirthdayReview(row, { 状态: nextStatus, 审核意见: review.note }, review.reviewedAt);
+        const decisionMessage = repair ? '已核实并补入祝福库，原审核记录已保留。' : decision === 'approve' ? '投稿审核通过' : decision === 'reject' ? '投稿已直接拒绝' : '投稿已退回修改';
         return { code: 200, payload: { ok: true, submission: { id: submissionId, status: nextStatus, review }, notification, message: decisionMessage } };
       });
       return json(res, outcome.code, outcome.payload);

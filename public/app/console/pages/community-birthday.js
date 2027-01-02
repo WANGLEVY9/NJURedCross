@@ -204,6 +204,7 @@ function openSubmissionReviewDrawer(submission, { onDone }) {
   let submitting = false;
   let reviewSaved = false;
   const actionable = submission.status === '待审核';
+  const missing = submission.status === SUBMISSION_STATUS_APPROVED && submission.libraryMissing;
   const rejected = submission.status === '已拒绝';
   const noteField = field({
     label: '审核意见',
@@ -246,6 +247,7 @@ function openSubmissionReviewDrawer(submission, { onDone }) {
     if (labelNode) labelNode.textContent = appearance.label;
   }
 
+  const recoverButton = button({ label: '补入祝福库', variant: 'primary', iconName: 'refresh', onClick: () => recover() });
   const reopenButton = button({ label: '撤销拒绝并重新审核', variant: 'danger', iconName: 'refresh', onClick: () => reopen() });
 
   const drawer = openDrawer({
@@ -280,14 +282,16 @@ function openSubmissionReviewDrawer(submission, { onDone }) {
       h('div', { class: 'stack-2' }, h('p', { class: 't-label', text: '投稿内容' }), h('div', { class: 'content-preview t-secondary', text: submission.content })),
       actionable ? h('div', { class: 'field' }, h('p', { class: 'field__label', text: '审核结果' }), decisionControl) : null,
       actionable ? noteField : null,
-      !actionable ? notice(`当前状态为「${submission.status}」。${rejected ? '如需重新审核，请使用下方的撤销拒绝按钮。' : '该投稿已经完成审核，不能重复提交审核结果。'}`, { tone: rejected ? 'warning' : 'info' }) : null,
+      missing ? notice('审核已通过，祝福库缺少这条投稿。补入时会再次核对并保留原审核记录，成功后会尝试通知投稿人。', { tone: 'warning' })
+        : submission.libraryUnknown ? notice('祝福库暂时无法核对，请稍后刷新列表。', { tone: 'warning' })
+        : !actionable ? notice(`当前状态为「${submission.status}」。${rejected ? '如需重新审核，请使用下方的撤销拒绝按钮。' : '该投稿已经完成审核，不能重复提交审核结果。'}`, { tone: rejected ? 'warning' : 'info' }) : null,
       notice(submission.delivery === '写给挚友' ? '审核通过后将在计划生日当天自动发送一次邮件；当天投递时段已到时，可能很快发送。' : '审核通过不会立即触发匹配或发送。', { tone: 'info' }),
     ].filter(Boolean),
     footer: actionable
       ? [h('span', { class: 'spacer' }), button({ label: '取消', variant: 'ghost', onClick: () => drawer.close() }), submitButton]
       : rejected
         ? [h('span', { class: 'spacer' }), button({ label: '关闭', variant: 'ghost', onClick: () => drawer.close() }), reopenButton]
-        : [h('span', { class: 'spacer' }), button({ label: '关闭', variant: 'ghost', onClick: () => drawer.close() })],
+        : [h('span', { class: 'spacer' }), button({ label: '关闭', variant: 'ghost', onClick: () => drawer.close() }), ...(missing ? [recoverButton] : [])],
   });
 
   const draftProtection = protectDrawerDraft(drawer, {
@@ -417,6 +421,26 @@ function openSubmissionReviewDrawer(submission, { onDone }) {
               }),
             ],
       );
+    } finally {
+      submitting = false;
+    }
+  }
+
+  async function recover() {
+    if (submitting || reviewSaved || !missing) return;
+    submitting = true;
+    try {
+      const result = await runWithLoading(recoverButton, () => consoleApi.community.reviewSubmission(
+        submission.id, { decision: 'approve', note: '', recoverLibrary: true },
+      ));
+      reviewSaved = true;
+      draftProtection.markSaved();
+      notify.success('祝福已补入库', result.message);
+      submitting = false;
+      drawer.close();
+      await onDone?.({ id: submission.id, decision: 'approve', status: SUBMISSION_STATUS_APPROVED, review: result.submission?.review ?? submission.review ?? null });
+    } catch (error) {
+      reportError(error, reviewSaved ? '入库已完成，列表刷新失败' : '入库未完成');
     } finally {
       submitting = false;
     }
@@ -829,6 +853,8 @@ export default async function communityPage(context, shell) {
         Object.assign(stats, adjustSubmissionStats(stats, row.status, status));
         row.status = status;
         if (review !== undefined) row.review = review;
+        row.libraryMissing = false;
+        row.libraryUnknown = false;
         selectedSubmissionIds.delete(id);
         redraw();
         scheduleTodoRefresh();
@@ -921,7 +947,7 @@ export default async function communityPage(context, shell) {
             { key: 'nickname', label: '署名昵称', render: (row) => h('span', { class: 't-caption', text: row.nickname || '—' }) },
             { key: 'delivery', label: '投递方式', render: (row) => h('span', { class: 't-caption', text: row.delivery || '—' }) },
             { key: 'actor', label: '投稿人' },
-            { key: 'status', label: '状态', sortable: false, render: (row) => statusFor(row.status) },
+            { key: 'status', label: '状态', sortable: false, render: (row) => statusFor(row.libraryMissing ? '待补入库' : row.libraryUnknown ? '入库待核对' : row.status) },
             { key: 'submittedAt', label: '提交时间', render: (row) => h('span', { class: 't-caption', text: fmt.relative(row.submittedAt) }) },
           ],
           ...tableStateOptions({

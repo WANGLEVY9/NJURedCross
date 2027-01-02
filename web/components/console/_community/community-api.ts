@@ -113,6 +113,8 @@ export interface SubmissionReview {
 }
 
 export interface SubmissionRow {
+  libraryMissing?: boolean;
+  libraryUnknown?: boolean;
   id: string;
   program: string;
   content: string;
@@ -359,7 +361,7 @@ export interface ReviewResult {
 }
 
 /** W4 — submission review (approve / return / reject / reopen). */
-export function reviewSubmission(id: string, body: { decision: SubmissionDecision; note: string }): Promise<ReviewResult> {
+export function reviewSubmission(id: string, body: { decision: SubmissionDecision; note: string; recoverLibrary?: boolean }): Promise<ReviewResult> {
   return request<ReviewResult>(`/api/community/submissions/${encodeURIComponent(id)}/review`, { method: 'POST', body });
 }
 
