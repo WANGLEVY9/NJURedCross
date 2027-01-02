@@ -29,14 +29,25 @@ async function markdownFiles(dir) {
 
 const SCRIPT_REFERENCE = /scripts\/[\w./-]+\.mjs/g;
 
+// Only the literal stand-in for an unspecified command is illustrative.
+// Prefixes, hidden filenames and nested paths still name real scripts.
+function scriptReferences(text) {
+  return Array.from(text.matchAll(SCRIPT_REFERENCE), match => match[0])
+    .filter(path => path !== 'scripts/xxx.mjs');
+}
+
+test('only the literal example placeholder is omitted from executable references', () => {
+  const paths = ['scripts/xxx-import.mjs', 'scripts/folder/xxx.mjs', 'scripts/.ui-audit-tmp.mjs', 'scripts/missing.mjs'];
+  assert.deepEqual(scriptReferences(['node scripts/xxx.mjs --apply', ...paths].join('\n')), paths);
+});
+
 test('documentation references only scripts that exist', async () => {
   const files = await markdownFiles('docs/');
   assert.ok(files.length > 0, '未找到任何 docs/ 下的 Markdown 文档');
   const missing = [];
   for (const file of files) {
     const text = await readFile(new URL(file, root), 'utf8');
-    for (const match of text.matchAll(SCRIPT_REFERENCE)) {
-      const relative = match[0];
+    for (const relative of scriptReferences(text)) {
       if (existsSync(new URL(relative, root))) continue;
       missing.push(`${file} → ${relative}`);
     }

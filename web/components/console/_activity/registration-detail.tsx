@@ -1179,7 +1179,7 @@ export function RegistrationDetail({
         onController={setRejectController}
         footer={
           <>
-            <Button variant="ghost" disabled={rejectBusy} onClick={() => setRejectRows(null)}>
+            <Button variant="ghost" disabled={rejectBusy} onClick={() => void rejectController?.close()}>
               取消
             </Button>
             <span className="flex-1" />
@@ -1229,7 +1229,7 @@ export function RegistrationDetail({
         onController={setLeaveController}
         footer={
           <>
-            <Button variant="ghost" disabled={leaveBusy} onClick={() => setLeaveTarget(null)}>
+            <Button variant="ghost" disabled={leaveBusy} onClick={() => void leaveController?.close()}>
               取消
             </Button>
             <span className="flex-1" />
@@ -1273,10 +1273,7 @@ export function RegistrationDetail({
             <Button
               variant="ghost"
               disabled={leaveBatchBusy}
-              onClick={() => {
-                setBatchLeaveOpen(false);
-                if (leaveBatchUncertain) void refreshDetail();
-              }}
+              onClick={() => void leaveBatchController?.close()}
             >
               关闭
             </Button>

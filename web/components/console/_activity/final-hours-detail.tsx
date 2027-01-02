@@ -829,7 +829,7 @@ export function FinalHoursDetail({
         onController={setEditController}
         footer={
           <>
-            <Button variant="ghost" disabled={editBusy} onClick={() => setEditing(null)}>
+            <Button variant="ghost" disabled={editBusy} onClick={() => void editController?.close()}>
               取消
             </Button>
             {editUncertain ? (
@@ -905,7 +905,7 @@ export function FinalHoursDetail({
         onController={setBatchController}
         footer={
           <>
-            <Button variant="ghost" disabled={batchBusy} onClick={() => setBatchOpen(false)}>
+            <Button variant="ghost" disabled={batchBusy} onClick={() => void batchController?.close()}>
               取消
             </Button>
             <span className="flex-1" />

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { flowsByApplication } from '../lib/materials/service.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
@@ -43,6 +44,7 @@ function fixture(name, datasets = {}) {
       truncated: false,
       maxRows: null,
     },
+    flowsByApplication, today: () => '2027-01-02',
     applicationSummary: row => row,
     inventorySummary: row => row,
     eventSummary: row => row,

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { flowsByApplication } from '../lib/materials/service.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
@@ -52,6 +53,7 @@ test('materials notification projection skips the flow table',async()=>{
  const box=extract('async function getMaterialsOverview(', 'function today()',{
   materialsTable:'materials-applications',inventoryTable:'materials-inventory',
   listAllRows:async(_client,table)=>{calls.push(table);return [];},
+  flowsByApplication, today: () => '2027-01-02',
   applicationSummary:row=>row,inventorySummary:row=>row,
   materialCode:row=>row?.['资产编码']||'',maskedApplicant:value=>value,
   toFiniteNumber:value=>Number(value)||0,readMeta:()=>({}),dailySeries:()=>[],

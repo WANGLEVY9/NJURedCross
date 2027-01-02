@@ -28,7 +28,11 @@ export default async function returnReviewPage() {
   } });
   function open(item) {
     const feedback = h('div', { aria: { live: 'polite' } });
-    const note = field({ label: '核对说明', name: 'returnReviewNote', multiline: true, rows: 2, maxlength: 500, hint: '数量或实物不一致时，请说明原因并退回。' });
+    const note = field({ label: '核对说明', name: 'returnReviewNote', multiline: true, rows: 2, maxlength: 500, hint: item.processing ? '重试时须保留原核对说明。' : '数量或实物不一致时，请说明原因并退回。' });
+    if (item.processing) {
+      note.control.value = item.reviewNote || '';
+      note.control.readOnly = true;
+    }
     const checked = checkbox({ label: '已核对归还实物、数量与完好情况', name: 'physicalChecked' });
     let busy = false;
     const approve = button({ label: item.syncPending ? '重试归还状态同步' : '核对通过并入账', variant: 'primary', onClick: () => decide('approve') });
@@ -40,7 +44,7 @@ export default async function returnReviewPage() {
       ['物资', item.name], ['类别码', item.assetCode], ['本次归还', `${item.quantity} ${item.unit}`], ['原借用单', item.applicationCode],
       ['归还说明', item.note || '无'], ['状态', item.syncPending ? '已记账，状态待同步' : labels[item.status]], ['核对意见', item.reviewNote || '无'], ['流水编号', item.flowId || '待登记'],
     ]), image, item.status === 'pending' ? h('div', { class: 'stack-4' },
-      item.syncPending ? notice('归还已计入库存，重试只补齐借用单状态，不会再次增加库存。', { tone: 'warning' }) : null, checked, note, feedback) : null],
+      item.syncPending ? notice('归还已计入库存，重试只补齐借用单状态，不会再次增加库存。', { tone: 'warning' }) : null, item.processing ? notice('上次核对的入账结果尚待确认，请由原审核人核对实物后按原意见重试。', { tone: 'warning' }) : null, checked, note, feedback) : null],
       footer: item.status === 'pending' ? [reject, approve] : [], closeOnBackdrop: false });
     async function decide(action) {
       if (busy) return;

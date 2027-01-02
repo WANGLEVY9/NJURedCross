@@ -38,7 +38,7 @@ test('manager can attach a missing blood attendance photo without automatically 
  await page.goto('/console/events');await expect(page.locator('.activity-v2-card').first()).toBeVisible();let uploads=0,approvals=0;
  await page.route('**/api/volunteer/workflow/events/proof-event/members',r=>r.fulfill({json:{people:[]}}));
  await page.route('**/api/volunteer/workflow/registrations/proof-reg/attendance-detail',r=>r.fulfill({json:{studentId:'999990001',hasPhoto:false,legacy:[],warnings:[]}}));
- await page.route('**/api/volunteer/workflow/registrations/proof-reg/attendance-supplement',r=>{uploads++;expect(r.request().headers()['content-type']).toMatch(/^image\//);return r.fulfill({json:{ok:true,result:{submitted:true}}});});
+ await page.route('**/api/volunteer/workflow/registrations/proof-reg/attendance-supplement',r=>{uploads++;expect(r.request().headers()['content-type']).toBe('image/jpeg');expect(r.request().postDataBuffer().subarray(0,3).toString('hex')).toBe('ffd8ff');return r.fulfill({json:{ok:true,result:{submitted:true}}});});
  await page.route('**/api/volunteer/workflow/events/proof-event/attendance-batch',r=>{approvals++;return r.fulfill({json:{results:[]}});});
  await page.evaluate(async()=>{
   const {serviceWorkspace}=await import('/app/console/pages/activity-service.js');

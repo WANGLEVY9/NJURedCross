@@ -239,7 +239,7 @@ export function FeedbackDrawer({
       className="feedback-drawer"
       footer={
         <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={() => void controller?.close()}>
             取消
           </Button>
           <span className="spacer" />

@@ -29,15 +29,19 @@ export default async function inboundReviewPage() {
   } });
   function open(item) {
     const feedback = h('div', { aria: { live: 'polite' } });
-    const note = field({ label: '核对说明', name: 'inboundReviewNote', multiline: true, rows: 2, maxlength: 500, hint: '拒绝时须说明原因。' });
+    const note = field({ label: '核对说明', name: 'inboundReviewNote', multiline: true, rows: 2, maxlength: 500, hint: item.processing ? '重试时须保留原核对说明。' : '拒绝时须说明原因。' });
+    if (item.processing) {
+      note.control.value = item.reviewNote || '';
+      note.control.readOnly = true;
+    }
     const checked = checkbox({ label: '已核对实物、件数与存放位置', name: 'physicalChecked' });
     let busy = false;
     const approve = button({ label: '核对通过并入库', variant: 'primary', onClick: () => decide('approve') });
-    const reject = button({ label: '拒绝登记', variant: 'secondary', onClick: () => decide('reject') });
+    const reject = button({ label: '拒绝登记', variant: 'secondary', disabled: Boolean(item.flowId || item.processing), onClick: () => decide('reject') });
     const drawer = openDrawer({ title: `入库登记 · ${item.code}`, width: 620, body: [definitionList([
       ['物资', item.name], ['类别码', item.assetCode], ['件数', `${item.quantity} ${item.unit}`], ['来源', item.source],
       ['存放位置', item.location], ['登记说明', item.note || '无'], ['状态', labels[item.status]], ['核对意见', item.reviewNote || '无'], ['流水编号', item.flowId || '待登记'],
-    ]), item.status === 'pending' ? h('div', { class: 'stack-4' }, checked, note, feedback) : null],
+    ]), item.status === 'pending' ? h('div', { class: 'stack-4' }, item.processing ? notice('上次核对的入账结果尚待确认，请由原审核人核对实物后按原意见重试。', { tone: 'warning' }) : null, checked, note, feedback) : null],
       footer: item.status === 'pending' ? [reject, approve] : [], closeOnBackdrop: false });
     async function decide(action) {
       if (busy) return;
@@ -49,7 +53,7 @@ export default async function inboundReviewPage() {
           action, revision: item.revision, physicalChecked: checked.control.checked, note: note.control.value.trim(),
         } }); drawer.close(); await data.reload();
       } catch (error) { feedback.replaceChildren(notice(error.message, { tone: 'error' })); }
-      finally { busy = false; [approve, reject, note.control, checked.control].forEach(control => { control.disabled = false; }); }
+      finally { busy = false; [approve, note.control, checked.control].forEach(control => { control.disabled = false; }); reject.disabled = Boolean(item.flowId || item.processing); }
     }
   }
   return { title: '入库申请核对', node: h('div', { class: 'view wspad wspad--wide' },

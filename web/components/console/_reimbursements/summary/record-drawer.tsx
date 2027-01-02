@@ -240,7 +240,7 @@ export function PreviewDrawer({
       width={860}
       footer={
         created ? (
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => void controller?.close()}>
             完成
           </Button>
         ) : (

@@ -48,7 +48,15 @@ test('completed-service registration uploads proof and preserves time and positi
  await page.getByRole('button',{name:'批量操作',exact:true}).click();
  await expect(page.getByRole('button',{name:'核验通过所选',exact:true})).toBeVisible();
  await page.screenshot({path:test.info().outputPath('registry-admin.png'),fullPage:true});
- const exported=await page.request.get('/api/volunteer/workflow/events/'+manifest.provinceId+'/registry-export.xlsx');
+ const exportPath='/api/volunteer/workflow/events/'+manifest.provinceId+'/registry-export.xlsx';
+ const preflight=await page.request.head(exportPath);
+ expect(preflight.status()).toBe(200);
+ expect(preflight.headers()['content-type']).toContain('spreadsheetml.sheet');
+ expect((await preflight.body()).length).toBe(0);
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'导出当前项目',exact:true}).click()]);
+ expect(await download.failure()).toBeNull();
+ expect(download.suggestedFilename()).toMatch(/登记记录\.xlsx$/);
+ const exported=await page.request.get(exportPath);
  expect(exported.ok()).toBe(true);
  const {default:ExcelJS}=await import('exceljs'),book=new ExcelJS.Workbook();await book.xlsx.load(await exported.body());
  const values=book.worksheets[0].getSheetValues();expect(JSON.stringify(values)).toContain('09:30–13:30');expect(JSON.stringify(values)).toContain('大行宫献血车');

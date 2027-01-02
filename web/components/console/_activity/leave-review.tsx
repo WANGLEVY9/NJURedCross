@@ -135,7 +135,7 @@ export function LeaveReviewActions({ row, enabled, decide, refresh }: LeaveRevie
         onController={setController}
         footer={
           <>
-            <Button variant="ghost" disabled={busy} onClick={() => setApproved(null)}>
+            <Button variant="ghost" disabled={busy} onClick={() => void controller?.close()}>
               取消
             </Button>
             <span className="flex-1" />
@@ -306,7 +306,7 @@ export function BatchLeaveButton({ getRows, refresh, onBusy = () => {} }: BatchL
         onController={setController}
         footer={
           <>
-            <Button variant="ghost" disabled={busy} onClick={close}>
+            <Button variant="ghost" disabled={busy} onClick={() => void controller?.close()}>
               关闭
             </Button>
             <span className="flex-1" />

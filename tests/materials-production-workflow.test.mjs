@@ -60,10 +60,60 @@ test('lost flow acknowledgement and interrupted application update resume withou
     await assert.rejects(f.workflow.review(admin, record.id, body, f.context));
     await assert.rejects(f.workflow.review({ ...admin, id: 'other-reviewer' }, record.id, body, f.context), { statusCode: 409 });
     await assert.rejects(f.workflow.review(admin, record.id, { ...body, action: 'reject' }, f.context), { statusCode: 409 });
+    const pending = (await f.workflow.list(admin, true)).records[0];
+    assert.equal(pending.processing, true);
+    assert.equal(pending.reviewNote, body.note);
+    assert.equal('processingActor' in pending, false);
+    await assert.rejects(f.workflow.review(admin, record.id, { ...body, note: '更改意见' }, f.context), { statusCode: 409 });
     await f.workflow.review(admin, record.id, body, f.context);
     const flow = f.data['物资流水表'].filter(row => row['申请单ID'] === input.applicationId && row['操作类型'] === '归还');
     assert.equal(flow.length, 1); assert.equal(flow[0]['数量'], 2);
   }
+});
+
+test('a stale return quantity is rejected before locking review and may be sent back by another reviewer', async t => {
+  const f = await fixture(t), record = (await f.workflow.submit(owner, input)).record;
+  await f.perform(f.context, input.applicationId, 'return', { assetCode: record.assetCode, quantity: 4,
+    lossQuantity: 0, note: '另行归还', idempotencyKey: 'another-formal-return' }, null);
+  const before = structuredClone(f.data['物资流水表']);
+  const approve = { action: 'approve', revision: 1, physicalChecked: true, note: '已核对' };
+  await assert.rejects(f.workflow.review(admin, record.id, approve, f.context), { statusCode: 409, message: /归还数量/ });
+  assert.equal((await f.store.get(record.id)).version, 1);
+  assert.equal(f.receipts.pendingForApplication(input.applicationId).length, 0);
+  const sentBack = await f.workflow.review({ ...admin, id: 'other-reviewer' }, record.id,
+    { action: 'reject', revision: 1, note: '请调整归还数量' }, f.context);
+  assert.equal(sentBack.record.status, 'rejected');
+  assert.deepEqual(f.data['物资流水表'], before);
+});
+
+test('disabled inbound stock does not reserve a review, and failed reservations never change stock', async t => {
+  const f = await fixture(t);
+  const record = { id: 'inbound-sample', kind: 'inbound', revision: 1, status: 'pending', code: 'IN-01', source: '采购',
+    assetCode: 'NJU-RC-synthetic-stickers', location: '合成柜', quantity: 2, note: '合成登记' };
+  await f.store.save(record);
+  const before = structuredClone(f.data['物资流水表']);
+  const approve = { action: 'approve', revision: 1, physicalChecked: true, note: '已核对' };
+  await f.workflow.changeAvailability(admin, 'synthetic-stickers', { availability: 'disabled', reason: '检修', idempotencyKey: 'disable-inbound' });
+  await assert.rejects(f.workflow.inbound.review(admin, record.id, approve, f.context), { statusCode: 409, message: /停用/ });
+  assert.equal((await f.store.get(record.id)).version, 1);
+  await f.workflow.changeAvailability(admin, 'synthetic-stickers', { availability: 'active', reason: '恢复', idempotencyKey: 'restore-inbound' });
+  f.state.failUpdateBefore = MATERIAL_WORKFLOW_TABLE;
+  await assert.rejects(f.workflow.inbound.review(admin, record.id, approve, f.context), /Synthetic update outage/);
+  assert.equal((await f.store.get(record.id)).version, 1);
+  assert.deepEqual(f.data['物资流水表'], before);
+  const done = await f.workflow.inbound.review(admin, record.id, { ...approve, note: '再次核对' }, f.context);
+  assert.equal(done.record.status, 'approved');
+  assert.equal(f.data['物资流水表'].length, before.length + 1);
+});
+
+test('a failed review reservation creates neither a return receipt nor a stock movement', async t => {
+  const f = await fixture(t), record = (await f.workflow.submit(owner, input)).record;
+  const before = structuredClone(f.data['物资流水表']);
+  f.state.failUpdateBefore = MATERIAL_WORKFLOW_TABLE;
+  await assert.rejects(f.workflow.review(admin, record.id, { action: 'approve', revision: 1, physicalChecked: true }, f.context), /Synthetic update outage/);
+  assert.equal(f.receipts.pendingForApplication(input.applicationId).length, 0);
+  assert.deepEqual(f.data['物资流水表'], before);
+  assert.equal((await f.store.get(record.id)).version, 1);
 });
 
 test('review rejection requires an opinion and does not mutate inventory; stale revisions are rejected', async t => {

@@ -125,7 +125,8 @@ export interface RequestOptions {
   fresh?: boolean;
   method?: string;
   body?: unknown;
-  form?: FormData;
+  /** Multipart forms or the raw bytes required by a photo endpoint. */
+  form?: FormData | Blob;
   headers?: Record<string, string>;
   signal?: AbortSignal;
   retryCsrf?: boolean;

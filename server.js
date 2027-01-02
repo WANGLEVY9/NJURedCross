@@ -173,7 +173,12 @@ import { openMaterialReceiptStore } from './lib/materials/receipt-store.js';
 import { openPublicMaterialRequestStore } from './lib/materials/public-request-store.js';
 import { createPublicMaterialsPortal, assertMaterialRequestAsset, materialLinkedIds } from './lib/materials/public-portal.js';
 import { publicMaterialRoutes } from './lib/materials/public-api.js';
-import { createMaterialsService, applicationProgress as materialApplicationProgress } from './lib/materials/service.js';
+import {
+  createMaterialsService,
+  applicationProgress as materialApplicationProgress,
+  applicationSummary as materialApplicationSummary,
+  flowsByApplication,
+} from './lib/materials/service.js';
 import { MATERIAL_WORKFLOW_TABLE, openMaterialWorkflowStore } from './lib/materials/workflow-store.js';
 import { createProductionMaterialWorkflow } from './lib/materials/production-workflow.js';
 import { materialManagementRoutes, privateMaterialTables } from './lib/materials/management-api.js';
@@ -481,7 +486,7 @@ const venueOptions = {
 };
 const venueCore = actor => createVenueService({ ...venueOptions, actor: actor.realName || actor.id, actorId: actor.id });
 const publicVenueService = createVenueService({ ...venueOptions, actor: '公众端' });
-async function performMaterialApplication({ req, session, client }, applicationId, action, body, photo) {
+async function performMaterialApplication({ req, session, client }, applicationId, action, body, photo, reserveReview) {
       const assetCode = String(body.assetCode || '').trim();
       const operation = action === 'checkout' ? '出库' : '归还';
 
@@ -593,12 +598,18 @@ async function performMaterialApplication({ req, session, client }, applicationI
           });
 
           assertRequestActive();
+          if (reserveReview) {
+            await reserveReview();
+            assertRequestActive();
+          }
           receipt = materialReceiptStore.create({
             identity: incoming,
             flow: transaction.row,
             ...plan,
             state: 'prepared',
           });
+        } else if (reserveReview) {
+          await reserveReview();
         }
 
         const result = await executeMaterialRecovery({
@@ -3066,17 +3077,13 @@ function inventorySummary(row, config = {}) {
     lowStock: thresholdStatus === 'critical', thresholdStatus,
   };
 }
-function applicationSummary(row) {
+function applicationSummary(row, flows, currentDay) {
   const linked = materialLinkedIds(row['可借用物资']);
-  const returned = Boolean(row['实际归还日期']) || String(row['归还状态'] || '').includes('已全部归还') || String(row['状态'] || '').includes('已归还');
-  const overdueDays = returned ? 0 : daysLate(row['拟归还日期']);
-  const status = String(row['状态'] || '未填写');
-  const approval = String(row['借出审批'] || '待审核');
+  // The requested inventory link and the asset actually checked out are separate facts.
   return {
+    ...materialApplicationSummary(row, flows, currentDay, { revealApplicantNames: true }),
     requestedAssetCode: linked?.length === 1 ? `NJU-RC-${linked[0]}` : null,
     needsVerification: linked?.length !== 1,
-    id: row._id, code: `REQ-${row._id}`, applicant: String(row['姓名'] || '').trim() || '未填写', purpose: String(row['借用用途'] || '未填写'), items: String(row['借用物资名及数量'] || row['借用物资类型'] || '未填写'), quantity: toFiniteNumber(row['借用件数']), status, approval, returnStatus: String(row['归还状态'] || ''),
-    plannedBorrowDate: row['拟借用日期'] || null, plannedReturnDate: row['拟归还日期'] || null, actualBorrowDate: row['实际借用日期'] || null, actualReturnDate: row['实际归还日期'] || null, returned, overdueDays,
   };
 }
 function eventIdentifier(prefix = 'EVT') { return `${prefix}-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`; }
@@ -3883,7 +3890,10 @@ async function getMaterialsOverview(client, { notificationsOnly = false } = {}) 
     ...(notificationsOnly ? [] : [flowRaw]),
   );
 
-  const applications = applicationsRaw.map(applicationSummary);
+  // Include archived transactions in settlement. Lightweight alerts still skip the ledger read.
+  const groupedFlows = flowsByApplication(applicationsRaw, flowRaw);
+  const currentDay = today();
+  const applications = applicationsRaw.map(row => applicationSummary(row, groupedFlows.get(row._id), currentDay));
   const applicationMap = new Map(applicationsRaw.map((row) => [row._id, row]));
   const configMap = new Map(configRaw.map((row) => [String(row['资产编码'] || ''), row]));
   const flowDelta = new Map();

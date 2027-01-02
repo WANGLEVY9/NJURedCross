@@ -12,7 +12,7 @@
  * `markSaved()` rebaselines the snapshot after a successful write; `release()`
  * removes the guard (e.g. after the drawer navigated away on purpose).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { confirmAction } from './actions';
 import type { CloseGuard, OverlayController } from './store';
 
@@ -69,6 +69,7 @@ export function protectDrawerDraft(drawer: OverlayController, { readExtraState =
   const canLeave = async () => {
     if (isBusy()) return false;
     await baselined;
+    if (isBusy()) return false;
     if (capture() === saved) return true;
     const discard = await confirmAction({
       title: '放弃未保存的修改？',
@@ -107,7 +108,9 @@ export function useDrawerDraft(drawer: OverlayController | null, options: DraftG
   // Callers pass inline closures. Refreshing them after each commit keeps the
   // reads current without re-baselining: a new guard per render would reset the
   // snapshot and make every dirty drawer look pristine.
-  useEffect(() => {
+  // A child overlay can request close in its passive effect in this commit.
+  // Publish the new busy state before that effect, including on a successful save.
+  useLayoutEffect(() => {
     latest.current = options;
   });
 

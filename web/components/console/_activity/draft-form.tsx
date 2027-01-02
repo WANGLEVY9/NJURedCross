@@ -1090,7 +1090,7 @@ export const ActivityDraftForm = forwardRef<DraftFormHandle, DraftFormProps>(fun
         }}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setPreview(null)}>
+            <Button variant="secondary" disabled={submitting} onClick={() => { if (!submittingRef.current) setPreview(null); }}>
               返回
             </Button>
             {preview?.confirmable && canEdit ? (

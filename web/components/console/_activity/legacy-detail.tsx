@@ -1754,7 +1754,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
         onController={setEditController}
         footer={
           <>
-            <Button variant="ghost" disabled={editSaving} onClick={() => setEditOpen(false)}>
+            <Button variant="ghost" disabled={editSaving} onClick={() => void editController?.close()}>
               取消
             </Button>
             <span className="flex-1" />
@@ -1806,7 +1806,7 @@ export function ActivityLegacyDetail(props: LegacyDetailProps): ReactElement | n
         onController={setReasonController}
         footer={
           <>
-            <Button variant="ghost" disabled={reasonSaving} onClick={() => setReasonTarget(null)}>
+            <Button variant="ghost" disabled={reasonSaving} onClick={() => void reasonController?.close()}>
               取消
             </Button>
             <span className="flex-1" />

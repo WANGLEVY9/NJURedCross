@@ -42,7 +42,7 @@ export function ReviewDrawer({ open, record, config, onDone, onOpenChange }: Rev
   const retrySync = Boolean(record.syncPending && config.retryConfirm);
 
   const [checked, setChecked] = useState(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(record.processing ? record.reviewNote ?? '' : '');
   const [noteError, setNoteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'warning' | 'error'; message: string } | null>(null);
@@ -51,7 +51,7 @@ export function ReviewDrawer({ open, record, config, onDone, onOpenChange }: Rev
   const noteRef = useRef<FieldHandle | null>(null);
 
   const guard = useDrawerDraft(controller, {
-    readExtraState: () => ({ checked, note, busy }),
+    readExtraState: () => ({ checked, note }),
     isBusy: () => busyRef.current,
   });
 
@@ -169,6 +169,7 @@ export function ReviewDrawer({ open, record, config, onDone, onOpenChange }: Rev
         ) : null}
         {pending ? (
           <div className="stack-4">
+            {record.processing ? <Notice tone="warning">上次核对的入账结果尚待确认，请由原审核人核对实物后按原意见重试。</Notice> : null}
             {retrySync && config.syncNotice ? <Notice tone="warning">{config.syncNotice}</Notice> : null}
             <Checkbox
               label={config.checkboxLabel}
@@ -184,9 +185,10 @@ export function ReviewDrawer({ open, record, config, onDone, onOpenChange }: Rev
               rows={2}
               maxLength={500}
               value={note}
+              readOnly={Boolean(record.processing)}
               disabled={busy}
               error={noteError}
-              hint={config.noteHint}
+              hint={record.processing ? '重试时须保留原核对说明。' : config.noteHint}
               onInput={(event) => {
                 setNote(event.target.value);
                 setNoteError(null);

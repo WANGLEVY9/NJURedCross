@@ -166,7 +166,7 @@ export function RunningDetail({
   const [selected, setSelected] = useState<string[]>([]);
 
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editorSingle, setEditorSingle] = useState<string | null>(null);
+  const [editorMode, setEditorMode] = useState<'single' | 'batch' | 'full'>('full');
   const [editorBase, setEditorBase] = useState<EditorRow[]>([]);
   const [items, setItems] = useState<RunningReviewEntry[]>([]);
   const [proof, setProof] = useState<Proof | null>(null);
@@ -277,6 +277,10 @@ export function RunningDetail({
     () => participants.filter((item) => !reviewFilter || item.review === reviewFilter),
     [participants, reviewFilter],
   );
+  const selectedRows = useMemo(() => {
+    const ids = new Set(selected);
+    return editorRows.filter((row) => ids.has(row.id));
+  }, [editorRows, selected]);
   const pendingCount = review.canRecord ? participants.filter((item) => item.review === '待初审').length : 0;
   const blockedReason = review.canRecord || review.status === 'submitted' ? '' : review.canRecordReason || '当前账号或项目状态不允许进行时长初审';
   const supplements = useMemo(() => (review.supplements ?? []) as SupplementRow[], [review]);
@@ -320,7 +324,7 @@ export function RunningDetail({
       setProof(null);
       setEditorUncertain(false);
       setEditorFeedback(null);
-      setEditorSingle(only);
+      setEditorMode(only ? 'single' : 'full');
       setEditorOpen(true);
     },
     [busy, editorRows, review.canRecord, review.token],
@@ -341,10 +345,11 @@ export function RunningDetail({
     setEditorBusy(true);
     let writing = false;
     try {
-      if (editorSingle) {
+      if (editorMode !== 'full') {
         writing = true;
-        // 整份名单一次 PATCH（这里只有单人子集，仍是同一契约，不拆分）。
+        // Save only the chosen entries. Preview and final submission require the full roster.
         await saveRunningReview(eventId, { token: editorToken, items });
+        if (editorMode === 'batch') setSelected([]);
         closeEditor();
         await refreshAll();
         notify({ tone: 'success', title: '初审已保存' });
@@ -368,6 +373,10 @@ export function RunningDetail({
         notify({ tone: 'success', title: '已提交时长审核' });
       }
     } catch (caught) {
+      if ((caught as { status?: number })?.status === 400) {
+        setEditorFeedback((caught as Error).message || '请检查时长与初审结果');
+        return;
+      }
       notify({
         tone: 'error',
         title: writing ? '保存结果请核对后再操作' : '请检查时长与初审结果',
@@ -380,7 +389,7 @@ export function RunningDetail({
     } finally {
       setEditorBusy(false);
     }
-  }, [closeEditor, editorBusy, editorSingle, editorToken, editorUncertain, eventId, items, notify, proof, refreshAll]);
+  }, [closeEditor, editorBusy, editorMode, editorToken, editorUncertain, eventId, items, notify, proof, refreshAll]);
 
   const reconcile = useCallback(async () => {
     if (editorBusy) return;
@@ -397,13 +406,13 @@ export function RunningDetail({
       setEditorToken(payload.result?.token);
       setEditorUncertain(false);
       setProof(null);
-      setEditorFeedback('已核对当前状态，请检查填写内容后重新预览');
+      setEditorFeedback(editorMode === 'full' ? '已核对当前状态，请检查填写内容后重新预览' : '已核对当前状态，请核实所选人员和时长后再保存');
     } catch (caught) {
       notify({ tone: 'error', title: '提交结果仍待核对', message: (caught as Error)?.message });
     } finally {
       setEditorBusy(false);
     }
-  }, [closeEditor, editorBusy, eventId, notify, refreshAll]);
+  }, [closeEditor, editorBusy, editorMode, eventId, notify, refreshAll]);
 
   const pickFile = useCallback(
     async (chosen: File | undefined) => {
@@ -903,7 +912,10 @@ export function RunningDetail({
                   name="runningReviewFilter"
                   options={REVIEW_FILTER}
                   value={reviewFilter}
-                  onInput={(change) => setReviewFilter(change.target.value)}
+                  onInput={(change) => {
+                    setReviewFilter(change.target.value);
+                    setSelected([]);
+                  }}
                 />
                 <span className="t-caption text-muted" role="status">
                   {`参与 ${participants.length} 人 · 待初审 ${participants.filter((item) => item.review === '待初审').length} 人`}
@@ -914,23 +926,22 @@ export function RunningDetail({
               <div className="activity-registration-batch row-2 row-wrap">
                 <Button
                   size="sm"
-                  disabled={busy || !review.canRecord || !selected.length}
+                  disabled={busy || !review.canRecord || !selectedRows.length}
                   onClick={() => {
-                    // 批量负责人初审：按岗位预设带出三档时长，整份名单一次保存。
-                    const base = editorRows.filter((entry) => selected.includes(entry.id));
+                    const base = selectedRows;
                     setEditorBase(base);
                     setItems(base.map((entry) => ({ ...entry.item, decision: entry.item.decision || 'pass' })));
                     setEditorToken(review.token);
                     setProof(null);
                     setEditorUncertain(false);
                     setEditorFeedback(null);
-                    setEditorSingle(null);
+                    setEditorMode('batch');
                     setEditorOpen(true);
                   }}
                 >
                   批量负责人初审
                 </Button>
-                <span className="t-caption" aria-live="polite">{`已选择 ${selected.length} 人`}</span>
+                <span className="t-caption" aria-live="polite">{`已选择 ${selectedRows.length} 人`}</span>
                 <Button size="sm" onClick={() => setSelected([])}>
                   清空选择
                 </Button>
@@ -943,7 +954,7 @@ export function RunningDetail({
       {/* 初审编辑：可编辑表单 → Drawer（原生 openModal 属 §5.4 违规）。 */}
       <Surface
         open={editorOpen}
-        title={editorSingle ? '负责人初审' : '上传与预览时长表'}
+        title={editorMode === 'full' ? '上传与预览时长表' : editorMode === 'batch' ? '批量负责人初审' : '负责人初审'}
         width={1400}
         onOpenChange={(open) => {
           if (!open) setEditorOpen(false);
@@ -951,7 +962,7 @@ export function RunningDetail({
         onController={setEditorController}
         footer={
           <>
-            <Button variant="ghost" disabled={editorBusy} onClick={() => setEditorOpen(false)}>
+            <Button variant="ghost" disabled={editorBusy} onClick={() => void editorController?.close()}>
               取消
             </Button>
             {editorUncertain ? (
@@ -966,7 +977,7 @@ export function RunningDetail({
             ) : null}
             <span className="flex-1" />
             <Button variant="primary" loading={editorBusy} disabled={editorUncertain} onClick={() => void editorPrimary()}>
-              {editorSingle ? '保存初审' : proof ? '提交' : '预览时长表'}
+              {editorMode !== 'full' ? '保存初审' : proof ? '提交' : '预览时长表'}
             </Button>
           </>
         }
@@ -982,7 +993,10 @@ export function RunningDetail({
               一键全部通过
             </Button>
           ) : null}
-          {!editorSingle && !proof ? (
+          {editorMode === 'batch' ? (
+            <Notice tone="neutral">本次仅保存所选 {items.length} 人的初审。核对完整名单后，再预览时长表并提交终审。</Notice>
+          ) : null}
+          {editorMode === 'full' && !proof ? (
             <div className="stack-2">
               <Button size="sm" variant="ghost" disabled={editorBusy || editorUncertain} onClick={() => void downloadTemplate()}>
                 下载名单模板
@@ -1131,7 +1145,7 @@ export function RunningDetail({
         onController={setLeaveController}
         footer={
           <>
-            <Button variant="ghost" disabled={leaveBusy} onClick={() => setLeaveTarget(null)}>
+            <Button variant="ghost" disabled={leaveBusy} onClick={() => void leaveController?.close()}>
               取消
             </Button>
             <span className="flex-1" />
@@ -1168,7 +1182,7 @@ export function RunningDetail({
         onController={setReasonController}
         footer={
           <>
-            <Button variant="ghost" disabled={reasonBusy} onClick={() => setReasonKind(null)}>
+            <Button variant="ghost" disabled={reasonBusy} onClick={() => void reasonController?.close()}>
               取消
             </Button>
             <span className="flex-1" />

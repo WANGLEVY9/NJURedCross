@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { flowsByApplication } from '../lib/materials/service.js';
 import assert from 'node:assert/strict';
 import { assertCompleteRows } from '../lib/events/safety.js';
 import { serverFunctions } from './helpers/server-functions.mjs';
@@ -12,6 +13,7 @@ class Clock extends Date {
 }
 const load = (tables = {}, bindings = {}) => serverFunctions(methods, {
   eventProjectTable: 'projects', eventSessionTable: 'sessions', eventRegistrationTable: 'registrations',
+  flowsByApplication, today: () => '2027-01-02',
   inventoryTable: 'inventory', materialsTable: 'applications', applicationSummary: () => ({
     status: '', returnStatus: '', overdueDays: 0,
   }),

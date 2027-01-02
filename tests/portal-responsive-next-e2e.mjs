@@ -606,6 +606,50 @@ async function checkFeedbackRefresh() {
   await page.close();
 }
 
+async function checkFeedbackCancel() {
+  const list = '/api/console/feedback';
+  const item = { id: 'feedback-draft', category: '活动', resolved: false, status: '待解决', version: 'sample', content: '合成反馈' };
+  const page = await open('/console/feedback', '.feedback-inbox', false, {}, {
+    [list]: { ok: true, ready: true, items: [item] },
+  });
+  const writes = [];
+  let allow;
+  const gate = new Promise(done => { allow = done; });
+  const url = origin + list + '/' + item.id;
+  await page.route(url, async route => {
+    writes.push(route.request().postDataJSON());
+    if (writes.length === 1) {
+      await gate;
+      return route.fulfill({ status: 400, json: { ok: false, message: '请补充反馈说明' } });
+    }
+    return route.fulfill({ json: { ok: true, item: { resolved: true, status: '已解决', version: 'next' } } });
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('标记已解决').click();
+  const field = page.locator('textarea[name^="feedback-solution-"]');
+  await field.waitFor();
+  await resize(page, 1280, 800);
+  await field.fill('合成回复');
+  await button('取消').click();
+  const discard = page.getByRole('dialog', { name: '放弃未保存的修改？' });
+  await discard.getByRole('button', { name: '取消', exact: true }).click();
+  await discard.waitFor({ state: 'hidden' });
+  assert.equal(await field.inputValue(), '合成回复');
+  const submit = button('保存并发送结果');
+  await Promise.all([page.waitForRequest(url), submit.click()]);
+  assert.equal(await field.isDisabled(), true);
+  await page.keyboard.press('Escape');
+  assert.ok(await field.isVisible());
+  allow();
+  await page.getByText('请补充反馈说明', { exact: true }).first().waitFor();
+  assert.equal(await field.inputValue(), '合成回复');
+  await field.fill('已核实并修复');
+  await submit.click();
+  await field.waitFor({ state: 'hidden' });
+  assert.deepEqual(writes, ['合成回复', '已核实并修复'].map(solution => ({ resolved: true, solution, expectedVersion: 'sample' })));
+  await page.close();
+}
+
 async function checkShowcaseDetail() {
   const page = await open('/console/showcase', 'tbody tr .t-clamp-1');
   const preview = page.locator('tbody tr .t-clamp-1').filter({ hasText: /^https:\/\// }).first();
@@ -763,6 +807,147 @@ async function checkRegistrationAfterJobRemoval() {
   await workspace.getByText('合成服务同学', { exact: true }).first().waitFor();
   await workspace.getByRole('button', { name: '报名截止', exact: true }).click();
   await page.getByRole('button', { name: '确认截止', exact: true }).waitFor();
+  await page.close();
+}
+
+
+function activitySamples(blood) {
+  const root = '/api/volunteer/workflow', id = blood ? 'proof-event' : 'running-sample', base = root + '/events/' + id;
+  const event = {
+    _id: id, 活动ID: id, 活动名称: blood ? '合成补签活动' : '合成时长初审', 状态: '进行中', 活动地区: '南京地区', 组织类别: '生命中心',
+    报名日期: '2026-10-12', 报名时段: '上午 11~15点', 地点: '新街口中央', 服务时长: 4, 培训时长: 1, 交通时长: 0,
+    报名页配置: JSON.stringify(blood ? { source: { kind: 'generated_blood' },
+      blood: { start: '2026-10-12T11:00:00+08:00', end: '2026-10-12T15:00:00+08:00' } }
+      : { workspaceSubmission: { origin: true }, approval: { mode: 'workspace-regional' } }),
+    approvalAccess: { canManageRegistration: true },
+  };
+  const registrations = ['合成甲', '合成乙'].map((name, i) => ({
+    _id: 'reg-' + i, 活动ID: id, 姓名: name, 学号: '99999000' + i, 报名状态: '已确认',
+    报名日期: event.报名日期, 报名时段: event.报名时段,
+  }));
+  const review = { ok: true, result: { status: 'draft', token: 'v1', entries: [], canRecord: true } };
+  return { root, base, path: '/console/events?event=' + id, review, samples: {
+    [root + '/directory']: { ok: true, people: [] },
+    [root + '/workspace-drafts']: { ok: true, drafts: [] },
+    [root + '/catalog']: { ok: true, lazyDetails: true, canManageActivities: true, events: [event] },
+    [base + '/detail']: { ok: true, events: [event], registrations, ledger: [], checkins: [] },
+    [base + '/members']: { ok: true, people: [] },
+    [base + '/running-review']: review,
+    [base + '/mail-status']: { ok: true, items: [] },
+    [root + '/registrations/reg-0/attendance-detail']: { ok: true, studentId: '999990000', hasPhoto: false, legacy: [], warnings: [] },
+  } };
+}
+
+async function checkRunningSubset() {
+  const { path, base, review, samples } = activitySamples(false);
+  const page = await open(path, '.activity-running-workspace', false, {}, samples);
+  const work = page.locator('.activity-running-workspace');
+  const calls = [];
+  await page.route(origin + base + '/running-*', route => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.fallback();
+    const body = request.postDataJSON();
+    calls.push([request.method(), new URL(request.url()).pathname, body.items.map(item => item.id), body.token]);
+    if (calls.length === 1) return route.fulfill({ status: 400, json: { ok: false, message: '请核对初审记录' } });
+    review.result = { ...review.result, token: 'v2', entries: body.items };
+    return route.fulfill({ json: { ok: true, result: { saved: true } } });
+  });
+  await work.getByRole('checkbox', { name: '选择合成甲' }).first().check();
+  const bulk = work.getByRole('button', { name: '批量负责人初审' });
+  await bulk.click();
+  const dialog = page.getByRole('dialog').last();
+  await dialog.getByText('合成甲', { exact: true }).first().waitFor();
+  assert.equal(await dialog.getByText('合成乙', { exact: true }).count(), 0);
+  assert.equal(await dialog.getByRole('button', { name: '预览时长表' }).count(), 0);
+  const save = dialog.getByRole('button', { name: '保存初审' });
+  await save.click();
+  await dialog.getByText('请核对初审记录').waitFor();
+  await save.click();
+  await dialog.waitFor({ state: 'hidden' });
+  const expected = ['PATCH', base + '/running-review', ['reg-0'], 'v1'];
+  assert.deepEqual(calls, [expected, expected]);
+  assert.equal(await bulk.isDisabled(), true);
+  await work.getByRole('button', { name: '上传及预览时长表' }).click();
+  await dialog.getByText('合成乙', { exact: true }).first().waitFor();
+  await dialog.getByRole('button', { name: '预览时长表' }).waitFor();
+  assert.equal(calls.length, 2);
+  await page.close();
+}
+
+async function checkMaterialRecovery() {
+  for (const inbound of [false, true]) {
+    const queue = inbound ? 'inbound' : 'returns';
+    const record = { id: 'pending-' + queue, code: 'SAMPLE', assetCode: 'NJU-RC-sample', name: '合成物资',
+      quantity: 2, unit: '件', status: 'pending', revision: 1, processing: true, reviewNote: '原核对意见' };
+    const data = { ok: true, records: [record], registrationReady: true };
+    const endpoint = '/materials/' + queue;
+    const page = await open('/console' + endpoint, '.mt-review-row', false, {
+      viewport: inbound ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    }, { ['/api' + endpoint]: data, ['/api/preview' + endpoint]: data });
+    const writes = [];
+    await page.route(url => ['/api', '/api/preview'].some(prefix => url.pathname === prefix + endpoint + '/' + record.id + '/review'), route => {
+      writes.push(route.request().postDataJSON());
+      data.records = [];
+      return route.fulfill({ json: { ok: true, record: { ...record, processing: false, status: 'approved' } } });
+    });
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button(inbound ? '核对入库' : '核对归还').click();
+    const note = page.locator('textarea[name$="ReviewNote"]');
+    await note.waitFor();
+    assert.equal(await note.inputValue(), record.reviewNote);
+    assert.equal(await note.isEditable(), false);
+    assert.equal(await button(inbound ? '拒绝登记' : '退回登记').isDisabled(), true);
+    await page.getByRole('checkbox', { name: /已核对/ }).click();
+    await button(inbound ? '核对通过并入库' : '核对通过并入账').click();
+    await button(inbound ? '确认入库' : '确认入账').click();
+    await note.waitFor({ state: 'hidden' });
+    await page.locator('.mt-review-row').waitFor({ state: 'hidden' });
+    assert.deepEqual(writes, [{ action: 'approve', revision: 1, physicalChecked: true, note: record.reviewNote }]);
+    await page.close();
+  }
+}
+
+async function checkAttendanceSupplement() {
+  const { path, root, base, samples } = activitySamples(true);
+  const page = await open(path, '.activity-legacy-workspace', false, {}, samples);
+  const writes = [];
+  // WebKit can omit Blob bodies from intercepted requests. Capture the
+  // original fetch body in the page as well, without altering the request.
+  await page.evaluate(() => {
+    const send = globalThis.fetch.bind(globalThis);
+    globalThis.fetch = async (path, init) => {
+      if (String(path).endsWith('/attendance-supplement')) {
+        const request = new Request(path, init);
+        const bytes = new Uint8Array(await request.arrayBuffer());
+        globalThis.uploadPrefix = Array.from(bytes.slice(0, 3));
+      }
+      return send(path, init);
+    };
+  });
+  await page.route(origin + root + '/registrations/reg-0/attendance-supplement', route => {
+    const request = route.request();
+    writes.push([request.method(), request.headers()['content-type']]);
+    return route.fulfill({ json: { ok: true, result: { submitted: true } } });
+  });
+  await page.route(origin + base + '/attendance-batch', route => {
+    writes.push('unexpected approval');
+    return route.fulfill({ json: { ok: true, results: [] } });
+  });
+  await page.getByText('签到与初审', { exact: true }).first().click();
+  await page.getByRole('button', { name: /^(查看签到(记录|详情)|核实到场与初审|签到详情)$/ }).first().click();
+  const dialog = page.getByRole('dialog').last();
+  const bytes = await page.evaluate(() => {
+    const canvas = globalThis.document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    canvas.getContext('2d').fillRect(0, 0, 32, 32);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await dialog.getByLabel('签到凭证照片').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') });
+  await dialog.getByRole('button', { name: '上传签到凭证', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(writes, [['POST', 'image/jpeg']]);
+  assert.deepEqual(await page.evaluate(() => globalThis.uploadPrefix), [0xff, 0xd8, 0xff]);
   await page.close();
 }
 
@@ -1087,8 +1272,9 @@ async function checkClimate() {
 try {
   const checks = [
     checkHome, checkLabels, checkSubmitSession, checkPersonalRecords, checkEventFirstPaint, checkFormHints, checkFinance, checkFinanceSession, checkLedgerSearch, checkCommunityRecords,
-    checkFilteredApprovals, checkAuditHistory, checkFeedbackRefresh, checkShowcaseDetail,
-    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkDraftLayout, checkConsoleLabels,
+    checkFilteredApprovals, checkAuditHistory, checkFeedbackRefresh, checkFeedbackCancel, checkShowcaseDetail,
+    checkRegistrationAfterJobRemoval, checkRoster, checkRunningRegistrationExport, checkRunningSubset, checkAttendanceSupplement, checkMaterialRecovery,
+    checkDraftLayout, checkConsoleLabels,
     checkClimate, checkWideLabels, checkGameSummaries, checkGameShelf, checkCampusMount, checkBoai, checkLegacyBoard,
   ];
   for (const check of checks) {

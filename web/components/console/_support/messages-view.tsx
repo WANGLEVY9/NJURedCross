@@ -212,7 +212,7 @@ function MessageDrawer({
       footer={
         <>
           <span className="flex-1" />
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" disabled={busy} onClick={() => void controller?.close()}>
             取消
           </Button>
           <Button variant="primary" icon={CheckIcon} loading={busy} onClick={submit}>

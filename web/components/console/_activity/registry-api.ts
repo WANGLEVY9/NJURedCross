@@ -250,13 +250,11 @@ export function submitAttendanceBatch(eventId: string, items: AttendanceBatchIte
   return request<BatchOutcome>(`${eventBase(eventId)}/attendance-batch`, { method: 'POST', body: { items } });
 }
 
-/** 上传签到凭证：原生 `:283` 用 form + 单文件 Content-Type，不是 JSON。 */
+/** The attendance endpoint checks the image signature of the raw request body. */
 export function uploadAttendanceSupplement(registrationId: string, file: Blob): Promise<{ ok?: boolean; result?: unknown }> {
-  const form = new FormData();
-  form.append('photo', file, 'attendance.jpg');
   return request(`${REGISTRATION_ROOT}/${encodeURIComponent(registrationId)}/attendance-supplement`, {
     method: 'POST',
-    form,
+    form: file,
     headers: { 'Content-Type': file.type },
   });
 }

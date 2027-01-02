@@ -28,6 +28,7 @@ export function ResolutionDrawer({ item, onOpenChange, onSaved }: ResolutionDraw
   const { notify } = useFlash();
   const [controller, setController] = useState<OverlayController | null>(null);
   const [subject, setSubject] = useState<FeedbackItem | null>(item);
+  const [busy, setBusy] = useState(false);
   const [solution, setSolution] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -64,6 +65,7 @@ export function ResolutionDrawer({ item, onOpenChange, onSaved }: ResolutionDraw
     setFieldError(null);
     setFormError(null);
     busyRef.current = true;
+    setBusy(true);
     try {
       const result = await patchFeedback(subject.id, { resolved: true, solution: text, expectedVersion: subject.version });
       guard?.markSaved();
@@ -78,6 +80,7 @@ export function ResolutionDrawer({ item, onOpenChange, onSaved }: ResolutionDraw
       });
     } finally {
       busyRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -94,11 +97,11 @@ export function ResolutionDrawer({ item, onOpenChange, onSaved }: ResolutionDraw
       width={560}
       footer={
         <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" disabled={busy} onClick={() => void controller?.close()}>
             取消
           </Button>
           <span className="flex-1" />
-          <Button variant="primary" icon={SendIcon} onClick={submit}>
+          <Button variant="primary" icon={SendIcon} loading={busy} onClick={submit}>
             保存并发送结果
           </Button>
         </>
@@ -119,6 +122,7 @@ export function ResolutionDrawer({ item, onOpenChange, onSaved }: ResolutionDraw
           maxLength={500}
           placeholder="说明问题原因、已采取的措施和处理结果"
           hint="保存后会以邮件形式发送给反馈人，最多 500 字。"
+          disabled={busy}
           value={solution}
           error={fieldError}
           onInput={(event) => {

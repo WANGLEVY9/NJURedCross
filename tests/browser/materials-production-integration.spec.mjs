@@ -25,6 +25,28 @@ test('formal borrower and manager pages complete a return without any preview AP
   } finally { await f.close(); }
 });
 
+test('interrupted stock reviews preserve the original opinion and forbid rejection in both queues', async ({ page }) => {
+  const f = await materialProductionServer();
+  f.state.role = 'manager';
+  try {
+    for (const inbound of [false, true]) {
+      const queue = inbound ? 'inbound' : 'returns';
+      const record = { id: 'pending-' + queue, code: 'SAMPLE', assetCode: 'NJU-RC-sample', name: '合成物资',
+        quantity: 2, unit: '件', status: 'pending', revision: 1, processing: true, reviewNote: '原核对意见' };
+      await page.route(f.origin + '/api/materials/' + queue, route => route.fulfill({
+        json: { ok: true, registrationReady: true, records: [record] },
+      }));
+      await page.goto(f.origin + '/console/materials/' + queue);
+      await page.getByRole('button', { name: inbound ? '核对入库' : '核对归还', exact: true }).click();
+      const note = page.locator('textarea[name$="ReviewNote"]');
+      await expect(note).toHaveValue(record.reviewNote);
+      await expect(note).not.toBeEditable();
+      await expect(page.getByRole('button', { name: inbound ? '拒绝登记' : '退回登记', exact: true })).toBeDisabled();
+      await expect(page.getByText(/请由原审核人核对实物/)).toBeVisible();
+    }
+  } finally { await f.close(); }
+});
+
 test('formal stock intake is enabled and persists one ledger entry through the production endpoint', async ({ page }) => {
   const f = await materialProductionServer(); f.state.role = 'manager';
   try {

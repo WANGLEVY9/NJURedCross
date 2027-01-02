@@ -113,16 +113,12 @@ export async function prepareAttendancePhoto(file: File | null | undefined): Pro
 /**
  * The evidence endpoints read a raw image body (`lib/http/request-body.js`
  * `collectRequestBody` → `validateAttendancePhoto` magic-byte sniff), not
- * multipart. `RequestOptions.form` is typed `FormData` in the frozen
- * `lib/api.ts`, but `executeRequest` assigns it straight to `init.body`, so a
- * Blob is what actually reaches the server. The cast keeps the unified
- * telemetry entry without editing that frozen file; the handoff asks the main
- * agent to widen the type to `FormData | Blob`.
+ * multipart. Both the portal and the console send the prepared Blob unchanged.
  */
 export function submitPhoto(path: string, photo: Blob): Promise<unknown> {
   return request(path, {
     method: 'POST',
-    form: photo as unknown as FormData,
+    form: photo,
     headers: { 'Content-Type': photo.type },
   });
 }
